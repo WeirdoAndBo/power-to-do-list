@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.5-d';
+const APP_VERSION = '1.1.6-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1059,7 +1059,7 @@ function todoItemHtml(task, color, o = {}) {
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
 }
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
- + ` aria-label="Karte ${esc(cardLabel(card))}: Menü" title="Kopf, Verschieben, Löschen">${ICON_DOTS}</button>`;
+ + ` aria-label="Karte ${esc(cardLabel(card))}: Menü" title="Themenkopf, Verschieben, Löschen">${ICON_DOTS}</button>`;
 // 1.1.2: Kein Knopf mehr rechts neben dem Heute-Schalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
 // der Anzahl der eingeklappten Glieder. Einmal auf das To-Do tippen klappt die Kette auf und zu (toggleFoldSoon),
 // wie bei einer Liste; doppelt tippen bearbeitet weiter den Text.
@@ -1196,7 +1196,10 @@ function heuteViewHtml() {
  // version-d: Schalter, ob „Heute“ jeden Morgen (DAY_STARTS_AT_HOUR) geleert wird. Standard: an.
  const resetSwitch = `<button class="mswitch dayreset" role="switch" aria-checked="${dailyResetOn()}" data-act="dailyreset" style="--c:${GRAY}"`
   + ` title="Ist das an, sind morgens um ${DAY_STARTS_AT_HOUR} Uhr alle Heute-Schalter wieder aus"><span>Jeden Tag leeren</span><i></i></button>`;
- return `<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${resetSwitch}${planenSwitchHtml(GRAY)}</div>
+ // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
+ // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
+ const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${planenSwitchHtml(GRAY)}</div>${modesHtml()}</div>`;
+ return `${dayview}<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${resetSwitch}${planenSwitchHtml(GRAY)}</div>
  <div class="list" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
 }
@@ -1220,6 +1223,12 @@ function planenSwitchHtml(color) {
  const on = !!state.planen;
  return `<button class="mswitch planen" role="switch" aria-checked="${on}" data-act="planen" style="--c:${color}"`
   + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>Planen</span><i></i></button>`;
+}
+// 1.1.5, Handy: die drei Modi unter dem Bereichskopf (und ab 1.1.6 unter dem Tageskopf in „Heute“)
+function modesHtml() {
+ return `<div class="switch inswitch" role="group" aria-label="Ansicht">`
+  + [['baum', 'Übersicht'], ['jetzt', 'Startklares'], ['heute', 'Heute']]
+   .map(([v, label]) => `<button data-view="${v}" aria-pressed="${state.view === v}">${label}</button>`).join('') + `</div>`;
 }
 // Bereich aufgeklappt: Kopf, Kategorie-Navigation (kleine Knöpfe) und die Spalten nebeneinander
 function bereichOpenHtml(bereich) {
@@ -1276,12 +1285,9 @@ function bereichOpenHtml(bereich) {
    + `<span aria-hidden="true">+</span>Neue Kategorie</button></section>` : '');
  // 1.1.5, Handy: Bei offenem Bereich steht der Bereichskopf ganz oben, darunter die drei Modi, darunter die Spalten.
  // Der Umschalter oben und das Menü ⋯ sind dann ausgeblendet (CSS body.compact), hier steht eine Kopie der Modi.
- const modes = `<div class="switch inswitch" role="group" aria-label="Ansicht">`
-  + [['baum', 'Übersicht'], ['jetzt', 'Startklares'], ['heute', 'Heute']]
-   .map(([v, label]) => `<button data-view="${v}" aria-pressed="${state.view === v}">${label}</button>`).join('') + `</div>`;
  return `<section class="cat open" style="--c:${bereich.color}" aria-label="${name}">
  ${head}
- ${modes}
+ ${modesHtml()}
  ${tabs}
  <div class="colwrap${bereich.id ? '' : ' noarrows'}">${arrow(-1, 'Vorherige Kategorie')}<div class="cols" id="cols">${columns}</div>${arrow(1, 'Nächste Kategorie')}</div></section>`;
 }
@@ -1295,7 +1301,8 @@ function render() {
  // Umschalter Übersicht/Heute an seine Stelle (CSS body.compact). Gilt auch in „Heute“, damit nichts springt.
  document.body.classList.toggle('compact', state.openCat !== null && visibleBereiche().some(b => b.id === state.openCat));
  // 1.1.5, Handy: Bereich offen (nicht in „Heute“) = Bereichskopf ganz oben, Modi darunter, kein Menü ⋯ (CSS body.areaopen)
- document.body.classList.toggle('areaopen', document.body.classList.contains('compact') && state.view !== 'heute');
+ // 1.1.6: In „Heute“ genauso (oben der Tageskopf statt des Bereichskopfs)
+ document.body.classList.toggle('areaopen', state.view === 'heute' || (document.body.classList.contains('compact') && state.view !== 'heute'));
  const nameField = $('#name');
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
@@ -1597,7 +1604,8 @@ document.addEventListener('pointerdown', event => {
    if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
    noSelectUntil = Date.now() + 1500;
    swallowHoldClick = true;
-   dragBereich(head, startX, startY, { touch: true, onStill: () => { if (isNarrow()) bereichDialog(id, true); } });
+   // 1.1.6: Lange drücken nur noch zum Umsortieren. „Bereich bearbeiten“ öffnet sich per Doppeltipp auf den Kopf.
+   dragBereich(head, startX, startY, { touch: true });
   }, LONG_PRESS_MS)
  };
 }, true);
@@ -3417,9 +3425,9 @@ function openCardMenu(anchor, cardId) {
  const card = getTask(cardId);
  if (!isCard(card)) return;
  const head = hasHead(card)
-  ? `<button role="menuitem" data-act="headren" data-id="${card.id}">Kopf umbenennen</button>`
-   + `<button role="menuitem" data-act="headdel" data-id="${card.id}">Kopf entfernen</button>`
-  : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Kopf hinzufügen</button>`;
+  ? `<button role="menuitem" data-act="headren" data-id="${card.id}">Themenkopf umbenennen</button>`
+   + `<button role="menuitem" data-act="headdel" data-id="${card.id}">Themenkopf entfernen</button>`
+  : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
  openPopMenu(anchor, head + `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>`
   + `<hr><button role="menuitem" data-act="carddel" data-id="${card.id}">Karte löschen</button>`, 'Karte');
  const menu = document.querySelector('.ctxmenu');
@@ -4425,6 +4433,18 @@ function toggleTreeBranch(key, level) {
   else scrollBy(0, shift);
  }
 }
+// 1.1.6: Tipp auf den Kopf des offenen Bereichs. Einmal = zuklappen (nach kurzer Wartezeit), zweimal = bearbeiten.
+let headTapTimer = null;
+function headTap(bereichId) {
+ if (headTapTimer) {
+  clearTimeout(headTapTimer);
+  headTapTimer = null;
+  if (getBereich(bereichId)) bereichDialog(bereichId, true);
+  return;
+ }
+ headTapTimer = setTimeout(() => { headTapTimer = null; if (state.openCat === bereichId) toggleBereich(bereichId); }, HEAD_TAP_MS);
+}
+const HEAD_TAP_MS = 320;
 // 1.0.47: Text bearbeiten erst beim zweiten Antippen desselben Titels bzw. Listenpunkts kurz hintereinander.
 // Einmal antippen tut nichts; so lassen sich Karten mit viel Text auch am Text anfassen und verschieben.
 const DOUBLE_TAP_MS = 450;
@@ -4451,8 +4471,20 @@ document.addEventListener('click', event => {
  }
  const button = event.target.closest('[data-act]');
  // 1.1.5: Ein Tipp irgendwo auf den Kopf des offenen Bereichs (Name, Pfeil, Hintergrund) klappt ihn zu.
- // Ausnahme: Knöpfe im Kopf (Planen, Stift). Lange drücken öffnet weiter „Bereich bearbeiten“.
- if (!button && state.openCat !== null && event.target.closest('.cat.open > .cathead')) { toggleBereich(state.openCat); return; }
+ // Ausnahme: Knöpfe im Kopf (Planen, Stift). 1.1.6, Handy: Doppeltipp = „Bereich bearbeiten“; deshalb klappt
+ // ein einzelner Tipp erst nach kurzer Wartezeit zu (headTap).
+ const openHead = state.openCat !== null && event.target.closest('.cat.open > .cathead');
+ if (openHead && !event.target.closest('.mswitch, .iconbtn:not(.cdot), input')) {
+  if (isNarrow()) { headTap(state.openCat); return; }
+  if (!button) { toggleBereich(state.openCat); return; }
+ }
+ // 1.1.6: Doppeltipp auf den Kopf einer Kategorie-Spalte = „Kategorie bearbeiten“
+ const colHead = event.target.closest('.cat .col > .colhead');
+ if (colHead && !button) {
+  const pen = colHead.querySelector('[data-act="editsub"]');
+  if (pen && secondTap(colHead.querySelector('h2'))) kategorieDialog(pen.dataset.id, pen.dataset.s);
+  return;
+ }
  if (!button) return;
  const id = button.dataset.id;
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen

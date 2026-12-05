@@ -257,10 +257,30 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   await click(modes.querySelector('[data-view="baum"]'));
   expect(saved().view === 'baum', 'Modi im Bereich schalten nicht');
   await click('.cat.open>.cathead .cname');
+  await sleep(400);
   expect(saved().openCat === null && vis($('header [data-act="menu"]')), 'Tipp auf den Namen klappt nicht zu oder Menü fehlt danach');
   await click('.catbar[data-cat="privat"]');
   await click('.cat.open>.cathead');
+  await sleep(400);
   expect(saved().openCat === null, 'Tipp auf den Kopf-Hintergrund klappt nicht zu');
+  // 1.1.6: Doppeltipp auf den Bereichskopf = Bereich bearbeiten (klappt nicht zu)
+  await click('.catbar[data-cat="privat"]');
+  await click('.cat.open>.cathead .cname');
+  await click('.cat.open>.cathead .cname');
+  await sleep(400);
+  expect(modalOpen() && saved().openCat === 'privat', 'Doppeltipp auf den Bereichskopf öffnet nicht „Bereich bearbeiten“');
+  await click('#modal [data-v="cancel"]').catch(() => { $('#modal').hidden = true; });
+  if (!$('#modal').hidden) $('#modal').hidden = true;
+  // 1.1.6: Doppeltipp auf den Kopf einer Kategorie = Kategorie bearbeiten
+  await click('#cols>.col>.colhead h2');
+  await click('#cols>.col>.colhead h2');
+  expect(modalOpen(), 'Doppeltipp auf den Kategoriekopf öffnet nicht „Kategorie bearbeiten“');
+  $('#modal').hidden = true;
+  // 1.1.6: In „Heute“ oben der Tageskopf mit Planen, darunter die Modi
+  await click('.cat.open .inswitch [data-view="heute"]');
+  const day = $('.dayview .dayhd');
+  expect(day && day.offsetParent !== null && day.querySelector('[data-act="planen"]') && $('.dayview .inswitch').offsetParent !== null, 'Tageskopf oder Modi in „Heute“ fehlen');
+  expect(!$('header [data-act="menu"]').offsetParent, 'Menü steht in „Heute“ oben');
  } finally { frame.style.width = ''; await sleep(200); await freshApp(); }
 });
 test('Reihenfolge der Modi: Übersicht, Startklares, Heute', async () => {
@@ -327,15 +347,12 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   // 1.0.40: Kopf lange drücken = Popup mit Name, Farbe und „Bereich löschen“ (fragt nach)
   expect(!$('.cathead .cattog') || $('.cathead .cattog').offsetParent === null, 'Pfeil rechts im Bereichskopf ist noch da');
   expect($('.cdot svg') && $('.cdot').offsetParent !== null, 'Pfeil steckt nicht im farbigen Kreis');
-  const holdHead = async () => {
-   const r = $('.cname').getBoundingClientRect();
-   $('.cname').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5, pointerType: 'touch' }));
-   await sleep(550);
-   win.document.dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true }));
-   await sleep(400);  // Klick beim Loslassen wird kurz verschluckt
-  };
-  await holdHead();
-  expect(modalOpen() && $('#modal [name=name]') && $('#modal [data-v="del"]'), 'Langes Drücken auf den Kopf öffnet kein Popup mit Name und Löschen');
+  // 1.1.6: „Bereich bearbeiten“ per Doppeltipp auf den Kopf (vorher lange drücken)
+  const holdHead = async () => { await click('.cname'); await click('.cname'); await sleep(400); };
+  // 1.1.6: Doppeltipp statt lange drücken
+  await click('.cname');
+  await click('.cname');
+  expect(modalOpen() && $('#modal [name=name]') && $('#modal [data-v="del"]'), 'Doppeltipp auf den Kopf öffnet kein Popup mit Name und Löschen');
   await click('#modal [data-v="del"]');
   expect(modalOpen(), 'Keine Sicherheitsfrage vor dem Löschen des Bereichs');
   await click('#modal [data-v=""]');
@@ -353,7 +370,7 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   // Kreis antippen = zuklappen, auf der Leiste wieder aufklappen
   await sleep(650);  // direkt nach dem langen Drücken zählt ein Tippen nicht
   await click('.cdot');
-  await sleep(60);
+  await sleep(400);
   expect(!$('.cat.open[aria-label="Arbeit"]') && $('.catbar .cball'), 'Kreis klappt den Bereich nicht zu');
   await click('.catbar[data-cat="arbeit"]');
   await sleep(60);
@@ -1119,6 +1136,7 @@ test('Handy: lange drücken und loslassen = Popup, lange drücken und ziehen = u
  await sleep(200);
  try {
   await click('.cat.open .cathead .cdot');   // alle zu
+  await sleep(400);
   const bar = rowOf('privat');
   const box = bar.getBoundingClientRect();
   pointer(bar, 'pointerdown', box.left + 60, box.top + 20, 'touch');
@@ -1126,7 +1144,7 @@ test('Handy: lange drücken und loslassen = Popup, lange drücken und ziehen = u
   expect(!modalOpen(), 'Popup geht schon vor dem Loslassen auf');
   pointer(doc.body, 'pointerup', box.left + 60, box.top + 20, 'touch');
   await sleep(100);
-  expect(modalOpen() && $('#modal h2').textContent === 'Bereich bearbeiten', 'Loslassen ohne Bewegung öffnet nicht „Bereich bearbeiten“');
+  expect(!modalOpen(), '1.1.6: Lange drücken öffnet kein Popup mehr (dafür Doppeltipp auf den offenen Kopf)');
   await click('#modal [data-v=""]') .catch(() => {});
   if (modalOpen()) { $('#modal').hidden = true; }
   await sleep(500);
@@ -1152,6 +1170,7 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
   const plus = () => win.getComputedStyle($('#qbar .qadd')).backgroundColor;
   expect(plus() === colorOf('#5b8def'), 'Plus hat bei offenem Bereich nicht dessen Farbe: ' + plus());
   await click('.cat.open .cathead .cdot');
+  await sleep(400);
   expect(saved().openCat === null, 'Bereich ist nicht zu');
   expect(plus() === colorOf(win.getComputedStyle(doc.documentElement).getPropertyValue('--neutral').trim()) && plus() !== colorOf('#5b8def'), 'Plus ist nicht neutral: ' + plus());
   await click('.catbar[data-cat="privat"]');
@@ -1187,7 +1206,7 @@ test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für 
  await sleep(200);
  try {
   await click('.cathead .cdot');
-  await sleep(100);
+  await sleep(400);
   expect(saved().openCat === null, 'Bereich ließ sich nicht zuklappen');
   expect($('#qbar').classList.contains('qneutral'), 'Plus ist nicht neutral');
   $('#qin').value = 'Ohne-Bereich-Test';
@@ -1448,6 +1467,7 @@ test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Sp
   await pressKey($('.titem[data-id="b"] .tinput'), 'Enter');
   expect($('#toast').hidden, 'Nach einer Änderung erscheint ein Hinweis');
   await click(`.cathead [data-act="opencat"]`);
+  await sleep(400);
   expect(!doc.body.classList.contains('compact') && $('#name').offsetParent !== null, 'Name der Liste fehlt, obwohl alles zu ist');
  } finally {
   frame.style.width = '';
