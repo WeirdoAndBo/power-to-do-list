@@ -1042,7 +1042,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .synchelp code{font-size:14px;background:var(--soft);padding:1px 5px;border-radius:6px}
 /* version-d: Eine Kategorie-Spalte ist höchstens so hoch wie der Bildschirm (ohne Leiste unten) und scrollt in sich.
    render() merkt sich die senkrechte Position jeder Spalte, edgeScroll() scrollt sie beim Ziehen am Rand. */
-.cat .col{max-height:calc(100dvh - var(--dockh,96px) - 16px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+.cat .col{max-height:var(--colmax,calc(100dvh - var(--dockh,96px) - 16px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
 .cat .col.coladd{max-height:none;overflow:visible}
 
 /* ============================================================================
@@ -1058,3 +1058,24 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .qbar.qtyping .qok{display:flex}
  .qbar.qtyping .qin{padding:0 8px 0 16px}
 }
+
+/* ============================================================================
+   Version D 1.1.1 – Farben: Spalten kräftiger hinterlegt (aber blasser als die Bereichsfarbe), damit sich die
+   weißen Karten klar abheben. Der Kopf einer Karte ist leicht in der Bereichsfarbe getönt und durch eine
+   deutlichere Linie von den To-Dos getrennt.
+   ============================================================================ */
+.cat .col{background:color-mix(in srgb,var(--c) 22%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+.cat .col.colsammlung{background:color-mix(in srgb,var(--c) 30%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 38%,transparent)}
+.cat .col .empty{background:color-mix(in srgb,var(--card) 60%,transparent)}
+.cat .col.coladd{background:transparent;box-shadow:none}
+.tc .chd{background:color-mix(in srgb,var(--c) 19%,var(--card));border-bottom:1.5px solid color-mix(in srgb,var(--c) 30%,transparent)}
+/* „Heute“: Kopf der Karte klein in der Farbe des Bereichs unter dem To-Do (headLabelHtml in app.js) */
+.ttext .hlabel{display:block;margin-top:1px;font-size:11.5px;font-weight:600;line-height:1.3;color:color-mix(in srgb,var(--c) 85%,var(--ink));overflow-wrap:anywhere}
+/* 1.1.1: Steht eine Liste in einer Kette, läuft die Linie links an den Kästchen der Liste vorbei (genau unter den
+   Häkchen der To-Dos, 23px vom Kartenrand; die Liste ist 34px eingerückt) und ohne Lücke oben und unten */
+.titem.lkd>.llist::before{left:-11px;top:-4px;bottom:-2px}
+/* 1.1.1: Pfeil hinter dem Titel einer Liste: zeigt, ob die Punkte ein- (nach rechts) oder ausgeklappt (nach unten) sind */
+.lfold{display:inline-flex;vertical-align:-3px;margin-left:4px;color:color-mix(in srgb,var(--c) 70%,var(--mute));transition:transform .2s}
+.lfold svg{width:16px;height:16px}
+.lfold.lopen{transform:rotate(90deg)}
+.titem.editing .lfold{display:none}
