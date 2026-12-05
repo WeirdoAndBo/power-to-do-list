@@ -718,21 +718,31 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  expect(!saved().tasks.g8.needs.includes(target.id) && !saved().tasks.g8.soft.includes(target.id), 'Rückgängig löst die Verbindung nicht');
 });
 test('Karte am farbigen Rand oben an eine andere Stelle der Spalte ziehen', async () => {
- await click('.subtabs .tab[data-i="0"]');
- await click('.ins[data-act="insroot"][data-cat="arbeit"][data-area="akq"][data-bl="0"][data-after="' + cardIdOf('g1') + '"]');
- $('.insrowroot .tinput').value = 'Zweite Karte';
- await pressKey($('.insrowroot .tinput'), 'Enter');
- if ($('.insrowroot .tinput')) await pressKey($('.insrowroot .tinput'), 'Escape');
- const ids = () => $$('.col[aria-label="Akquise"] .list.zone > .card').map(c => c.dataset.id);
- const before = ids();
- expect(before.length === 2, 'Zweite Karte fehlt');
- const first = $(`.card[data-id="${before[0]}"]`).getBoundingClientRect();
- await dragTo($(`.card[data-id="${before[1]}"] > .cprog`), first.x + 40, first.y + 8);
- expect(ids()[0] === before[1], 'Gezogene Karte steht nicht oben: ' + ids().join());
- expect(toastText().includes('Reihenfolge'), 'Hinweis „Reihenfolge geändert“ fehlt');
- await click('#undo');
- expect(ids().join() === before.join(), 'Rückgängig hat die Reihenfolge nicht zurückgesetzt');
- await undoLast();
+ // 1.1.1: Spalten enden über der Leiste unten (fitColumns). Im 700 px hohen Rahmen passen beide Karten sonst nicht
+ // gleichzeitig in die Spalte; deshalb den Rahmen für diesen Test höher machen.
+ const frame = document.getElementById('app');
+ frame.style.height = '1100px';
+ await sleep(200);
+ try {
+  await click('.subtabs .tab[data-i="0"]');
+  await click('.ins[data-act="insroot"][data-cat="arbeit"][data-area="akq"][data-bl="0"][data-after="' + cardIdOf('g1') + '"]');
+  $('.insrowroot .tinput').value = 'Zweite Karte';
+  await pressKey($('.insrowroot .tinput'), 'Enter');
+  if ($('.insrowroot .tinput')) await pressKey($('.insrowroot .tinput'), 'Escape');
+  const ids = () => $$('.col[aria-label="Akquise"] .list.zone > .card').map(c => c.dataset.id);
+  const before = ids();
+  expect(before.length === 2, 'Zweite Karte fehlt');
+  const first = $(`.card[data-id="${before[0]}"]`).getBoundingClientRect();
+  await dragTo($(`.card[data-id="${before[1]}"] > .cprog`), first.x + 40, first.y + 8);
+  expect(ids()[0] === before[1], 'Gezogene Karte steht nicht oben: ' + ids().join());
+  expect(toastText().includes('Reihenfolge'), 'Hinweis „Reihenfolge geändert“ fehlt');
+  await click('#undo');
+  expect(ids().join() === before.join(), 'Rückgängig hat die Reihenfolge nicht zurückgesetzt');
+  await undoLast();
+ } finally {
+  frame.style.height = '';
+  await sleep(200);
+ }
 });
 test('To-Do aus der Karte auf eine andere Kategorie ziehen: wird dort eine eigene Karte', async () => {
  await zeige(false);

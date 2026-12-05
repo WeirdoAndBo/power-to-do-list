@@ -33,7 +33,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.0-d';
+const APP_VERSION = '1.1.1-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -777,12 +777,28 @@ function titleHtml(task) {
  // 1.0.45: Das Listensymbol ist ein Knopf: antippen kopiert Überschrift und Punkte (copyList).
  // 1.0.48: Im Schild steht auch der Stand, z. B. „Liste 1/4“ (vorher eigener Zähler im Kartenkopf).
  const listMark = isList(task) ? `<button type="button" class="lmark" data-act="lcopy" data-id="${task.id}" title="Ganze Liste kopieren" aria-label="${esc(shownTitle(task))}: ganze Liste kopieren">Liste${listCountHtml(task)}</button>` : '';
- return `${listMark}<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>`;
+ return `${listMark}<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>`
+  + (isList(task) ? `<span class="lfold${task.listClosed ? '' : ' lopen'}" aria-hidden="true">${ICON_CHEVRON}</span>` : '');
+}
+// Liste ein- oder ausklappen. Erst nach kurzer Wartezeit, denn ein zweites Antippen bearbeitet den Text.
+let listFoldTimer = null;
+function toggleListFold(id) {
+ clearTimeout(listFoldTimer);
+ listFoldTimer = setTimeout(() => {
+  const task = getTask(id);
+  if (!task || !isList(task) || document.querySelector('.titem.editing, .tinput:focus')) return;
+  task.listClosed = !task.listClosed;
+  if (!task.listClosed) delete task.listClosed;
+  save();
+  render();
+ }, DOUBLE_TAP_MS);
 }
 // Abhak-Liste unter einem Listen-To-Do: offene Punkte oben, erledigte blass darunter, ganz unten ein Feld für
 // den nächsten Punkt (Enter = hinzufügen und gleich weiter). Punkt doppelt antippen = Text bearbeiten (leer = löschen).
+// 1.1.1: Einmal auf den Titel einer Liste tippen klappt die Punkte ein oder aus (toggleListFold). Optionales Feld
+// task.listClosed (fehlt = offen); es wird wie alle Felder auf andere Geräte mitgenommen.
 function listHtml(task, color) {
- if (!isList(task)) return '';
+ if (!isList(task) || task.listClosed) return '';
  const items = [...(task.list || [])].sort((a, b) => a.done - b.done);
  const itemsHtml = items.map(item => `<div class="litem${item.done ? ' ldone' : ''}" data-i="${item.id}">`
   + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? 'wieder öffnen' : 'abhaken'}">${ICON_TICK}</button>`
@@ -1027,7 +1043,7 @@ function todoItemHtml(task, color, o = {}) {
   ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
  const cls = `${blockers.length && !task.done ? ' wait' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}</h3>${hint}</div>`
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}</h3>${hint}${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.fold || ''}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
 }
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
@@ -1058,7 +1074,8 @@ function visibleTodos(todos, collapse) {
  return { shown, followers };
 }
 // Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
-function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null) {
+// withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
+function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false) {
  return shown.map((task, i) => {
   const above = shown[i - 1];
   const below = shown[i + 1];
@@ -1068,9 +1085,16 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
    down: !!below && below.needs.includes(task.id),
    aboveId: above && task.needs.includes(above.id) ? above.id : null,
    fold: count ? foldButtonHtml(task, count) : '',
-   menu: i === 0 ? firstMenu : ''
+   menu: i === 0 ? firstMenu : '',
+   headLabel: withHead ? headLabelHtml(task, above) : ''
   });
  }).join('') + (between && shown.length ? between(shown.at(-1)) : '');
+}
+// 1.1.1: „Heute“ zeigt unter dem To-Do ganz klein, in der Farbe des Bereichs, den Kopf seiner Karte (falls es einen gibt)
+function headLabelHtml(task, above) {
+ const card = cardOf(task);
+ if (!card || !hasHead(card) || (above && cardOf(above) === card)) return '';
+ return `<small class="hlabel">${esc(card.t)}</small>`;
 }
 function todoCardHtml(card, color, { collapse = false } = {}) {
  const all = todosOf(card);
@@ -1143,7 +1167,7 @@ function heuteViewHtml() {
   const fol = new Map([[task.id, after]]);
   return `<article class="card tc hc${waiting ? ' hwait' : ''}" data-id="${task.id}" style="--c:${color}">`
    + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true)}</div></article>`;
+   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : 'Noch nichts für heute.<br>Schalte in der Übersicht bei einem To-Do „Heute“ an.';
  const freeHtml = free.length || orphans.length
@@ -1277,6 +1301,7 @@ function render() {
  // Seitliche Position der Spalten wiederherstellen (gleicher Bereich) oder zur aktuellen Spalte springen
  const cols = $('#cols');
  if (cols) {
+  fitColumns();
   if (lastRenderedBereich === state.openCat) {
    cols.scrollLeft = scrollBefore;
    [...cols.children].forEach((col, i) => { if (columnScrollBefore[i]) col.scrollTop = columnScrollBefore[i]; });
@@ -1631,13 +1656,27 @@ function syncDockHeight() {
  const dock = document.querySelector('.dock');
  if (dock) document.documentElement.style.setProperty('--dockh', dock.offsetHeight + 'px');
 }
-addEventListener('resize', syncDockHeight);
+addEventListener('resize', () => { syncDockHeight(); fitColumns(); });
+/* 1.1.1: Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
+   ihrer Oberkante auf der Seite (nicht im Fenster). So sieht man das Ende der Spalte, ohne die Seite zu schieben.
+   Steht der Bereich weit unten, ist die Spalte mindestens 300 px hoch; dann schiebt man die Seite ein Stück. */
+function fitColumns() {
+ const col = document.querySelector('#cols > .col');
+ if (!col) return;
+ const dock = document.querySelector('.dock');
+ const dockHeight = dock ? dock.offsetHeight : 96;
+ const top = col.getBoundingClientRect().top + window.scrollY;
+ const room = window.innerHeight - dockHeight - top - 10;
+ document.documentElement.style.setProperty('--colmax', Math.max(300, Math.round(room)) + 'px');
+}
 // Version C 1.0.37: Tastatur. Der Viewport-Tag (interactive-widget=resizes-visual) sorgt dafür, dass die Tastatur
 // die Seite nicht neu anordnet (Spalten bleiben, wie sie sind), aber der sichtbare Teil (visualViewport) kleiner
 // wird. Daraus berechnet die App, wie viel die Tastatur verdeckt, und schiebt die Leiste unten (und Popups)
 // genau darüber. --kb = verdeckte Höhe. (1.0.36 hatte overlays-content: Dann meldet Android die Tastatur gar
 // nicht, und sie lag über dem Feld.)
 let lastCovered = 0;  // wie viel die Tastatur zuletzt verdeckt hat
+let typingSince = 0;  // wann zuletzt ein Textfeld den Fokus bekommen hat
+document.addEventListener('focusin', () => { if (isTyping()) typingSince = Date.now(); }, true);
 const isTyping = () => !!document.activeElement && document.activeElement.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]');
 function placeDockAboveKeyboard() {
  const view = window.visualViewport;
@@ -1648,7 +1687,9 @@ function placeDockAboveKeyboard() {
  // Tippt man woanders (Titel, Popup …), bleibt sie unten und ist ausgeblendet.
  // 1.0.39: Geht die Tastatur zu (am Handy meist mit der Zurück-Taste), endet auch die Eingabe:
  // Das Feld verliert den Fokus (Text bearbeiten speichert dabei wie beim Wegtippen).
- if (lastCovered > 80 && covered < 20 && isTyping()) document.activeElement.blur();
+ // 1.1.1: Nicht, wenn das Feld eben erst den Fokus bekommen hat. Sonst schloss sich die gerade geöffnete Bearbeitung
+ // gleich wieder, wenn die Tastatur vom vorigen Feld noch am Zugehen war (kurzes Aufflackern).
+ if (lastCovered > 80 && covered < 20 && isTyping() && Date.now() - typingSince > 1200) document.activeElement.blur();
  lastCovered = covered;
  const own = covered && dock.contains(document.activeElement);
  dock.style.transform = own ? `translateY(${-covered}px)` : '';
@@ -2975,9 +3016,10 @@ function dragTargetAt(target) {
 }
 document.addEventListener('pointerdown', event => {
  if (event.button > 0 || !$('#modal').hidden) return;
- // Wird gerade ein Text bearbeitet: erst speichern (baut die Seite neu auf), nicht gleich ziehen
+ // Wird gerade ein Text bearbeitet: nicht ziehen. 1.1.1: Auch nicht gleich speichern und schließen, damit man mit
+ // offener Bearbeitung scrollen kann. Erst ein Tipp woanders hin (der Browser nimmt dem Feld dann den Fokus)
+ // oder die Zurück-Taste beendet die Bearbeitung.
  if (document.activeElement && document.activeElement.classList.contains('tinput') && !document.activeElement.classList.contains('linput') && event.target !== document.activeElement) {
-  document.activeElement.blur();
   return;
  }
  const found = dragTargetAt(event.target);
@@ -4359,7 +4401,10 @@ document.addEventListener('click', event => {
   case 'add': addTask(); break;
   case 'addsub': addTask({ parent: id, mode: 'sub' }); break;
   case 'edit': editTask(id); break;
-  case 'rename': if (secondTap(button)) startRename(button.matches('.t') ? button : button.querySelector('.t')); break;
+  case 'rename':
+   if (secondTap(button)) { clearTimeout(listFoldTimer); startRename(button.matches('.t') ? button : button.querySelector('.t')); }
+   else if (button.closest('.titem') && isList(getTask(id))) toggleListFold(id);
+   break;
   case 'lcopy': copyList(id); break;
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;

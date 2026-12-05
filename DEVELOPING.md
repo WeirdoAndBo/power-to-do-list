@@ -152,10 +152,12 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Version D: Pfeil neben „Heute“         | `foldOpen`, `toggleFold`                       |
 | Version D: „Erst freischalten nach …“  | `connectionsBodyHtml`, `linkExisting`, `unlockAfter` |
 | Listen („Liste: …“)                    | `LIST_PATTERN`, `isList`, `shownTitle`, `listHtml`, `listCountHtml`, `startItemEdit`; optionales Feld `task.list = [{ id, t, done }]` (Datenformat bleibt 1) |
+| Listen ein-/ausklappen (einmal auf den Titel tippen) | `toggleListFold` (wartet `DOUBLE_TAP_MS`, damit Doppeltipp weiter bearbeitet), Pfeil `.lfold` in `titleHtml`; optionales Feld `task.listClosed` |
+| „Heute“: Kopf der Karte klein unter dem To-Do | `headLabelHtml` (`.hlabel`), über `todoRowsHtml(…, withHead)` |
 | Listenpunkte ziehen (Reihenfolge)      | `dragListItem` (Abschnitt „Ziehen“ Nr. 2b), `moveListItems`; offene bleiben bei offenen, erledigte bei erledigten |
 | Tastatur-Eingabetaste überall „Fertig“ | `setDoneKeys` + `MutationObserver` im Abschnitt „Start“ setzt `enterkeyhint="done"` an jedes Textfeld (ein freies Wort wie „OK“ erlaubt der Browser nicht) |
 | Schalter „Jeden Tag leeren“ in Heute   | `dailyResetOn`, `startNewDayIfNeeded`, `data-act="dailyreset"`; optionales Feld `state.dailyReset` (fehlt = an) |
-| Kategorie-Spalten höchstens bildschirmhoch | CSS-Abschnitt „version-d“ am Ende von `app.css`; `render` merkt sich `scrollTop` jeder Spalte, `edgeScroll` scrollt beim Ziehen |
+| Kategorie-Spalten enden über der Leiste unten | `fitColumns` setzt `--colmax` (Fensterhöhe minus Oberkante der Spalte minus Leiste, mindestens 300 px); CSS-Abschnitt „version-d“ in `app.css`; `render` merkt sich `scrollTop` jeder Spalte, `edgeScroll` scrollt beim Ziehen |
 | Neues To-Do / Ziel                     | `addTask`, `askBefore`, `createPreTasks`; Weißer Knopf = `newTaskDialog` (Popup wie eine Karte, Zeilen `.nrow`); „+“ zwischen Karten einer Spalte = `data-act="insroot"` → `startInsertRoot`; Unter-To-Do aus der Karte ziehen = `makeOwnTask`; Backlog-Abschnitt = `backlogSectionHtml` |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveMenu`, Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |
