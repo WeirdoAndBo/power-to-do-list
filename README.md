@@ -15,7 +15,7 @@ Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „
 
 - **Desktop ruhiger, ab 1.4.0**:
   - Die gestrichelten „+“-Linien verschieben nichts mehr. Sie liegen im Zwischenraum, mit einer kleinen Pille „+ davor“, „+ danach“ oder „+ parallel“ mittig darauf. Sie erscheinen nur, wenn die Maus im Zwischenraum ist, nicht auf dem To-Do selbst. „davor“ und „danach“ beginnen am Text, „parallel“ (unter dem letzten To-Do einer Kette, wenn die Maus links beim Abhak-Kreis ist) beginnt am Abhak-Kreis. Zwischen Karten: „+ Neues To-Do“.
-  - Gleicher Abstand zwischen Karten, zwischen letzter Karte und Feld „+ Neues To-Do“ und zwischen Platzhaltertext und Feld. Ein Klick auch auf das „+“ im Feld setzt den Cursor; beim Tippen steht rechts ein Haken (wie Enter).
+  - Gleicher Abstand (ab 1.4.2: 10 px) zwischen Karten, zwischen letzter Karte und Feld „+ Neues To-Do“ und zwischen Platzhaltertext und Feld. Ein Klick auch auf das „+“ im Feld setzt den Cursor; beim Tippen steht rechts ein Haken (wie Enter).
   - Kein Einrasten an den Bereichen mehr. Links und rechts ein fingerbreiter Rand, über dem das Mausrad die Seite scrollt.
   - Statt der Eingabezeile unten: ein runder dunkler „+“-Knopf rechts unten. Er öffnet für jeden Bereich eine Eingabezeile „Neues To-Do <Bereich>“, die in dessen Sammlung einträgt; das „+“ wird zum „×“ zum Schließen. In „Heute“ bleibt die eigene Eingabezeile.
 - **Desktop nach Bos Wünschen, ab 1.3.0** (teils durch 1.4.0 ersetzt):

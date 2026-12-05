@@ -1772,7 +1772,7 @@ test('1.4.0, Desktop: gleiche Abstände Karte–Karte, letzte Karte–Feld und P
  expect(cards.length >= 2, 'Zweite Karte fehlt');
  const gap = cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom;
  const last = col.querySelector(':scope > .colnew').getBoundingClientRect().top - cards.at(-1).getBoundingClientRect().bottom;
- expect(gap >= 12 && Math.abs(gap - last) < 1.5, `Abstand Karte–Karte (${gap}) ist nicht gleich letzte Karte–Feld (${last})`);
+ expect(gap >= 8 && gap <= 12 && Math.abs(gap - last) < 1.5, `Abstand Karte–Karte (${gap}) ist nicht gleich letzte Karte–Feld (${last})`);
  const empty = $('.col[data-area="ges"]');
  const space = empty.querySelector(':scope > .colnew').getBoundingClientRect().top - empty.querySelector('.list.zone > .empty').getBoundingClientRect().bottom;
  expect(Math.abs(space - gap) < 1.5, `Abstand Platzhalter–Feld (${space}) ist nicht gleich Karte–Karte (${gap})`);
