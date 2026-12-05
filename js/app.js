@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.6-d';
+const APP_VERSION = '1.1.7-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -770,7 +770,8 @@ function checkButtonHtml(task, color) {
 // Schalter „Heute“ auf Karten und (klein, mini = true) in der Übersicht.
 // 1.1.4: Nur zu sehen, wenn der Schalter „Planen“ an ist (state.planen), und ohne das Wort „Heute“.
 function todaySwitchHtml(task, mini) {
- if (!state.planen) return '';
+ // 1.1.7: In „Heute“ stehen die Schalter immer da (dort gibt es kein „Planen“)
+ if (!state.planen && state.view !== 'heute') return '';
  return `<button class="today${mini ? ' tmini' : ''}" role="switch" aria-checked="${!!task.today}"`
   + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: für heute"`
   + ` title="Für heute – mit allen Vorher-To-Dos"><i></i></button>`;
@@ -1127,7 +1128,8 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, hasHead(card) ? '' : menu, between);
  return `<article class="card tc${hasHead(card) ? ' hashead' : ''}" data-id="${card.id}" style="--c:${color}">`
-  + `<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>${head}<div class="tlist">${rows}</div></article>`;
+  // 1.1.7: Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
+  + (hasHead(card) ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
 }
 // Eine Kategorie-Spalte (gleich für Übersicht und „Nur Startklares“): Zeitnah, Backlog und Erledigt.
 // Die Sammlung hat kein Zeitnah und Backlog.
@@ -1193,13 +1195,12 @@ function heuteViewHtml() {
    + doneToday.map(t => `<div class="drow">${checkButtonHtml(t, colorOf(t))}<span>${titleHtml(t)}</span>${deleteMiniHtml(t)}</div>`).join('')
    + '</details>'
   : '';
- // version-d: Schalter, ob „Heute“ jeden Morgen (DAY_STARTS_AT_HOUR) geleert wird. Standard: an.
- const resetSwitch = `<button class="mswitch dayreset" role="switch" aria-checked="${dailyResetOn()}" data-act="dailyreset" style="--c:${GRAY}"`
-  + ` title="Ist das an, sind morgens um ${DAY_STARTS_AT_HOUR} Uhr alle Heute-Schalter wieder aus"><span>Jeden Tag leeren</span><i></i></button>`;
+ // 1.1.7: Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
+ const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="menu" aria-label="Heute: Menü" title="Morgens leeren">${ICON_DOTS}</button>`;
  // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
- const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${planenSwitchHtml(GRAY)}</div>${modesHtml()}</div>`;
- return `${dayview}<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${resetSwitch}${planenSwitchHtml(GRAY)}</div>
+ const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div>${modesHtml()}</div>`;
+ return `${dayview}<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${dayMenu}</div>
  <div class="list" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
 }
@@ -3232,10 +3233,12 @@ function startRename(titleEl) {
  // und Abhängigkeiten (kommt erst nach … / gehört auch zu …). Ersetzt das Menü beim langen Drücken.
  const linkButton = document.createElement('button');
  linkButton.type = 'button';
- linkButton.className = 'mini linkbtn editpen';
- linkButton.innerHTML = ICON_PEN;
- linkButton.title = 'Verschieben und Abhängigkeiten';
- linkButton.setAttribute('aria-label', 'Verschieben und Abhängigkeiten');
+ // 1.1.7: drei Punkte statt Stift. Sie öffnen ein kleines Menü (todoEditMenu), nicht gleich das große Popup.
+ linkButton.className = 'mini linkbtn editpen editdots';
+ linkButton.innerHTML = ICON_DOTS;
+ linkButton.title = 'Verschieben, Abhängigkeit';
+ linkButton.setAttribute('aria-label', 'Menü: Verschieben, Abhängigkeit');
+ linkButton.setAttribute('aria-haspopup', 'menu');
  titleEl.append(linkButton);
  // 1.0.48: Mülleimer im Bearbeitungsfeld, ganz rechts: gelöscht wird dort, wo man bearbeitet
  const deleteButton = document.createElement('button');
@@ -3291,9 +3294,9 @@ function startRename(titleEl) {
   finished = true;
   const text = input.value.trim();
   const before = snapshot();
-  if (text && text !== task.t) { task.t = text; ensureList(task); save(); }
+  if (text && text !== task.t) { undoSnapshot = before; task.t = text; ensureList(task); save(); }
   render();
-  arrangeDialog(task.id, before);
+  todoEditMenu(task.id);
  });
  const finish = keep => {
   if (finished) return;
@@ -3378,7 +3381,7 @@ function startHeadEdit(cardId) {
  if (!head) {
   head = document.createElement('div');
   head.className = 'chd';
-  cardEl.querySelector('.cprog').after(head);
+  cardEl.prepend(head);
   cardEl.classList.add('hashead');
  }
  const input = editField(card.t || '', 'Kopf der Karte');
@@ -3420,13 +3423,83 @@ function removeHead(cardId) {
  render();
  toast(`Kopf „${esc(title)}“ entfernt.`, true);
 }
+// 1.1.7: Menü der drei Punkte im Bearbeitungsmodus eines To-Dos
+function todoEditMenu(id) {
+ const task = getTask(id);
+ const anchor = document.querySelector(`#acc .titem[data-id="${id}"] .t`) || document.querySelector(`#acc [data-id="${id}"]`);
+ if (!task || !anchor) return;
+ openPopMenu(anchor, `<button role="menuitem" data-act="tmove" data-id="${id}">Verschieben …</button>`
+  + `<button role="menuitem" data-act="tdep" data-id="${id}">Abhängigkeit hinzufügen …</button>`
+  + `<button role="menuitem" data-act="tlinks" data-id="${id}">Alle Verbindungen …</button>`, 'To-Do');
+ const menu = document.querySelector('.ctxmenu');
+ if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
+}
+// 1.1.7: To-Do verschieben, wie bei den Kategorien: Bereich, Kategorie, Position („nach: To-Do x“)
+async function moveTodoDialog(id) {
+ const task = getTask(id);
+ if (!task) return;
+ const [ownBereich, ownKategorie] = placeOf(task).split('|');
+ const option = (value, text, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${esc(text)}</option>`;
+ const pending = modal(`<h2>Verschieben</h2><p>${esc(shownTitle(task))}</p>
+  <label class="lbl" for="mt-cat">Bereich</label><select class="field" id="mt-cat" name="mb"></select>
+  <div class="mkat"><label class="lbl" for="mt-kat">Kategorie</label><select class="field" id="mt-kat" name="mk"></select></div>
+  <label class="lbl" for="mt-pos">Position</label><select class="field" id="mt-pos" name="mp"></select>
+  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
+ const m = $('#modal');
+ const bSel = m.querySelector('[name=mb]'), kSel = m.querySelector('[name=mk]'), pSel = m.querySelector('[name=mp]');
+ const fillPos = () => {
+  const bereich = getBereich(bSel.value);
+  const katId = bereich && bereich.subs.length ? kSel.value : '';
+  const cards = allCards().filter(c => !c.done && isIn(c, bSel.value, katId)).sort(byPrio);
+  const rows = [option('top', 'Ganz oben (eigene Karte)', true)];
+  cards.forEach(c => {
+   const label = hasHead(c) ? `${c.t}: ` : '';
+   todosOf(c).filter(t => !t.done && t.id !== id).forEach(t => rows.push(option(t.id, `nach: ${label}${shownTitle(t)}${c.backlog ? ' (Backlog)' : ''}`, false)));
+  });
+  rows.push(option('bottom', 'Ganz unten (eigene Karte)', false));
+  pSel.innerHTML = rows.join('');
+ };
+ const fillKat = preferred => {
+  const bereich = getBereich(bSel.value);
+  const kats = bereich ? bereich.subs : [];
+  const chosen = kats.find(k => k.id === preferred) || kats.find(k => !k.inbox) || kats[0];
+  kSel.innerHTML = kats.map(k => option(k.id, k.name, k === chosen)).join('');
+  m.querySelector('.mkat').hidden = !kats.length;
+  fillPos();
+ };
+ bSel.innerHTML = visibleBereiche().filter(b => b.id).map(b => option(b.id, b.name, b.id === ownBereich)).join('');
+ fillKat(ownKategorie);
+ bSel.addEventListener('change', () => fillKat(''));
+ kSel.addEventListener('change', fillPos);
+ const r = await pending;
+ if (r.v !== 'ok' || !getBereich(r.vals.mb)) return;
+ const bereich = getBereich(r.vals.mb);
+ const area = bereich.subs.length ? r.vals.mk : '';
+ const before = snapshot();
+ const pos = r.vals.mp;
+ const ref = getTask(pos);
+ if (ref && cardOf(ref)) {
+  moveTodo(id, cardOf(ref).id, ref.id);
+ } else {
+  const others = allCards().filter(c => !c.done && isIn(c, bereich.id, area) && !c.backlog).sort(byPrio).map(c => c.id);
+  todoToNewCard(id, { cat: bereich.id, area, bl: false }, pos === 'bottom' ? [...others, id] : [id, ...others]);
+ }
+ undoSnapshot = before;
+ state.openCat = bereich.id;
+ const kategorie = bereich.subs.find(k => k.id === area);
+ if (kategorie) currentColumn = Math.max(0, columnsOf(bereich).indexOf(kategorie));
+ save();
+ render();
+ if (kategorie) goToColumn(currentColumn);
+ toast(`Verschoben nach ${esc(bereich.name)}${kategorie ? ' · ' + esc(kategorie.name) : ''}.`, true);
+}
 // Menü ⋯ einer Karte
 function openCardMenu(anchor, cardId) {
  const card = getTask(cardId);
  if (!isCard(card)) return;
+ // 1.1.7: Umbenennen geht per Doppeltipp auf den Themenkopf, deshalb nicht mehr im Menü
  const head = hasHead(card)
-  ? `<button role="menuitem" data-act="headren" data-id="${card.id}">Themenkopf umbenennen</button>`
-   + `<button role="menuitem" data-act="headdel" data-id="${card.id}">Themenkopf entfernen</button>`
+  ? `<button role="menuitem" data-act="headdel" data-id="${card.id}">Themenkopf entfernen</button>`
   : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
  openPopMenu(anchor, head + `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>`
   + `<hr><button role="menuitem" data-act="carddel" data-id="${card.id}">Karte löschen</button>`, 'Karte');
@@ -4514,6 +4587,10 @@ document.addEventListener('click', event => {
   case 'anim': toggleAnim(button); break;
   case 'qheute': quickAdd(button.dataset.id); break;
   case 'planen': setPlanen(!state.planen); break;
+  case 'daymenu':
+   openPopMenu(button, `<button role="menuitemcheckbox" class="animitem" data-act="dailyreset" aria-checked="${dailyResetOn()}">Morgens leeren<i></i></button>`, 'Heute');
+   document.querySelector('.ctxmenu')?.classList.add('daymenu-pop');
+   break;
   case 'dailyreset':
    state.dailyReset = !dailyResetOn();
    save();
@@ -4559,6 +4636,15 @@ document.addEventListener('click', event => {
   case 'headadd': case 'headren': startHeadEdit(id); break;
   case 'headdel': removeHead(id); break;
   case 'carddel': deleteWithUndo(id); break;
+  case 'tmove': moveTodoDialog(id); break;
+  case 'tdep': {
+   const task = getTask(id);
+   if (!task) break;
+   const before = snapshot();
+   linkExisting(task, true).then(() => { save(); render(); if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); } });
+   break;
+  }
+  case 'tlinks': arrangeDialog(id); break;
  }
 });
 // Tastatur: Enter/Leertaste auf Titeln bearbeitet, Pfeiltasten wechseln die Kategorie
