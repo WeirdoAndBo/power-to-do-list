@@ -43,11 +43,11 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | To-Do auf einer Karte | `task.in` (ID der Karte), `task.ord` (Platz, 0 = oben) |       |
 | Titel           | `task.t`                                    |                          |
 | Kette / „Erst freischalten nach …“ | `needs`                  | sperrt das To-Do         |
-| Modus „Übersicht“ | `state.view = 'baum'`                     |                          |
-| Modus „Startklares“ | `state.view = 'jetzt'`                  |                          |
+| Übersicht, Filter „Alles“ | `state.view = 'baum'`             |                          |
+| Übersicht, Filter „Nur Startklares“ | `state.view = 'jetzt'`  |                          |
 | Modus „Heute“   | `state.view = 'heute'`                      |                          |
 | Schalter „Planen“ (Heute-Schalter sichtbar, nur auf diesem Gerät) | `state.planen` (true/false, optional) | |
-| alter Schalter „Machbar“ (bis 1.1.3, nur noch beim Laden gelesen) | `state.machbar` | |
+| Filter der Übersicht, gemerkt auch während „Heute“ (true = Nur Startklares) | `state.machbar` | |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
 | Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
 | Später einsortieren | `state.inbox`                           |                          |

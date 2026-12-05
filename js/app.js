@@ -17,9 +17,9 @@
      task.cat / task.area = eigener Bereich / eigene Kategorie eines To-Dos (IDs)
      task.needs           = Vorher-To-Dos „geht sonst nicht“ (sperren)
      task.soft            = Vorher-To-Dos „würde nur helfen“ (sperren nicht)
-     state.view           = 'baum' (Modus Übersicht), 'jetzt' (Modus Startklares), 'heute' (Modus Heute)
+     state.view           = 'baum' (Übersicht, Filter „Alles“), 'jetzt' (Übersicht, Filter „Nur Startklares“), 'heute' (Heute)
+     state.machbar        = 1.1.8: merkt sich den Filter der Übersicht (true = Nur Startklares), auch während „Heute“
      state.planen         = Schalter „Planen“ an/aus: nur wenn an, stehen hinter To-Dos und Kartenköpfen die Heute-Schalter
-     state.machbar        = alt (bis 1.1.3), wird nur noch beim Laden alter Daten gelesen
      state.openCat        = ID des aufgeklappten Bereichs
 
    Aufbau der Datei (Abschnitte mit „----------“ markiert):
@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.7-d';
+const APP_VERSION = '1.1.9-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -426,6 +426,8 @@ function insertTodo(text, card, kind, refId) {
  const ref = refId && getTask(refId);
  // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Heute-Schalter)
  if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayOrder = nextTodayOrder(); }
+ // 1.1.9: Karte mit Themenkopf ist für heute: neues To-Do darauf auch
+ else if (card.today && !card.done) { task.today = true; task.todayBy = card.id; task.todayOrder = card.todayOrder; }
  hookTodo(task, card, kind, refId);
  return task;
 }
@@ -527,6 +529,24 @@ function setToday(id, on) {
  if (on) task.backlog = false;
  // Version D: Backlog gilt für die ganze Karte. Ein To-Do für heute holt seine Karte aus dem Backlog.
  if (on && cardOf(task)) cardOf(task).backlog = false;
+ // 1.1.9: Schalter am Themenkopf = alle offenen To-Dos der Karte nach „Heute“ (und beim Ausschalten wieder raus,
+ // sofern sie über den Kopf mitgekommen sind). Neue To-Dos auf so einer Karte kommen gleich mit (insertTodo).
+ if (isCard(task)) {
+  if (on) task.backlog = false;
+  todosOf(task).filter(t => !t.done).forEach(other => {
+   if (on && !other.today) {
+    other.today = true;
+    other.todayBy = id;
+    other.todayOrder = task.todayOrder;
+    count++;
+   } else if (!on && other.today && other.todayBy === id) {
+    other.today = false;
+    other.todayBy = null;
+    count++;
+   }
+  });
+  return count;
+ }
  taskAndAllBefore(id).forEach(otherId => {
   if (otherId === id) return;
   const other = getTask(otherId);
@@ -1164,7 +1184,18 @@ function cardColumnHtml(bereich, kategorie) {
 function heuteViewHtml() {
  const byTodayOrder = (a, b) => (a.todayOrder ?? 1e12) - (b.todayOrder ?? 1e12) || byPrio(a, b);
  const today = allTasks().filter(t => t.today && !t.done);
- const free = today.filter(t => !openNeeds(t).length).sort(byTodayOrder);
+ // 1.1.9: To-Dos derselben Karte stehen zusammen, in der Reihenfolge der Karte. Die Gruppe steht dort, wo ihr
+ // vorderstes To-Do in „Heute“ stand (kleinste todayOrder).
+ const freeRaw = today.filter(t => !openNeeds(t).length);
+ const groupKey = new Map();
+ freeRaw.forEach(t => {
+  const key = t.in || t.id;
+  const order = t.todayOrder ?? 1e12;
+  if (!groupKey.has(key) || order < groupKey.get(key)) groupKey.set(key, order);
+ });
+ const keyOf = t => groupKey.get(t.in || t.id);
+ const free = freeRaw.sort((a, b) => keyOf(a) - keyOf(b) || ((a.in || a.id) < (b.in || b.id) ? -1 : (a.in || a.id) > (b.in || b.id) ? 1 : 0)
+  || (a.in && a.in === b.in ? byOrd(a, b) : byTodayOrder(a, b)));
  const followers = new Map(free.map(t => [t.id, []]));
  const orphans = [];
  today.filter(t => openNeeds(t).length).sort((a, b) => byOrd(a, b)).forEach(task => {
@@ -1199,7 +1230,7 @@ function heuteViewHtml() {
  const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="menu" aria-label="Heute: Menü" title="Morgens leeren">${ICON_DOTS}</button>`;
  // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
- const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div>${modesHtml()}</div>`;
+ const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div></div>`;
  return `${dayview}<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${dayMenu}</div>
  <div class="list" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
@@ -1226,9 +1257,11 @@ function planenSwitchHtml(color) {
   + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>Planen</span><i></i></button>`;
 }
 // 1.1.5, Handy: die drei Modi unter dem Bereichskopf (und ab 1.1.6 unter dem Tageskopf in „Heute“)
+// 1.1.8 (Variante A): Oben wechselt man nur noch zwischen Übersicht und Heute. „Startklares“ ist ein Filter der
+// Übersicht unter dem Bereichskopf: Alles / Nur Startklares.
 function modesHtml() {
- return `<div class="switch inswitch" role="group" aria-label="Ansicht">`
-  + [['baum', 'Übersicht'], ['jetzt', 'Startklares'], ['heute', 'Heute']]
+ return `<div class="mfilter" role="group" aria-label="Filter">`
+  + [['baum', 'Alles'], ['jetzt', 'Nur Startklares']]
    .map(([v, label]) => `<button data-view="${v}" aria-pressed="${state.view === v}">${label}</button>`).join('') + `</div>`;
 }
 // Bereich aufgeklappt: Kopf, Kategorie-Navigation (kleine Knöpfe) und die Spalten nebeneinander
@@ -1308,7 +1341,8 @@ function render() {
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
  // 1.1.4: drei Modi oben: Übersicht ('baum'), Startklares ('jetzt'), Heute ('heute')
- document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+ // 1.1.8: oben nur Übersicht / Heute; „Übersicht“ ist gedrückt bei Alles und bei Nur Startklares
+ document.querySelectorAll('.wrap>.switch [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (state.view === 'heute' ? 'heute' : 'baum')));
  document.body.classList.toggle('planen', !!state.planen);
  $('#inboxSlot').innerHTML = state.inbox.length
   ? `<button class="inbox" data-act="inbox">Später einsortieren · <b>${state.inbox.length}</b></button>`
@@ -2564,8 +2598,31 @@ document.addEventListener('pointerdown', event => {
 function saveDayOrder() {
  const list = $('#daylist');
  if (!list) return;
- [...list.querySelectorAll('.card')].forEach((cardEl, i) => { getTask(cardEl.dataset.id).todayOrder = i + 1; });
+ const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
+ tasks.forEach((task, i) => { task.todayOrder = i + 1; });
+ // 1.1.9: Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe heuteViewHtml)
+ const byCard = new Map();
+ tasks.forEach(task => { if (task.in) byCard.set(task.in, [...(byCard.get(task.in) || []), task]); });
+ byCard.forEach((anchors, cardId) => { if (anchors.length > 1) reorderCardByAnchors(getTask(cardId), anchors); });
  save();
+}
+// 1.1.9: Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
+// dieser Reihenfolge stehen. Ketten ohne eines dieser To-Dos bleiben an ihrem Platz.
+function reorderCardByAnchors(card, anchors) {
+ if (!isCard(card)) return;
+ const list = todosOf(card);
+ const segments = [];
+ list.forEach(t => {
+  const prev = chainPrev(t);
+  const seg = prev && segments.find(s => s.includes(prev));
+  if (seg) seg.push(t); else segments.push([t]);
+ });
+ const segOf = t => segments.find(s => s.includes(t));
+ const moving = [...new Set(anchors.map(segOf).filter(Boolean))];
+ const slots = segments.map((s, i) => moving.includes(s) ? i : -1).filter(i => i >= 0);
+ const result = segments.slice();
+ slots.forEach((slot, k) => { result[slot] = moving[k]; });
+ renumber(result.flat());
 }
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
@@ -4536,8 +4593,11 @@ document.addEventListener('click', event => {
  if (event.target.closest('details.chain')) return;
  const viewButton = event.target.closest('[data-view]');
  if (viewButton) {
-  // 1.1.4: Übersicht, Startklares und Heute sind drei Modi
-  state.view = ['baum', 'jetzt', 'heute'].includes(viewButton.dataset.view) ? viewButton.dataset.view : 'baum';
+  // 1.1.8: Oben Übersicht / Heute. „Übersicht“ öffnet sich mit dem zuletzt gewählten Filter (state.machbar).
+  // Der Filter unter dem Bereichskopf schaltet zwischen Alles ('baum') und Nur Startklares ('jetzt').
+  const wanted = viewButton.dataset.view;
+  if (viewButton.closest('.mfilter')) { state.view = wanted === 'jetzt' ? 'jetzt' : 'baum'; state.machbar = state.view === 'jetzt'; }
+  else state.view = wanted === 'heute' ? 'heute' : (state.machbar ? 'jetzt' : 'baum');
   save();
   render();
   return;
