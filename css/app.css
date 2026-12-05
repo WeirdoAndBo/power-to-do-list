@@ -1282,3 +1282,9 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body .wrap>.switch .topmenu{display:grid;flex:none;width:44px;min-height:44px;border:0;color:rgb(255 255 255/.8);margin-right:-8px}
  body .wrap>.switch .topmenu:active{color:#fff}
 }
+
+/* 1.1.11: erledigte To-Dos als Karten wie in „Heute“, Thema klein darunter, Text durchgestrichen und grau */
+.drow.dcard{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:10px 10px 10px 12px;margin:0 0 8px;align-items:center}
+.drow.dcard .dtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.drow.dcard .dt{color:var(--mute);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mute) 60%,transparent);font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.drow.dcard .hlabel{color:color-mix(in srgb,var(--c) 70%,var(--mute));font-size:12px;font-weight:600;opacity:.8}

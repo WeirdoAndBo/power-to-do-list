@@ -1194,13 +1194,13 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
  try {
   const colorOf = c => { const probe = doc.createElement('i'); probe.style.color = c; doc.body.append(probe); const v = win.getComputedStyle(probe).color; probe.remove(); return v; };
   const plus = () => win.getComputedStyle($('#qbar .qadd')).backgroundColor;
-  expect(plus() === colorOf('#5b8def'), 'Plus hat bei offenem Bereich nicht dessen Farbe: ' + plus());
+  expect(plus() === colorOf('#4b70b9'), 'Plus hat bei offenem Bereich nicht dessen Farbe: ' + plus());
   await click('.cat.open .cathead .cdot');
   await sleep(400);
   expect(saved().openCat === null, 'Bereich ist nicht zu');
-  expect(plus() === colorOf(win.getComputedStyle(doc.documentElement).getPropertyValue('--neutral').trim()) && plus() !== colorOf('#5b8def'), 'Plus ist nicht neutral: ' + plus());
+  expect(plus() === colorOf(win.getComputedStyle(doc.documentElement).getPropertyValue('--neutral').trim()) && plus() !== colorOf('#4b70b9'), 'Plus ist nicht neutral: ' + plus());
   await click('.catbar[data-cat="privat"]');
-  expect(plus() === colorOf('#e0a03a'), 'Plus hat nach dem Aufklappen nicht die Farbe von Privat');
+  expect(plus() === colorOf('#8f6c35'), 'Plus hat nach dem Aufklappen nicht die Farbe von Privat');
  } finally {
   frame.style.width = '';
   await sleep(150);
@@ -1450,6 +1450,21 @@ test('1.1.9: Schalter am Themenkopf nimmt alle To-Dos der Karte nach Heute, in K
  await zeige(false);
  await click(`.tc[data-id="${cardId}"] .chd .today`);
  expect(open.every(t => !saved().tasks[t.id].today), 'Kopf aus nimmt die To-Dos nicht wieder raus');
+});
+test('1.1.11: Alte helle Bereichsfarben werden ruhiger; Erledigtes steht auf Karten mit Thema', async () => {
+ await freshApp();
+ expect(saved().cats.find(b => b.id === 'arbeit').color === '#4b70b9', 'Alte Farbe wurde nicht umgestellt');
+ await zeige(false);
+ const cardId = cardIdOf('c');
+ await click(`.tc[data-id="${cardId}"] .cmenu`);
+ await click('.ctxmenu [data-act="headadd"]');
+ $(`.tc[data-id="${cardId}"] .chd .tinput`).value = 'Thema';
+ await pressKey($(`.tc[data-id="${cardId}"] .chd .tinput`), 'Enter');
+ await click('.titem[data-id="c"] .check');
+ await sleep(400);
+ const row = $('details.done .drow.dcard');
+ expect(row && row.querySelector('.hlabel') && row.querySelector('.hlabel').textContent === 'Thema', 'Erledigtes steht nicht auf einer Karte mit Thema darunter');
+ expect(win.getComputedStyle(row.querySelector('.dt')).textDecorationLine.includes('line-through'), 'Text ist nicht durchgestrichen');
 });
 test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitungsmodus', async () => {
  await freshApp();
