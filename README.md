@@ -13,7 +13,12 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
-- **Desktop nach Bos Wünschen, ab 1.3.0**:
+- **Desktop ruhiger, ab 1.4.0**:
+  - Die gestrichelten „+“-Linien verschieben nichts mehr. Sie liegen im Zwischenraum, mit einer kleinen Pille „+ davor“, „+ danach“ oder „+ parallel“ mittig darauf. Sie erscheinen nur, wenn die Maus im Zwischenraum ist, nicht auf dem To-Do selbst. „davor“ und „danach“ beginnen am Text, „parallel“ (unter dem letzten To-Do einer Kette, wenn die Maus links beim Abhak-Kreis ist) beginnt am Abhak-Kreis. Zwischen Karten: „+ Neues To-Do“.
+  - Gleicher Abstand zwischen Karten, zwischen letzter Karte und Feld „+ Neues To-Do“ und zwischen Platzhaltertext und Feld. Ein Klick auch auf das „+“ im Feld setzt den Cursor; beim Tippen steht rechts ein Haken (wie Enter).
+  - Kein Einrasten an den Bereichen mehr. Links und rechts ein fingerbreiter Rand, über dem das Mausrad die Seite scrollt.
+  - Statt der Eingabezeile unten: ein runder dunkler „+“-Knopf rechts unten. Er öffnet für jeden Bereich eine Eingabezeile „Neues To-Do <Bereich>“, die in dessen Sammlung einträgt; das „+“ wird zum „×“ zum Schließen. In „Heute“ bleibt die eigene Eingabezeile.
+- **Desktop nach Bos Wünschen, ab 1.3.0** (teils durch 1.4.0 ersetzt):
   - Übersicht: Bereiche über die ganze Fensterbreite mit schmalem Rand, oben bündig an der dunklen Leiste. Mausrad bzw. Touchpad rastet am nächsten oder vorigen Bereich ein (offen oder zu). Ein offener Bereich füllt die Höhe bis unten, vom nächsten schaut ein schmaler Streifen hervor. Kann eine Spalte unter der Maus noch scrollen, scrollt erst sie.
   - Keine Kategorie-Knöpfe mehr über den Spalten. Kommt die Maus an den linken oder rechten Rand, erscheinen dort (nur wenn es weitergeht) eine leichte Abdunklung und ein Pfeil: Klick = eine Spalte weiter, lange drücken oder Rechtsklick = Menü mit allen Kategorien.
   - „Alles / Nur Startklares“ flach und mittig im Bereichskopf, der Schalter heißt am Desktop „Planungsmodus“ (am Handy weiter „Planen“).

@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.3.0-d';
+const APP_VERSION = '1.4.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1097,22 +1097,12 @@ function todoItemHtml(task, color, o = {}) {
  const extra = blockers.filter(x => x !== o.aboveId);
  const hint = extra.length && !task.done
   ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
- const cls = `${blockers.length && !task.done ? ' wait' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
+ const cls = `${blockers.length && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
-  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}${task.done ? '' : hoverLinesHtml(task)}</div>`;
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
 }
-// 1.2.0, Desktop: Beim Drüberfahren dieselben Linien wie im Bearbeitungsmodus am Handy, an denselben Stellen:
-// „+ To-Do davor“ über dem To-Do, darunter „+ To-Do danach“ und „+ To-Do parallel“. Sie liegen über den
-// Nachbarn (position:absolute), damit nichts springt. Nur mit Maus sichtbar (CSS), nicht in „Heute“.
-// 1.3.0: gestrichelte Linien „+ Neues To-Do davor / danach / parallel“. Es ist immer nur eine Stelle zu sehen:
-// deskHover() setzt am To-Do .hot-before (Linie darüber) oder .hot-after (Linie darunter, mit „danach“ und
-// „parallel“), dafür rückt der Abstand ein wenig auseinander.
-const HOVER_LINES = [['before', 'Neues To-Do davor'], ['after', 'Neues To-Do danach'], ['parallel', 'Neues To-Do parallel']];
-function hoverLinesHtml(task) {
- return HOVER_LINES.map(([kind, label]) => `<button type="button" class="hl hl-${kind}" data-act="hline" data-k="${kind}" data-id="${task.id}"`
-  + ` tabindex="-1" aria-label="${label}: ${esc(shownTitle(task))}"><span aria-hidden="true">+</span><b>${kind === 'parallel' ? 'parallel' : label}</b></button>`).join('');
-}
+// 1.4.0, Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
  + ` aria-label="Karte ${esc(cardLabel(card))}: Menü" title="Themenkopf, Verschieben, Löschen">${ICON_DOTS}</button>`;
 // 1.1.2: Kein Knopf mehr rechts neben dem Heute-Schalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
@@ -1218,10 +1208,13 @@ function cardColumnHtml(bereich, kategorie) {
 }
 // 1.3.0, Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).
+// 1.4.0: Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen weicht das
+// „+“ links einem Haken rechts (der macht dasselbe wie Enter), wie bei der Schnelleingabe.
 function colNewHtml(bereich, kategorie) {
- return `<div class="colnew" style="--c:${bereich.color}"><span class="cnplus" aria-hidden="true">+</span>`
+ return `<label class="colnew" style="--c:${bereich.color}"><span class="cnplus" aria-hidden="true">+</span>`
   + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done"`
-  + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}"></div>`;
+  + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
+  + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
 // Tab „Heute“: To-Dos, mit denen man anfangen kann, als Karten (ziehbar). Was in derselben Kette danach wartet
 // (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Heute-Schalter klappt es auf.
@@ -1375,9 +1368,8 @@ function bereichOpenHtml(bereich, primary = true) {
 function render() {
  closeKatMenu();
  document.body.classList.toggle('noanim', !state.anim);
- // 1.3.0, Desktop: Übersicht rastet beim senkrechten Scrollen an den Bereichen ein (CSS html.desksnap)
  document.body.classList.toggle('vheute', state.view === 'heute');
- document.documentElement.classList.toggle('desksnap', state.view !== 'heute');
+ if (state.view === 'heute' && fabOpen) setFabOpen(false, false);
  hot = null;
  // 1.1.2, Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der
  // Umschalter Übersicht/Heute an seine Stelle (CSS body.compact). Gilt auch in „Heute“, damit nichts springt.
@@ -1450,7 +1442,6 @@ function render() {
  updateColumnEdges();
  markTouchStrips();
  markLongTitles();
- deskSnapPad();
  deskSyncTarget(true);
  updateQuickBar();
  markQuickTarget();
@@ -1999,6 +1990,80 @@ document.addEventListener('keydown', event => {
 document.addEventListener('change', event => {
  if (event.target.closest && event.target.closest('#qopts')) setTimeout(updateQuickBar, 0);
 });
+/* ---------- 1.4.0, Desktop: runder „+“-Knopf rechts unten ----------
+   Ersetzt in der Übersicht die Schnelleingabe unten (in „Heute“ bleibt sie). Ein Klick öffnet für jeden Bereich eine
+   Eingabezeile (wie die Schnelleingabe am Handy: dunkle Pille, links „+“ in der Bereichsfarbe, beim Tippen rechts
+   ein Haken = Enter). Was man dort einträgt, landet in der Sammlung des Bereichs (ohne Sammlung: erste Spalte).
+   Das „+“ des Knopfs dreht sich dabei zum „×“, das schließt die Zeilen wieder (ebenso Escape). */
+let fabOpen = false;
+const ICON_PLUS_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const ICON_CHECK_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// Wohin der Knopf einträgt: die Sammlung des Bereichs, sonst seine erste sichtbare Spalte
+const fabPlaceOf = bereich => bereich.subs.find(k => k.inbox && !k.hidden) || columnsOf(bereich)[0];
+function fabRowsHtml() {
+ return state.cats.map(bereich => {
+  const kategorie = fabPlaceOf(bereich);
+  return `<div class="fabfield" style="--c:${bereich.color}"><span class="fabplus" aria-hidden="true">${ICON_PLUS_SMALL}</span>`
+   + `<input class="fabin" data-cat="${bereich.id}" data-area="${kategorie ? kategorie.id : ''}" placeholder="Neues To-Do ${esc(bereich.name)}"`
+   + ` aria-label="Neues To-Do in ${esc(bereich.name)}${kategorie && kategorie.name && kategorie.name !== bereich.name ? ' · ' + esc(kategorie.name) : ''}" autocomplete="off" enterkeyhint="done">`
+   + `<button type="button" class="fabok" data-act="fabok" aria-label="In ${esc(bereich.name)} eintragen">${ICON_CHECK_SMALL}</button></div>`;
+ }).join('');
+}
+function setFabOpen(on, focus = true) {
+ const fab = $('#fab');
+ if (!fab) return;
+ fabOpen = on;
+ fab.classList.toggle('open', on);
+ const button = fab.querySelector('.fabbtn');
+ button.setAttribute('aria-expanded', on);
+ button.setAttribute('aria-label', on ? 'Eingaben schließen' : 'Neues To-Do in eine Sammlung');
+ button.title = on ? 'Schließen' : 'Neues To-Do';
+ const panel = $('#fabpanel');
+ if (on) {
+  panel.innerHTML = fabRowsHtml();
+  panel.inert = false;
+  if (focus) (panel.querySelector(`.fabin[data-cat="${CSS.escape(state.openCat || '')}"]`) || panel.querySelector('.fabin'))?.focus({ preventScroll: true });
+ } else {
+  if (panel.contains(document.activeElement)) button.focus({ preventScroll: true });
+  panel.inert = true;
+ }
+ syncFabTyping();
+}
+// Beim Tippen (oder mit Text im Feld) weicht das „+“ links dem Haken rechts
+function syncFabTyping() {
+ document.querySelectorAll('.fabfield').forEach(field => {
+  const input = field.querySelector('.fabin');
+  field.classList.toggle('typing', field.contains(document.activeElement) || !!input.value);
+ });
+}
+['focusin', 'focusout', 'input'].forEach(type => document.addEventListener(type, () => setTimeout(syncFabTyping, 0)));
+function fabAdd(input) {
+ if (!input) return;
+ const text = input.value.trim();
+ if (!text) { input.focus({ preventScroll: true }); return; }
+ const { cat, area } = input.dataset;
+ undoSnapshot = snapshot();
+ // Wie die Schnelleingabe: unten in der Spalte (höhere prio steht weiter oben)
+ const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
+ const task = createTask(text, { goal: true, cat: cat || null, area: area || null, backlog: false, prio: Math.min(0, ...prios) });
+ input.value = '';
+ save();
+ render();
+ toast(`„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true);
+ input.focus({ preventScroll: true });
+ syncFabTyping();
+}
+document.addEventListener('keydown', event => {
+ const input = event.target;
+ if (!input.matches || !input.matches('.fabin')) return;
+ event.stopPropagation();
+ if (event.key === 'Enter') { event.preventDefault(); fabAdd(input); }
+ if (event.key === 'Escape') { event.preventDefault(); setFabOpen(false); }
+});
+// Haken: Tippen soll das Feld nicht verlassen
+document.addEventListener('pointerdown', event => {
+ if (event.target.closest && event.target.closest('.fabok')) event.preventDefault();
+});
 /* ---------- Handy: Name des Bereichs direkt im Kopf bearbeiten (Version C 1.0.34) ---------- */
 let nameCommitTimer;
 function startBereichRename(id) {
@@ -2079,20 +2144,98 @@ function markQuickTarget() {
  if (col) col.classList.add('qtarget');
 }
 
-/* ---------- 1.3.0, Desktop: Bereiche über die volle Breite, Einrasten, Randpfeile, Eingabe per Drüberfahren ----------
-   - Die Schnelleingabe unten schreibt in die erste sichtbare Spalte des Bereichs, der gerade oben steht.
+/* ---------- 1.3.0, Desktop: Bereiche über die volle Breite, Randpfeile, Eingabe per Drüberfahren ----------
    - Randpfeile: nur wenn es seitlich weitergeht, und erst wenn die Maus in die Nähe des Rands kommt (.near-l/.near-r).
      Klick = eine Spalte weiter, lange drücken oder Rechtsklick = Menü mit allen Kategorien (openKatMenu).
    - Zwischen zwei Spalten erscheint beim Drüberfahren eine senkrechte gestrichelte Linie mit „+“ (neue Kategorie).
-   - Über einem To-Do erscheint eine gestrichelte Linie „+ Neues To-Do davor“ (obere Hälfte) bzw. darunter
-     „danach“ und „parallel“ (untere Hälfte); zwischen zwei Karten „+ Neues To-Do“ (neue Karte an dieser Stelle).
-     Immer nur eine Stelle auf einmal (hot), der Abstand dort rückt ein wenig auseinander. */
-let hot = null;   // { el, cls }: die Stelle, an der gerade eine „+“-Linie zu sehen ist
-function setHot(el, cls) {
- if (hot && hot.el === el && hot.cls === cls) return;
- if (hot) hot.el.classList.remove(hot.cls);
- hot = el ? { el, cls } : null;
- if (el) el.classList.add(cls);
+   - 1.4.0: Waagerechte „+“-Linien liegen als eine schwebende Linie (.rowins, je Spalte eine) über dem Zwischenraum,
+     nichts rückt mehr auseinander. Sie erscheinen nur, wenn die Maus im Zwischenraum ist (oberer bzw. unterer Rand
+     eines To-Dos, ROW_BAND), nicht auf dem To-Do selbst. Immer nur eine Stelle auf einmal (hot):
+       über dem ersten To-Do einer Kette „+ davor“, zwischen zwei Gliedern und unter einer Kette „+ danach“
+       (beginnt links am Text), unter dem letzten To-Do einer Kette links beim Abhak-Kreis „+ parallel“
+       (beginnt links am Abhak-Kreis); zwischen zwei Karten „+ Neues To-Do“ (neue Karte an dieser Stelle). */
+let hot = null;   // { col, key, … }: die Stelle, an der gerade eine „+“-Linie zu sehen ist
+const ROW_BAND = 12; // so weit (px) vom oberen/unteren Rand eines To-Dos gilt die Maus als „im Zwischenraum“
+// Zeigt die schwebende Linie an der Stelle spot (oder keine, spot = null)
+function setHot(spot) {
+ if (!spot && !hot) return;
+ if (spot && hot && hot.key === spot.key && hot.col === spot.col) return;
+ document.querySelectorAll('.rowins').forEach(el => { el.hidden = true; });
+ hot = spot || null;
+ if (!spot) return;
+ const col = spot.col;
+ let line = col.querySelector(':scope > .rowins');
+ if (!line) {
+  line = document.createElement('button');
+  line.type = 'button';
+  line.className = 'rowins';
+  line.tabIndex = -1;
+  line.innerHTML = '<i><span aria-hidden="true">+</span><b></b></i>';
+  col.append(line);
+ }
+ const box = col.getBoundingClientRect();
+ line.hidden = false;
+ line.classList.toggle('onbg', spot.kind === 'root');
+ line.dataset.act = spot.kind === 'root' ? 'rowroot' : 'hline';
+ line.dataset.k = spot.kind;
+ line.dataset.id = spot.id || '';
+ line.rootButton = spot.ins || null;
+ line.querySelector('b').textContent = spot.label;
+ line.setAttribute('aria-label', spot.aria);
+ line.style.left = (spot.x0 - box.left - col.clientLeft + col.scrollLeft) + 'px';
+ line.style.width = Math.max(40, spot.x1 - spot.x0) + 'px';
+ line.style.top = (spot.y - box.top - col.clientTop + col.scrollTop) + 'px';
+}
+// Linie an einem To-Do auf einer Karte: davor / danach / parallel (null = Maus ist auf dem To-Do selbst)
+function rowSpot(col, card, event) {
+ const items = [...card.querySelectorAll('.titem')].filter(el => !el.classList.contains('tdone') && !el.classList.contains('tdrag'));
+ const y = event.clientY;
+ let best = null;
+ items.forEach((item, i) => {
+  const r = item.getBoundingClientRect();
+  const top = Math.abs(y - r.top), bottom = Math.abs(y - r.bottom);
+  if (y < r.top + ROW_BAND && y > r.top - ROW_BAND && (!best || top < best.d)) best = { d: top, i, edge: 'top' };
+  if (y > r.bottom - ROW_BAND && y < r.bottom + ROW_BAND && (!best || bottom < best.d)) best = { d: bottom, i, edge: 'bottom' };
+ });
+ if (!best) return null;
+ let i = best.i, edge = best.edge;
+ // Zwischen zwei Gliedern einer Kette ist „davor“ des unteren dasselbe wie „danach“ des oberen: immer „danach“
+ if (edge === 'top' && i > 0 && items[i].classList.contains('lku') && items[i - 1].classList.contains('lkd')) { i -= 1; edge = 'bottom'; }
+ const item = items[i];
+ const r = item.getBoundingClientRect();
+ const row = item.querySelector(':scope > .trow');
+ const text = item.querySelector('.ttext');
+ const check = row && row.firstElementChild;
+ if (!row || !text || !check) return null;
+ const textLeft = text.getBoundingClientRect().left;
+ let kind = edge === 'top' ? 'before' : 'after';
+ // Unter dem letzten To-Do einer Kette: links (beim Abhak-Kreis) = parallel
+ if (edge === 'bottom' && !item.classList.contains('lkd') && event.clientX < textLeft - 4) kind = 'parallel';
+ const neighbour = edge === 'top' ? items[i - 1] : items[i + 1];
+ const cardBox = card.getBoundingClientRect();
+ let lineY;
+ if (edge === 'top') lineY = neighbour ? (neighbour.getBoundingClientRect().bottom + r.top) / 2 : r.top;
+ else lineY = neighbour ? (r.bottom + neighbour.getBoundingClientRect().top) / 2 : Math.min(r.bottom + 2, cardBox.bottom - 2);
+ const label = { before: 'davor', after: 'danach', parallel: 'parallel' }[kind];
+ const title = item.querySelector('h3 .t')?.textContent || '';
+ return { col, key: `${item.dataset.id}|${kind}`, kind, id: item.dataset.id, label, aria: `Neues To-Do ${label}: ${title}`,
+  x0: kind === 'parallel' ? check.getBoundingClientRect().left : textLeft, x1: row.getBoundingClientRect().right - 8, y: lineY };
+}
+// Linie zwischen zwei Karten einer Spalte: „+ Neues To-Do“ (die nach der letzten Karte nicht, dort steht das Feld)
+function gapSpot(col, target, event) {
+ const zone = target.closest('.list');
+ if (!zone || target.closest('.card')) return null;
+ const roots = [...zone.querySelectorAll(':scope > .insroot')].filter(el => el.nextElementSibling);
+ let best = null, dist = 14;
+ roots.forEach(el => {
+  const d = Math.abs(event.clientY - el.getBoundingClientRect().top);
+  if (d < dist) { dist = d; best = el; }
+ });
+ if (!best) return null;
+ const ins = best.querySelector('.ins');
+ const z = zone.getBoundingClientRect();
+ return { col, key: `root|${ins.dataset.after}|${ins.dataset.bl}`, kind: 'root', ins, label: 'Neues To-Do', aria: ins.getAttribute('aria-label') || 'Neues To-Do',
+  x0: z.left + 6, x1: z.right - 6, y: best.getBoundingClientRect().top };
 }
 function deskSyncTarget(force) {
  if (isNarrow() || state.view === 'heute') return;
@@ -2204,87 +2347,14 @@ function deskHover(event) {
   || ['dnd', 'treedrag', 'coldrag', 'catdrag'].some(c => document.body.classList.contains(c))) { setHot(null); return; }
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;
- if (target.closest('.hl, .insroot.hot')) return;
+ if (target.closest('.rowins')) return;
  const col = target.closest('#acc .cat.open .col:not(.coladd)');
- if (!col || col.querySelector('.insrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
- const item = target.closest('.tc:not(.hc) .titem');
- if (item) {
-  const row = item.querySelector(':scope > .trow');
-  if (!row || !item.querySelector(':scope > .hl')) { setHot(null); return; }
-  const r = row.getBoundingClientRect();
-  // Die Linie darüber schiebt die Zeile nach unten; solange die Maus darüber bleibt, bleibt auch die Linie
-  const before = hot && hot.el === item && hot.cls === 'hot-before' ? event.clientY < r.top + r.height * 0.6 : event.clientY < r.top + r.height / 2;
-  setHot(item, before ? 'hot-before' : 'hot-after');
-  return;
- }
- // Zwischen den Karten einer Spalte: nächste Lücke (die letzte nicht, dort steht das Feld „+ Neues To-Do“)
- const zone = target.closest('.list');
- if (zone && !target.closest('.card')) {
-  const roots = [...zone.querySelectorAll(':scope > .insroot')].filter(el => el.nextElementSibling);
-  let best = null, dist = 36;
-  roots.forEach(el => {
-   const r = el.getBoundingClientRect();
-   const d = Math.abs(event.clientY - (r.top + r.height / 2));
-   if (d < dist) { dist = d; best = el; }
-  });
-  setHot(best, 'hot');
-  return;
- }
- setHot(null);
+ if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
+ const card = target.closest('.tc:not(.hc)');
+ setHot(card ? rowSpot(col, card, event) : gapSpot(col, target, event));
 }
-/* Einrasten an den Bereichen (Übersicht): Ein Dreh am Mausrad bzw. eine Wischbewegung auf dem Touchpad springt
-   zum nächsten bzw. vorigen Bereich, egal ob offen oder zu. Kann die Spalte unter der Maus selbst noch scrollen,
-   scrollt erst sie. CSS-Einrasten (scroll-snap) allein springt bei hohen Bereichen wieder zurück. */
-const snapTargets = () => [...document.querySelectorAll('#acc > .cat, #acc > .catbar:not(.new)')];
-const topbarHeight = () => document.querySelector('.wrap>header')?.getBoundingClientRect().bottom || 52;
-let snapLockUntil = 0, snapQuietUntil = 0, snapSum = 0;
-function deskSnapActive() { return !isNarrow() && state.view !== 'heute' && document.documentElement.classList.contains('desksnap'); }
-function snapStep(direction) {
- const top = topbarHeight();
- const tops = snapTargets().map(el => Math.round(el.getBoundingClientRect().top + scrollY - top));
- const y = scrollY;
- const to = direction > 0 ? tops.find(t => t > y + 2) : [...tops].reverse().find(t => t < y - 2);
- if (to === undefined) return false;
- scrollTo({ top: Math.max(0, to), behavior: state.anim ? 'smooth' : 'auto' });
- return true;
-}
-document.addEventListener('wheel', event => {
- if (!deskSnapActive() || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
- if (!$('#modal').hidden || document.querySelector('.ctxmenu')) return;
- const down = event.deltaY > 0;
- // Spalte (oder anderes scrollbares Feld) unter der Maus scrollt zuerst
- for (let el = event.target; el && el !== document.body && el.nodeType === 1; el = el.parentElement) {
-  if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
-   if (down ? el.scrollTop < el.scrollHeight - el.clientHeight - 1 : el.scrollTop > 0) return;
-  }
- }
- event.preventDefault();
- const now = Date.now();
- // Nachlauf des Touchpads: Solange Ereignisse kommen, zählt es als eine Bewegung
- const quiet = now > snapQuietUntil;
- snapQuietUntil = now + 180;
- if (now < snapLockUntil && !quiet) { snapLockUntil = Math.max(snapLockUntil, now + 180); return; }
- snapSum = quiet ? event.deltaY : snapSum + event.deltaY;
- if (Math.abs(snapSum) < 24) return;
- snapSum = 0;
- if (snapStep(down ? 1 : -1)) snapLockUntil = now + 520;
-}, { passive: false });
-// Unten so viel Platz, dass auch der letzte Bereich oben an der Kopfleiste einrasten kann (nur wenn die Seite scrollt)
-function deskSnapPad() {
- const acc = $('#acc');
- if (!acc) return;
- if (!deskSnapActive()) { acc.style.paddingBottom = ''; return; }
- acc.style.paddingBottom = '';
- const targets = snapTargets();
- const last = targets.at(-1);
- if (!last) return;
- const docHeight = document.documentElement.scrollHeight;
- if (docHeight <= innerHeight + 1) return;
- const lastTop = last.getBoundingClientRect().top + scrollY - topbarHeight();
- const need = lastTop + innerHeight - docHeight;
- if (need > 0) acc.style.paddingBottom = (parseFloat(getComputedStyle(acc).paddingBottom) + need) + 'px';
-}
-addEventListener('resize', () => deskSnapPad());
+// 1.4.0: Kein Einrasten an den Bereichen mehr. Die Seite scrollt ganz normal; links und rechts bleibt ein
+// fingerbreiter Rand frei, über dem das Mausrad immer die Seite (und nicht eine Spalte) bewegt.
 // Feld „+ Neues To-Do“ am Ende einer Spalte: Enter = neue Karte ganz unten, Escape = leeren
 document.addEventListener('keydown', event => {
  const input = event.target;
@@ -2293,8 +2363,15 @@ document.addEventListener('keydown', event => {
  if (event.key === 'Escape') { input.value = ''; input.blur(); return; }
  if (event.key !== 'Enter') return;
  event.preventDefault();
+ colNewAdd(input);
+}, true);
+// Haken im Feld: Tippen soll das Feld nicht verlassen
+document.addEventListener('pointerdown', event => {
+ if (event.target.closest && event.target.closest('.cnok')) event.preventDefault();
+});
+function colNewAdd(input) {
  const text = input.value.trim();
- if (!text) return;
+ if (!text) { input.focus({ preventScroll: true }); return; }
  const { cat, area } = input.dataset;
  const zone = input.closest('.col')?.querySelector('.list.zone[data-bl="0"]');
  const order = zone ? dropItems(zone, null).map(el => el.dataset.id) : [];
@@ -2307,7 +2384,7 @@ document.addEventListener('keydown', event => {
  if (isList(task) && focusListInput(task.id)) return;
  const again = document.querySelector(`#acc .colnewin[data-cat="${CSS.escape(cat)}"][data-area="${CSS.escape(area)}"]`);
  if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
-}, true);
+}
 
 /* ---------- Popup & Hinweis ---------- */
 // buttonHtml(wert, beschriftung, art): Knopf für Popups. art 'pri' = Hauptknopf, 'ghost' = unauffällig
@@ -5186,6 +5263,9 @@ document.addEventListener('click', event => {
    break;
   case 'qmore': setQuickOpen(!quickOpen); break;
   case 'qadd': quickAdd(); break;
+  case 'fab': setFabOpen(!fabOpen); break;
+  case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
+  case 'fabok': fabAdd(button.parentElement.querySelector('.fabin')); break;
   case 'qfull': {
    const text = $('#qin').value.trim();
    const place = quickTargetPlace();
@@ -5211,6 +5291,7 @@ document.addEventListener('click', event => {
   case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
   // 1.2.0: „+ To-Do davor / danach / parallel“ beim Drüberfahren (Desktop) und im Rechtsklick-Menü
+  case 'rowroot': { const root = button.rootButton; setHot(null); if (root) root.click(); break; }
   case 'hline': case 'tbefore': case 'tafter': case 'tpar': {
    const kind = button.dataset.k || { tbefore: 'before', tafter: 'after', tpar: 'parallel' }[button.dataset.act];
    const card = cardOf(getTask(id));
@@ -5361,7 +5442,7 @@ document.addEventListener('dblclick', event => {
 });
 // Tastenkürzel. Einzelne Buchstaben wirken nur, wenn gerade kein Textfeld aktiv ist.
 const SHORTCUTS = [
- ['N', 'Neues To-Do (springt in die Eingabe unten)'],
+ ['N', 'Neues To-Do (öffnet die Eingabe: Desktop-Übersicht rechts unten, sonst unten)'],
  ['P', '„Planungsmodus“ an oder aus'],
  ['S', 'Filter „Alles“ / „Nur Startklares“'],
  ['1 / 2', 'Übersicht / Heute'],
@@ -5479,6 +5560,8 @@ document.addEventListener('keydown', event => {
  const pressView = view => document.querySelector(`.wrap>.switch [data-view="${view}"]`)?.click();
  switch (event.key) {
   case 'n': case 'N': {
+   // 1.4.0, Desktop-Übersicht: öffnet die Eingaben des runden „+“-Knopfs
+   if ($('#fab') && getComputedStyle($('#fab')).display !== 'none') { event.preventDefault(); setFabOpen(true); break; }
    const input = $('#qin');
    if (!input || !input.offsetParent) return;
    event.preventDefault();
