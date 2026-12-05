@@ -5,6 +5,7 @@ Eine ruhige To-do-App für neurodivergente Menschen. Große Ziele werden in klei
 - Läuft komplett im Browser, auf Handy, Tablet und Desktop (iOS/macOS, Windows, Android).
 - Installierbar als App (PWA) und voll offline nutzbar.
 - Kein Konto, kein Tracking, keine externen Abhängigkeiten. Alle Daten bleiben im Browser des Geräts (localStorage).
+- Freiwillig (ab 1.0.58-d): Abgleich zwischen deinen Geräten über ein privates GitHub-Repository, Ende-zu-Ende-verschlüsselt. Siehe [Synchronisation](#synchronisation-zwischen-geräten).
 
 Dies ist **Version C** (Experiment, baut auf Version B 1.0.6 auf): Bereiche liegen übereinander wie ein Akkordeon, Kategorien sind Spalten zum Wischen, und jede Kategorie trennt „Zeitnah“ und „Backlog“. Neu in Version C: „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter im Kopf jedes Bereichs der Übersicht. Es gibt nur noch die Tabs Übersicht und Heute.
 
@@ -72,6 +73,38 @@ Die Daten liegen nur auf dem jeweiligen Gerät und in dem jeweiligen Browser. Ü
 
 Wichtig für iPhone/iPad: Safari kann lokale Daten nach längerer Nichtnutzung löschen. Regelmäßig sichern.
 
+Ist die Synchronisation eingerichtet, gilt eine geladene Sicherung als neue Liste und kommt so auch auf die anderen Geräte.
+
+### Synchronisation zwischen Geräten
+Ab 1.0.58-d kann die App deine Liste zwischen Handy, Laptop usw. abgleichen. Das ist freiwillig. Ohne Einrichtung bleibt alles wie bisher nur auf dem Gerät.
+
+**Wie es funktioniert:** Die Liste wird auf dem Gerät mit deinem Passwort verschlüsselt und als eine Datei `power-liste.json` in ein privates GitHub-Repository gelegt. GitHub (und damit Microsoft) sieht nur Zeichensalat. Die Geräte holen sich die Datei, entschlüsseln sie und führen sie mit ihrer eigenen Liste zusammen. Jeder Stand bleibt im Verlauf des Repos, alte Stände lassen sich also zurückholen.
+
+**Einmal einrichten (ca. 15 Minuten):**
+1. **Privates Repository anlegen:** auf <https://github.com/new> einen Namen eingeben, z. B. `todo-daten`, **Private** wählen, sonst nichts ankreuzen, „Create repository“.
+2. **Schlüssel (Token) anlegen:** auf <https://github.com/settings/personal-access-tokens/new> (Profilbild → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token).
+   - Token name: z. B. `Power-Liste`
+   - Expiration: z. B. 1 Jahr. Am besten gleich eine Erinnerung in den Kalender legen.
+   - Repository access: **Only select repositories** → `todo-daten`
+   - Permissions → Repository permissions → **Contents: Read and write**. Sonst nichts.
+   - „Generate token“, dann den Schlüssel (beginnt mit `github_pat_`) kopieren. Er wird nur einmal angezeigt. Am besten in einem Passwortmanager ablegen.
+3. **Passwort für die Verschlüsselung ausdenken**, lang, und sicher aufschreiben. **Niemand kann es wiederherstellen.** Vergisst du es, sind die Daten im Repo nicht mehr lesbar. Die Listen auf deinen Geräten bleiben aber erhalten.
+4. **Erstes Gerät:** in der App Menü ⋯ → „Synchronisation …“, Repo-Name, Schlüssel und Passwort eintragen, „Verbinden“, Passwort noch einmal eingeben. Deine Liste liegt jetzt verschlüsselt im Repo.
+5. **Jedes weitere Gerät:** dasselbe eintragen. Die App fragt, was mit der Liste auf diesem Gerät passieren soll: **„Übernehmen“** (das Gerät zeigt danach die Liste aus dem Repo; die bisherige Liste des Geräts wird aufgehoben und lässt sich unter Synchronisation als Datei speichern) oder **„Beides behalten“** (die To-Dos des Geräts kommen dazu).
+
+**Im Alltag:** Abgeglichen wird beim Öffnen, ein paar Sekunden nach jeder Änderung, wenn das Gerät wieder Internet hat, und alle 90 Sekunden, solange die App offen ist. Oben neben dem Menü zeigt eine Wolke den Stand: grüner Punkt = abgeglichen, blauer Punkt = läuft gerade, grauer Punkt = offline (es wird später abgeglichen), rot = gestört. Antippen öffnet die Einstellungen mit einer Erklärung.
+
+**Gut zu wissen:**
+- Ändern zwei Geräte dasselbe To-Do, gewinnt die neuere Änderung. Andere To-Dos gehen dabei nicht verloren. Gelöschtes bleibt gelöscht. Das gilt auch für Bereiche: Werden auf zwei Geräten gleichzeitig verschiedene Kategorien desselben Bereichs geändert, gewinnt der Bereich mit der neueren Änderung.
+- „Neuer“ richtet sich nach der Uhr der Geräte. Die sollte also ungefähr stimmen (ist bei Handys und Laptops automatisch so).
+- Welcher Tab offen ist, welcher Bereich aufgeklappt ist und „Sanfte Animationen“ bleiben pro Gerät.
+- **Schlüssel abgelaufen:** Die Wolke wird rot und die App sagt Bescheid. Auf GitHub einen neuen Schlüssel anlegen (Schritt 2) und unter Synchronisation bei „Neuer Schlüssel“ eintragen. Das Passwort bleibt gleich.
+- **Trennen:** Unter Synchronisation → „Trennen“ löscht Schlüssel und abgeleitetes Passwort vom Gerät. Die Liste bleibt auf dem Gerät und im Repo.
+- **Passwort ändern:** auf allen Geräten trennen, im Repo die Datei `power-liste.json` löschen, dann mit dem neuen Passwort neu verbinden (erstes Gerät wie Schritt 4, die anderen mit „Übernehmen“).
+- Gespeichert werden auf dem Gerät: Repo-Name, Schlüssel und ein aus dem Passwort abgeleiteter Schlüssel, nicht das Passwort selbst. Wer dein entsperrtes Gerät in der Hand hat, könnte sie auslesen. Der Schlüssel darf aber nur dieses eine Repo lesen und schreiben, und du kannst ihn auf GitHub jederzeit löschen.
+- Das Repo muss **privat** sein. Ein öffentliches Repo lehnt die App ab.
+- Synchronisation braucht https (z. B. GitHub Pages) oder `localhost`. Beim Doppelklick auf `index.html` geht sie nicht.
+
 ## Datenformat
 Gespeichert wird ein JSON-Objekt unter dem Schlüssel `powerliste-b-v1` im localStorage. Es trägt eine Formatnummer `format` (aktuell **1**). Eine Sicherungsdatei sieht so aus:
 
@@ -94,11 +127,14 @@ Wer am Code arbeiten will: Aufbau, Datenmodell und Arbeitsweise stehen in [DEVEL
 ```
 index.html             Einstieg der App
 css/app.css            Gestaltung
-js/app.js              Logik, Speichern, Export/Import
+js/app.js              Logik, Ansichten, Export/Import
+js/store.js            Laden und Speichern der Liste, merkt sich Änderungen für die Synchronisation
+js/sync.js             Synchronisation: Verschlüsselung, GitHub, Einstellungen, Statusanzeige
 sw.js                  Service Worker für den Offline-Betrieb
 manifest.webmanifest   App-Name, Farben, Icons für die Installation
 icons/                 App-Icons (SVG und PNG, auch für iOS und Android)
 tests/test.html        Selbsttest (im Browser öffnen, siehe DEVELOPING.md)
+tests/sync-zwei-geraete.js  Test der Synchronisation mit zwei Geräten (braucht Node.js und Playwright)
 archiv/version-a.html  Prototyp Version A (Kategorien als Spalten), nur zum Nachschauen
 archiv/v3-voll.html    ältere, umfangreichere Fassung (Routinen, Fokus-Bereiche, Eingangskorb)
 .nojekyll              sorgt dafür, dass GitHub Pages die Dateien unverändert ausliefert

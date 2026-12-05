@@ -1,0 +1,259 @@
+// Zwei-Geräte-Test der Synchronisation (js/store.js, js/sync.js) mit nachgebautem GitHub.
+// Braucht keine echten Zugangsdaten und keinen Server, aber Node.js und Playwright:
+//   npm i -g playwright && npx playwright install chromium   (einmalig)
+//   node tests/sync-zwei-geraete.js .                         (im Projektordner)
+// Zwei getrennte Browser spielen „Handy“ und „Laptop“. GitHub wird im Test nachgebaut (ghHandler),
+// die App wird unter https://app.test direkt aus dem Projektordner ausgeliefert.
+// Für den Alltag reicht tests/test.html. Diesen Test lohnt es sich laufen zu lassen, wenn sich am Abgleich etwas ändert.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const ROOT = path.resolve(process.argv[2] || '.');
+const ORIGIN = 'https://app.test';
+const TOKEN = 'github_pat_TEST';
+const OWNER = 'bo', REPO = 'todo-daten';
+
+// ---- nachgebautes GitHub ----
+const gh = { offline: false, file: null, calls: [], failNextPut: 0, tokenValid: true, private: true, puts: 0 };
+function ghHandler(route) {
+ const req = route.request();
+ const url = new URL(req.url());
+ const method = req.method();
+ if (gh.offline) return route.abort('internetdisconnected');
+ gh.calls.push(method + ' ' + url.pathname);
+ const json = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+ if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+ if (req.headers()['authorization'] !== 'Bearer ' + TOKEN || !gh.tokenValid) return json(401, { message: 'Bad credentials' });
+ const p = url.pathname;
+ if (p === '/user') return json(200, { login: OWNER });
+ if (p === `/repos/${OWNER}/${REPO}`) return json(200, { private: gh.private, permissions: { push: true } });
+ if (p === `/repos/${OWNER}/${REPO}/contents/power-liste.json`) {
+  if (method === 'GET') {
+   if (!gh.file) return json(404, { message: 'Not Found' });
+   return json(200, { sha: gh.file.sha, encoding: 'base64', content: gh.file.content.replace(/(.{60})/g, '$1\n') });
+  }
+  if (method === 'PUT') {
+   const body = JSON.parse(req.postData());
+   if (gh.failNextPut > 0) { gh.failNextPut--; return json(409, { message: 'is at abc but expected def' }); }
+   if (gh.file && body.sha !== gh.file.sha) return json(409, { message: 'sha mismatch' });
+   if (!gh.file && body.sha) return json(422, { message: 'sha wasn\'t supplied' });
+   gh.puts++;
+   gh.file = { content: body.content, sha: crypto.createHash('sha1').update(body.content).digest('hex') };
+   return json(gh.file ? 200 : 201, { content: { sha: gh.file.sha } });
+  }
+ }
+ return json(404, { message: 'Not Found' });
+}
+const fileText = () => Buffer.from(gh.file.content, 'base64').toString('utf8');
+
+// ---- App ausliefern ----
+function appHandler(route) {
+ const url = new URL(route.request().url());
+ let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+ const full = path.join(ROOT, rel);
+ if (!full.startsWith(ROOT) || !fs.existsSync(full)) return route.fulfill({ status: 404, body: 'nope' });
+ const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }[path.extname(full)] || 'application/octet-stream';
+ route.fulfill({ status: 200, contentType: type, body: fs.readFileSync(full) });
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failures = 0;
+function check(cond, text) { console.log((cond ? '  ✓ ' : '  ✗ ') + text); if (!cond) failures++; }
+
+async function device(browser, name) {
+ const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 420, height: 860 } });
+ await context.route('https://api.github.com/**', ghHandler);
+ await context.route(ORIGIN + '/**', appHandler);
+ const page = await context.newPage();
+ page.on('pageerror', e => { console.log(`  [${name}] Seitenfehler: ${e.message}`); failures++; });
+ page.on('console', m => { if (m.type() === 'error') console.log(`  [${name}] Konsole: ${m.text()}`); });
+ await page.goto(ORIGIN + '/index.html');
+ await sleep(300);
+ return { context, page, name };
+}
+const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('powerliste-b-v1')));
+const titles = async page => Object.values((await saved(page)).tasks).map(t => t.t).sort();
+async function addTask(page, text) {
+ await page.fill('#qin', text);
+ await page.press('#qin', 'Enter');
+ await sleep(150);
+ const m = await page.evaluate(() => document.getElementById('modal').hidden ? '' : document.getElementById('modal').innerText);
+ if (m) console.log('  (Popup nach Eingabe: ' + m.slice(0, 200).replace(/\n/g, ' | ') + ')');
+ await page.evaluate(() => document.activeElement && document.activeElement.blur());
+}
+async function openSync(page) {
+ await page.click('[data-act="menu"]');
+ await page.click('.ctxmenu [data-act="sync"]');
+ await sleep(100);
+}
+async function connect(page, { pass = 'ein langes Passwort', repeat = pass, choice } = {}) {
+ await openSync(page);
+ await page.fill('#modal [name=repo]', REPO);
+ await page.fill('#modal [name=token]', TOKEN);
+ await page.fill('#modal [name=pass]', pass);
+ await page.click('#modal [data-v="ok"]');
+ for (let i = 0; i < 60; i++) {
+  await sleep(200);
+  if (await page.$('#modal [name=pass2]')) { await page.fill('#modal [name=pass2]', repeat); await page.click('#modal [data-v="ok"]'); }
+  if (choice && await page.$(`#modal [data-v="${choice}"]`)) { await page.click(`#modal [data-v="${choice}"]`); choice = null; }
+  const st = await page.evaluate(() => PowerSync.status);
+  const modalText = await page.evaluate(() => document.getElementById('modal').hidden ? '' : document.getElementById('modal').innerText);
+  if (/passt nicht|nicht gleich|öffentlich|abgelaufen/.test(modalText)) return { error: modalText };
+  if (st.connected && st.lastSync && !modalText) return { ok: true };
+ }
+ return { error: 'Zeitüberschreitung' };
+}
+async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual')); }
+
+(async () => {
+ const browser = await chromium.launch();
+
+ console.log('1. Ohne Einrichtung: keine Zugriffe auf GitHub');
+ const A = await device(browser, 'A');
+ await addTask(A.page, 'Nur lokal');
+ await sleep(4800);
+ check(gh.calls.length === 0, 'kein einziger Aufruf an api.github.com');
+ check(!(await A.page.$('#syncSlot button')), 'kein Sync-Symbol oben');
+ check((await titles(A.page)).includes('Nur lokal'), 'To-Do lokal gespeichert');
+
+ console.log('2. Erstes Gerät verbinden (Passwort wiederholen falsch, dann richtig)');
+ let r = await connect(A.page, { repeat: 'anders' });
+ check(r.error && /nicht gleich/.test(r.error), 'falsche Wiederholung wird gemeldet');
+ await A.page.click('#modal [data-v=""]'); // Abbrechen
+ check(!(await A.page.evaluate(() => PowerSync.status.connected)), 'nach Fehler nicht verbunden');
+ r = await connect(A.page);
+ check(r.ok, 'verbunden');
+ check(!!gh.file, 'Datei liegt im Repo');
+ const text = fileText();
+ check(!text.includes('Nur lokal') && !text.includes('Beispiel'), 'Datei enthält keinen Klartext der To-Dos');
+ check(JSON.parse(text).app === 'power-liste-sync', 'Datei hat den erwarteten Rahmen');
+ check(await A.page.$('#syncSlot .syncbtn.sync-ok') !== null, 'Sync-Symbol zeigt „abgeglichen“');
+ const cfgA = await A.page.evaluate(() => localStorage.getItem('powerliste-sync'));
+ check(!cfgA.includes('ein langes Passwort'), 'Passwort selbst wird nicht gespeichert');
+
+ console.log('3. Änderung auf A wird automatisch hochgeladen');
+ const putsBefore = gh.puts;
+ await addTask(A.page, 'Von Gerät A');
+ await sleep(5500);
+ check(gh.puts === putsBefore + 1, 'nach der Änderung genau ein Upload');
+
+ console.log('4. Zweites Gerät mit eigener Liste: falsches Passwort, dann „Übernehmen“');
+ const B = await device(browser, 'B');
+ await addTask(B.page, 'Altes von B');
+ r = await connect(B.page, { pass: 'falsches Passwort!' });
+ check(r.error && /passt nicht/.test(r.error), 'falsches Passwort wird erkannt');
+ await B.page.click('#modal [data-v=""]');
+ r = await connect(B.page, { choice: 'take' });
+ check(r.ok, 'B verbunden');
+ check(JSON.stringify(await titles(B.page)) === JSON.stringify(await titles(A.page)), 'B zeigt genau die Liste von A');
+ check(await B.page.evaluate(() => !!localStorage.getItem('powerliste-vor-sync')), 'alte Liste von B ist aufgehoben');
+ check((await B.page.innerText('#acc')).includes('Von Gerät A') || (await titles(B.page)).includes('Von Gerät A'), 'B hat das To-Do von A');
+
+ console.log('5. Gleichzeitige Änderungen an verschiedenen To-Dos, plus Löschen');
+ // A: Titel von "Von Gerät A" ändern; B: neues To-Do, und "Nur lokal" löschen
+ const idOf = async (page, t) => Object.values((await saved(page)).tasks).find(x => x.t === t).id;
+ const idA = await idOf(A.page, 'Von Gerät A');
+ const idDel = await idOf(B.page, 'Nur lokal');
+ await A.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].t = 'Von A geändert'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idA]);
+ await A.page.reload(); await sleep(300);
+ await addTask(B.page, 'Neu auf B');
+ await B.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); delete d.tasks[id]; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idDel]);
+ await B.page.reload(); await sleep(300);
+ await syncNow(A.page); await syncNow(B.page); await syncNow(A.page);
+ const tA = await titles(A.page), tB = await titles(B.page);
+ check(JSON.stringify(tA) === JSON.stringify(tB), 'beide Geräte gleich: ' + tA.join(', '));
+ check(tA.includes('Von A geändert') && tA.includes('Neu auf B'), 'beide Änderungen sind da');
+ check(!tA.includes('Nur lokal'), 'Gelöschtes bleibt gelöscht');
+ // A hatte "Nur lokal" noch – nochmal abgleichen darf es nicht zurückbringen
+ await syncNow(B.page); await syncNow(A.page);
+ check(!(await titles(B.page)).includes('Nur lokal'), 'Gelöschtes kommt auch nach weiterem Abgleich nicht zurück');
+
+ console.log('6. Dasselbe To-Do auf beiden Geräten geändert: neuere Änderung gewinnt');
+ const idSame = await idOf(A.page, 'Neu auf B');
+ await A.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].t = 'Älter (A)'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idSame]);
+ await A.page.reload(); await sleep(300);
+ await A.page.evaluate(() => PowerStore.docFrom(JSON.parse(localStorage.getItem('powerliste-b-v1')))); // Änderungszeit setzen
+ await sleep(50);
+ await B.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].t = 'Neuer (B)'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idSame]);
+ await B.page.reload(); await sleep(300);
+ await syncNow(B.page); await syncNow(A.page); await syncNow(B.page);
+ check((await titles(A.page)).includes('Neuer (B)') && !(await titles(A.page)).includes('Älter (A)'), 'neuere Änderung hat gewonnen');
+
+ console.log('7. Neue Datenfelder werden mitgenommen');
+ await A.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].neuesFeld = { x: 1 }; d.zukunft = ['a']; d.view = 'heute'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idSame]);
+ await A.page.reload(); await sleep(300);
+ await syncNow(A.page); await syncNow(B.page);
+ const putsAfter7 = gh.puts;
+ const sB = await saved(B.page);
+ check(sB.tasks[idSame].neuesFeld && sB.tasks[idSame].neuesFeld.x === 1, 'neues Feld am To-Do ist auf B');
+ check(Array.isArray(sB.zukunft) && sB.zukunft[0] === 'a', 'neues Feld oben in der Liste ist auf B');
+ check(sB.view !== 'heute', 'Ansicht (Tab) bleibt pro Gerät');
+ await A.page.evaluate(() => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.view = 'baum'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); });
+ await A.page.reload(); await sleep(300);
+ check(gh.puts === putsAfter7, 'nur Ansicht geändert: kein Upload');
+
+ console.log('8. Bereiche: Reihenfolge und Umbenennen');
+ await A.page.evaluate(() => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.cats.reverse(); d.cats[0].name = 'Zuerst'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); });
+ await A.page.reload(); await sleep(300);
+ await syncNow(A.page); await syncNow(B.page);
+ check(JSON.stringify((await saved(B.page)).cats.map(c => c.name)) === JSON.stringify((await saved(A.page)).cats.map(c => c.name)), 'Bereiche auf B in gleicher Reihenfolge und mit neuem Namen');
+
+ console.log('9. Konflikt beim Schreiben: Abgleich beginnt von vorn');
+ await addTask(A.page, 'Trotz Konflikt');
+ gh.failNextPut = 1;
+ r = await syncNow(A.page);
+ check(r.ok, 'Abgleich hat nach Konflikt geklappt');
+ await syncNow(B.page);
+ check((await titles(B.page)).includes('Trotz Konflikt'), 'To-Do ist auf B angekommen');
+
+ console.log('10. Abgelaufener Schlüssel und offline');
+ gh.tokenValid = false;
+ r = await syncNow(A.page);
+ check(!r.ok && r.code === 'token', 'abgelaufener Schlüssel wird erkannt');
+ check(await A.page.$('#syncSlot .sync-fehler') !== null, 'Symbol zeigt Störung');
+ check(/abgelaufen/.test(await A.page.innerText('#toast')), 'Hinweis unten erklärt es');
+ gh.tokenValid = true;
+ await A.context.setOffline(true); gh.offline = true;
+ await addTask(A.page, 'Offline notiert');
+ r = await syncNow(A.page);
+ check(!r.ok, 'offline kein Abgleich');
+ check(await A.page.$('#syncSlot .sync-offline, #syncSlot .sync-fehler') !== null, 'Symbol zeigt offline/gestört');
+ check((await titles(A.page)).includes('Offline notiert'), 'lokal trotzdem gespeichert');
+ await A.context.setOffline(false); gh.offline = false;
+ await sleep(1500);
+ await syncNow(A.page); await syncNow(B.page);
+ check((await titles(B.page)).includes('Offline notiert'), 'nach Rückkehr ins Netz auf B');
+
+ console.log('11. Sicherung laden ersetzt die Liste auf allen Geräten');
+ const backup = JSON.stringify({ app: 'power-liste', format: 1, data: { name: 'Aus Datei', tasks: { x1: { id: 'x1', t: 'Aus der Sicherung', needs: [], soft: [], done: false, goal: true, cat: null, prio: 0, created: 1, doneAt: null } }, cats: [{ id: 'arbeit', name: 'Arbeit', color: '#5b8def', subs: [] }], inbox: [] } });
+ await A.page.evaluate(text => {
+  const input = document.getElementById('importFile');
+  const dt = new DataTransfer(); dt.items.add(new File([text], 's.json', { type: 'application/json' }));
+  input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+ }, backup);
+ await sleep(200);
+ await A.page.click('#modal [data-v="ok"]');
+ await sleep(200);
+ await syncNow(A.page); await syncNow(B.page);
+ check(JSON.stringify(await titles(B.page)) === JSON.stringify(['Aus der Sicherung']), 'B zeigt nur noch die geladene Sicherung');
+
+ console.log('12. Trennen');
+ await openSync(B.page);
+ await B.page.click('#modal [data-v="off"]'); await sleep(100);
+ await B.page.click('#modal [data-v="off"]'); await sleep(100);
+ check(!(await B.page.evaluate(() => PowerSync.status.connected)), 'B getrennt');
+ check(!(await B.page.evaluate(() => localStorage.getItem('powerliste-sync'))), 'Token und Schlüssel auf B gelöscht');
+ check((await titles(B.page)).length === 1, 'Liste bleibt auf B');
+
+ console.log('13. Öffentliches Repo wird abgelehnt');
+ const C = await device(browser, 'C');
+ gh.private = false;
+ r = await connect(C.page, { choice: 'take' });
+ check(r.error && /öffentlich/.test(r.error), 'öffentliches Repo abgelehnt');
+ gh.private = true;
+
+ await browser.close();
+ console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen` : '\nAlles bestanden');
+ process.exit(failures ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });
