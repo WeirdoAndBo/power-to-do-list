@@ -189,7 +189,7 @@ test('Alte Daten aus dem Tab „Machbar“ öffnen die Übersicht mit Schalter a
 test('Übersicht und Heute wechseln, Schalter „Machbar“ an und aus', async () => {
  await click('[data-view="heute"]');
  expect($('#daylist'), 'Heute-Liste fehlt');
- expect(!$('.mswitch'), 'Schalter „Machbar“ darf in Heute nicht stehen');
+ expect(!$('.mswitch[data-act="machbar"]'), 'Schalter „Machbar“ darf in Heute nicht stehen');
  await click('[data-view="baum"]');
  expect($('.mswitch[aria-checked="true"]') && $('#acc .card'), 'Nach Heute ist der Schalter „Machbar“ nicht mehr an');
  await click('.mswitch');
@@ -1058,7 +1058,7 @@ test('Abhaken in „Heute“ zeigt kein Popup', async () => {
  await sleep(60);
  expect(saved().tasks.desk.done && !modalOpen(), 'In „Heute“ kam nach dem Abhaken ein Popup');
 });
-test('Listenpunkt erst beim Doppeltippen bearbeiten, Tasten-Hinweis „Senden“', async () => {
+test('Listenpunkt erst beim Doppeltippen bearbeiten, Tasten-Hinweis „Fertig“', async () => {
  await freshApp();
  const d = saved(); d.tasks.g8.t = 'Liste: Mails'; d.tasks.g8.list = [{ id: 'p1', t: 'Posteingang', done: false }];
  win.localStorage.setItem(KEY, JSON.stringify(d));
@@ -1070,7 +1070,58 @@ test('Listenpunkt erst beim Doppeltippen bearbeiten, Tasten-Hinweis „Senden“
  const input = item().querySelector('.tinput');
  expect(input && input.getAttribute('enterkeyhint') === 'done', 'Doppeltippen öffnet das Feld nicht');
  await pressKey(input, 'Escape');
- expect($('.card[data-id="g8"] .linput').getAttribute('enterkeyhint') === 'send', 'Feld „+ Punkt“ zeigt nicht „Senden“');
+ expect($('.card[data-id="g8"] .linput').getAttribute('enterkeyhint') === 'done', 'Feld „+ Punkt“ zeigt nicht „Fertig“');
+});
+
+// version-d
+test('Alle Eingabefelder zeigen auf der Tastatur „Fertig“ (auch in Popups)', async () => {
+ await freshApp();
+ const fields = () => $$('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea');
+ expect(fields().every(f => f.getAttribute('enterkeyhint') === 'done'), 'Ein Feld der Seite zeigt nicht „Fertig“');
+ await click('[data-act="editcat"]');
+ await sleep(60);
+ expect(modalOpen() && $$('#modal input.field').length && fields().every(f => f.getAttribute('enterkeyhint') === 'done'), 'Ein Feld im Popup zeigt nicht „Fertig“');
+ await click('#modal [data-v="ok"]');
+});
+test('Listenpunkte per Ziehen umsortieren', async () => {
+ await freshApp();
+ const d = saved(); d.tasks.g8.t = 'Liste: Einkauf';
+ d.tasks.g8.list = [{ id: 'p1', t: 'Äpfel', done: false }, { id: 'p2', t: 'Brot', done: false }, { id: 'p3', t: 'Milch', done: false }];
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const row = id => $(`.card[data-id="g8"] .litem[data-i="${id}"]`);
+ const from = row('p3').querySelector('.lt').getBoundingClientRect();
+ const to = row('p1').getBoundingClientRect();
+ const pointer = (type, target, y) => target.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, clientX: from.left + 10, clientY: y }));
+ pointer('pointerdown', row('p3').querySelector('.lt'), from.top + 5);
+ pointer('pointermove', win, from.top - 2);
+ pointer('pointermove', win, to.top + 2);
+ pointer('pointerup', win, to.top + 2);
+ await sleep(100);
+ expect(saved().tasks.g8.list.map(i => i.t).join(',') === 'Milch,Äpfel,Brot', 'Reihenfolge stimmt nicht: ' + saved().tasks.g8.list.map(i => i.t).join(','));
+ expect(saved().tasks.g8.t === 'Liste: Einkauf' && Object.keys(saved().tasks).length === Object.keys(d.tasks).length, 'Ziehen hat die Karte verändert');
+});
+test('Heute: Schalter „Jeden Tag leeren“ (Standard an)', async () => {
+ await freshApp();
+ await click('[data-view="heute"]');
+ const sw = () => $('.dayhead .mswitch[data-act="dailyreset"]');
+ expect(sw() && sw().getAttribute('aria-checked') === 'true', 'Schalter fehlt oder ist nicht an');
+ // Neuer Tag mit Schalter an: Heute wird geleert
+ let d = saved(); d.tasks.g8.today = true; d.day = 0;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(!saved().tasks.g8.today, 'Mit Schalter an wurde „Heute“ nicht geleert');
+ // Schalter aus: bleibt stehen
+ await click('[data-view="heute"]');
+ await click(sw());
+ expect(saved().dailyReset === false && sw().getAttribute('aria-checked') === 'false', 'Schalter geht nicht aus');
+ d = saved(); d.tasks.g8.today = true; d.day = 0;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(saved().tasks.g8.today && saved().day > 0, 'Mit Schalter aus wurde „Heute“ trotzdem geleert');
+ await click('[data-view="heute"]');
+ await click(sw());
+ expect(saved().dailyReset === true, 'Schalter geht nicht wieder an');
 });
 
 // 1.0.48
