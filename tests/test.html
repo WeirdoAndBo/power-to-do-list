@@ -80,6 +80,14 @@ const cardIdOf = id => saved().tasks[id] && saved().tasks[id].in;
 const titleOf = id => $(`.titem[data-id="${id}"] .t`);
 // Anlegen zeigt keinen Rückgängig-Knopf mehr (1.0.39). Zum Aufräumen im Test direkt zurücknehmen.
 async function undoLast() { win.eval('undoLast()'); await sleep(60); }
+// 1.1.12: Themenkarte mit leerem Kopf: ein Tipp auf „Kartenthema“ öffnet das Feld
+async function nameHead(cardId, text) {
+ await click(`.tc[data-id="${cardId}"] .chd .t.tph`);
+ const input = $(`.tc[data-id="${cardId}"] .chd .tinput`);
+ if (!input) throw new Error('Feld für das Kartenthema ist nicht offen');
+ input.value = text;
+ await pressKey(input, 'Enter');
+}
 // 1.1.4: Modus „Startklares“ (true) oder „Übersicht“ (false) öffnen
 // 1.1.8: Übersicht öffnen, dann Filter „Nur Startklares“ (true) oder „Alles“ (false)
 async function zeige(startklar) {
@@ -232,7 +240,7 @@ test('1.1.8: Oben Übersicht | Heute, Filter Alles / Nur Startklares, Filter ble
  await click('.mfilter [data-view="jetzt"]');
  expect($('#acc .card') && !$('.titem.wait'), 'Startklares zeigt nicht nur das Startklare');
  expect(saved().view === 'jetzt', 'Modus Startklares wurde nicht gespeichert');
- await click('.catbar[data-cat="privat"]');
+ await click('.catbar[data-cat="privat"] .cball');
  expect($('#acc .titem[data-id="k1"]') && saved().view === 'jetzt', 'Startklares gilt im anderen Bereich nicht');
  // 1.2.0: Am Desktop bleibt Arbeit dabei offen; Privat wieder zuklappen
  await click('.cat.open[data-cat="privat"] .cathead .cdot');
@@ -258,24 +266,25 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
  frame.style.width = '360px';
  await sleep(200);
  try {
-  await click('.catbar[data-cat="privat"]');
+  await click('.catbar[data-cat="privat"] .cball');
   const vis = el => el && el.offsetParent !== null;
   // 1.1.8: Oben die dunkle Leiste Übersicht | Heute, dann Bereichskopf, Filter, Spalten. Kein Menü ⋯.
   const bar = $('.wrap>.switch');
-  expect(!vis($('header [data-act="menu"]')) && vis(bar) && bar.getBoundingClientRect().top < 2, 'Menü steht da oder die Leiste Übersicht | Heute ist nicht ganz oben');
+  // 1.1.10: Menü ⋯ immer rechts in der Leiste oben
+  expect(vis($('.wrap>.switch .topmenu')) && !vis($('header [data-act="menu"]')) && vis(bar) && bar.getBoundingClientRect().top < 2, 'Menü steht nicht in der Leiste oder die Leiste ist nicht ganz oben');
   const head = $('.cat.open>.cathead').getBoundingClientRect(), modes = $('.cat.open .mfilter'), col = $('#cols>.col').getBoundingClientRect();
   expect(vis(modes) && bar.getBoundingClientRect().bottom <= head.top + 1 && head.bottom <= modes.getBoundingClientRect().top && modes.getBoundingClientRect().bottom <= col.top, 'Reihenfolge Leiste, Kopf, Filter, Spalten stimmt nicht');
   await click(modes.querySelector('[data-view="baum"]'));
   expect(saved().view === 'baum', 'Filter im Bereich schaltet nicht');
   await click('.cat.open>.cathead .cname');
   await sleep(400);
-  expect(saved().openCat === null && vis($('header [data-act="menu"]')), 'Tipp auf den Namen klappt nicht zu oder Menü fehlt danach');
-  await click('.catbar[data-cat="privat"]');
+  expect(saved().openCat === null && vis($('.wrap>.switch .topmenu')), 'Tipp auf den Namen klappt nicht zu oder Menü fehlt danach');
+  await click('.catbar[data-cat="privat"] .cball');
   await click('.cat.open>.cathead');
   await sleep(400);
   expect(saved().openCat === null, 'Tipp auf den Kopf-Hintergrund klappt nicht zu');
   // 1.1.6: Doppeltipp auf den Bereichskopf = Bereich bearbeiten (klappt nicht zu)
-  await click('.catbar[data-cat="privat"]');
+  await click('.catbar[data-cat="privat"] .cball');
   await click('.cat.open>.cathead .cname');
   await click('.cat.open>.cathead .cname');
   await sleep(400);
@@ -291,7 +300,10 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   await click('.wrap>.switch [data-view="heute"]');
   const day = $('.dayview .dayhd');
   expect(day && day.offsetParent !== null && day.querySelector('[data-act="daymenu"]') && vis($('.wrap>.switch')), 'Tageskopf oder Leiste oben in „Heute“ fehlen');
-  expect(!$('header [data-act="menu"]').offsetParent, 'Menü steht in „Heute“ oben');
+  expect(vis($('.wrap>.switch .topmenu')), 'Menü fehlt in „Heute“ in der Leiste oben');
+  await click('.wrap>.switch .topmenu');
+  expect($('.ctxmenu.appmenu'), 'Menü in der Leiste öffnet sich nicht');
+  await click('.wrap>.switch .topmenu');
  } finally { frame.style.width = ''; await sleep(200); await freshApp(); }
 });
 test('Reihenfolge oben: Übersicht, Heute; Filter: Alles, Nur Startklares', async () => {
@@ -385,9 +397,23 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   await click('.cdot');
   await sleep(400);
   expect(!$('.cat.open[aria-label="Arbeit"]') && $('.catbar .cball'), 'Kreis klappt den Bereich nicht zu');
-  await click('.catbar[data-cat="arbeit"]');
+  await click('.catbar[data-cat="arbeit"] .cball');
   await sleep(60);
   expect($('.cat.open[aria-label="Arbeit"]'), 'Bereich lässt sich nicht wieder aufklappen');
+  // 1.1.12: Zugeklappt: Doppeltipp auf die Leiste = bearbeiten, ein Tipp = aufklappen (kurz verzögert), Pfeil sofort
+  await click('.cdot');
+  expect(!$('.cat.open[aria-label="Arbeit"]'), 'Pfeil im offenen Kopf klappt nicht sofort zu');
+  await click('.catbar[data-cat="arbeit"] b');
+  await click('.catbar[data-cat="arbeit"] b');
+  expect(modalOpen() && $('#modal [name=name]') && $('#modal [data-v="del"]'), 'Doppeltipp auf die zugeklappte Leiste öffnet nicht „Bereich bearbeiten“');
+  win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' }));
+  await sleep(60);
+  expect(!modalOpen(), 'Popup geht mit Escape nicht zu');
+  await sleep(400);
+  expect(!$('.cat.open[aria-label="Arbeit"]'), 'Doppeltipp hat den Bereich trotzdem aufgeklappt');
+  await click('.catbar[data-cat="arbeit"] b');
+  await sleep(400);
+  expect($('.cat.open[aria-label="Arbeit"]'), 'Ein Tipp auf die Leiste klappt nicht auf');
   await click('[data-act="newcat"]');
   const box = $('#modal .box').getBoundingClientRect();
   expect(box.left >= 0 && box.right <= win.innerWidth + 1, 'Popup ist breiter als der Bildschirm');
@@ -632,12 +658,11 @@ test('Heute-Schalter aus nimmt Mitgenommene wieder raus', async () => {
  expect(!saved().tasks.a.today, '„a“ ist noch in Heute');
  await zeige(true);
 });
-test('Ins Backlog verschieben (Menü ⋯ der Karte) und zurück', async () => {
- await click('.titem[data-id="g8"] [data-act="cmenu"]');
- expect($('.ctxmenu [data-act="headadd"]') && $('.ctxmenu [data-act="move"]') && $('.ctxmenu [data-act="carddel"]'), 'Menü der Karte ist nicht vollständig');
- await click('.ctxmenu [data-act="move"]');
- $('#modal [name=bl][value="1"]').checked = true;
- await click('#modal [data-v="ok"]');
+test('Ins Backlog verschieben (⋯ im Bearbeitungsmodus eines einzelnen To-Dos) und zurück', async () => {
+ await dblclick(titleOf('g8'));
+ await click('.titem[data-id="g8"] .editdots');
+ await click('.ctxmenu [data-act="cardbl"]');
+ await sleep(60);
  expect(where('g8').backlog && saved().tasks.g8.backlog, '„g8“ ist nicht im Backlog');
  const section = $('.col[aria-label="Orga"] details.blsec');
  expect(section && !section.open, 'Backlog-Abschnitt ist nicht eingeklappt');
@@ -787,11 +812,14 @@ test('Karte am farbigen Rand oben an eine andere Stelle der Spalte ziehen', asyn
   const ids = () => $$('.col[aria-label="Akquise"] .list.zone > .card').map(c => c.dataset.id);
   const before = ids();
   expect(before.length === 2, 'Zweite Karte fehlt');
-  // 1.1.7: Fortschrittslinie gibt es nur mit Themenkopf. Der zweiten Karte erst einen Kopf geben.
-  await click(`.card[data-id="${before[1]}"] .cmenu`);
-  await click('.ctxmenu [data-act="headadd"]');
-  $(`.card[data-id="${before[1]}"] .chd .tinput`).value = 'Kopf';
-  await pressKey($(`.card[data-id="${before[1]}"] .chd .tinput`), 'Enter');
+  // 1.1.7: Fortschrittslinie gibt es nur mit Themenkopf. 1.1.12: Ein paralleles To-Do macht die Karte zur Themenkarte.
+  const single = $(`.card[data-id="${before[1]}"] .titem`).dataset.id;
+  await dblclick(titleOf(single));
+  await click('.eline.eparallel');
+  $('.tinsrow .tinput').value = 'Nebenher';
+  await pressKey($('.tinsrow .tinput'), 'Enter');
+  await pressKey($('.tinsrow .tinput'), 'Escape');
+  await nameHead(before[1], 'Kopf');
   const first = $(`.card[data-id="${before[0]}"]`).getBoundingClientRect();
   await dragTo($(`.card[data-id="${before[1]}"] > .cprog`), first.x + 40, first.y + 8);
   expect(ids()[0] === before[1], 'Gezogene Karte steht nicht oben: ' + ids().join());
@@ -1107,7 +1135,7 @@ test('Handy: Aufgeklappter Bereich steht oben, zugeklappt gilt die gespeicherte 
   await click('.cat.open .cathead .cdot');
   await sleep(400);
   expect(bereichOrder() === 'arbeit,privat,hobby', 'Start-Reihenfolge ist ' + bereichOrder());
-  await click('.catbar[data-cat="hobby"]');
+  await click('.catbar[data-cat="hobby"] .cball');
   expect(bereichOrder().startsWith('hobby'), 'Hobby steht aufgeklappt nicht oben: ' + bereichOrder());
   expect(saved().cats.map(c => c.id).join(',') === 'arbeit,privat,hobby', 'Aufklappen hat die gespeicherte Reihenfolge verändert');
   await click('.cat.open .cathead .cdot');
@@ -1221,13 +1249,13 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
  try {
   const colorOf = c => { const probe = doc.createElement('i'); probe.style.color = c; doc.body.append(probe); const v = win.getComputedStyle(probe).color; probe.remove(); return v; };
   const plus = () => win.getComputedStyle($('#qbar .qadd')).backgroundColor;
-  expect(plus() === colorOf('#5b8def'), 'Plus hat bei offenem Bereich nicht dessen Farbe: ' + plus());
+  expect(plus() === colorOf('#4b70b9'), 'Plus hat bei offenem Bereich nicht dessen Farbe: ' + plus());
   await click('.cat.open .cathead .cdot');
   await sleep(400);
   expect(saved().openCat === null, 'Bereich ist nicht zu');
-  expect(plus() === colorOf(win.getComputedStyle(doc.documentElement).getPropertyValue('--neutral').trim()) && plus() !== colorOf('#5b8def'), 'Plus ist nicht neutral: ' + plus());
-  await click('.catbar[data-cat="privat"]');
-  expect(plus() === colorOf('#e0a03a'), 'Plus hat nach dem Aufklappen nicht die Farbe von Privat');
+  expect(plus() === colorOf(win.getComputedStyle(doc.documentElement).getPropertyValue('--neutral').trim()) && plus() !== colorOf('#4b70b9'), 'Plus ist nicht neutral: ' + plus());
+  await click('.catbar[data-cat="privat"] .cball');
+  expect(plus() === colorOf('#8f6c35'), 'Plus hat nach dem Aufklappen nicht die Farbe von Privat');
  } finally {
   frame.style.width = '';
   await sleep(150);
@@ -1366,33 +1394,49 @@ test('Ziehen in einer Karte: zwischen zwei verbundene = in die Kette, sonst para
  await click('#undo');
  await click('.subtabs .tab[data-i="0"]');
 });
-test('Menü ⋯: Kopf anlegen, Kästchen am Kopf erst ohne offene To-Dos, Karte löschen', async () => {
+test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), sie bleibt es; Kopf: verschieben, löschen', async () => {
  await freshApp();
  await zeige(false);
- await click('.titem[data-id="g8"] [data-act="cmenu"]');
- await click('.ctxmenu [data-act="headadd"]');
- const input = $('.chd .tinput');
- expect(input && doc.activeElement === input, 'Feld für den Kopf ist nicht offen');
+ const cardId = cardIdOf('g8');
+ const cardEl = () => $(`.tc[data-id="${cardId}"]`);
+ expect(!$('.cmenu') && !cardEl().querySelector('.chd'), 'Einzelnes To-Do hat noch ein Kartenmenü oder einen Kopf');
+ await dblclick(titleOf('g8'));
+ await click('.eline.eparallel');
+ $('.tinsrow .tinput').value = 'Posteingang sortieren';
+ await pressKey($('.tinsrow .tinput'), 'Enter');
+ await pressKey($('.tinsrow .tinput'), 'Escape');
+ const other = todos().find(t => t.t === 'Posteingang sortieren');
+ expect(saved().tasks[cardId].theme && cardEl().classList.contains('hashead'), 'Karte ist keine Themenkarte geworden');
+ const ph = cardEl().querySelector('.chd .t.tph');
+ expect(ph && ph.textContent === 'Kartenthema', 'Leerer Kopf zeigt nicht „Kartenthema“');
+ await click(ph);
+ const input = cardEl().querySelector('.chd .tinput');
+ expect(input && doc.activeElement === input && input.placeholder === 'Kartenthema', 'Feld für das Kartenthema ist nicht offen');
+ expect(cardEl().querySelector('.chd .editdots') && cardEl().querySelector('.chd .editdel'), 'Im Kopf fehlen ⋯ oder Mülleimer');
  input.value = 'Postfach';
  await pressKey(input, 'Enter');
- const cardId = cardIdOf('g8');
  expect(saved().tasks[cardId].t === 'Postfach', 'Kopf wurde nicht gespeichert');
- const cardEl = () => $(`.tc[data-id="${cardId}"]`);
  expect(cardEl().querySelector('.chd .ht') && !cardEl().querySelector('.chd .check'), 'Kopf hat ein Kästchen, obwohl noch To-Dos offen sind');
- expect(cardEl().querySelector('.chd [data-act="cmenu"]') && !cardEl().querySelector('.titem [data-act="cmenu"]'), '⋯ steht nicht im Kopf');
+ // Ein To-Do weg: bleibt Themenkarte, auch mit leerem Kopf
+ await dblclick(titleOf(other.id));
+ await click(`.titem[data-id="${other.id}"] .editdel`);
+ await dblclick(cardEl().querySelector('.chd .t'));
+ cardEl().querySelector('.chd .tinput').value = '';
+ await pressKey(cardEl().querySelector('.chd .tinput'), 'Enter');
+ expect(cardEl().querySelector('.chd .t.tph') && saved().tasks[cardId].theme, 'Themenkarte mit einem To-Do und leerem Kopf ist keine Themenkarte mehr');
+ // Kästchen am Kopf erst ohne offene To-Dos
  await click('.titem[data-id="g8"] .check');
  expect(cardEl() && cardEl().querySelector('.chd .check'), 'Ohne offene To-Dos bekommt der Kopf kein Kästchen');
- await click(cardEl().querySelector('.chd .check'));
- expect(saved().tasks[cardId].done && !cardEl(), 'Abgehakter Kopf: Karte ist nicht erledigt');
- await undoLast();
- expect(!saved().tasks[cardId].done && cardEl(), 'Rückgängig holt die Karte nicht zurück');
  await click('.drow [data-act="check"][data-id="g8"]');
- expect(!saved().tasks.g8.done && !cardEl().querySelector('.chd .check'), 'Wieder geöffnetes To-Do: Kästchen am Kopf ist noch da');
- await click(cardEl().querySelector('[data-act="cmenu"]'));
- await click('.ctxmenu [data-act="headdel"]');
- expect(!saved().tasks[cardId].t && !cardEl().querySelector('.chd'), 'Kopf wurde nicht entfernt');
- await click(cardEl().querySelector('[data-act="cmenu"]'));
- await click('.ctxmenu [data-act="carddel"]');
+ // Kopf bearbeiten: ⋯ = Karte verschieben, Mülleimer = ganze Karte löschen
+ await click(cardEl().querySelector('.chd .t.tph'));
+ await click(cardEl().querySelector('.chd .editdots'));
+ expect($('.ctxmenu [data-act="cmove"]'), 'Menü im Kopf hat kein „Karte verschieben“');
+ await click('.ctxmenu [data-act="cmove"]');
+ expect(modalOpen(), 'Verschieben-Dialog geht nicht auf');
+ await click('#modal [data-v=""]');
+ await click(cardEl().querySelector('.chd .t.tph'));
+ await click(cardEl().querySelector('.chd .editdel'));
  expect(!saved().tasks[cardId] && !saved().tasks.g8, 'Karte wurde nicht gelöscht');
  await click('#undo');
  expect(saved().tasks.g8, 'Rückgängig holt die Karte nicht zurück');
@@ -1451,10 +1495,7 @@ test('1.1.9: Schalter am Themenkopf nimmt alle To-Dos der Karte nach Heute, in K
  await zeige(false);
  // Karte von „c“ bekommt einen Kopf
  const cardId = cardIdOf('c');
- await click(`.tc[data-id="${cardId}"] .cmenu`);
- await click('.ctxmenu [data-act="headadd"]');
- $(`.tc[data-id="${cardId}"] .chd .tinput`).value = 'Thema';
- await pressKey($(`.tc[data-id="${cardId}"] .chd .tinput`), 'Enter');
+ await nameHead(cardId, 'Thema');
  // Alles aus Heute nehmen, dann den Kopf einschalten
  let d = saved(); Object.values(d.tasks).forEach(t => { t.today = false; t.todayBy = null; }); win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
@@ -1477,6 +1518,18 @@ test('1.1.9: Schalter am Themenkopf nimmt alle To-Dos der Karte nach Heute, in K
  await zeige(false);
  await click(`.tc[data-id="${cardId}"] .chd .today`);
  expect(open.every(t => !saved().tasks[t.id].today), 'Kopf aus nimmt die To-Dos nicht wieder raus');
+});
+test('1.1.11: Alte helle Bereichsfarben werden ruhiger; Erledigtes steht auf Karten mit Thema', async () => {
+ await freshApp();
+ expect(saved().cats.find(b => b.id === 'arbeit').color === '#4b70b9', 'Alte Farbe wurde nicht umgestellt');
+ await zeige(false);
+ const cardId = cardIdOf('c');
+ await nameHead(cardId, 'Thema');
+ await click('.titem[data-id="c"] .check');
+ await sleep(400);
+ const row = $('details.done .drow.dcard');
+ expect(row && row.querySelector('.hlabel') && row.querySelector('.hlabel').textContent === 'Thema', 'Erledigtes steht nicht auf einer Karte mit Thema darunter');
+ expect(win.getComputedStyle(row.querySelector('.dt')).textDecorationLine.includes('line-through'), 'Text ist nicht durchgestrichen');
 });
 test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitungsmodus', async () => {
  await freshApp();
@@ -1594,10 +1647,6 @@ test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async (
 test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
  await freshApp();
  await zeige(false);
- await click('.cmenu');
- expect($('.ctxmenu'), 'Menü der Karte geht nicht auf');
- await click('.cmenu');
- expect(!$('.ctxmenu'), 'Menü der Karte geht beim zweiten Tippen nicht zu');
  await click('header [data-act="menu"]');
  expect($('.ctxmenu'), 'Menü oben geht nicht auf');
  await click('header [data-act="menu"]');
@@ -1606,13 +1655,8 @@ test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
 test('1.1.2: Kopf einer Karte hat einen Heute-Schalter (erscheint nicht in „Heute“)', async () => {
  await freshApp();
  await zeige(false);
- const card = $('.tc:not(.hashead)');
- const cardId = card.dataset.id;
- await click(card.querySelector('.cmenu'));
- await click('.ctxmenu [data-act="headadd"]');
- const input = $(`.tc[data-id="${cardId}"] .chd .tinput`);
- input.value = 'Thema';
- await pressKey(input, 'Enter');
+ const cardId = cardIdOf('c');
+ await nameHead(cardId, 'Thema');
  const sw = $(`.tc[data-id="${cardId}"] .chd .today`);
  expect(sw, 'Heute-Schalter im Kopf fehlt');
  await click(sw);

@@ -1275,8 +1275,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .tc>.chd+.cprog i{background:color-mix(in srgb,var(--c) 85%,#000)}
 }
 
-/* ============================================================================
-   Version D 1.2.0 – Desktop wie Handy (Entwurf A)
+/* =====================================================================   Version D 1.2.0 – Desktop wie Handy (Entwurf A)
    Aussehen nach Breite (ab 601 px), Bedienung nach Eingabegerät ((hover:hover) = Maus).
    - Oben eine dunkle Leiste: links Name der Liste, Mitte Übersicht | Heute, rechts ⋯.
    - Offener Bereich: farbiger Kopf (Pfeil und Name weiß, „Planen“ rechts), darunter links die Kategorie-Knöpfe,
@@ -1404,3 +1403,25 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .tc:not(.hc) .titem:hover>.hl{display:flex}
  .tc:not(.hc):has(.titem.editing) .hl,.tc:not(.hc):has(.tinsrow) .hl,body.dnd .hl,.titem.tdrag>.hl{display:none !important}
 }
+/* 1.1.10, Handy: Das App-Menü ⋯ steht immer rechts in der dunklen Leiste neben Übersicht | Heute (nicht mehr im Kopf). */
+.wrap>.switch .topmenu{display:none}
+@media(max-width:600px){
+ header [data-act="menu"]{display:none}
+ body .wrap>.switch .topmenu{display:grid;flex:none;width:44px;min-height:44px;border:0;color:rgb(255 255 255/.8);margin-right:-8px}
+ body .wrap>.switch .topmenu:active{color:#fff}
+}
+
+/* 1.1.11: erledigte To-Dos als Karten wie in „Heute“, Thema klein darunter, Text durchgestrichen und grau */
+.drow.dcard{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:10px 10px 10px 12px;margin:0 0 8px;align-items:center}
+.drow.dcard .dtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.drow.dcard .dt{color:var(--mute);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mute) 60%,transparent);font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.drow.dcard .hlabel{color:color-mix(in srgb,var(--c) 70%,var(--mute));font-size:12px;font-weight:600;opacity:.8}
+
+/* 1.1.12: Themenkarte mit leerem Kopf: grauer Platzhalter „Kartenthema“ mit blinkendem Cursor davor */
+.tc .chd .t.tph{color:var(--mute);font-weight:500;cursor:text;opacity:.8}
+.tc .chd .t.tph::before{content:'';display:inline-block;width:2px;height:1.05em;margin-right:3px;vertical-align:-.15em;background:var(--c);animation:tphblink 1.1s steps(1) infinite}
+@keyframes tphblink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tc .chd .t.tph::before{animation:none}}
+.tc .chd.editing{display:flex;align-items:center;gap:6px}
+.tc .chd.editing input{flex:1;min-width:0}
+.tc .chd.editing .editdel{margin-left:0}
