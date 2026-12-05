@@ -1538,8 +1538,20 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 }));
 // Haken in der Eingabezeile: Tippen soll die Tastatur nicht schließen
 document.addEventListener('pointerdown', event => {
- if (event.target.closest && event.target.closest('.qadd, .qhmenu')) event.preventDefault();
+ if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu')) event.preventDefault();
 });
+// 1.0.57: Solange man in der Leiste tippt (oder Text im Feld steht), weicht das „+“ links einem Haken rechts.
+// Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: das „+“ ist zurück.
+function syncQuickTyping() {
+ const bar = $('#qbar');
+ const input = $('#qin');
+ if (!bar || !input) return;
+ const dock = bar.closest('.dock');
+ bar.classList.toggle('qtyping', (!!dock && dock.contains(document.activeElement)) || !!input.value);
+}
+// Der sichtbare der beiden Knöpfe (für das Menü „Zu welchem Bereich?“)
+const quickButton = () => $('#qbar').classList.contains('qtyping') ? $('.qok') : $('.qadd');
+['focusin', 'focusout', 'input'].forEach(type => document.addEventListener(type, () => setTimeout(syncQuickTyping, 0)));
 function quickStep(direction) {
  const open = visibleBereiche().find(b => b.id === state.openCat);
  const count = open ? columnsOf(open).length : 0;
@@ -1579,11 +1591,11 @@ function quickAddHeute(anchor) {
  const bereiche = state.cats;
  if (bereiche.length < 2) { quickAdd(bereiche[0] ? bereiche[0].id : ''); return; }
  const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}" style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
- openPopMenu(anchor || $('.qadd'), items, 'Bereich wählen');
+ openPopMenu(anchor || quickButton(), items, 'Bereich wählen');
  const menu = document.querySelector('.ctxmenu');
  menu.classList.add('qhmenu');
- // Über dem Feld, rechtsbündig mit dem „+“ (auch wenn die Tastatur offen ist)
- const r = (anchor || $('.qadd')).getBoundingClientRect();
+ // Über dem Feld, rechtsbündig mit dem „+“ bzw. Haken (auch wenn die Tastatur offen ist)
+ const r = (anchor || quickButton()).getBoundingClientRect();
  menu.style.top = Math.max(8, r.top - menu.offsetHeight - 10) + 'px';
  menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
  if (document.activeElement !== input && input.value) input.focus({ preventScroll: true });

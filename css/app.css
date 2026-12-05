@@ -984,3 +984,17 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
    render() merkt sich die senkrechte Position jeder Spalte, edgeScroll() scrollt sie beim Ziehen am Rand. */
 .cat .col{max-height:calc(100dvh - var(--dockh,96px) - 16px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
 .cat .col.coladd{max-height:none;overflow:visible}
+
+/* ============================================================================
+   Version D 1.0.57 – Handy: Beim Tippen in der Leiste unten weicht das „+“ links einem Haken rechts.
+   app.js syncQuickTyping setzt .qtyping, solange das Feld aktiv ist oder Text darin steht.
+   ============================================================================ */
+.qok{display:none}
+@media(max-width:600px){
+ .qok{flex:none;width:36px;height:36px;margin-right:4px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:#fff;touch-action:manipulation}
+ .qok svg{display:block}
+ .qok:active{transform:scale(.92)}
+ .qbar.qtyping .qadd{display:none}
+ .qbar.qtyping .qok{display:flex}
+ .qbar.qtyping .qin{padding:0 8px 0 16px}
+}
