@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.3.0-d';
+const APP_VERSION = '1.3.1-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -375,7 +375,9 @@ function chainPrev(task) {
 function chainNext(task) {
  const card = cardOf(task);
  if (!card || isCard(task)) return null;
- return todosOf(card).find(t => byOrd(t, task) > 0 && t.needs.includes(task.id)) || null;
+ // 1.3.1: nur das To-Do, dessen Linie wirklich an task hängt (chainPrev). Ein weiteres „erst nach“ zählt nicht,
+ // sonst liefen „parallel danach“ und das Aushängen an der falschen Stelle weiter.
+ return todosOf(card).find(t => byOrd(t, task) > 0 && t.needs.includes(task.id) && chainPrev(t) === task) || null;
 }
 const renumber = list => list.forEach((t, i) => { t.ord = i; });
 const replaceNeed = (task, oldId, newId) => {
@@ -390,7 +392,7 @@ function unhook(task) {
 }
 // Setzt ein (schon ausgehängtes) To-Do auf eine Karte. kind:
 //   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref),
-//   'parallel' = unter das Ende der Kette von ref, ohne Linie,
+//   'parallel' = unter das Ende der Kette von ref, ohne Linie, 'parbefore' = über den Anfang der Kette von ref,
 //   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein.
 function hookTodo(task, card, kind, refId) {
  const ref = refId ? getTask(refId) : null;
@@ -406,6 +408,11 @@ function hookTodo(task, card, kind, refId) {
   const next = chainNext(ref);
   if (next) replaceNeed(next, ref.id, task.id);
   task.needs.push(ref.id);
+ } else if (kind === 'parbefore' && ref) {
+  // 1.3.1: parallel davor = über den Anfang der Kette von ref, ohne Linie
+  let start = ref;
+  for (let prev = chainPrev(start); prev; prev = chainPrev(start)) start = prev;
+  index = list.indexOf(start);
  } else if (kind === 'parallel' && ref) {
   let end = ref;
   for (let next = chainNext(end); next; next = chainNext(end)) end = next;
@@ -447,6 +454,22 @@ function moveTodo(id, cardId, afterId) {
  if (!task || !isCard(card) || afterId === id) return false;
  unhook(task);
  hookTodo(task, card, 'at', afterId || '');
+ return true;
+}
+// 1.3.1: To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
+// chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie; liegt ref in
+// einer Kette, kommt es über deren Anfang bzw. unter deren Ende. Ohne ref: ganz oben auf die Karte.
+// Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
+function placeTodo(id, cardId, refId, side, chain) {
+ const task = getTask(id);
+ const card = getTask(cardId);
+ const ref = refId ? getTask(refId) : null;
+ if (!task || !isCard(card) || refId === id || (refId && !ref)) return false;
+ unhook(task);
+ if (!ref) hookTodo(task, card, 'at', '');
+ else if (chain) hookTodo(task, card, side === 'before' ? 'before' : 'after', ref.id);
+ else hookTodo(task, card, side === 'before' ? 'parbefore' : 'parallel', ref.id);
+ if ([...task.needs, ...task.soft].some(x => x !== task.id && taskAndAllBefore(x).has(task.id))) return 'cycle';
  return true;
 }
 // To-Do unter die Karte ziehen: wird eine eigene Karte an diesem Ort. order = IDs der Karten der Ablagefläche
@@ -3351,6 +3374,31 @@ document.addEventListener('keydown', event => {
 // 5b) Version D: Ein To-Do ziehen. Auf eine Karte (dieselbe oder eine andere): an die markierte Stelle; liegt sie
 //     mitten in einer Kette, kommt es in die Kette. Unter/zwischen die Karten einer Spalte, auf einen Kategorie-Knopf
 //     oder eine Bereich-Leiste: wird eine eigene Karte (steht es allein auf einer Karte ohne Kopf, zieht die Karte um).
+// 1.3.1: Einsortieren beim Ziehen. Über einem To-Do hinhalten = parallel; eine kleine Bewegung nach rechts
+// (Einrücken, INDENT_ON px ab der Stelle, an der man über dem Ziel am weitesten links war) = in die Kette.
+// Zurück nach links (unter INDENT_OFF) = wieder parallel. Ein neues Ziel fängt immer parallel an.
+const INDENT_ON = 22;
+const INDENT_OFF = 12;
+const CHAIN_INDENT = 26;   // so weit rückt die Ziel-Linie für „in die Kette“ ein
+function dropIndent(prev, key, x) {
+ if (!prev || prev.key !== key) return { key, anchor: x, chain: false };
+ if (!prev.chain) {
+  const anchor = Math.min(prev.anchor, x);
+  return { key, anchor, chain: x - anchor >= INDENT_ON };
+ }
+ if (x - prev.anchor < INDENT_OFF) return { key, anchor: x, chain: false };
+ return prev;
+}
+// Sichtbares To-Do am Anfang (side 'before') bzw. Ende ('after') der Kette, in der task auf cardEl steht.
+// Das gezogene To-Do (skipId) und eingeklappte To-Dos zählen nicht.
+function chainEdgeEl(cardEl, task, side, skipId) {
+ if (!task) return null;
+ const elOf = t => t.id !== skipId && cardEl.querySelector(`.titem[data-id="${CSS.escape(t.id)}"]`);
+ const step = side === 'before' ? chainPrev : chainNext;
+ let el = elOf(task) || null;
+ for (let t = step(task); t; t = step(t)) el = elOf(t) || el;
+ return el;
+}
 function dragTodo(event, item) {
  const id = item.dataset.id;
  const task = getTask(id);
@@ -3376,8 +3424,11 @@ function dragTodo(event, item) {
   over = el;
   over?.classList.add('over');
  };
- const showLine = (left, width, y) => {
+ let indent = null;   // 1.3.1: Einrück-Bewegung über dem Ziel (dropIndent)
+ const showLine = (left, width, y, label = '', chain = false) => {
   Object.assign(line.style, { left: left + 'px', width: width + 'px', top: y - 1 + 'px' });
+  if (label) line.dataset.label = label; else delete line.dataset.label;
+  line.classList.toggle('chain', chain);
   if (!line.isConnected) document.body.append(line);
  };
  trackPointer(moveEvent => {
@@ -3391,23 +3442,46 @@ function dragTodo(event, item) {
   const x = moveEvent.clientX;
   const y = moveEvent.clientY;
   ghost.style.left = Math.max(4, Math.min(x - 24, innerWidth - ghost.offsetWidth - 4)) + 'px';
-  ghost.style.top = y - 20 + 'px';
+  ghost.style.top = y - 64 + 'px';   // 1.3.1: über dem Finger, damit Linie und Hinweis frei bleiben
   const under = document.elementFromPoint(x, y);
   const cardEl = under && under.closest('#acc .tc:not(.hc)');
   if (cardEl) {
    setOver(null);
    document.body.classList.remove('dnd');
    const items = [...cardEl.querySelectorAll('.titem')].filter(el => el !== item);
-   let after = null;
-   items.forEach(el => { const box = el.getBoundingClientRect(); if (y > box.top + box.height / 2) after = el; });
-   const listBox = cardEl.querySelector('.tlist').getBoundingClientRect();
-   const lineY = after ? after.getBoundingClientRect().bottom : items[0] ? items[0].getBoundingClientRect().top : listBox.top;
    const cardBox = cardEl.getBoundingClientRect();
-   showLine(cardBox.left + 10, cardBox.width - 20, lineY);
-   target = { cardId: cardEl.dataset.id, afterId: after ? after.dataset.id : '' };
+   if (!items.length) {
+    // Leere Themenkarte: einfach drauf
+    const listBox = cardEl.querySelector('.tlist').getBoundingClientRect();
+    showLine(cardBox.left + 10, cardBox.width - 20, listBox.top, 'hierher');
+    target = { cardId: cardEl.dataset.id, refId: '', side: 'after', chain: false };
+   } else {
+    // 1.3.1: Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
+    // Hinhalten = parallel, kleine Bewegung nach rechts (Einrücken) = in die Kette.
+    const boxes = items.map(el => [el, el.getBoundingClientRect()]);
+    const hit = boxes.find(([, b]) => y >= b.top && y <= b.bottom)
+     || boxes.reduce((best, cur) => Math.abs(y - (cur[1].top + cur[1].height / 2)) < Math.abs(y - (best[1].top + best[1].height / 2)) ? cur : best);
+    const [refEl, refBox] = hit;
+    const side = y < refBox.top + refBox.height / 2 ? 'before' : 'after';
+    const key = cardEl.dataset.id + '|' + refEl.dataset.id;
+    indent = dropIndent(indent, key, x);
+    const chain = indent.chain;
+    const left = cardBox.left + 10 + (chain ? CHAIN_INDENT : 0);
+    const width = cardBox.right - 10 - left;
+    let lineY;
+    if (chain) lineY = side === 'before' ? refBox.top : refBox.bottom;
+    else {
+     // Parallel kommt nicht mitten in eine Kette: davor = über ihren Anfang, danach = unter ihr Ende
+     const edge = chainEdgeEl(cardEl, getTask(refEl.dataset.id), side, id) || refEl;
+     lineY = side === 'before' ? edge.getBoundingClientRect().top : edge.getBoundingClientRect().bottom;
+    }
+    showLine(left, width, lineY, chain ? (side === 'before' ? 'Kette · davor' : 'Kette · danach') : 'parallel', chain);
+    target = { cardId: cardEl.dataset.id, refId: refEl.dataset.id, side, chain };
+   }
   } else {
    const zone = under && under.closest('[data-drop]');
    setOver(zone);
+   indent = null;
    document.body.classList.toggle('dnd', !!zone);
    if (zone) {
     const items = zone.dataset.bl !== undefined ? dropItems(zone, null) : [];
@@ -3441,12 +3515,15 @@ function dragTodo(event, item) {
   if (upEvent.type === 'pointercancel' || !target) return;
   const before = snapshot();
   if (target.cardId) {
-   if (!moveTodo(id, target.cardId, target.afterId)) return;
-   if (snapshot() === before) return;
+   const placed = placeTodo(id, target.cardId, target.refId, target.side, target.chain);
+   if (placed === 'cycle') { state = JSON.parse(before); toast('Geht nicht: Das würde sich selbst blockieren.'); return; }
+   if (!placed || snapshot() === before) return;
    undoSnapshot = before;
    save();
    render();
-   toast(target.cardId === srcCard.id ? 'Reihenfolge geändert.' : `„${esc(task.t)}“ steht jetzt auf einer anderen Karte.`, true);
+   const ref = getTask(target.refId);
+   toast(target.chain && ref ? `In der Kette ${target.side === 'before' ? 'vor' : 'nach'} „${esc(shownTitle(ref))}“.`
+    : target.cardId === srcCard.id ? 'Parallel einsortiert.' : `„${esc(task.t)}“ steht jetzt parallel auf einer anderen Karte.`, true);
    return;
   }
   const drop = target.zone.dataset;
