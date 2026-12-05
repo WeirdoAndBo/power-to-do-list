@@ -5,7 +5,7 @@ Eine ruhige To-do-App für neurodivergente Menschen. Große Ziele werden in klei
 - Läuft komplett im Browser, auf Handy, Tablet und Desktop (iOS/macOS, Windows, Android).
 - Installierbar als App (PWA) und voll offline nutzbar.
 - Kein Konto, kein Tracking, keine externen Abhängigkeiten. Alle Daten bleiben im Browser des Geräts (localStorage).
-- Freiwillig (ab 1.0.56): Abgleich zwischen deinen Geräten über ein privates GitHub-Repository, Ende-zu-Ende-verschlüsselt. Siehe [Synchronisation](#synchronisation-zwischen-geräten).
+- Freiwillig (ab 1.0.58-d): Abgleich zwischen deinen Geräten über ein privates GitHub-Repository, Ende-zu-Ende-verschlüsselt. Siehe [Synchronisation](#synchronisation-zwischen-geräten).
 
 Dies ist **Version C** (Experiment, baut auf Version B 1.0.6 auf): Bereiche liegen übereinander wie ein Akkordeon, Kategorien sind Spalten zum Wischen, und jede Kategorie trennt „Zeitnah“ und „Backlog“. Neu in Version C: „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter im Kopf jedes Bereichs der Übersicht. Es gibt nur noch die Tabs Übersicht und Heute.
 
@@ -76,7 +76,7 @@ Wichtig für iPhone/iPad: Safari kann lokale Daten nach längerer Nichtnutzung l
 Ist die Synchronisation eingerichtet, gilt eine geladene Sicherung als neue Liste und kommt so auch auf die anderen Geräte.
 
 ### Synchronisation zwischen Geräten
-Ab 1.0.56 kann die App deine Liste zwischen Handy, Laptop usw. abgleichen. Das ist freiwillig. Ohne Einrichtung bleibt alles wie bisher nur auf dem Gerät.
+Ab 1.0.58-d kann die App deine Liste zwischen Handy, Laptop usw. abgleichen. Das ist freiwillig. Ohne Einrichtung bleibt alles wie bisher nur auf dem Gerät.
 
 **Wie es funktioniert:** Die Liste wird auf dem Gerät mit deinem Passwort verschlüsselt und als eine Datei `power-liste.json` in ein privates GitHub-Repository gelegt. GitHub (und damit Microsoft) sieht nur Zeichensalat. Die Geräte holen sich die Datei, entschlüsseln sie und führen sie mit ihrer eigenen Liste zusammen. Jeder Stand bleibt im Verlauf des Repos, alte Stände lassen sich also zurückholen.
 
