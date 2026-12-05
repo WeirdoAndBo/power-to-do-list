@@ -237,11 +237,12 @@ test('1.1.4: Schalter „Planen“ blendet die Heute-Schalter ein und aus, ohne 
  expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Schalter steht noch „Heute“');
  await click(sw());
  expect(saved().planen === false && !$('.today'), 'Mit Planen aus stehen noch Heute-Schalter da');
+ // 1.1.7: In „Heute“ stehen die Schalter immer da, ohne „Planen“
  await click('[data-view="heute"]');
- expect($('.dayhead [data-act="planen"]') && !$('#daylist .today'), 'In „Heute“ fehlt „Planen“ oder es stehen Schalter da');
- await click('.dayhead [data-act="planen"]');
- expect($('#daylist .today'), 'Planen in „Heute“ zeigt keine Schalter');
+ expect(!$('[data-act="planen"]') && $('#daylist .today'), 'In „Heute“ steht „Planen“ oder es fehlen die Schalter');
  await click('[data-view="jetzt"]');
+ expect(!$('.titem .today'), 'Planen aus, trotzdem Schalter in Startklares');
+ await click('.cat.open .mswitch[data-act="planen"]');
  expect(saved().planen === true && $('.titem .today'), 'Planen gilt nicht überall gleich');
 });
 test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten Bereichen, Tipp auf Kopf klappt zu', async () => {
@@ -279,7 +280,7 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   // 1.1.6: In „Heute“ oben der Tageskopf mit Planen, darunter die Modi
   await click('.cat.open .inswitch [data-view="heute"]');
   const day = $('.dayview .dayhd');
-  expect(day && day.offsetParent !== null && day.querySelector('[data-act="planen"]') && $('.dayview .inswitch').offsetParent !== null, 'Tageskopf oder Modi in „Heute“ fehlen');
+  expect(day && day.offsetParent !== null && day.querySelector('[data-act="daymenu"]') && $('.dayview .inswitch').offsetParent !== null, 'Tageskopf oder Modi in „Heute“ fehlen');
   expect(!$('header [data-act="menu"]').offsetParent, 'Menü steht in „Heute“ oben');
  } finally { frame.style.width = ''; await sleep(200); await freshApp(); }
 });
@@ -734,10 +735,12 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
 test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorher erledigt sein', async () => {
  await dblclick('.titem[data-id="g8"] h3 .t');
  const link = $('.titem[data-id="g8"] .linkbtn');
- expect(link, 'Stift im Bearbeitungsfeld fehlt');
+ expect(link, 'Drei Punkte im Bearbeitungsfeld fehlen');
  await click(link);
- expect(modalOpen() && $('#modal [data-v="addk"]') && /Erst freischalten nach/.test($('#modal').textContent), 'Popup „Erst freischalten nach …“ fehlt');
- await click('#modal [data-v="addk"]');
+ // 1.1.7: erst ein kleines Menü, dann „Abhängigkeit hinzufügen“
+ expect($('.ctxmenu [data-act="tmove"]') && $('.ctxmenu [data-act="tdep"]'), 'Menü mit Verschieben und Abhängigkeit fehlt');
+ await click('.ctxmenu [data-act="tdep"]');
+ expect(modalOpen() && /Was muss vorher erledigt sein/.test($('#modal').textContent), 'Popup „Was muss vorher erledigt sein?“ fehlt');
  const bereichSelect = $('#modal [name=lb]');
  expect(bereichSelect && $('#modal [name=lk]') && $('#modal [name=o]'), 'Auswahl Bereich → Kategorie → To-Do fehlt');
  // Erst die Kategorie wechseln: die To-Do-Liste zeigt dann nur deren To-Dos
@@ -751,8 +754,8 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  const target = saved().tasks[shown[0]];
  $('#modal [name=o]').value = target.id;
  await click('#modal [data-v="ok"]');
+ await sleep(60);
  expect(saved().tasks.g8.needs.includes(target.id), 'Verbindung wurde nicht angelegt');
- await click('#modal [data-v="ok"]');
  expect(!modalOpen(), 'Popup schließt nicht');
  await click('#undo');
  expect(!saved().tasks.g8.needs.includes(target.id) && !saved().tasks.g8.soft.includes(target.id), 'Rückgängig löst die Verbindung nicht');
@@ -772,13 +775,18 @@ test('Karte am farbigen Rand oben an eine andere Stelle der Spalte ziehen', asyn
   const ids = () => $$('.col[aria-label="Akquise"] .list.zone > .card').map(c => c.dataset.id);
   const before = ids();
   expect(before.length === 2, 'Zweite Karte fehlt');
+  // 1.1.7: Fortschrittslinie gibt es nur mit Themenkopf. Der zweiten Karte erst einen Kopf geben.
+  await click(`.card[data-id="${before[1]}"] .cmenu`);
+  await click('.ctxmenu [data-act="headadd"]');
+  $(`.card[data-id="${before[1]}"] .chd .tinput`).value = 'Kopf';
+  await pressKey($(`.card[data-id="${before[1]}"] .chd .tinput`), 'Enter');
   const first = $(`.card[data-id="${before[0]}"]`).getBoundingClientRect();
   await dragTo($(`.card[data-id="${before[1]}"] > .cprog`), first.x + 40, first.y + 8);
   expect(ids()[0] === before[1], 'Gezogene Karte steht nicht oben: ' + ids().join());
   expect(toastText().includes('Reihenfolge'), 'Hinweis „Reihenfolge geändert“ fehlt');
   await click('#undo');
   expect(ids().join() === before.join(), 'Rückgängig hat die Reihenfolge nicht zurückgesetzt');
-  await undoLast();
+  await freshApp();
  } finally {
   frame.style.height = '';
   await sleep(200);
@@ -985,11 +993,13 @@ test('Listenpunkte per Ziehen umsortieren', async () => {
  expect(saved().tasks.g8.list.map(i => i.t).join(',') === 'Milch,Äpfel,Brot', 'Reihenfolge stimmt nicht: ' + saved().tasks.g8.list.map(i => i.t).join(','));
  expect(saved().tasks.g8.t === 'Liste: Einkauf' && Object.keys(saved().tasks).length === Object.keys(d.tasks).length, 'Ziehen hat die Karte verändert');
 });
-test('Heute: Schalter „Jeden Tag leeren“ (Standard an)', async () => {
+test('Heute: ⋯ mit „Morgens leeren“ (Standard an)', async () => {
  await freshApp();
  await click('[data-view="heute"]');
- const sw = () => $('.dayhead .mswitch[data-act="dailyreset"]');
- expect(sw() && sw().getAttribute('aria-checked') === 'true', 'Schalter fehlt oder ist nicht an');
+ // 1.1.7: Punkt im kleinen Menü ⋯ statt Schalter
+ const sw = () => { $('.dayhead [data-act="daymenu"]').click(); return $('.ctxmenu [data-act="dailyreset"]'); };
+ expect(sw() && $('.ctxmenu [data-act="dailyreset"]').getAttribute('aria-checked') === 'true', 'Menüpunkt fehlt oder ist nicht an');
+ win.eval('document.querySelector(".ctxmenu")?.remove()');
  // Neuer Tag mit Schalter an: Heute wird geleert
  let d = saved(); d.tasks.g8.today = true; d.day = 0;
  win.localStorage.setItem(KEY, JSON.stringify(d));
@@ -999,6 +1009,7 @@ test('Heute: Schalter „Jeden Tag leeren“ (Standard an)', async () => {
  await click('[data-view="heute"]');
  await click(sw());
  expect(saved().dailyReset === false && sw().getAttribute('aria-checked') === 'false', 'Schalter geht nicht aus');
+ win.eval('document.querySelector(".ctxmenu")?.remove()');
  d = saved(); d.tasks.g8.today = true; d.day = 0;
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
@@ -1182,11 +1193,12 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
 });
 
 // 1.0.54
-test('Stift im Bearbeitungsfeld: „Ordnen“ verschiebt in eine andere Kategorie (mit Rückgängig)', async () => {
+test('⋯ im Bearbeitungsfeld → „Alle Verbindungen“: „Ordnen“ verschiebt in eine andere Kategorie (mit Rückgängig)', async () => {
  await freshApp();
  const area = where('g8').area;
  await dblclick('.titem[data-id="g8"] h3 .t');
  await click('.titem[data-id="g8"] h3 .t.editing .editpen');
+ await click('.ctxmenu [data-act="tlinks"]');
  expect(modalOpen() && $('#modal .arrange'), 'Popup „Ordnen“ fehlt');
  expect($('#modal [data-v="bl:0"]') && $('#modal [data-v="addk"]'), 'Zeitnah/Backlog oder Abhängigkeiten fehlen im Popup');
  const chip = $('#modal .achip[data-v^="pk:"]:not(.on)');
@@ -1362,15 +1374,35 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  // ex (parallel) erst nach g1 (Ende der Kette)
  await dblclick(titleOf('ex'));
  await click('.titem[data-id="ex"] .editpen');
- await click('#modal [data-v="addk"]');
+ await click('.ctxmenu [data-act="tdep"]');
  const pick = $('#modal [name=o]');
  expect([...pick.options].some(o => o.value === 'g1'), 'g1 steht nicht zur Wahl');
  pick.value = 'g1';
  await click('#modal [data-v="ok"]');
- await click('#modal [data-v="ok"]');
+ await sleep(60);
  const s = saved();
  expect(s.tasks.ex.needs.includes('g1') && s.tasks.ex.ord > s.tasks.g1.ord, '„ex“ steht nicht nach g1');
  expect($('.titem[data-id="ex"]').classList.contains('wait'), '„ex“ ist nicht ausgegraut');
+});
+test('1.1.7: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Position „nach …“', async () => {
+ await freshApp();
+ await zeige(false);
+ await dblclick(titleOf('ex'));
+ await click('.titem[data-id="ex"] .editpen');
+ await click('.ctxmenu [data-act="tmove"]');
+ expect(modalOpen() && $('#modal [name=mb]') && $('#modal [name=mk]') && $('#modal [name=mp]'), 'Auswahl Bereich / Kategorie / Position fehlt');
+ const pos = $('#modal [name=mp]');
+ expect([...pos.options].some(o => o.value === 'g1' && /nach:/.test(o.textContent)), 'Position „nach: …“ fehlt');
+ pos.value = 'top';
+ const kat = $('#modal [name=mk]');
+ const other = [...kat.options].find(o => o.value !== where('ex').area);
+ kat.value = other.value;
+ kat.dispatchEvent(new Event('change', { bubbles: true }));
+ $('#modal [name=mp]').value = 'top';
+ await click('#modal [data-v="ok"]');
+ expect(where('ex').area === other.value && cardIdOf('ex') !== cardIdOf('g1'), '„ex“ wurde nicht in die andere Kategorie verschoben');
+ await click('#undo');
+ expect(cardIdOf('ex') === cardIdOf('g1'), 'Rückgängig holt „ex“ nicht zurück');
 });
 test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitungsmodus', async () => {
  await freshApp();

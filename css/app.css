@@ -1214,3 +1214,39 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.areaopen .dayhead p,body.areaopen .dayhead .mswitch.planen{display:none}
  body.areaopen .dayhead{justify-content:flex-end;margin-top:0}
 }
+
+/* ============================================================================
+   Version D 1.1.7
+   - Text der To-Dos einen Schnitt schmaler (600 → 500). Themenköpfe bleiben fett.
+   - Stift am Kategoriekopf weg (Doppeltipp auf den Kopf). Bleibt für die Tastatur erreichbar.
+   - Bearbeitungsmodus: Pfeil mit Anzahl hinter dem Text ausgeblendet; drei Punkte statt Stift.
+   - Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos.
+   - „Heute“: kleines ⋯ ohne Kreis (Menü mit „Morgens leeren“).
+   - Handy: Kategoriespalten ganz in der Bereichsfarbe, Kopf und Symbole weiß. „Planen“ an: Wort in Bereichsfarbe.
+   ============================================================================ */
+.ttext h3{font-weight:500}
+.colhead [data-act="editsub"],.cat .col>.colhead [data-act="editsub"]{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;margin:0}
+.colhead [data-act="editsub"]:focus-visible,.cat .col>.colhead [data-act="editsub"]:focus-visible{position:static;width:32px;height:32px;opacity:1;overflow:visible;pointer-events:auto}
+.titem.editing .fcount,h3:has(.t.editing) .fcount{display:none}
+.linkbtn.editdots svg{width:18px;height:18px}
+.tc>.chd+.cprog{height:4px}
+.tc>.chd{border-bottom:0}
+.daymenu{flex:none;width:36px;height:36px;display:grid;place-items:center;background:none;border:0;color:var(--mute);border-radius:8px}
+.dayhd .daymenu{color:#fff;margin-left:auto}
+.dayhead .daymenu{margin-left:auto}
+@media(max-width:600px){
+ body.areaopen .cat.open>.cathead .mswitch[aria-checked=true]{color:var(--c)}
+ .cat .col{background:var(--c);box-shadow:none}
+ .cat .col>.colhead{border-bottom-color:color-mix(in srgb,#fff 35%,transparent)}
+ .cat .col>.colhead h2{color:#fff}
+ .cat .col>.colhead h2 .kico{stroke:#fff}
+ .cat .col .empty{background:color-mix(in srgb,#fff 18%,transparent);color:#fff}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel{color:#fff}
+ .cat .col.coladd .addcol{color:#fff}
+}
+.appmenu .animitem,.daymenu-pop .animitem{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.daymenu-pop .animitem i{flex:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;transition:background .15s}
+.daymenu-pop .animitem i::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+.daymenu-pop .animitem[aria-checked=true] i{background:var(--acc)}
+.daymenu-pop .animitem[aria-checked=true] i::after{transform:translateX(14px)}
+@media(max-width:600px){body.areaopen .dayhead{display:none}}
