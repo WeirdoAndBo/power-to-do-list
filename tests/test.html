@@ -81,8 +81,10 @@ const titleOf = id => $(`.titem[data-id="${id}"] .t`);
 // Anlegen zeigt keinen Rückgängig-Knopf mehr (1.0.39). Zum Aufräumen im Test direkt zurücknehmen.
 async function undoLast() { win.eval('undoLast()'); await sleep(60); }
 // 1.1.4: Modus „Startklares“ (true) oder „Übersicht“ (false) öffnen
+// 1.1.8: Übersicht öffnen, dann Filter „Nur Startklares“ (true) oder „Alles“ (false)
 async function zeige(startklar) {
- await click(startklar ? '.switch [data-view="jetzt"]' : '.switch [data-view="baum"]');
+ if (!$('.mfilter')) await click('.wrap>.switch [data-view="baum"]');
+ await click(startklar ? '.mfilter [data-view="jetzt"]' : '.mfilter [data-view="baum"]');
 }
 async function loadApp() {
  frame.src = '../index.html?test=' + Date.now();
@@ -173,11 +175,11 @@ async function importText(text, name = 'sicherung.json') {
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
-test('Erster Start zeigt die Beispielkarte, drei Modi, Startklares an, Planen aus', async () => {
+test('Erster Start: oben Übersicht | Heute, Filter „Nur Startklares“ an, Planen aus', async () => {
  localStorage.removeItem(KEY);
  await loadApp();
- expect($$('.wrap>.switch [data-view]').length === 3, 'Es gibt nicht drei Modi');
- expect($('[data-view="jetzt"][aria-pressed="true"]'), 'Modus „Startklares“ ist beim ersten Start nicht an');
+ expect($$('.wrap>.switch [data-view]').length === 2, 'Oben stehen nicht genau Übersicht und Heute');
+ expect($('.mfilter [data-view="jetzt"][aria-pressed="true"]'), 'Filter „Nur Startklares“ ist beim ersten Start nicht an');
  expect($('.cat.open .mswitch[data-act="planen"][aria-checked="false"]') && !$('.today'), 'Planen ist beim ersten Start nicht aus');
  expect($('#acc .cat.open'), 'Kein Bereich aufgeklappt');
  expect($$('#acc .card').length > 0, 'Keine Karte in „Machbar“');
@@ -216,13 +218,18 @@ test('Alte Daten aus dem Tab „Machbar“ öffnen den Modus Startklares', async
  expect($('[data-view="jetzt"]').getAttribute('aria-pressed') === 'true', 'Modus „Startklares“ ist nicht gedrückt');
  expect($('#acc .card') && !$('.titem.wait'), 'Es werden nicht die startklaren Karten gezeigt');
 });
-test('1.1.4: Drei Modi Übersicht, Startklares, Heute', async () => {
+test('1.1.8: Oben Übersicht | Heute, Filter Alles / Nur Startklares, Filter bleibt nach Heute', async () => {
  await click('[data-view="heute"]');
- expect($('#daylist'), 'Heute-Liste fehlt');
- await click('[data-view="baum"]');
- expect($('.titem.wait') && $('[data-view="baum"]').getAttribute('aria-pressed') === 'true', 'Übersicht zeigt nicht alles');
- expect(saved().view === 'baum', 'Modus Übersicht wurde nicht gespeichert');
- await click('[data-view="jetzt"]');
+ expect($('#daylist') && !$('.mfilter'), 'Heute-Liste fehlt oder Filter steht in Heute');
+ await click('.wrap>.switch [data-view="baum"]');
+ expect(saved().view === 'jetzt' && $('.mfilter [data-view="jetzt"][aria-pressed="true"]'), 'Übersicht merkt sich den Filter nicht');
+ await click('.mfilter [data-view="baum"]');
+ expect($('.titem.wait') && $('.wrap>.switch [data-view="baum"]').getAttribute('aria-pressed') === 'true', 'Filter Alles zeigt nicht alles');
+ expect(saved().view === 'baum', 'Filter Alles wurde nicht gespeichert');
+ await click('[data-view="heute"]');
+ await click('.wrap>.switch [data-view="baum"]');
+ expect(saved().view === 'baum', 'Nach Heute ist der Filter nicht mehr Alles');
+ await click('.mfilter [data-view="jetzt"]');
  expect($('#acc .card') && !$('.titem.wait'), 'Startklares zeigt nicht nur das Startklare');
  expect(saved().view === 'jetzt', 'Modus Startklares wurde nicht gespeichert');
  await click('.catbar[data-cat="privat"]');
@@ -230,7 +237,7 @@ test('1.1.4: Drei Modi Übersicht, Startklares, Heute', async () => {
  await click('.catbar[data-cat="arbeit"]');
 });
 test('1.1.4: Schalter „Planen“ blendet die Heute-Schalter ein und aus, ohne das Wort „Heute“', async () => {
- await click('[data-view="baum"]');
+ await zeige(false);
  const sw = () => $('.cat.open .mswitch[data-act="planen"]');
  expect(sw() && sw().textContent.trim() === 'Planen' && sw().getAttribute('aria-checked') === 'true', 'Schalter „Planen“ fehlt im Bereichskopf');
  expect($$('.titem .today').length > 3, 'Mit Planen an fehlen die Heute-Schalter');
@@ -240,7 +247,7 @@ test('1.1.4: Schalter „Planen“ blendet die Heute-Schalter ein und aus, ohne 
  // 1.1.7: In „Heute“ stehen die Schalter immer da, ohne „Planen“
  await click('[data-view="heute"]');
  expect(!$('[data-act="planen"]') && $('#daylist .today'), 'In „Heute“ steht „Planen“ oder es fehlen die Schalter');
- await click('[data-view="jetzt"]');
+ await zeige(true);
  expect(!$('.titem .today'), 'Planen aus, trotzdem Schalter in Startklares');
  await click('.cat.open .mswitch[data-act="planen"]');
  expect(saved().planen === true && $('.titem .today'), 'Planen gilt nicht überall gleich');
@@ -252,11 +259,13 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
  try {
   await click('.catbar[data-cat="privat"]');
   const vis = el => el && el.offsetParent !== null;
-  expect(!vis($('header [data-act="menu"]')) && !vis($('.wrap>.switch')), 'Menü oder oberer Umschalter steht trotz offenem Bereich da');
-  const head = $('.cat.open>.cathead').getBoundingClientRect(), modes = $('.cat.open .inswitch'), col = $('#cols>.col').getBoundingClientRect();
-  expect(vis(modes) && head.top < 2 && head.bottom <= modes.getBoundingClientRect().top && modes.getBoundingClientRect().bottom <= col.top, 'Reihenfolge Kopf, Modi, Spalten stimmt nicht');
+  // 1.1.8: Oben die dunkle Leiste Übersicht | Heute, dann Bereichskopf, Filter, Spalten. Kein Menü ⋯.
+  const bar = $('.wrap>.switch');
+  expect(!vis($('header [data-act="menu"]')) && vis(bar) && bar.getBoundingClientRect().top < 2, 'Menü steht da oder die Leiste Übersicht | Heute ist nicht ganz oben');
+  const head = $('.cat.open>.cathead').getBoundingClientRect(), modes = $('.cat.open .mfilter'), col = $('#cols>.col').getBoundingClientRect();
+  expect(vis(modes) && bar.getBoundingClientRect().bottom <= head.top + 1 && head.bottom <= modes.getBoundingClientRect().top && modes.getBoundingClientRect().bottom <= col.top, 'Reihenfolge Leiste, Kopf, Filter, Spalten stimmt nicht');
   await click(modes.querySelector('[data-view="baum"]'));
-  expect(saved().view === 'baum', 'Modi im Bereich schalten nicht');
+  expect(saved().view === 'baum', 'Filter im Bereich schaltet nicht');
   await click('.cat.open>.cathead .cname');
   await sleep(400);
   expect(saved().openCat === null && vis($('header [data-act="menu"]')), 'Tipp auf den Namen klappt nicht zu oder Menü fehlt danach');
@@ -278,15 +287,17 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   expect(modalOpen(), 'Doppeltipp auf den Kategoriekopf öffnet nicht „Kategorie bearbeiten“');
   $('#modal').hidden = true;
   // 1.1.6: In „Heute“ oben der Tageskopf mit Planen, darunter die Modi
-  await click('.cat.open .inswitch [data-view="heute"]');
+  await click('.wrap>.switch [data-view="heute"]');
   const day = $('.dayview .dayhd');
-  expect(day && day.offsetParent !== null && day.querySelector('[data-act="daymenu"]') && $('.dayview .inswitch').offsetParent !== null, 'Tageskopf oder Modi in „Heute“ fehlen');
+  expect(day && day.offsetParent !== null && day.querySelector('[data-act="daymenu"]') && vis($('.wrap>.switch')), 'Tageskopf oder Leiste oben in „Heute“ fehlen');
   expect(!$('header [data-act="menu"]').offsetParent, 'Menü steht in „Heute“ oben');
  } finally { frame.style.width = ''; await sleep(200); await freshApp(); }
 });
-test('Reihenfolge der Modi: Übersicht, Startklares, Heute', async () => {
+test('Reihenfolge oben: Übersicht, Heute; Filter: Alles, Nur Startklares', async () => {
  const order = $$('.wrap>.switch [data-view]').map(b => b.dataset.view).join(',');
- expect(order === 'baum,jetzt,heute', 'Reihenfolge ist ' + order);
+ expect(order === 'baum,heute', 'Reihenfolge ist ' + order);
+ const filter = $$('.mfilter [data-view]').map(b => b.dataset.view).join(',');
+ expect(filter === 'baum,jetzt', 'Filter ist ' + filter);
 });
 test('Kategorie-Navigation: alle Kategorien sichtbar, Klick springt zur Spalte', async () => {
  const tabs = $$('.subtabs .tab[data-i]');

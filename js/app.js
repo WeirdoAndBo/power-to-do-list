@@ -17,9 +17,9 @@
      task.cat / task.area = eigener Bereich / eigene Kategorie eines To-Dos (IDs)
      task.needs           = Vorher-To-Dos „geht sonst nicht“ (sperren)
      task.soft            = Vorher-To-Dos „würde nur helfen“ (sperren nicht)
-     state.view           = 'baum' (Modus Übersicht), 'jetzt' (Modus Startklares), 'heute' (Modus Heute)
+     state.view           = 'baum' (Übersicht, Filter „Alles“), 'jetzt' (Übersicht, Filter „Nur Startklares“), 'heute' (Heute)
+     state.machbar        = 1.1.8: merkt sich den Filter der Übersicht (true = Nur Startklares), auch während „Heute“
      state.planen         = Schalter „Planen“ an/aus: nur wenn an, stehen hinter To-Dos und Kartenköpfen die Heute-Schalter
-     state.machbar        = alt (bis 1.1.3), wird nur noch beim Laden alter Daten gelesen
      state.openCat        = ID des aufgeklappten Bereichs
 
    Aufbau der Datei (Abschnitte mit „----------“ markiert):
@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.7-d';
+const APP_VERSION = '1.1.8-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1199,7 +1199,7 @@ function heuteViewHtml() {
  const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="menu" aria-label="Heute: Menü" title="Morgens leeren">${ICON_DOTS}</button>`;
  // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
- const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div>${modesHtml()}</div>`;
+ const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div></div>`;
  return `${dayview}<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${dayMenu}</div>
  <div class="list" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
@@ -1226,9 +1226,11 @@ function planenSwitchHtml(color) {
   + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>Planen</span><i></i></button>`;
 }
 // 1.1.5, Handy: die drei Modi unter dem Bereichskopf (und ab 1.1.6 unter dem Tageskopf in „Heute“)
+// 1.1.8 (Variante A): Oben wechselt man nur noch zwischen Übersicht und Heute. „Startklares“ ist ein Filter der
+// Übersicht unter dem Bereichskopf: Alles / Nur Startklares.
 function modesHtml() {
- return `<div class="switch inswitch" role="group" aria-label="Ansicht">`
-  + [['baum', 'Übersicht'], ['jetzt', 'Startklares'], ['heute', 'Heute']]
+ return `<div class="mfilter" role="group" aria-label="Filter">`
+  + [['baum', 'Alles'], ['jetzt', 'Nur Startklares']]
    .map(([v, label]) => `<button data-view="${v}" aria-pressed="${state.view === v}">${label}</button>`).join('') + `</div>`;
 }
 // Bereich aufgeklappt: Kopf, Kategorie-Navigation (kleine Knöpfe) und die Spalten nebeneinander
@@ -1308,7 +1310,8 @@ function render() {
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
  // 1.1.4: drei Modi oben: Übersicht ('baum'), Startklares ('jetzt'), Heute ('heute')
- document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+ // 1.1.8: oben nur Übersicht / Heute; „Übersicht“ ist gedrückt bei Alles und bei Nur Startklares
+ document.querySelectorAll('.wrap>.switch [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (state.view === 'heute' ? 'heute' : 'baum')));
  document.body.classList.toggle('planen', !!state.planen);
  $('#inboxSlot').innerHTML = state.inbox.length
   ? `<button class="inbox" data-act="inbox">Später einsortieren · <b>${state.inbox.length}</b></button>`
@@ -4536,8 +4539,11 @@ document.addEventListener('click', event => {
  if (event.target.closest('details.chain')) return;
  const viewButton = event.target.closest('[data-view]');
  if (viewButton) {
-  // 1.1.4: Übersicht, Startklares und Heute sind drei Modi
-  state.view = ['baum', 'jetzt', 'heute'].includes(viewButton.dataset.view) ? viewButton.dataset.view : 'baum';
+  // 1.1.8: Oben Übersicht / Heute. „Übersicht“ öffnet sich mit dem zuletzt gewählten Filter (state.machbar).
+  // Der Filter unter dem Bereichskopf schaltet zwischen Alles ('baum') und Nur Startklares ('jetzt').
+  const wanted = viewButton.dataset.view;
+  if (viewButton.closest('.mfilter')) { state.view = wanted === 'jetzt' ? 'jetzt' : 'baum'; state.machbar = state.view === 'jetzt'; }
+  else state.view = wanted === 'heute' ? 'heute' : (state.machbar ? 'jetzt' : 'baum');
   save();
   render();
   return;

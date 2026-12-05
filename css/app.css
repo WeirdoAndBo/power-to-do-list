@@ -1250,3 +1250,21 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .daymenu-pop .animitem[aria-checked=true] i{background:var(--acc)}
 .daymenu-pop .animitem[aria-checked=true] i::after{transform:translateX(14px)}
 @media(max-width:600px){body.areaopen .dayhead{display:none}}
+
+/* ============================================================================
+   Version D 1.1.8 – Variante A: oben Übersicht | Heute, Startklares als Filter
+   - Oben nur zwei Knöpfe. Am Handy eine dunkle Leiste über die ganze Breite, immer ganz oben.
+   - Unter dem Bereichskopf der Filter „Alles / Nur Startklares“ (.mfilter).
+   ============================================================================ */
+.inswitch{display:none}
+.mfilter{display:flex;gap:8px;justify-content:center;margin:10px 0 12px}
+.mfilter button{min-height:32px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--mute)}
+.mfilter button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media(max-width:600px){
+ .wrap{display:flex;flex-direction:column}
+ body .wrap>.switch,body.compact .wrap>.switch,body.areaopen .wrap>.switch{order:-1;display:flex;width:auto;margin:0 calc(-1 * max(4vw,16px));padding:calc(6px + env(safe-area-inset-top)) max(4vw,16px) 0;border-radius:0;background:#1d2126;box-shadow:none}
+ body .wrap>.switch button{flex:1;min-height:44px;padding:0;border-radius:0;font-size:16px;font-weight:700;background:none;box-shadow:none;color:rgb(255 255 255/.55);border-bottom:3px solid transparent}
+ body .wrap>.switch button[aria-pressed=true]{background:none;box-shadow:none;color:#fff;border-bottom-color:#fff}
+ body.areaopen .cat.open>.cathead,body.areaopen .dayhd{position:static}
+ body.areaopen .dayview{margin-bottom:12px}
+}
