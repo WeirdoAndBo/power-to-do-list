@@ -80,12 +80,9 @@ const cardIdOf = id => saved().tasks[id] && saved().tasks[id].in;
 const titleOf = id => $(`.titem[data-id="${id}"] .t`);
 // Anlegen zeigt keinen Rückgängig-Knopf mehr (1.0.39). Zum Aufräumen im Test direkt zurücknehmen.
 async function undoLast() { win.eval('undoLast()'); await sleep(60); }
-// Version C: Übersicht öffnen und den Schalter „Machbar“ an (true) oder aus (false) stellen
-async function zeige(machbar) {
- await click('.switch [data-view="baum"]');
- const sw = $('.mswitch');
- if (!sw) throw new Error('Schalter „Machbar“ fehlt');
- if ((sw.getAttribute('aria-checked') === 'true') !== machbar) await click(sw);
+// 1.1.4: Modus „Startklares“ (true) oder „Übersicht“ (false) öffnen
+async function zeige(startklar) {
+ await click(startklar ? '.switch [data-view="jetzt"]' : '.switch [data-view="baum"]');
 }
 async function loadApp() {
  frame.src = '../index.html?test=' + Date.now();
@@ -155,7 +152,7 @@ function testData() {
    { id: 'privat', name: 'Privat', color: '#e0a03a', sammlung: true, subs: [{ id: 'haus', name: 'Haushalt' }, { id: 'ges', name: 'Gesundheit' }] },
    { id: 'hobby', name: 'Hobby', color: '#9b7fd1', sammlung: true, subs: [] }
   ],
-  openCat: 'arbeit', view: 'jetzt', inbox: [], anim: false, day: midnight.getTime() + shift, format: 1
+  openCat: 'arbeit', view: 'jetzt', planen: true, inbox: [], anim: false, day: midnight.getTime() + shift, format: 1
  };
 }
 // Lädt die App mit den Testdaten
@@ -176,11 +173,12 @@ async function importText(text, name = 'sicherung.json') {
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
-test('Erster Start zeigt die Beispielkarte, zwei Tabs und Machbar an', async () => {
+test('Erster Start zeigt die Beispielkarte, drei Modi, Startklares an, Planen aus', async () => {
  localStorage.removeItem(KEY);
  await loadApp();
- expect($$('[data-view]').length === 2, 'Es gibt nicht zwei Tabs');
- expect($('.cat.open .mswitch[aria-checked="true"]'), 'Schalter „Machbar“ ist beim ersten Start nicht an');
+ expect($$('[data-view]').length === 3, 'Es gibt nicht drei Modi');
+ expect($('[data-view="jetzt"][aria-pressed="true"]'), 'Modus „Startklares“ ist beim ersten Start nicht an');
+ expect($('.cat.open .mswitch[data-act="planen"][aria-checked="false"]') && !$('.today'), 'Planen ist beim ersten Start nicht aus');
  expect($('#acc .cat.open'), 'Kein Bereich aufgeklappt');
  expect($$('#acc .card').length > 0, 'Keine Karte in „Machbar“');
 });
@@ -214,35 +212,41 @@ test('Testliste laden', async () => {
  expect($$('#acc .card').length > 3, 'Karten der Testliste fehlen');
  expect(saved().format === 2, 'Datenformat ist nicht 2');
 });
-test('Alte Daten aus dem Tab „Machbar“ öffnen die Übersicht mit Schalter an', async () => {
- expect($('[data-view="baum"]').getAttribute('aria-pressed') === 'true', 'Tab „Übersicht“ ist nicht gedrückt');
- expect($('.mswitch').getAttribute('aria-checked') === 'true', 'Schalter „Machbar“ ist nicht an');
- expect($('#acc .card') && !$('.titem.wait'), 'Es werden nicht die machbaren Karten gezeigt');
+test('Alte Daten aus dem Tab „Machbar“ öffnen den Modus Startklares', async () => {
+ expect($('[data-view="jetzt"]').getAttribute('aria-pressed') === 'true', 'Modus „Startklares“ ist nicht gedrückt');
+ expect($('#acc .card') && !$('.titem.wait'), 'Es werden nicht die startklaren Karten gezeigt');
 });
-test('Übersicht und Heute wechseln, Schalter „Machbar“ an und aus', async () => {
+test('1.1.4: Drei Modi Übersicht, Startklares, Heute', async () => {
  await click('[data-view="heute"]');
  expect($('#daylist'), 'Heute-Liste fehlt');
- expect(!$('.mswitch[data-act="machbar"]'), 'Schalter „Machbar“ darf in Heute nicht stehen');
  await click('[data-view="baum"]');
- expect($('.mswitch[aria-checked="true"]') && $('#acc .card'), 'Nach Heute ist der Schalter „Machbar“ nicht mehr an');
- await click('.mswitch');
- expect($('.titem.wait') && $('.mswitch').getAttribute('aria-checked') === 'false', 'Schalter aus zeigt nicht wieder alles');
- expect(saved().machbar === false && saved().view === 'baum', 'Schalter aus wurde nicht gespeichert');
- await click('[data-view="heute"]');
- await click('[data-view="baum"]');
- expect($('.titem.wait'), 'Nach Heute ist der Schalter „Machbar“ nicht mehr aus');
- await click('.mswitch');
- expect($('#acc .card') && !$('.titem.wait'), 'Schalter an zeigt nicht nur das Machbare');
-});
-test('Schalter „Machbar“ bleibt an, wenn man einen anderen Bereich aufklappt', async () => {
+ expect($('.titem.wait') && $('[data-view="baum"]').getAttribute('aria-pressed') === 'true', 'Übersicht zeigt nicht alles');
+ expect(saved().view === 'baum', 'Modus Übersicht wurde nicht gespeichert');
+ await click('[data-view="jetzt"]');
+ expect($('#acc .card') && !$('.titem.wait'), 'Startklares zeigt nicht nur das Startklare');
+ expect(saved().view === 'jetzt', 'Modus Startklares wurde nicht gespeichert');
  await click('.catbar[data-cat="privat"]');
- expect($('.cat.open .mswitch[aria-checked="true"]'), 'Schalter ist im anderen Bereich nicht an');
- expect($('#acc .titem[data-id="k1"]'), 'Machbare Karte in Privat fehlt');
+ expect($('#acc .titem[data-id="k1"]') && saved().view === 'jetzt', 'Startklares gilt im anderen Bereich nicht');
  await click('.catbar[data-cat="arbeit"]');
 });
-test('Reihenfolge der Tabs: Übersicht, Heute', async () => {
+test('1.1.4: Schalter „Planen“ blendet die Heute-Schalter ein und aus, ohne das Wort „Heute“', async () => {
+ await click('[data-view="baum"]');
+ const sw = () => $('.cat.open .mswitch[data-act="planen"]');
+ expect(sw() && sw().textContent.trim() === 'Planen' && sw().getAttribute('aria-checked') === 'true', 'Schalter „Planen“ fehlt im Bereichskopf');
+ expect($$('.titem .today').length > 3, 'Mit Planen an fehlen die Heute-Schalter');
+ expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Schalter steht noch „Heute“');
+ await click(sw());
+ expect(saved().planen === false && !$('.today'), 'Mit Planen aus stehen noch Heute-Schalter da');
+ await click('[data-view="heute"]');
+ expect($('.dayhead [data-act="planen"]') && !$('#daylist .today'), 'In „Heute“ fehlt „Planen“ oder es stehen Schalter da');
+ await click('.dayhead [data-act="planen"]');
+ expect($('#daylist .today'), 'Planen in „Heute“ zeigt keine Schalter');
+ await click('[data-view="jetzt"]');
+ expect(saved().planen === true && $('.titem .today'), 'Planen gilt nicht überall gleich');
+});
+test('Reihenfolge der Modi: Übersicht, Startklares, Heute', async () => {
  const order = $$('[data-view]').map(b => b.dataset.view).join(',');
- expect(order === 'baum,heute', 'Reihenfolge ist ' + order);
+ expect(order === 'baum,jetzt,heute', 'Reihenfolge ist ' + order);
 });
 test('Kategorie-Navigation: alle Kategorien sichtbar, Klick springt zur Spalte', async () => {
  const tabs = $$('.subtabs .tab[data-i]');
@@ -268,7 +272,7 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   expect(doc.documentElement.scrollWidth <= win.innerWidth + 1, 'Seite ist breiter als der Bildschirm');
   expect($('.subtabs').offsetParent === null, 'Kategorie-Knöpfe sind am Handy noch sichtbar');
   expect(!/zeitnah/i.test($('.cat.open').innerText), 'Wort „zeitnah“ steht noch im Bereich');
-  expect($('.mswitch .sm').offsetParent !== null && $('.mswitch .sm').textContent === 'Nur Startklares', 'Schalter heißt nicht kurz „Nur Startklares“');
+  expect($('.cathead .mswitch.planen').offsetParent !== null, 'Schalter „Planen“ fehlt am Handy im Bereichskopf');
   expect($('.cathead [data-act="editcat"]').offsetParent === null, 'Stift am Bereichsnamen ist am Handy noch sichtbar');
   expect(!$('.colarrow') || $('.colarrow').offsetParent === null, 'Pfeile neben den Spalten sind noch da');
   expect($('.dock .plus').offsetParent === null && $('#qin').offsetParent !== null, 'Unten steht noch der Knopf statt der Eingabezeile');
@@ -1198,10 +1202,7 @@ test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letz
  await zeige(false);
  expect($('.titem[data-id="a"]').classList.contains('lku') && $('.titem[data-id="g1"]').classList.contains('lku'), 'Verbundene To-Dos haben keine Linie');
  expect(!$('.titem[data-id="ex"]').classList.contains('lku') && !$('.titem[data-id="ex"]').classList.contains('wait'), 'Paralleles To-Do hat eine Linie oder ist ausgegraut');
- expect($('.titem[data-id="g1"] .today span').textContent === 'Heute', 'Heute-Schalter fehlt');
- const sw = $('.titem[data-id="g1"] .today');
- const label = sw.querySelector('span').getBoundingClientRect(), knob = sw.querySelector('i').getBoundingClientRect();
- expect(label.bottom <= knob.top + 1, '„Heute“ steht nicht über dem Schalter');
+ expect($('.titem[data-id="g1"] .today'), 'Heute-Schalter fehlt');
 });
 test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel, ein Tipp genügt', async () => {
  await zeige(false);
@@ -1420,7 +1421,7 @@ test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Sp
   // 1.1.3: Name der Kategorie oben in der Spalte, bleibt beim Scrollen stehen; „Heute“ nur im Kartenkopf
   const head = $('#cols>.col>.colhead');
   expect(head && head.offsetParent !== null && win.getComputedStyle(head).position === 'sticky', 'Name der Kategorie steht nicht fest oben in der Spalte');
-  expect(!$$('.trow>.today span').some(x => x.offsetParent !== null), 'Über dem Heute-Schalter eines To-Dos steht noch „Heute“');
+  expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Heute-Schalter steht noch „Heute“');
   const col = $('#cols>.col').getBoundingClientRect(), bar = $('#qbar').getBoundingClientRect();
   expect(col.bottom >= bar.top, 'Zwischen Spalte und Leiste unten ist eine Lücke');
   await dblclick(titleOf('b'));

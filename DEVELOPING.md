@@ -13,7 +13,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Ordnerstruktur
 
 ```
-index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Heute, leere Container
+index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
 css/app.css            Gestaltung (Farben ganz oben in :root)
 js/app.js              Logik, Ansichten, Dialoge, Export/Import
 js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
@@ -43,10 +43,11 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | To-Do auf einer Karte | `task.in` (ID der Karte), `task.ord` (Platz, 0 = oben) |       |
 | Titel           | `task.t`                                    |                          |
 | Kette / „Erst freischalten nach …“ | `needs`                  | sperrt das To-Do         |
-| Übersicht, Schalter „Machbar“ an  | `state.view = 'jetzt'`    |                          |
-| Übersicht, Schalter „Machbar“ aus | `state.view = 'baum'`     |                          |
-| Schalter „Machbar“ (gemerkt, auch während „Heute“) | `state.machbar` (true/false, optional) | |
-| Tab „Heute“     | `state.view = 'heute'`                      |                          |
+| Modus „Übersicht“ | `state.view = 'baum'`                     |                          |
+| Modus „Startklares“ | `state.view = 'jetzt'`                  |                          |
+| Modus „Heute“   | `state.view = 'heute'`                      |                          |
+| Schalter „Planen“ (Heute-Schalter sichtbar, nur auf diesem Gerät) | `state.planen` (true/false, optional) | |
+| alter Schalter „Machbar“ (bis 1.1.3, nur noch beim Laden gelesen) | `state.machbar` | |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
 | Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
 | Später einsortieren | `state.inbox`                           |                          |
@@ -224,7 +225,7 @@ Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ 
 
 ## Testen
 
-**Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Heute-Schalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Schalter „Machbar“ an/aus, Löschen (mit Machbar an, in Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
+**Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Heute-Schalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Modi Übersicht/Startklares/Heute, Schalter „Planen“, Löschen (in Startklares, in Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
 
 Einen neuen Test ergänzen: in `tests/test.html` einen Block `test('Name', async () => { … })` hinzufügen. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
 
