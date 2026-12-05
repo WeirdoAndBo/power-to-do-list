@@ -159,7 +159,8 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Schalter „Jeden Tag leeren“ in Heute   | `dailyResetOn`, `startNewDayIfNeeded`, `data-act="dailyreset"`; optionales Feld `state.dailyReset` (fehlt = an) |
 | Kategorie-Spalten enden über der Leiste unten | `fitColumns` setzt `--colmax` (Fensterhöhe minus Oberkante der Spalte minus Leiste, mindestens 300 px); CSS-Abschnitt „version-d“ in `app.css`; `render` merkt sich `scrollTop` jeder Spalte, `edgeScroll` scrollt beim Ziehen |
 | Handy 1.1.2: Name der Liste nur bei zugeklappten Bereichen, sonst Umschalter oben; andere Bereiche ausgeblendet | `body.compact` (gesetzt in `render`), CSS-Abschnitt „Version D 1.1.2“ in `app.css` |
-| Handy 1.1.2: Name der Kategorie über der Spalte (antippen = bearbeiten) | `.colname` in `bereichOpenHtml`, `updateColName` |
+| Handy 1.1.3: Name der Kategorie oben in der Spalte, bleibt beim Scrollen stehen | `.colhead` mit `position: sticky`, CSS-Abschnitt „Version D 1.1.3“ |
+| Wolke der Synchronisation im Menü ⋯ (nicht mehr oben) | `openAppMenu` kopiert das Symbol aus dem ausgeblendeten `#syncSlot` (`renderStatus` in `js/sync.js`) |
 | Handy 1.1.2: Spalte reicht immer bis an die Leiste unten | `fitColumns` (`DOCK_OVERLAP`), `height: var(--colmax)` |
 | Handy 1.1.2: keine Hinweise nach Änderungen | `toast(text, withUndo, important)`: am Handy nur mit `important` |
 | Kette auf-/zuklappen (einmal auf das To-Do tippen) | `foldButtonHtml` (`.fcount` hinter dem Text), `toggleFoldSoon` |
