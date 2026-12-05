@@ -5,7 +5,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Auf einen Blick
 
 - Keine Werkzeuge nötig: kein Build, kein npm, keine Bibliotheken. Datei ändern, Browser neu laden, fertig.
-- Die ganze Logik steht in **`js/app.js`**, die ganze Gestaltung in **`css/app.css`**.
+- Die ganze Logik steht in **`js/app.js`**, die ganze Gestaltung in **`css/app.css`**. Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
 - Der Zustand der App ist ein einziges Objekt `state`. Jede Änderung folgt demselben Muster:
   **`state` ändern → `save()` → `render()`**.
 - Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `cardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
@@ -15,11 +15,14 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ```
 index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Heute, leere Container
 css/app.css            Gestaltung (Farben ganz oben in :root)
-js/app.js              Logik, Ansichten, Dialoge, Speichern, Export/Import
+js/app.js              Logik, Ansichten, Dialoge, Export/Import
+js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
+js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
 sw.js                  Service Worker: legt die Dateien für den Offline-Betrieb ab
 manifest.webmanifest   Name, Farben und Icons für die Installation als App
 icons/                 App-Icons
 tests/test.html        Selbsttest: klickt die App automatisch durch (siehe „Testen“)
+tests/sync-zwei-geraete.js  Test der Synchronisation mit zwei simulierten Geräten (Node.js + Playwright)
 archiv/                ältere Prototypen, nur zum Nachschauen, werden von der App nicht geladen
 ```
 
@@ -88,6 +91,8 @@ Die To-Dos bilden einen Graphen: Ein To-Do kann Vorher-To-Do von mehreren andere
 
 **„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück. Nichts wird gelöscht.
 
+**Neue Felder und die Synchronisation:** Neue Felder an To-Dos, Bereichen, Kategorien oder ganz oben in `state` werden automatisch auf andere Geräte mitgenommen, ohne dass man etwas tun muss. Nur wenn ein Feld pro Gerät bleiben soll (wie `view` oder `openCat`), gehört es in `LOCAL_ONLY` in `js/store.js`. Ist das neue Feld eine Sammlung von Dingen mit eigener `id` (wie `state.inbox`), sollte es in `COLLECTIONS` eingetragen werden, damit gleichzeitige Ergänzungen auf zwei Geräten zusammengeführt werden.
+
 **Datenstruktur ändern:** `FORMAT` in `js/app.js` erhöhen und in `migrate()` ergänzen, wie alte Daten umgebaut werden. Sonst gehen bei bestehenden Nutzer*innen Daten kaputt. Auch `readBackup()` prüft neue Felder, falls sie IDs enthalten.
 
 ## Wo steht was in `js/app.js`
@@ -96,7 +101,8 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 
 | Was                                    | Funktion(en)                                   |
 |----------------------------------------|------------------------------------------------|
-| Laden, Speichern, Beispieldaten        | `load`, `save`, `seed`, `migrate`              |
+| Laden, Speichern, Beispieldaten        | `load`, `save`, `seed`, `migrate` (lesen und schreiben selbst: `PowerStore.read/write` in `js/store.js`) |
+| Synchronisation                        | `PowerSync.init(...)` am Ende von `js/app.js`, alles andere in `js/sync.js` |
 | Neuer Tag (4 Uhr)                      | `dayStart`, `startNewDayIfNeeded`              |
 | Wer gehört zu wem                      | `goalsOf`, `taskAndAllBefore`, `parentsOf`, `openNeeds`, `pathsToGoals` |
 | In welchem Bereich/welcher Kategorie   | `bereicheOf`, `kategorieIn`, `isIn`, `placeOf` |
@@ -161,6 +167,16 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 
 **CSS:** `css/app.css` ist nach Teilen der App geordnet (Kopf, Bereiche, Listen, Karte, Heute-Schalter, Übersicht, Heute, Fokusmodus, Popup …). Jede Klasse ist an einer Stelle beschrieben. Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Untersuchen“: Dort sieht man, welche Regel gewinnt und in welcher Zeile sie steht.
 
+## Speichern und Synchronisation
+
+**Speichern (`js/store.js`, `PowerStore`):** `save()` in `js/app.js` ruft nur `PowerStore.write(state)` auf, `load()` nur `PowerStore.read()`. Sonst fasst niemand den `localStorage` mit der Liste an. Bei jedem Schreiben zerlegt der Speicher die Liste in Einträge (jedes To-Do, jeder Bereich mit seinen Kategorien, jeder Eintrag in `inbox`, die Reihenfolge der Bereiche, jedes andere Feld der obersten Ebene) und vergleicht Fingerabdrücke. Geänderte Einträge bekommen die aktuelle Zeit, verschwundene einen Löschvermerk (Schlüssel `powerliste-sync-stand`). Deshalb muss der Rest der App nie an Zeitstempel denken: einfach wie immer `state` ändern → `save()` → `render()`. Auch `state = …` (Rückgängig, Sicherung laden, Beispiel wiederherstellen) funktioniert, weil nur der Unterschied zählt.
+
+**Synchronisation (`js/sync.js`, `PowerSync`):** Ist sie eingerichtet (Menü ⋯ → Synchronisation), holt sie die Datei `power-liste.json` aus dem privaten Repo, entschlüsselt sie (AES-GCM 256, Schlüssel per PBKDF2-SHA256 mit 600.000 Durchläufen aus dem Passwort, Salz steht in der Datei), führt sie mit `PowerStore.merge` zusammen (pro Eintrag gewinnt die neuere Änderung, Löschvermerke gewinnen gegen ältere Änderungen) und schreibt sie verschlüsselt zurück, wenn sich etwas geändert hat. Schreiben zwei Geräte gleichzeitig, lehnt GitHub das zweite ab (`sha` passt nicht) und der Abgleich beginnt von vorn. Ist gerade ein Popup offen, wird gezogen oder getippt, wartet der Abgleich mit dem Anzeigen (`isBusy`). Ohne Einrichtung macht `js/sync.js` keinen einzigen Netzwerkaufruf.
+
+Im Selbsttest (App im Rahmen von `tests/test.html`) schreibt der Speicher nichts mit und die Synchronisation ist aus, auch wenn sie im selben Browser eingerichtet ist.
+
+Gespeichert auf dem Gerät (`localStorage`): `powerliste-sync` (Repo, Token, abgeleiteter Schlüssel, Salz, letzter Abgleich), `powerliste-sync-stand` (Änderungszeiten), ggf. `powerliste-vor-sync` (Liste von vor dem ersten „Übernehmen“).
+
 ## Lokal starten
 
 ```
@@ -178,6 +194,8 @@ Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ 
 **Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Heute-Schalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Schalter „Machbar“ an/aus, Löschen (mit Machbar an, in Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
 
 Einen neuen Test ergänzen: in `tests/test.html` einen Block `test('Name', async () => { … })` hinzufügen. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
+
+**Synchronisation mit zwei Geräten (optional, braucht Node.js und Playwright):** `node tests/sync-zwei-geraete.js .` im Projektordner. Spielt zwei getrennte Browser mit einem nachgebauten GitHub durch: Verbinden, falsches Passwort, Übernehmen, gleichzeitige Änderungen, Löschen, neue Felder, Konflikt beim Schreiben, abgelaufener Schlüssel, offline, Sicherung laden, Trennen, öffentliches Repo. Echte Zugangsdaten braucht er nicht.
 
 **Von Hand** (was der Selbsttest nicht kann):
 
