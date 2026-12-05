@@ -34,14 +34,17 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.10-d';
+const APP_VERSION = '1.1.11-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
 // Farben, die beim Anlegen eines Bereichs zur Auswahl stehen.
-const COLORS = ['#5b8def', '#e0a03a', '#9b7fd1', '#4fae8c', '#e07a6a', '#3fa3b5', '#d27fb0', '#8a96a3'];
+// 1.1.11: Bereichsfarben dunkler und ruhiger: als große Fläche blenden sie nicht, weiße Schrift hat mindestens 4,8 : 1.
+const COLORS = ['#4b70b9', '#8f6c35', '#7b67a5', '#3f7d6a', '#a45f57', '#367b8a', '#966184', '#69727e'];
+// Die hellen Farben bis 1.1.10 werden beim Laden auf die neuen umgestellt (migrate).
+const OLD_COLORS = { '#5b8def': '#4b70b9', '#e0a03a': '#8f6c35', '#9b7fd1': '#7b67a5', '#4fae8c': '#3f7d6a', '#e07a6a': '#a45f57', '#3fa3b5': '#367b8a', '#d27fb0': '#966184', '#8a96a3': '#69727e' };
 // Grau für alles ohne Bereich
-const GRAY = '#8a96a3';
+const GRAY = '#69727e';
 // Ein „Tag“ beginnt morgens um 4 Uhr, damit späte Abende noch zum Vortag zählen.
 const DAY_STARTS_AT_HOUR = 4;
 const ONE_HOUR = 60 * 60 * 1000; // in Millisekunden
@@ -153,9 +156,9 @@ function seed() {
   name: 'Meine Power-Liste',
   tasks,
   cats: [ // Bereiche, jeweils mit ihren Kategorien (subs)
-   { id: 'arbeit', name: 'Arbeit', color: '#5b8def',
+   { id: 'arbeit', name: 'Arbeit', color: '#4b70b9',
      sammlung: true, subs: [newSammlung(), { id: 'verw', name: 'Verwaltung' }, { id: 'akq', name: 'Akquise & Marketing' }, { id: 'daily', name: 'Daily business' }] },
-   { id: 'privat', name: 'Privat', color: '#e0a03a',
+   { id: 'privat', name: 'Privat', color: '#8f6c35',
      sammlung: true, subs: [newSammlung(), { id: 'hobso', name: 'Hobby & Sozial' }, { id: 'alltag', name: 'Alltag & Lebensorga' }, { id: 'proj', name: 'Projekte' }] }
   ],
   openCat: 'arbeit',
@@ -182,6 +185,8 @@ function addSammlung(bereich) {
 function migrate(data) {
  data.inbox = data.inbox || [];
  data.cats.forEach(bereich => { bereich.subs = bereich.subs || []; addSammlung(bereich); });
+ // 1.1.11: alte, helle Bereichsfarben auf die ruhigeren umstellen
+ data.cats.forEach(bereich => { const c = String(bereich.color || '').toLowerCase(); if (OLD_COLORS[c]) bereich.color = OLD_COLORS[c]; });
  if (data.openCat === undefined) data.openCat = data.cats[0] ? data.cats[0].id : null;
  // Version C: „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter in der Übersicht.
  // Wer bisher im Tab „Machbar“ war (view 'jetzt'), landet in der Übersicht mit Schalter an.
@@ -1054,10 +1059,17 @@ function deleteMiniHtml(task) {
  return `<button class="mini del" data-act="del" data-id="${task.id}" aria-label="${esc(task.t)} löschen">${ICON_TRASH}</button>`;
 }
 // Aufklappbarer Kasten „Erledigt · N“
+// 1.1.11: Erledigte To-Dos stehen wie in „Heute“ auf eigenen Karten (das Häkchen ist so sichtbar), mit dem
+// Thema ihrer Karte klein darunter; der Text ist durchgestrichen und grau.
+function doneRowHtml(task, color) {
+ const card = cardOf(task);
+ const label = card && hasHead(card) && card !== task ? `<small class="hlabel">${esc(card.t)}</small>` : '';
+ return `<div class="drow dcard" style="--c:${color}">${checkButtonHtml(task, color)}<div class="dtext"><span class="dt">${esc(shownTitle(task))}</span>${label}</div>`
+  + `${deleteMiniHtml(task)}</div>`;
+}
 function doneBoxHtml(tasks, color) {
  if (!tasks.length) return '';
- const rows = tasks.map(task => `<div class="drow">${checkButtonHtml(task, color)}<span>${esc(task.t)}</span>`
-  + `${deleteMiniHtml(task)}</div>`).join('');
+ const rows = tasks.map(task => doneRowHtml(task, color)).join('');
  return `<details class="done"><summary>Erledigt · ${tasks.length}</summary>${rows}</details>`;
 }
 /* ---------- Version D: Karte mit To-Dos ----------
@@ -1223,7 +1235,7 @@ function heuteViewHtml() {
   : `<div class="empty">${emptyText}</div>`;
  const doneHtml = doneToday.length
   ? `<details class="done"><summary>Heute geschafft · ${doneToday.length}</summary>`
-   + doneToday.map(t => `<div class="drow">${checkButtonHtml(t, colorOf(t))}<span>${titleHtml(t)}</span>${deleteMiniHtml(t)}</div>`).join('')
+   + doneToday.map(t => doneRowHtml(t, colorOf(t))).join('')
    + '</details>'
   : '';
  // 1.1.7: Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
