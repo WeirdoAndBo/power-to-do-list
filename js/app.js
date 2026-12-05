@@ -111,9 +111,16 @@ function dayStart() {
 }
 // Ist seit dem letzten Öffnen ein neuer Tag angebrochen? Dann wird „Heute“ geleert.
 // Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
+// version-d: Mit dem Schalter „Jeden Tag leeren“ in „Heute“ aus (state.dailyReset === false) bleibt alles stehen.
+const dailyResetOn = () => state.dailyReset !== false;
 function startNewDayIfNeeded() {
  if (state.day === undefined) state.day = dayStart();
  if (state.day === dayStart()) return false;
+ if (!dailyResetOn()) {
+  state.day = dayStart();
+  save();
+  return false;
+ }
  const hadOpenToday = allTasks().some(task => task.today && !task.done);
  allTasks().forEach(task => { task.today = false; });
  state.day = dayStart();
@@ -781,11 +788,11 @@ function titleHtml(task) {
 function listHtml(task, color) {
  if (!isList(task)) return '';
  const items = [...(task.list || [])].sort((a, b) => a.done - b.done);
- const itemsHtml = items.map(item => `<div class="litem${item.done ? ' ldone' : ''}">`
+ const itemsHtml = items.map(item => `<div class="litem${item.done ? ' ldone' : ''}" data-i="${item.id}">`
   + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? 'wieder öffnen' : 'abhaken'}">${ICON_TICK}</button>`
   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>`
   + `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`).join('');
- const add = task.done ? '' : `<input class="tinput linput" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="send" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off">`;
+ const add = task.done ? '' : `<input class="tinput linput" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off">`;
  return `<div class="llist" data-act="none" style="--c:${color}">${itemsHtml}${add}</div>`;
 }
 // „ 3/7“ im Listen-Schild (titleHtml)
@@ -1151,7 +1158,10 @@ function heuteViewHtml() {
    + doneToday.map(t => `<div class="drow">${checkButtonHtml(t, colorOf(t))}<span>${titleHtml(t)}</span>${deleteMiniHtml(t)}</div>`).join('')
    + '</details>'
   : '';
- return `<section class="col daywrap" style="--c:${GRAY}"><p class="dayhead">${date}</p>
+ // version-d: Schalter, ob „Heute“ jeden Morgen (DAY_STARTS_AT_HOUR) geleert wird. Standard: an.
+ const resetSwitch = `<button class="mswitch dayreset" role="switch" aria-checked="${dailyResetOn()}" data-act="dailyreset" style="--c:${GRAY}"`
+  + ` title="Ist das an, sind morgens um ${DAY_STARTS_AT_HOUR} Uhr alle Heute-Schalter wieder aus"><span>Jeden Tag leeren</span><i></i></button>`;
+ return `<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${resetSwitch}</div>
  <div class="list" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
 }
@@ -1264,6 +1274,8 @@ function render() {
  const openBereich = bereiche.find(b => b.id === state.openCat);
  currentColumn = Math.max(0, Math.min(currentColumn, columnsOf(openBereich).length - 1));
  const scrollBefore = $('#cols')?.scrollLeft || 0;
+ // Spalten scrollen in sich (Höhe = Bildschirm): senkrechte Position jeder Spalte merken
+ const columnScrollBefore = [...document.querySelectorAll('#cols > .col')].map(col => col.scrollTop);
  $('#acc').innerHTML = bereiche.map(b => b === openBereich ? bereichOpenHtml(b) : bereichBarHtml(b)).join('')
   + `<button class="catbar new" data-act="newcat">+ Bereich</button>`;
  // Seitliche Position der Spalten wiederherstellen (gleicher Bereich) oder zur aktuellen Spalte springen
@@ -1271,6 +1283,7 @@ function render() {
  if (cols) {
   if (lastRenderedBereich === state.openCat) {
    cols.scrollLeft = scrollBefore;
+   [...cols.children].forEach((col, i) => { if (columnScrollBefore[i]) col.scrollTop = columnScrollBefore[i]; });
   } else if (currentColumn) {
    const column = cols.children[currentColumn];
    if (column) cols.scrollLeft = column.offsetLeft - cols.offsetLeft;
@@ -1654,8 +1667,20 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 }));
 // Haken in der Eingabezeile: Tippen soll die Tastatur nicht schließen
 document.addEventListener('pointerdown', event => {
- if (event.target.closest && event.target.closest('.qadd, .qhmenu')) event.preventDefault();
+ if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu')) event.preventDefault();
 });
+// 1.0.57: Solange man in der Leiste tippt (oder Text im Feld steht), weicht das „+“ links einem Haken rechts.
+// Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: das „+“ ist zurück.
+function syncQuickTyping() {
+ const bar = $('#qbar');
+ const input = $('#qin');
+ if (!bar || !input) return;
+ const dock = bar.closest('.dock');
+ bar.classList.toggle('qtyping', (!!dock && dock.contains(document.activeElement)) || !!input.value);
+}
+// Der sichtbare der beiden Knöpfe (für das Menü „Zu welchem Bereich?“)
+const quickButton = () => $('#qbar').classList.contains('qtyping') ? $('.qok') : $('.qadd');
+['focusin', 'focusout', 'input'].forEach(type => document.addEventListener(type, () => setTimeout(syncQuickTyping, 0)));
 function quickStep(direction) {
  const open = visibleBereiche().find(b => b.id === state.openCat);
  const count = open ? columnsOf(open).length : 0;
@@ -1695,11 +1720,11 @@ function quickAddHeute(anchor) {
  const bereiche = state.cats;
  if (bereiche.length < 2) { quickAdd(bereiche[0] ? bereiche[0].id : ''); return; }
  const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}" style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
- openPopMenu(anchor || $('.qadd'), items, 'Bereich wählen');
+ openPopMenu(anchor || quickButton(), items, 'Bereich wählen');
  const menu = document.querySelector('.ctxmenu');
  menu.classList.add('qhmenu');
- // Über dem Feld, rechtsbündig mit dem „+“ (auch wenn die Tastatur offen ist)
- const r = (anchor || $('.qadd')).getBoundingClientRect();
+ // Über dem Feld, rechtsbündig mit dem „+“ bzw. Haken (auch wenn die Tastatur offen ist)
+ const r = (anchor || quickButton()).getBoundingClientRect();
  menu.style.top = Math.max(8, r.top - menu.offsetHeight - 10) + 'px';
  menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
  if (document.activeElement !== input && input.value) input.focus({ preventScroll: true });
@@ -2137,7 +2162,7 @@ const isNarrow = () => matchMedia('(max-width:600px)').matches;
 const M_PLACEHOLDER = { top: 'Was ist zu tun?', before: 'Was muss vorher passieren?', after: 'Was kommt danach?' };
 function mRowHtml(level, kind = level ? 'before' : 'top') {
  return `<div class="mrow" data-l="${level}" style="--l:${level}"><span class="ncheck" aria-hidden="true"></span>`
-  + `<input class="field mrin" placeholder="${M_PLACEHOLDER[kind]}" autocomplete="off" enterkeyhint="next" aria-label="${level ? 'Unter-To-Do' : 'To-Do'}">`
+  + `<input class="field mrin" placeholder="${M_PLACEHOLDER[kind]}" autocomplete="off" enterkeyhint="done" aria-label="${level ? 'Unter-To-Do' : 'To-Do'}">`
   + `<button type="button" class="mini del" data-mrow="rm" aria-label="Zeile entfernen">${ICON_TRASH}</button></div>`;
 }
 const mCardHtml = () => `<div class="ncard mcard">${mRowHtml(0)}</div>`;
@@ -2311,7 +2336,7 @@ async function newTaskDialog(text = '', place = currentPlace()) {
   ${placePickerHtml(place)}
   <label class="opt"><input type="checkbox" name="bl"> Erst mal ins Backlog</label>
   <div class="ncard" style="--c:${bereich ? bereich.color : GRAY}">
-   <div class="nhead"><span class="ncheck" aria-hidden="true"></span><input class="field ntitle" name="text" value="${esc(text)}" placeholder="Was ist zu tun?" autocomplete="off" enterkeyhint="next" aria-label="Titel"></div>
+   <div class="nhead"><span class="ncheck" aria-hidden="true"></span><input class="field ntitle" name="text" value="${esc(text)}" placeholder="Was ist zu tun?" autocomplete="off" enterkeyhint="done" aria-label="Titel"></div>
    <div class="nlist"></div>
   </div>
   <p class="prehint">Enter: nächstes Unter-To-Do · Tab: kommt davor (eine Ebene tiefer) · Umschalt+Tab: zurück · Enter in leerer Zeile: fertig</p>
@@ -2393,6 +2418,21 @@ async function newTaskDialog(text = '', place = currentPlace()) {
 }
 
 /* ---------- Ziehen mit Maus oder Finger ---------- */
+// Beim Ziehen an den Rand: die Kategorie-Spalte unter dem Zeiger scrollt in sich (sie ist höchstens so hoch wie der
+// Bildschirm), am Rand des Fensters scrollt die ganze Seite.
+function edgeScroll(x, y, step = 14) {
+ const col = [...document.querySelectorAll('#cols > .col')].find(el => {
+  const box = el.getBoundingClientRect();
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+ });
+ if (col && col.scrollHeight > col.clientHeight) {
+  const box = col.getBoundingClientRect();
+  if (y < box.top + 50) col.scrollTop -= step;
+  else if (y > box.bottom - 50) col.scrollTop += step;
+ }
+ if (y < 50) scrollBy(0, -step);
+ else if (y > innerHeight - 50) scrollBy(0, step);
+}
 // Findet das erste Element in `items`, über dessen Mitte der Zeiger (Höhe y) steht
 function itemBelow(items, dragged, y) {
  for (const item of items) {
@@ -2469,6 +2509,48 @@ document.addEventListener('keydown', event => {
  document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`)?.focus();
 });
 
+// 2b) Punkte einer Abhak-Liste ziehen: hoch/runter = Reihenfolge. Offene Punkte bleiben bei den offenen,
+//     erledigte bei den erledigten (die Liste zeigt offene immer oben).
+function dragListItem(event, row) {
+ const list = row.parentElement;
+ const task = getTask(row.querySelector('.lcheck')?.dataset.id);
+ if (!task) return;
+ const sameKind = () => [...list.querySelectorAll('.litem')].filter(el => el.classList.contains('ldone') === row.classList.contains('ldone'));
+ const startY = event.clientY;
+ let moved = false;
+ row.classList.add('dragging');
+ trackPointer(moveEvent => {
+  if (!moved && Math.abs(moveEvent.clientY - startY) < 4) return;
+  moved = true;
+  edgeScroll(moveEvent.clientX, moveEvent.clientY, 8);
+  const items = sameKind();
+  const target = itemBelow(items, row, moveEvent.clientY);
+  if (target) {
+   if (target.previousElementSibling !== row) target.before(row);
+  } else {
+   const last = items[items.length - 1];
+   if (last !== row) last.after(row);
+  }
+ }, () => {
+  row.classList.remove('dragging');
+  if (!moved) return;
+  ignoreClicksUntil = Date.now() + 350;
+  moveListItems(task, [...list.querySelectorAll('.litem')].map(el => el.dataset.i));
+ });
+}
+// Übernimmt die neue Reihenfolge (Liste von Punkt-IDs) in task.list
+function moveListItems(task, order) {
+ const byId = new Map((task.list || []).map(item => [item.id, item]));
+ const sorted = order.map(id => byId.get(id)).filter(Boolean);
+ const rest = (task.list || []).filter(item => !sorted.includes(item));
+ const next = [...sorted, ...rest];
+ if (next.every((item, i) => item === task.list[i])) { render(); return; }
+ undoSnapshot = snapshot();
+ task.list = next;
+ save();
+ render();
+}
+
 // 3) Karte oder Backlog-Zeile am Griff ziehen (Übersicht, Schalter „Machbar“ an oder aus).
 //    Ablageziele (data-drop im HTML): Zeitnah, Backlog, Knöpfe der Kategorie-Navigation, Bereich-Leisten.
 //    In Zeitnah und Backlog zeigt eine farbige Linie, an welcher Stelle die Karte landet (Reihenfolge).
@@ -2537,9 +2619,8 @@ function dragCard(event, grip) {
     goToColumn(currentColumn + 1);
    }
   }
-  // Am oberen/unteren Rand: Seite scrollen
-  if (moveEvent.clientY < 50) scrollBy(0, -14);
-  else if (moveEvent.clientY > innerHeight - 50) scrollBy(0, 14);
+  // Am oberen/unteren Rand: Spalte bzw. Seite scrollen
+  edgeScroll(moveEvent.clientX, moveEvent.clientY);
  };
  const onUp = upEvent => {
   ghost.remove();
@@ -2828,8 +2909,7 @@ function dragTodo(event, item) {
    if (x < 30 && currentColumn > 0) { lastEdgeScroll = now; goToColumn(currentColumn - 1); }
    else if (x > innerWidth - 30 && currentColumn < cols.children.length - 1) { lastEdgeScroll = now; goToColumn(currentColumn + 1); }
   }
-  if (y < 50) scrollBy(0, -14);
-  else if (y > innerHeight - 50) scrollBy(0, 14);
+  edgeScroll(x, y);
  }, upEvent => {
   ghost.remove();
   line.remove();
@@ -2883,6 +2963,9 @@ document.addEventListener('touchmove', event => { if (touchDragging) event.preve
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
 function dragTargetAt(target) {
  if (!target.closest || target.closest(NO_DRAG) || !target.closest('#acc')) return null;
+ // Punkt einer Abhak-Liste (vor dem To-Do prüfen, sonst würde das ganze To-Do gezogen)
+ const listRow = target.closest('.llist .litem');
+ if (listRow) return [dragListItem, listRow];
  // Version D: To-Do auf einer Karte (nicht in „Heute“, dort wird die ganze Karte gezogen)
  const todoItem = target.closest('.tc:not(.hc) .titem');
  if (todoItem && !todoItem.classList.contains('editing')) return [dragTodo, todoItem];
@@ -2910,7 +2993,7 @@ document.addEventListener('pointerdown', event => {
   return;
  }
  // Finger oder Stift: erst nach kurzem Halten
- const lifted = element.closest('.titem, .card, .brow, li, .col');
+ const lifted = element.closest('.litem, .titem, .card, .brow, li, .col');
  const startX = event.clientX;
  const startY = event.clientY;
  const stop = () => {
@@ -2962,7 +3045,7 @@ function startInsert(button) {
  box.style.setProperty('--c', button.style.getPropertyValue('--c'));
  // 1.0.55: In nach oben aufklappenden Karten steht der Streifen per CSS order an seiner Stelle, das Feld auch
  if (isDropUp(button)) box.style.order = getComputedStyle(button).order;
- box.innerHTML = `<input class="tinput" placeholder="${esc(button.querySelector('em') ? button.querySelector('em').textContent : insertQuestion(parent))}" aria-label="Neues To-Do" autocomplete="off" enterkeyhint="send">`;
+ box.innerHTML = `<input class="tinput" placeholder="${esc(button.querySelector('em') ? button.querySelector('em').textContent : insertQuestion(parent))}" aria-label="Neues To-Do" autocomplete="off" enterkeyhint="done">`;
  button.replaceWith(box);
  const input = box.querySelector('input');
  input.focus();
@@ -3017,7 +3100,7 @@ function startInsertRoot(button) {
  const box = document.createElement('div');
  box.className = 'insrow insrowroot';
  box.style.setProperty('--c', button.style.getPropertyValue('--c'));
- box.innerHTML = `<input class="tinput" placeholder="${ROOT_QUESTION}" aria-label="Neues To-Do" autocomplete="off" enterkeyhint="send">`;
+ box.innerHTML = `<input class="tinput" placeholder="${ROOT_QUESTION}" aria-label="Neues To-Do" autocomplete="off" enterkeyhint="done">`;
  button.replaceWith(box);
  const input = box.querySelector('input');
  input.focus();
@@ -4233,7 +4316,13 @@ function toggleTreeBranch(key, level) {
  const mainCheck = () => document.querySelector(`.tcard[data-k="${CSS.escape(key)}"] > .cbody > .check`);
  const before = level === 0 && isDropUp(mainCheck()) ? mainCheck().getBoundingClientRect().top : null;
  render();
- if (before !== null && mainCheck()) scrollBy(0, mainCheck().getBoundingClientRect().top - before);
+ if (before !== null && mainCheck()) {
+  const shift = mainCheck().getBoundingClientRect().top - before;
+  // version-d: Spalten scrollen in sich; dann die Spalte mitscrollen, sonst die Seite
+  const col = mainCheck().closest('.cat .col');
+  if (col && col.scrollHeight > col.clientHeight) col.scrollTop += shift;
+  else scrollBy(0, shift);
+ }
 }
 // 1.0.47: Text bearbeiten erst beim zweiten Antippen desselben Titels bzw. Listenpunkts kurz hintereinander.
 // Einmal antippen tut nichts; so lassen sich Karten mit viel Text auch am Text anfassen und verschieben.
@@ -4284,6 +4373,12 @@ document.addEventListener('click', event => {
   case 'anim': toggleAnim(button); break;
   case 'qheute': quickAdd(button.dataset.id); break;
   case 'machbar': setMachbar(state.view !== 'jetzt'); break;
+  case 'dailyreset':
+   state.dailyReset = !dailyResetOn();
+   save();
+   render();
+   toast(dailyResetOn() ? `„Heute“ wird jeden Morgen um ${DAY_STARTS_AT_HOUR} Uhr geleert.` : '„Heute“ bleibt stehen, bis du die Schalter selbst ausmachst.');
+   break;
   case 'gocol': goToColumn(+button.dataset.i, true); break;
   case 'colstep':
    if (swallowArrowClick) { swallowArrowClick = false; break; }
@@ -4364,6 +4459,17 @@ $('#name').addEventListener('change', event => {
 $('#name').addEventListener('keydown', event => { if (event.key === 'Enter') event.target.blur(); });
 
 /* ---------- Start: Daten laden, ggf. neuen Tag beginnen, anzeigen ---------- */
+// version-d: Die Eingabetaste der Handy-Tastatur heißt überall gleich („Fertig“ bzw. Haken), nie „Senden“ oder
+// „Öffnen“. Ein freies Wort wie „OK“ erlaubt der Browser nicht. Neue Felder bekommen es auch ohne eigenes Attribut.
+const TEXT_FIELDS = 'input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=number],textarea';
+function setDoneKeys(root) {
+ if (!root.querySelectorAll) return;
+ if (root.matches(TEXT_FIELDS)) root.setAttribute('enterkeyhint', 'done');
+ root.querySelectorAll(TEXT_FIELDS).forEach(field => field.setAttribute('enterkeyhint', 'done'));
+}
+setDoneKeys(document.body);
+new MutationObserver(changes => changes.forEach(change => change.addedNodes.forEach(setDoneKeys)))
+ .observe(document.body, { childList: true, subtree: true });
 state = load();
 // 1.0.41: Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
 if (isNarrow()) {

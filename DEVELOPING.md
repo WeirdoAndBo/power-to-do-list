@@ -99,7 +99,7 @@ To-Do = {
 
 `normalizeCards()` läuft bei jedem `save()`: To-Dos ohne Karte (z. B. aus älteren Popups oder alten Daten) bekommen eine (`adoptLoose`, das bisherige Haupt-To-Do wird das letzte der Kette), leere Karten ohne Kopf verschwinden, Plätze werden durchgezählt.
 
-**„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück. Nichts wird gelöscht.
+**„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück, außer der Schalter „Jeden Tag leeren“ in „Heute“ ist aus (`state.dailyReset === false`). Nichts wird gelöscht.
 
 **Datenstruktur ändern:** `FORMAT` in `js/app.js` erhöhen und in `migrate()` ergänzen, wie alte Daten umgebaut werden. Sonst gehen bei bestehenden Nutzer*innen Daten kaputt. Auch `readBackup()` prüft neue Felder, falls sie IDs enthalten.
 
@@ -131,7 +131,7 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Ganze Seite neu aufbauen               | `render`                                       |
 | Popup und Hinweis unten                | `modal`, `buttonHtml`, `toast`                 |
 | Zurück-Taste am Handy: schließt Popup, sonst „App verlassen?“ bei Doppeldruck | `armExitGuard` (Verlaufseinträge „base“/„home“), `syncBackGuard` („popup“), `popstate`-Listener, `backAtHome`, `askLeave` |
-| Handy: Schnelleingabe unten            | `#qbar` in `index.html`; `updateQuickBar` (Hinweistext mit Ziel), `quickStep`, `setQuickOpen`, `quickAdd` (Enter oder Haken `.qok`), `closeQuickOptions`; Toast steht über der Leiste (`--dockh`, `syncDockHeight`). Tastatur: `interactive-widget=resizes-visual` im Viewport-Tag (Seite wird nicht neu angeordnet), `placeDockAboveKeyboard` schiebt Leiste und Popups per `visualViewport` über die Tastatur (`--kb`). Nicht `overlays-content`: dann meldet Android die Tastatur nicht |
+| Handy: Schnelleingabe unten            | `#qbar` in `index.html`; `updateQuickBar` (Hinweistext mit Ziel), `quickStep`, `setQuickOpen`, `quickAdd` (Enter, „+“ `.qadd` oder Haken `.qok`), `closeQuickOptions`; beim Tippen weicht das „+“ links dem Haken rechts (`syncQuickTyping`, Klasse `.qtyping`); Toast steht über der Leiste (`--dockh`, `syncDockHeight`). Tastatur: `interactive-widget=resizes-visual` im Viewport-Tag (Seite wird nicht neu angeordnet), `placeDockAboveKeyboard` schiebt Leiste und Popups per `visualViewport` über die Tastatur (`--kb`). Nicht `overlays-content`: dann meldet Android die Tastatur nicht |
 | Handy: Popup „Neues To-Do“ für mehrere | `newTasksDialogMobile` (wird von `newTaskDialog` bei `isNarrow()` aufgerufen), Zeilen `.mrow`, Karten `.mcard`, `mAdd` (davor/danach), `mReadCards` |
 | Handy: leere Spalte „+ Neue Kategorie“ | `.coladd` am Ende von `bereichOpenHtml` (Desktop: ausgeblendet) |
 | Handy: Kartenkopf und Haupt-To-Do in einer Zeile | nur CSS (`.chead`/`.cbody` mit `display:contents`, Reihenfolge per `order`, Abschnitt 1.0.38 in `app.css`); Menü per langem Drücken: `end` im Abschnitt „Ziehen“ Nr. 6 ruft `moveMenu` |
@@ -146,6 +146,10 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Version D: Pfeil neben „Heute“         | `foldOpen`, `toggleFold`                       |
 | Version D: „Erst freischalten nach …“  | `connectionsBodyHtml`, `linkExisting`, `unlockAfter` |
 | Listen („Liste: …“)                    | `LIST_PATTERN`, `isList`, `shownTitle`, `listHtml`, `listCountHtml`, `startItemEdit`; optionales Feld `task.list = [{ id, t, done }]` (Datenformat bleibt 1) |
+| Listenpunkte ziehen (Reihenfolge)      | `dragListItem` (Abschnitt „Ziehen“ Nr. 2b), `moveListItems`; offene bleiben bei offenen, erledigte bei erledigten |
+| Tastatur-Eingabetaste überall „Fertig“ | `setDoneKeys` + `MutationObserver` im Abschnitt „Start“ setzt `enterkeyhint="done"` an jedes Textfeld (ein freies Wort wie „OK“ erlaubt der Browser nicht) |
+| Schalter „Jeden Tag leeren“ in Heute   | `dailyResetOn`, `startNewDayIfNeeded`, `data-act="dailyreset"`; optionales Feld `state.dailyReset` (fehlt = an) |
+| Kategorie-Spalten höchstens bildschirmhoch | CSS-Abschnitt „version-d“ am Ende von `app.css`; `render` merkt sich `scrollTop` jeder Spalte, `edgeScroll` scrollt beim Ziehen |
 | Neues To-Do / Ziel                     | `addTask`, `askBefore`, `createPreTasks`; Weißer Knopf = `newTaskDialog` (Popup wie eine Karte, Zeilen `.nrow`); „+“ zwischen Karten einer Spalte = `data-act="insroot"` → `startInsertRoot`; Unter-To-Do aus der Karte ziehen = `makeOwnTask`; Backlog-Abschnitt = `backlogSectionHtml` |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveMenu`, Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |
