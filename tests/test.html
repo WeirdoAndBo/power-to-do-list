@@ -248,7 +248,8 @@ test('1.1.8: Oben Übersicht | Heute, Filter Alles / Nur Startklares, Filter ble
 test('1.1.4: Schalter „Planen“ blendet die Heute-Schalter ein und aus, ohne das Wort „Heute“', async () => {
  await zeige(false);
  const sw = () => $('.cat.open .mswitch[data-act="planen"]');
- expect(sw() && sw().textContent.trim() === 'Planen' && sw().getAttribute('aria-checked') === 'true', 'Schalter „Planen“ fehlt im Bereichskopf');
+ // 1.3.0: am Desktop heißt der Schalter „Planungsmodus“, am Handy „Planen“
+ expect(sw() && sw().innerText.trim() === 'Planungsmodus' && sw().getAttribute('aria-checked') === 'true', 'Schalter „Planungsmodus“ fehlt im Bereichskopf');
  expect($$('.titem .today').length > 3, 'Mit Planen an fehlen die Heute-Schalter');
  expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Schalter steht noch „Heute“');
  await click(sw());
@@ -312,22 +313,33 @@ test('Reihenfolge oben: Übersicht, Heute; Filter: Alles, Nur Startklares', asyn
  const filter = $$('.mfilter [data-view]').map(b => b.dataset.view).join(',');
  expect(filter === 'baum,jetzt', 'Filter ist ' + filter);
 });
-test('Kategorie-Navigation: alle Kategorien sichtbar, Klick springt zur Spalte', async () => {
- const tabs = $$('.subtabs .tab[data-i]');
- expect(tabs.length === 3, 'Nicht alle drei Kategorien als Knopf da');
- expect(tabs.every(t => t.offsetParent !== null), 'Ein Kategorie-Knopf ist versteckt');
- const nav = $('.subtabs');
- expect(nav.scrollWidth <= nav.clientWidth + 1, 'Kategorie-Knöpfe ragen seitlich heraus statt umzubrechen');
- await click(tabs[2]);
- expect(tabs[2].getAttribute('aria-current') === 'true', 'Geklickte Kategorie ist nicht markiert');
+// 1.3.0, Desktop: keine Kategorie-Knöpfe mehr über den Spalten. Randpfeile (erst wenn die Maus nah am Rand ist),
+// Klick = eine Spalte weiter, lange drücken = Menü mit allen Kategorien
+test('1.3.0, Desktop: Randpfeile statt Kategorie-Knöpfen, Menü am Pfeil springt zur Spalte', async () => {
+ expect($('.subtabs').offsetParent === null, 'Kategorie-Knöpfe stehen noch über den Spalten');
  const cols = $('#cols');
- const column = cols.children[2];
- expect(column.classList.contains('jump'), 'Spalte leuchtet nicht auf');
- const visible = column.getBoundingClientRect().left < cols.getBoundingClientRect().right - 20;
- expect(visible, 'Zur Spalte wurde nicht gesprungen');
- await click(tabs[0]);
+ cols.scrollLeft = 0;
+ await sleep(80);
+ const wrap = $('.cat.open .colwrap');
+ const next = wrap.querySelector('.colarrow.next');
+ expect($('.cat.open').classList.contains('ovf-r'), 'Bereich merkt nicht, dass es rechts weitergeht');
+ const r = wrap.getBoundingClientRect();
+ const move = x => wrap.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: r.top + 100, pointerType: 'mouse' }));
+ move(r.left + r.width / 2);
+ expect(win.getComputedStyle(next).opacity === '0', 'Pfeil ist schon da, obwohl die Maus nicht am Rand ist');
+ move(r.right - 20);
+ await sleep(250);
+ expect(win.getComputedStyle(next).opacity === '1', 'Pfeil erscheint nicht, wenn die Maus an den Rand kommt');
+ await click(next);
  await sleep(150);
- expect(cols.scrollLeft < 5, 'Zurück zur ersten Spalte ging nicht');
+ expect(cols.scrollLeft > 50, 'Pfeil scrollt nicht zur nächsten Spalte');
+ next.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+ await sleep(60);
+ const items = $$('.ctxmenu [data-act="gocol"]');
+ expect(items.length === 3, 'Menü am Pfeil zeigt nicht alle Kategorien');
+ await click(items[0]);
+ await sleep(150);
+ expect(cols.scrollLeft < 5, 'Menü springt nicht zur ersten Spalte');
 });
 test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Spalten, kein „zeitnah“', async () => {
  frame.style.width = '360px';
@@ -833,15 +845,24 @@ test('Karte am farbigen Rand oben an eine andere Stelle der Spalte ziehen', asyn
  }
 });
 test('To-Do aus der Karte auf eine andere Kategorie ziehen: wird dort eine eigene Karte', async () => {
- await zeige(false);
- const tab = $('.subtabs .tab[data-area="fin"]').getBoundingClientRect();
- const g1Card = cardIdOf('g1');
- await dragTo($('.titem[data-id="ex"] .ttext'), tab.x + 10, tab.y + 8);
- expect(where('ex').area === 'fin' && cardIdOf('ex') !== g1Card, '„ex“ ist keine eigene Karte in Finanzen');
- expect(where('g1').area === 'akq', 'Der Rest der Karte ist mitgewandert');
- await click('#undo');
- expect(cardIdOf('ex') === g1Card, 'Rückgängig holt „ex“ nicht auf die Karte zurück');
- await zeige(true);
+ // 1.3.0: auf die Spalte Finanzen (die Kategorie-Knöpfe gibt es am Desktop nicht mehr). Breites Fenster,
+ // damit Akquise und Finanzen nebeneinander zu sehen sind.
+ frame.style.width = '1100px';
+ await sleep(200);
+ try {
+  await zeige(false);
+  $('#cols').scrollLeft = 0;
+  await sleep(60);
+  const zone = $('.col[data-area="fin"] .list.zone');
+  const lastCard = [...zone.querySelectorAll(':scope > .card')].at(-1).getBoundingClientRect();
+  const g1Card = cardIdOf('g1');
+  await dragTo($('.titem[data-id="ex"] .ttext'), lastCard.x + 120, lastCard.bottom + 4);
+  expect(where('ex').area === 'fin' && cardIdOf('ex') !== g1Card, '„ex“ ist keine eigene Karte in Finanzen');
+  expect(where('g1').area === 'akq', 'Der Rest der Karte ist mitgewandert');
+  await click('#undo');
+  expect(cardIdOf('ex') === g1Card, 'Rückgängig holt „ex“ nicht auf die Karte zurück');
+  await zeige(true);
+ } finally { frame.style.width = ''; await sleep(200); }
 });
 test('Kategorie-Spalte mit Pfeiltaste verschieben (mit Rückgängig)', async () => {
  const grip = $('.colgrip[data-s="akq"]');
@@ -1385,14 +1406,17 @@ test('Ziehen in einer Karte: zwischen zwei verbundene = in die Kette, sonst para
  await dragTo($('.titem[data-id="ex"] .ttext'), top.x + 60, top.top + 4);
  s = saved();
  expect(!s.tasks.ex.needs.length && s.tasks.g1.needs.includes('b') && s.tasks.ex.ord === 0, 'Nach dem Herausziehen stimmt die Kette nicht');
- // Auf eine andere Karte (Finanzen)
- await click('.subtabs .tab[data-area="fin"]');
- await sleep(150);
- const r1 = $('.titem[data-id="r1"]').getBoundingClientRect();
- await dragTo($('.titem[data-id="ex"] .ttext'), r1.x + 60, r1.bottom - 4);
- expect(cardIdOf('ex') === cardIdOf('r1'), '„ex“ steht nicht auf der Karte in Finanzen');
- await click('#undo');
- await click('.subtabs .tab[data-i="0"]');
+ // Auf eine andere Karte (Finanzen). 1.3.0: breites Fenster, damit beide Spalten zu sehen sind
+ frame.style.width = '1100px';
+ await sleep(200);
+ try {
+  $('#cols').scrollLeft = 0;
+  await sleep(60);
+  const r1 = $('.titem[data-id="r1"]').getBoundingClientRect();
+  await dragTo($('.titem[data-id="ex"] .ttext'), r1.x + 60, r1.bottom - 4);
+  expect(cardIdOf('ex') === cardIdOf('r1'), '„ex“ steht nicht auf der Karte in Finanzen');
+  await click('#undo');
+ } finally { frame.style.width = ''; await sleep(200); }
 });
 test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), sie bleibt es; Kopf: verschieben, löschen', async () => {
  await freshApp();
@@ -1608,6 +1632,86 @@ test('1.2.0, Desktop: Rechtsklick-Menü auf einem To-Do, „+ To-Do davor/danach
  await sleep(40);
  expect($('.ctxmenu [data-act="editsub"]'), 'Rechtsklick auf den Spaltenkopf öffnet kein Menü');
  win.eval('closeKatMenu()');
+});
+// 1.3.0, Desktop: gestrichelte „+“-Linien beim Drüberfahren, immer nur eine Stelle
+test('1.3.0, Desktop: „+ Neues To-Do davor/danach“ beim Drüberfahren, „+ Neues To-Do“ zwischen Karten', async () => {
+ await freshApp();
+ await zeige(false);
+ const hover = (el, y) => el.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: el.getBoundingClientRect().left + 80, clientY: y, pointerType: 'mouse' }));
+ const item = $('.titem[data-id="b"]');
+ const row = item.querySelector(':scope > .trow').getBoundingClientRect();
+ hover(item.querySelector('.ttext'), row.top + 3);
+ expect(item.classList.contains('hot-before') && item.querySelector('.hl-before').offsetParent !== null, 'Obere Hälfte zeigt keine Linie „davor“');
+ expect($$('.hot-before, .hot-after, .insroot.hot').length === 1, 'Es ist mehr als eine Linie zu sehen');
+ const row2 = item.querySelector(':scope > .trow').getBoundingClientRect();
+ hover(item.querySelector('.ttext'), row2.bottom - 3);
+ expect(item.classList.contains('hot-after') && !item.classList.contains('hot-before'), 'Untere Hälfte zeigt keine Linie „danach“');
+ expect(item.querySelector('.hl-after').offsetParent !== null && item.querySelector('.hl-parallel').offsetParent !== null, 'Linie darunter ohne „danach“ und „parallel“');
+ expect(/Neues To-Do danach/.test(item.querySelector('.hl-after').textContent), 'Beschriftung „Neues To-Do danach“ fehlt');
+ await click(item.querySelector('.hl-after'));
+ expect($('.tinsrow .tinput') && $('.tinsrow').previousElementSibling?.dataset.id === 'b', '„danach“ öffnet kein Feld unter dem To-Do');
+ $('.tinsrow .tinput').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+ await sleep(60);
+ // Zwischen zwei Karten (Orga hat zwei Karten? sonst eine anlegen)
+ const zone = $('.col[data-area="akq"] .list.zone');
+ const first = zone.querySelector('.card');
+ const gapY = first.getBoundingClientRect().top - 4;
+ zone.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: first.getBoundingClientRect().left + 40, clientY: gapY, pointerType: 'mouse' }));
+ const hotRoot = $('.insroot.hot');
+ expect(hotRoot && hotRoot.offsetHeight > 10 && /Neues To-Do/.test(hotRoot.textContent), 'Zwischen den Karten erscheint keine Linie „+ Neues To-Do“');
+ expect(!$('.hot-before, .hot-after'), 'Die Linie am To-Do bleibt stehen');
+});
+test('1.3.0, Desktop: Feld „+ Neues To-Do“ am Spaltenende, neue Kategorie zwischen Spalten und am Ende', async () => {
+ await freshApp();
+ await zeige(false);
+ const input = $('.col[data-area="fin"] .colnewin');
+ expect(input && input.offsetParent !== null, 'Feld „+ Neues To-Do“ am Ende der Spalte fehlt');
+ input.focus();
+ input.value = 'Am Spaltenende';
+ await pressKey(input, 'Enter');
+ const neu = todos().find(t => t.t === 'Am Spaltenende');
+ expect(neu && where(neu).area === 'fin' && !where(neu).backlog, 'Neues To-Do steht nicht in Finanzen (zeitnah)');
+ const cards = $$('.col[data-area="fin"] .list.zone > .card');
+ expect(cards.at(-1).textContent.includes('Am Spaltenende'), 'Neues To-Do steht nicht unten in der Spalte');
+ expect(doc.activeElement && doc.activeElement.matches('.col[data-area="fin"] .colnewin'), 'Feld ist danach nicht bereit für das nächste');
+ doc.activeElement.blur();
+ await undoLast();
+ // Platzhalter-Spalte am Ende
+ expect($('.cat.open .col.coladd').offsetParent !== null, 'Spalte „Neue Kategorie“ am Ende fehlt');
+ // Senkrechte Linie zwischen den Spalten
+ const cols = $('#cols');
+ cols.scrollLeft = 0;
+ await sleep(60);
+ const a = $('.col[data-area="akq"]').getBoundingClientRect(), b = $('.col[data-area="fin"]').getBoundingClientRect();
+ cols.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: (a.right + b.left) / 2, clientY: a.top + 80, pointerType: 'mouse' }));
+ const line = $('.cat.open .colins');
+ expect(line && !line.hidden && line.offsetParent !== null, 'Zwischen den Spalten erscheint keine Linie mit „+“');
+ await click(line);
+ expect(modalOpen() && /Neue Kategorie/.test($('#modal').textContent), 'Linie öffnet „Neue Kategorie“ nicht');
+ $('#modal [name=name]').value = 'Mitte';
+ await click('#modal [data-v="ok"]');
+ expect(saved().cats[0].subs.map(k => k.name).join() === 'Akquise,Mitte,Finanzen,Orga', 'Neue Kategorie steht nicht zwischen Akquise und Finanzen');
+ await undoLast();
+});
+test('1.3.0, Desktop: Bereich füllt die Höhe, Filter mittig im Kopf, Mausrad rastet am nächsten Bereich ein', async () => {
+ await freshApp();
+ await zeige(false);
+ const open = $('.cat.open');
+ const head = $('.wrap>header').getBoundingClientRect().bottom;
+ expect(Math.abs(open.getBoundingClientRect().top - head) < 2, 'Bereich schließt oben nicht bündig an die Kopfleiste an');
+ expect(open.getBoundingClientRect().bottom > win.innerHeight - 70, 'Offener Bereich füllt die Höhe nicht');
+ const nextBar = $('#acc > .catbar:not(.new)');
+ expect(nextBar.getBoundingClientRect().top < win.innerHeight, 'Vom nächsten Bereich schaut kein Streifen hervor');
+ const filter = open.querySelector('.mfilter').getBoundingClientRect(), cathead = open.querySelector('.cathead').getBoundingClientRect();
+ expect(filter.top >= cathead.top && filter.bottom <= cathead.bottom && Math.abs((filter.left + filter.right) / 2 - (cathead.left + cathead.right) / 2) < 3, '„Alles / Nur Startklares“ sitzt nicht mittig im Kopf');
+ expect(filter.height <= 34, '„Alles / Nur Startklares“ ist nicht flach');
+ open.querySelector('.cathead').dispatchEvent(new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 }));
+ await sleep(200);
+ expect(Math.abs(nextBar.getBoundingClientRect().top - head) < 2, 'Mausrad rastet nicht am nächsten Bereich ein');
+ await sleep(600);
+ nextBar.dispatchEvent(new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -120 }));
+ await sleep(200);
+ expect(Math.abs(open.getBoundingClientRect().top - head) < 2, 'Mausrad nach oben rastet nicht am vorigen Bereich ein');
 });
 test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async () => {
  await freshApp();
