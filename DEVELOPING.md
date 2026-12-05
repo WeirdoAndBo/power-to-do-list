@@ -167,6 +167,12 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Kette auf-/zuklappen (einmal auf das To-Do tippen) | `foldButtonHtml` (`.fcount` hinter dem Text), `toggleFoldSoon` |
 | Menü ⋯ beim zweiten Tippen schließen | `openPopMenu` / `popMenuKey`, `pointerdown`-Listener |
 | Heute-Schalter am Kopf einer Karte | `todoCardHtml` (`todaySwitchHtml(card)`), Feld `karte.today`; erscheint (noch) nicht in „Heute“ |
+| 1.2.0 Desktop wie Handy: Aussehen       | CSS-Abschnitt „Version D 1.2.0“ am Ende von `app.css` (`@media(min-width:601px)` für das Aussehen, `@media(hover:hover)` für Drüberfahren) |
+| 1.2.0 Bedienung nach Eingabegerät       | `isTouch()` (kein Drüberfahren = Finger) neben `isNarrow()` (Breite). Gesten fragen `isTouch()`, das Aussehen `isNarrow()` |
+| 1.2.0 Mehrere Bereiche offen (Desktop)  | `openBereichIds`, `makePrimaryBereich`, `setOpenMore`, `toggleBereich`; Feld `state.openMore` (LOCAL_ONLY). Der erste offene Bereich (`state.openCat`) hat die Spalten mit `id="cols"` |
+| 1.2.0 Ziel der Schnelleingabe am Desktop | `deskTarget`, `currentPlace`, `markQuickTarget` (Klasse `.qtarget`) |
+| 1.2.0 „+ To-Do davor/danach/parallel“ beim Drüberfahren | `hoverLinesHtml` (`.hl`, `data-act="hline"`) |
+| 1.2.0 Rechtsklick, Doppelklick, Tastenkürzel | Abschnitt „1.2.0, Desktop: Rechtsklick, Doppelklick, Tastenkürzel“: `openContextMenu`, `todoContextMenuHtml`, `cardMenuItemsHtml`, `todoKey`, `SHORTCUTS`, `shortcutsDialog` |
 | Neues To-Do / Ziel                     | `addTask`, `askBefore`, `createPreTasks`; Weißer Knopf = `newTaskDialog` (Popup wie eine Karte, Zeilen `.nrow`); „+“ zwischen Karten einer Spalte = `data-act="insroot"` → `startInsertRoot`; Unter-To-Do aus der Karte ziehen = `makeOwnTask`; Backlog-Abschnitt = `backlogSectionHtml` |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveMenu`, Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |

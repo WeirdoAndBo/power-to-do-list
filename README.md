@@ -13,6 +13,14 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Desktop wie Handy, ab 1.2.0**: Am Desktop sieht die App aus wie am Handy und funktioniert gleich, nur die Bedienung passt zu Maus und Tastatur. Oben die dunkle Leiste (Name der Liste, Übersicht | Heute, ⋯), Bereichskopf in der Bereichsfarbe mit „Planen“, darunter links die Kategorie-Knöpfe und rechts der Filter Alles / Nur Startklares, Spalten ganz in der Bereichsfarbe, „Heute“ mit grauem Kopf. Kein Stift mehr.
+  - Mehrere Bereiche können gleichzeitig offen sein. Ein Klick auf den Kopf (Pfeil oder Fläche) klappt sofort nur diesen Bereich zu, Doppelklick auf den Namen = „Bereich bearbeiten“.
+  - Beim Drüberfahren über ein To-Do erscheinen „+ To-Do davor“ (darüber), „+ To-Do danach“ und „+ To-Do parallel“ (darunter), wie im Bearbeitungsmodus am Handy. ⋯ einer Karte erscheint beim Drüberfahren.
+  - Rechtsklick öffnet dieselben Menüs wie ⋯: auf einem To-Do (Bearbeiten, + davor/danach/parallel, Heute, Verschieben, Abhängigkeit, Verbindungen, Löschen), auf einer Karte, einem Bereichs- oder Spaltenkopf.
+  - Ketten und Listen klappen mit der Maus nur über ihren Pfeil auf und zu, dafür sofort. Doppelklick auf den Text bearbeitet.
+  - Statt „+ Neues To-Do“ unten die Schnelleingabe wie am Handy. Ziel ist die zuletzt angeklickte Spalte (heller Rand).
+  - Tastenkürzel (nur wenn kein Textfeld aktiv ist): N neues To-Do, P Planen, S Filter, 1/2 Übersicht/Heute, auf einem To-Do ↑↓ wählen, Leertaste abhaken, Enter/F2 bearbeiten, Umschalt+Enter davor, Strg+Enter danach, Alt+Enter parallel, T Heute, →/← auf- und zuklappen, Alt+↑↓ verschieben, Entf löschen, Strg+Z rückgängig. Übersicht mit ? oder Menü ⋯ → Tastenkürzel. In der App selbst stehen keine Kürzel-Hinweise.
+  - Die Bedienung richtet sich nach dem Gerät, das Aussehen nach der Breite: Ein Tablet mit Finger sieht aus wie der Desktop und wird bedient wie das Handy.
 - **Drei Modi oben, ab 1.1.4**: Übersicht, Startklares und Heute. „Startklares“ ist wieder ein eigener Modus (vorher der Schalter „Nur Startklares“ im Bereichskopf).
 - **Schalter „Planen“, ab 1.1.4**: steht im Bereichskopf (dort, wo vorher „Nur Startklares“ war) und oben in „Heute“. Ist er an, steht hinter jedem To-Do und jedem Kartenkopf ein Heute-Schalter, ohne das Wort „Heute“. Ist er aus, gibt es keine Heute-Schalter. Er gilt überall gleich und bleibt nur auf diesem Gerät gemerkt.
 - **Ab 1.1.9**: Der Schalter am Themenkopf nimmt alle offenen To-Dos der Karte nach „Heute“ (aus: wieder raus). In „Heute“ stehen die To-Dos einer Karte zusammen, in der Reihenfolge der Karte. Ändert man die Reihenfolge in „Heute“, ändert sie sich auch auf der Karte und umgekehrt. Fortschrittslinie im Farbton zwischen Spalte und Kartenkopf.
