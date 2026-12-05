@@ -1564,7 +1564,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
    ============================================================================ */
 .rowins,.fab{display:none}
 @media(min-width:601px){
- :root{--colgap:20px;--rim:26px}
+ :root{--colgap:10px;--rim:26px}  /* 1.4.2: halb so viel Abstand zwischen den Karten (vorher 20px) */
  /* Fingerbreiter Rand links und rechts */
  #acc{padding-left:calc(var(--rim) - 8px);padding-right:calc(var(--rim) - 8px)}
 
