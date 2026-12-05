@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.4-d';
+const APP_VERSION = '1.1.5-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1274,8 +1274,14 @@ function bereichOpenHtml(bereich) {
   // Handy (Version C 1.0.35): nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
   + (bereich.id ? `<section class="col coladd" aria-label="Neue Kategorie"><button class="addcol" data-act="newsub" data-id="${bereich.id}">`
    + `<span aria-hidden="true">+</span>Neue Kategorie</button></section>` : '');
+ // 1.1.5, Handy: Bei offenem Bereich steht der Bereichskopf ganz oben, darunter die drei Modi, darunter die Spalten.
+ // Der Umschalter oben und das Menü ⋯ sind dann ausgeblendet (CSS body.compact), hier steht eine Kopie der Modi.
+ const modes = `<div class="switch inswitch" role="group" aria-label="Ansicht">`
+  + [['baum', 'Übersicht'], ['jetzt', 'Startklares'], ['heute', 'Heute']]
+   .map(([v, label]) => `<button data-view="${v}" aria-pressed="${state.view === v}">${label}</button>`).join('') + `</div>`;
  return `<section class="cat open" style="--c:${bereich.color}" aria-label="${name}">
  ${head}
+ ${modes}
  ${tabs}
  <div class="colwrap${bereich.id ? '' : ' noarrows'}">${arrow(-1, 'Vorherige Kategorie')}<div class="cols" id="cols">${columns}</div>${arrow(1, 'Nächste Kategorie')}</div></section>`;
 }
@@ -1288,6 +1294,8 @@ function render() {
  // 1.1.2, Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der
  // Umschalter Übersicht/Heute an seine Stelle (CSS body.compact). Gilt auch in „Heute“, damit nichts springt.
  document.body.classList.toggle('compact', state.openCat !== null && visibleBereiche().some(b => b.id === state.openCat));
+ // 1.1.5, Handy: Bereich offen (nicht in „Heute“) = Bereichskopf ganz oben, Modi darunter, kein Menü ⋯ (CSS body.areaopen)
+ document.body.classList.toggle('areaopen', document.body.classList.contains('compact') && state.view !== 'heute');
  const nameField = $('#name');
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
@@ -4442,6 +4450,9 @@ document.addEventListener('click', event => {
   return;
  }
  const button = event.target.closest('[data-act]');
+ // 1.1.5: Ein Tipp irgendwo auf den Kopf des offenen Bereichs (Name, Pfeil, Hintergrund) klappt ihn zu.
+ // Ausnahme: Knöpfe im Kopf (Planen, Stift). Lange drücken öffnet weiter „Bereich bearbeiten“.
+ if (!button && state.openCat !== null && event.target.closest('.cat.open > .cathead')) { toggleBereich(state.openCat); return; }
  if (!button) return;
  const id = button.dataset.id;
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen

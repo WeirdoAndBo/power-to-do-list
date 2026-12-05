@@ -1169,3 +1169,16 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .dayhead p{flex:1 1 auto}
 /* Handy: Datum in „Heute“ eine eigene Zeile, darunter „Jeden Tag leeren“ und „Planen“ nebeneinander */
 @media(max-width:600px){.dayhead{row-gap:6px;justify-content:flex-start}.dayhead p{flex-basis:100%}}
+
+/* ============================================================================
+   Version D 1.1.5 – Handy: oberer Teil bei offenem Bereich
+   Bereichskopf ganz oben angeheftet, darunter mit etwas Abstand die drei Modi (Kopie im Bereich, .inswitch),
+   darunter mit etwas Abstand die Spalten. Kopfzeile mit Menü ⋯ und Umschalter oben nur, solange alle Bereiche zu sind.
+   ============================================================================ */
+.inswitch{display:none}
+@media(max-width:600px){
+ body.areaopen header,body.areaopen .wrap>.switch{display:none}
+ body.areaopen .cat.open>.cathead{position:sticky;top:0;z-index:3;padding-top:env(safe-area-inset-top)}
+ body.areaopen .inswitch{display:flex;margin:10px auto 12px}
+ body.areaopen .inswitch button{min-height:34px}
+}
