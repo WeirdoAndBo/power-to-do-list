@@ -36,18 +36,19 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 
 | In der App      | Gespeichertes Feld                          | Beispiel                 |
 |-----------------|---------------------------------------------|--------------------------|
-| Bereich         | `state.cats` (Liste), `task.cat` (ID)       | Arbeit, Privat, Hobby    |
-| Kategorie       | `bereich.subs` (Liste), `task.area` (ID)    | Akquise, Finanzen        |
+| Bereich         | `state.cats` (Liste), `karte.cat` (ID)      | Arbeit, Privat, Hobby    |
+| Kategorie       | `bereich.subs` (Liste), `karte.area` (ID)   | Akquise, Finanzen        |
+| Karte (Version D) | Eintrag in `state.tasks` mit `kind: 'card'` |                        |
+| Kopf einer Karte | `karte.t` (leer = kein Kopf)               | Newsletter starten       |
+| To-Do auf einer Karte | `task.in` (ID der Karte), `task.ord` (Platz, 0 = oben) |       |
 | Titel           | `task.t`                                    |                          |
-| Ziel            | To-Do mit `goal: true`                      | Newsletter starten       |
-| Vorher-To-Do „geht sonst nicht“ | `needs`                     | sperrt das To-Do         |
-| Vorher-To-Do „würde nur helfen“ | `soft`                      | sperrt nichts            |
+| Kette / „Erst freischalten nach …“ | `needs`                  | sperrt das To-Do         |
 | Übersicht, Schalter „Machbar“ an  | `state.view = 'jetzt'`    |                          |
 | Übersicht, Schalter „Machbar“ aus | `state.view = 'baum'`     |                          |
 | Schalter „Machbar“ (gemerkt, auch während „Heute“) | `state.machbar` (true/false, optional) | |
 | Tab „Heute“     | `state.view = 'heute'`                      |                          |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
-| Zeitnah / Backlog | `backlog: false` / `backlog: true`        |                          |
+| Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
 | Später einsortieren | `state.inbox`                           |                          |
 
 Achtung: `area` heißt auf Englisch zwar „Bereich“, steht hier aber für die **Kategorie**. Deshalb benutzt der Code für Bereich und Kategorie die deutschen Wörter.
@@ -59,7 +60,7 @@ Alles wird als JSON unter dem Schlüssel `powerliste-b-v1` im `localStorage` des
 ```js
 state = {
   name: 'Meine Power-Liste',        // Titel oben
-  tasks: { <id>: To-Do, ... },      // alle To-Dos und Ziele, nach ID
+  tasks: { <id>: To-Do oder Karte, ... }, // alle To-Dos und Karten, nach ID
   cats: [                           // Bereiche, in Anzeigereihenfolge
     { id: 'arbeit', name: 'Arbeit', color: '#5b8def',
       subs: [ { id: 'akq', name: 'Akquise' }, ... ] }   // Kategorien, in Spaltenreihenfolge
@@ -70,24 +71,36 @@ state = {
   machbar: true,                    // Schalter „Machbar“; fehlt er, gilt view === 'jetzt'
   anim: true,                       // sanfte Animationen an/aus
   day: <Zeitstempel>,               // Beginn des aktuellen Tages (4 Uhr morgens)
-  format: 1                         // Version des Datenformats
+  format: 2                         // Version des Datenformats (2 = Version D, Karten)
+}
+
+Karte = {
+  id, kind: 'card',
+  t: '',                            // Kopf der Karte ('' = kein Kopf)
+  cat: 'arbeit', area: 'akq',       // Bereich / Kategorie
+  backlog: false,                   // liegt im Backlog (gilt für alle To-Dos der Karte)
+  prio: 0, created: <Zeitstempel>,  // Reihenfolge in der Spalte: höhere prio zuerst, dann älteres zuerst
+  done: false, doneAt: null,        // nur mit Kopf: Kopf abgehakt (geht erst, wenn keine To-Dos mehr offen sind)
+  needs: [], soft: []               // immer leer
 }
 
 To-Do = {
   id, t: 'Titel',
-  needs: [ids], soft: [ids],        // Vorher-To-Dos (sperrend / nur hilfreich)
+  in: <ID der Karte>, ord: 0,       // auf welcher Karte, an welchem Platz (0 = ganz oben, wird zuerst gemacht)
+  needs: [ids],                     // Kette: das To-Do darüber; weitere = „Erst freischalten nach …“
+  soft: [],                         // früher „würde nur helfen“, seit Version D immer leer
   done: false, doneAt: null,
-  goal: false,                      // true = Ziel
-  cat: null, area: null,            // eigener Bereich / eigene Kategorie; ohne: vom Ziel geerbt
-  prio: 0, created: <Zeitstempel>,  // Sortierung: höhere prio zuerst, dann älteres zuerst
   today: false,                     // steht in „Heute“
   todayBy: null,                    // wurde mit diesem To-Do nach „Heute“ mitgenommen
   todayOrder: 3,                    // Reihenfolge in „Heute“
-  backlog: false                    // liegt im Backlog
+  backlog: false,                   // Kopie von karte.backlog
+  cat: null, area: null, goal: false // alte Felder, bei To-Dos auf Karten immer leer
 }
 ```
 
-Die To-Dos bilden einen Graphen: Ein To-Do kann Vorher-To-Do von mehreren anderen sein. Ein To-Do ist **machbar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer).
+**Karten und Ketten (Version D):** Eine Karte ist ein Thema mit mehreren To-Dos, das erste oben. Hat ein To-Do das To-Do direkt darüber in `needs`, hängt es daran: senkrechte Linie zwischen den Häkchen, und es ist ausgegraut, bis das darüber erledigt ist („davor“/„danach“). Ohne diese Verbindung ist es **parallel**. Weitere `needs` (auch auf andere Karten) sind „Erst freischalten nach …“ aus dem Stift. Ein To-Do ist **startklar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer). Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
+
+`normalizeCards()` läuft bei jedem `save()`: To-Dos ohne Karte (z. B. aus älteren Popups oder alten Daten) bekommen eine (`adoptLoose`, das bisherige Haupt-To-Do wird das letzte der Kette), leere Karten ohne Kopf verschwinden, Plätze werden durchgezählt.
 
 **„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück, außer der Schalter „Jeden Tag leeren“ in „Heute“ ist aus (`state.dailyReset === false`). Nichts wird gelöscht.
 
@@ -131,7 +144,13 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Handy: Bereichskopf mit Pfeil im Kreis, Bearbeiten per langem Drücken | `bereichOpenHtml` (`.cdot` mit `data-act="opencat"`), `bereichBarHtml` (`.cball`); Langdruck: `headPress` neben den Pfeil-Handlern, öffnet `bereichDialog`; CSS-Abschnitt 1.0.40 |
 | Karte zeigen und aufleuchten lassen    | `showCard` (statt Fokusmodus nach „Jetzt machen“) |
 | „+ davor / parallel / danach“ am Handy | Leiste `.mbar` (Klick-Listener nach `markTouchStrips`), „danach“ = Streifen `.chainafter` in `treeNodeHtml` |
-| Abhaken                                | `toggleDone`                                   |
+| Abhaken (ohne Popup danach)            | `toggleDone`                                   |
+| Version D: Karte zeichnen              | `todoCardHtml`, `todoItemHtml`, `todoRowsHtml`, `visibleTodos`; Spalte: `cardColumnHtml`; Heute: `heuteViewHtml` |
+| Version D: Karten-Daten                | `cardOf`, `todosOf`, `chainPrev`/`chainNext`, `hookTodo` (davor/danach/parallel/at), `unhook`, `insertTodo`, `moveTodo`, `todoToNewCard`, `normalizeCards`, `adoptLoose` |
+| Version D: Bearbeitungsmodus (Doppeltipp) | `startRename` (mit „+“-Linien `.eline`), `openTodoInsert`; Kopf: `startHeadEdit`, `removeHead`; Menü ⋯: `openCardMenu` |
+| Version D: To-Do ziehen                | `dragTodo` (Abschnitt „Ziehen“ 5b); Karte ziehen am farbigen Rand oben (`.cprog`) über `dragCard` |
+| Version D: Pfeil neben „Heute“         | `foldOpen`, `toggleFold`                       |
+| Version D: „Erst freischalten nach …“  | `connectionsBodyHtml`, `linkExisting`, `unlockAfter` |
 | Listen („Liste: …“)                    | `LIST_PATTERN`, `isList`, `shownTitle`, `listHtml`, `listCountHtml`, `startItemEdit`; optionales Feld `task.list = [{ id, t, done }]` (Datenformat bleibt 1) |
 | Listenpunkte ziehen (Reihenfolge)      | `dragListItem` (Abschnitt „Ziehen“ Nr. 2b), `moveListItems`; offene bleiben bei offenen, erledigte bei erledigten |
 | Tastatur-Eingabetaste überall „Fertig“ | `setDoneKeys` + `MutationObserver` im Abschnitt „Start“ setzt `enterkeyhint="done"` an jedes Textfeld (ein freies Wort wie „OK“ erlaubt der Browser nicht) |

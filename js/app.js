@@ -5,7 +5,7 @@
    Grundprinzip: Der ganze Zustand liegt im Objekt `state`. Jede Änderung läuft so ab:
      state verändern → save() (speichert im Browser) → render() (baut die Ansicht neu).
    Die Ansichten sind Funktionen, die HTML als Text zurückgeben. Sie enden auf „Html“,
-   z. B. cardHtml(). Texte von Nutzer*innen immer mit esc(...) einsetzen,
+   z. B. todoCardHtml(). Texte von Nutzer*innen immer mit esc(...) einsetzen,
    sonst kann fremdes HTML eingeschleust werden.
 
    Wörter: Im Code heißen Dinge so wie in der App (Bereich, Kategorie, Ziel, Vorher-To-Do).
@@ -33,8 +33,8 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.0.58-d';
-const FORMAT = 1;
+const APP_VERSION = '1.1.0-d';
+const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
 // Farben, die beim Anlegen eines Bereichs zur Auswahl stehen.
@@ -188,6 +188,11 @@ function migrate(data) {
   task.needs = task.needs || [];
   task.soft = task.soft || [];
  });
+ // Version D (Format 2): Karten. Alte Haupt-To-Dos mit Unter-To-Dos werden zu Karten ohne Kopf (adoptLoose).
+ // Die Hilfsfunktionen arbeiten mit `state`, deshalb kurz auf die neuen Daten umstellen.
+ const current = state;
+ state = data;
+ try { normalizeCards(); } finally { state = current; }
  data.format = FORMAT;
  return data;
 }
@@ -195,13 +200,20 @@ function migrate(data) {
 function load() {
  try {
   const data = PowerStore.read();
-  if (data && data.tasks && data.cats) return migrate(data);
+  if (data && data.tasks && data.cats) {
+   const older = (data.format || 1) < FORMAT;
+   const migrated = migrate(data);
+   // Umgestellte Daten gleich so speichern (Version D: Karten), damit sie nicht bei jedem Start neu umgebaut werden
+   if (older) PowerStore.write(migrated);
+   return migrated;
+  }
  } catch (e) {}
- return seed();
+ return migrate(seed());
 }
 // Speichert die Liste (js/store.js). Der Speicher merkt sich dabei auch, was sich geändert hat,
 // damit die Synchronisation es auf andere Geräte bringen kann.
 function save() {
+ normalizeCards();
  PowerStore.write(state);
 }
 // Momentaufnahme des Zustands als Text, für „Rückgängig“
@@ -213,7 +225,10 @@ const snapshot = () => JSON.stringify(state);
    vor denen es erledigt werden soll. */
 const getTask = id => state.tasks[id];
 const getBereich = id => state.cats.find(bereich => bereich.id === id);
-const allTasks = () => Object.values(state.tasks);
+// Version D: In state.tasks liegen auch die Karten (kind: 'card'). allTasks() sind nur die To-Dos.
+const isCard = task => !!task && task.kind === 'card';
+const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
+const allCards = () => Object.values(state.tasks).filter(isCard);
 // Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
 const openNeeds = task => task.needs.filter(id => getTask(id) && !getTask(id).done);
 // 1.0.47: Alle noch offenen Unter-To-Dos (needs und soft). Für „Nur Startklares“ und das Ausgrauen in der
@@ -313,6 +328,189 @@ function ensureList(task) {
 // Sortierung: höhere prio zuerst, sonst das ältere zuerst
 const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
 
+/* ---------- Version D: Karten und Ketten ----------
+   Eine Karte (kind: 'card') liegt wie ein To-Do in state.tasks, damit Speichern, Sicherung und Abgleich sie wie
+   jedes andere Ding behandeln. Felder der Karte: id, kind, t (Titel des Kopfs, '' = kein Kopf), cat/area (Ort),
+   backlog, prio (Reihenfolge in der Spalte), created, done/doneAt (nur mit Kopf: Kopf abgehakt), needs/soft (leer).
+   Ein To-Do auf einer Karte: in = ID der Karte, ord = Platz auf der Karte (0 = ganz oben, das Erste zuerst).
+   Kette: Hat ein To-Do das To-Do direkt darüber in needs, hängt es daran (Linie zwischen den Häkchen) und ist
+   ausgegraut, bis das darüber erledigt ist. Weitere needs = „Erst freischalten nach …“ (Stift), ohne Linie.
+   „Parallel“ = hängt an nichts. */
+const byOrd = (a, b) => (a.ord ?? 0) - (b.ord ?? 0) || a.created - b.created;
+// Karte eines To-Dos (bei einer Karte: sie selbst). null = gehört (noch) zu keiner Karte.
+function cardOf(task) {
+ if (!task) return null;
+ if (isCard(task)) return task;
+ const card = getTask(task.in);
+ return isCard(card) ? card : null;
+}
+const todosOf = card => card ? allTasks().filter(t => t.in === card.id).sort(byOrd) : [];
+const openTodosOf = card => todosOf(card).filter(t => !t.done);
+const hasHead = card => !!(card && typeof card.t === 'string' && card.t.trim());
+// Lesbarer Name einer Karte: Kopf, sonst das erste offene To-Do
+const cardLabel = card => hasHead(card) ? card.t : ((openTodosOf(card)[0] || todosOf(card)[0] || {}).t || 'Karte');
+function newCard(extra = {}) {
+ const card = { id: uid(), kind: 'card', t: '', needs: [], soft: [], done: false, doneAt: null, goal: false,
+  cat: null, area: null, backlog: false, prio: 0, created: Date.now(), ...extra };
+ state.tasks[card.id] = card;
+ return card;
+}
+// Das To-Do, an dem task in seiner Kette hängt (darüber), bzw. das, das an task hängt (darunter)
+function chainPrev(task) {
+ const card = cardOf(task);
+ if (!card || isCard(task)) return null;
+ return task.needs.map(getTask).filter(t => t && t.in === card.id && byOrd(t, task) < 0).sort(byOrd).at(-1) || null;
+}
+function chainNext(task) {
+ const card = cardOf(task);
+ if (!card || isCard(task)) return null;
+ return todosOf(card).find(t => byOrd(t, task) > 0 && t.needs.includes(task.id)) || null;
+}
+const renumber = list => list.forEach((t, i) => { t.ord = i; });
+const replaceNeed = (task, oldId, newId) => {
+ task.needs = [...new Set(task.needs.map(x => x === oldId ? newId : x).filter(Boolean))];
+};
+// Nimmt ein To-Do aus seiner Kette: A → B → C, B raus = A → C
+function unhook(task) {
+ const prev = chainPrev(task);
+ const next = chainNext(task);
+ if (next) replaceNeed(next, task.id, prev ? prev.id : null);
+ if (prev) task.needs = task.needs.filter(x => x !== prev.id);
+}
+// Setzt ein (schon ausgehängtes) To-Do auf eine Karte. kind:
+//   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref),
+//   'parallel' = unter das Ende der Kette von ref, ohne Linie,
+//   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein.
+function hookTodo(task, card, kind, refId) {
+ const ref = refId ? getTask(refId) : null;
+ const list = todosOf(card).filter(t => t !== task);
+ let index = 0;
+ if (kind === 'before' && ref) {
+  index = list.indexOf(ref);
+  const prev = chainPrev(ref);
+  if (prev) { task.needs.push(prev.id); replaceNeed(ref, prev.id, task.id); }
+  else ref.needs.push(task.id);
+ } else if (kind === 'after' && ref) {
+  index = list.indexOf(ref) + 1;
+  const next = chainNext(ref);
+  if (next) replaceNeed(next, ref.id, task.id);
+  task.needs.push(ref.id);
+ } else if (kind === 'parallel' && ref) {
+  let end = ref;
+  for (let next = chainNext(end); next; next = chainNext(end)) end = next;
+  index = list.indexOf(end) + 1;
+ } else {
+  index = ref && list.includes(ref) ? list.indexOf(ref) + 1 : 0;
+  const below = list[index];
+  if (ref && below && below.needs.includes(ref.id)) {
+   replaceNeed(below, ref.id, task.id);
+   task.needs.push(ref.id);
+  }
+ }
+ if (index < 0) index = list.length;
+ task.needs = [...new Set(task.needs)].filter(x => x !== task.id);
+ task.in = card.id;
+ task.goal = false;
+ task.cat = null;
+ task.area = null;
+ task.backlog = !!card.backlog;
+ list.splice(index, 0, task);
+ renumber(list);
+ if (card.done) { card.done = false; card.doneAt = null; }
+}
+// Neues To-Do auf einer Karte anlegen (speichert noch nicht)
+function insertTodo(text, card, kind, refId) {
+ const task = createTask(text, { in: card.id, ord: 0, backlog: !!card.backlog });
+ const ref = refId && getTask(refId);
+ // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Heute-Schalter)
+ if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayOrder = nextTodayOrder(); }
+ hookTodo(task, card, kind, refId);
+ return task;
+}
+// To-Do an eine andere Stelle (auch auf eine andere Karte) ziehen
+function moveTodo(id, cardId, afterId) {
+ const task = getTask(id);
+ const card = getTask(cardId);
+ if (!task || !isCard(card) || afterId === id) return false;
+ unhook(task);
+ hookTodo(task, card, 'at', afterId || '');
+ return true;
+}
+// To-Do unter die Karte ziehen: wird eine eigene Karte an diesem Ort. order = IDs der Karten der Ablagefläche
+// von oben nach unten, an der Stelle der neuen Karte steht die ID des To-Dos.
+function todoToNewCard(id, { cat, area, bl }, order) {
+ const task = getTask(id);
+ const oldCard = cardOf(task);
+ if (!task) return null;
+ unhook(task);
+ const card = newCard({ cat: cat || null, area: area || null, backlog: bl === undefined ? !!(oldCard && oldCard.backlog) : !!bl });
+ hookTodo(task, card, 'at', '');
+ if (order) order.map(x => x === id ? card.id : x).forEach((x, i) => { if (getTask(x)) getTask(x).prio = order.length - i; });
+ return card;
+}
+// Bringt Karten und To-Dos in Ordnung. Läuft bei jedem Speichern und beim Laden alter Daten:
+// To-Dos ohne Karte bekommen eine (adoptLoose), leere Karten ohne Kopf verschwinden, Plätze werden durchgezählt.
+function normalizeCards() {
+ adoptLoose();
+ allCards().forEach(card => {
+  const todos = todosOf(card);
+  if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
+  if (card.done && todos.some(t => !t.done)) { card.done = false; card.doneAt = null; }
+  card.needs = [];
+  card.soft = [];
+  renumber(todos);
+  todos.forEach(t => { t.backlog = !!card.backlog; });
+ });
+}
+// To-Dos ohne Karte (alte Daten mit Haupt-To-Do und Unter-To-Dos, oder frisch über ein älteres Popup angelegt):
+// Jedes oberste To-Do bekommt eine Karte ohne Kopf. Seine Unter-To-Dos stehen darüber, in der Reihenfolge, in der
+// man sie erledigt; das bisherige Haupt-To-Do ist das letzte. „Hilft nur“ entfällt.
+function adoptLoose() {
+ const loose = allTasks().filter(t => !cardOf(t));
+ if (!loose.length) return;
+ loose.forEach(t => { delete t.in; });
+ const looseIds = new Set(loose.map(t => t.id));
+ const beforeOf = t => [...t.needs, ...t.soft].filter(x => looseIds.has(x));
+ const hasLooseParent = id => loose.some(p => p.needs.includes(id) || p.soft.includes(id));
+ const seen = new Set();
+ const roots = [...loose.filter(t => !hasLooseParent(t.id)).sort(byPrio), ...loose];  // danach: Reste aus Kreisen
+ roots.forEach(root => {
+  if (seen.has(root.id)) return;
+  const order = [];
+  const visit = t => {
+   if (!t || seen.has(t.id)) return;
+   seen.add(t.id);
+   beforeOf(t).forEach(x => visit(getTask(x)));
+   order.push(t);
+  };
+  visit(root);
+  // Hängt das oberste vor einem To-Do, das schon auf einer Karte steht: auf diese Karte, direkt davor
+  const cardedParent = allTasks().find(p => cardOf(p) && (p.needs.includes(root.id) || p.soft.includes(root.id)));
+  let card;
+  let list;
+  if (cardedParent) {
+   card = cardOf(cardedParent);
+   list = todosOf(card);
+   list.splice(list.indexOf(cardedParent), 0, ...order);
+  } else {
+   const bereichId = bereicheOf(root)[0] || null;
+   card = newCard({
+    cat: bereichId, area: bereichId ? kategorieIn(root, bereichId) || null : null,
+    backlog: !!root.backlog, prio: root.prio || 0, created: root.created || Date.now()
+   });
+   list = order;
+  }
+  order.forEach(t => {
+   t.in = card.id;
+   t.goal = false;
+   t.cat = null;
+   t.area = null;
+   t.soft = [];
+  });
+  renumber(list);
+ });
+}
+
 // „Heute“ an/aus. Beim Anschalten kommen alle offenen Vorher-To-Dos (alle Ebenen) mit;
 // sie merken sich in todayBy, wer sie mitgenommen hat. Beim Ausschalten gehen nur die
 // mit raus, die mitgenommen wurden – selbst markierte bleiben. Gibt die Anzahl der
@@ -325,6 +523,8 @@ function setToday(id, on) {
  task.today = on;
  task.todayBy = null;
  if (on) task.backlog = false;
+ // Version D: Backlog gilt für die ganze Karte. Ein To-Do für heute holt seine Karte aus dem Backlog.
+ if (on && cardOf(task)) cardOf(task).backlog = false;
  taskAndAllBefore(id).forEach(otherId => {
   if (otherId === id) return;
   const other = getTask(otherId);
@@ -351,6 +551,9 @@ function setToday(id, on) {
 
 // In welchem Bereich (oder welchen Bereichen) ein To-Do angezeigt wird (Liste von IDs)
 function bereicheOf(task) {
+ // Version D: Karten haben ihren Ort, To-Dos stehen dort, wo ihre Karte steht
+ if (isCard(task)) return task.cat && getBereich(task.cat) ? [task.cat] : [];
+ if (cardOf(task)) return bereicheOf(cardOf(task));
  if (task.cat && getBereich(task.cat)) return [task.cat];
  const found = new Set();
  goalsOf(task.id).forEach(goal => {
@@ -364,6 +567,8 @@ function kategorieIn(task, bereichId, seen = new Set()) {
  const bereich = getBereich(bereichId);
  if (!bereich || !bereich.subs.length) return '';
  const firstKategorie = (bereich.subs.find(k => !k.inbox) || bereich.subs[0]).id;
+ if (!isCard(task) && cardOf(task)) return kategorieIn(cardOf(task), bereichId, seen);
+ if (isCard(task)) return task.cat === bereichId && bereich.subs.some(k => k.id === task.area) ? task.area : firstKategorie;
  if (seen.has(task.id)) return firstKategorie;
  seen.add(task.id);
  if (task.cat === bereichId && bereich.subs.some(k => k.id === task.area)) return task.area;
@@ -565,47 +770,6 @@ function todaySwitchHtml(task, mini) {
  return `<button class="today${mini ? ' tmini' : ''}" role="switch" aria-checked="${!!task.today}"`
   + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: für heute"`
   + ` title="Für heute – mit allen Vorher-To-Dos"><i></i><span>Heute</span></button>`;
-}
-// Aufklappbare Ziel-Kette auf einer Karte: „Ziel: …“ und darunter die Wege bis zum Ziel
-function chainBoxHtml(task) {
- const hint = goalHint(task);
- if (!hint) return '';
- if (task.goal) return `<p class="goal">${hint}</p>`;
- const paths = pathsToGoals(task.id).slice(0, 6);
- const pathsHtml = paths.map(path => '<ol>' + path.map((id, i) =>
-  `<li class="${i === 0 ? 'me' : ''}${getTask(id).goal ? ' g' : ''}">${esc(getTask(id).t)}</li>`).join('') + '</ol>').join('');
- return `<details class="chain" data-id="${task.id}"${openChains.has(task.id) ? ' open' : ''}>`
-  + `<summary>${hint}</summary>${pathsHtml}</details>`;
-}
-// Karte. options.grip = Griff zum Sortieren (in „Heute“), options.move = Griff und Menü zum Verschieben
-// (in der Übersicht, mit Schalter „Machbar“ an und aus).
-// Aufbau: Kopf mit Griff, Heute-Schalter, Bearbeiten/Verschieben/Löschen.
-// Darunter Häkchen + Titel, Ziel-Kette, „Erst noch: …“ und unten der Knopf „+ Vorher-To-Do“.
-// Version C: Dieselbe Karte steht auch in der Übersicht mit Schalter „Machbar“ aus. Dort kommen über
-// options.tree der Fortschritt und die aufklappbaren Vorher-To-Dos dazu, und die Karte ist ein <li> im Baum
-// (options.tag, options.attrs), damit das Umsortieren der Unter-To-Dos weiter funktioniert.
-function cardHtml(task, color, options = {}) {
- const title = esc(task.t);
- // Version C: Gezogen wird die ganze Karte (Abschnitt „Ziehen“). Der Griff ist nur noch für die Tastatur da
- // und erst sichtbar, wenn er mit Tab angesteuert wird.
- let grip = '';
- if (options.grip) {
-  grip = `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${title} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`;
- } else if (options.move) {
-  grip = `<button class="cgrip mgrip" data-act="mgrip" data-id="${task.id}" aria-label="${title} verschieben">${ICON_GRIP}</button>`;
- }
- const moveButton = options.move
-  ? `<button class="hbtn" data-act="move" data-id="${task.id}" aria-label="${title}: Backlog oder verschieben" title="Backlog / Verschieben nach …">${ICON_DOTS}</button>`
-  : '';
- const waiting = openNeeds(task);
- const waitingHtml = waiting.length
-  ? `<p class="wait">Erst noch: ${waiting.map(id => esc(getTask(id).t)).join(', ')}</p>`
-  : '';
- const tag = options.tag || 'article';
- return `<${tag} class="card${options.cls || ''}" data-id="${task.id}" ${options.attrs || ''} style="--c:${color}">
- <div class="chead">${grip}${task.done ? '' : todaySwitchHtml(task)}<span class="sp"></span>${options.headExtra || ''}${moveButton}</div>
- <div class="cbody">${checkButtonHtml(task, color)}<div class="ctext"><h3>${titleHtml(task)}</h3>${options.tree === undefined ? chainBoxHtml(task) + waitingHtml : ''}</div><span class="cacts">${taskActionsHtml(task)}</span></div>
- ${listHtml(task, color)}${options.tree === undefined ? (task.done ? '' : insertHtml(task.id, '', color)) : options.tree}</${tag}>`;
 }
 // Titel eines To-Dos. 1.0.47: Doppelt antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
@@ -847,181 +1011,144 @@ function doneBoxHtml(tasks, color) {
   + `${deleteMiniHtml(task)}</div>`).join('');
  return `<details class="done"><summary>Erledigt · ${tasks.length}</summary>${rows}</details>`;
 }
-// Eine Zeile im Backlog-Kasten
-function backlogRowHtml(task, color) {
- const openBefore = [...taskAndAllBefore(task.id)].filter(id => id !== task.id && !getTask(id).done).length;
- const title = esc(task.t);
- return `<div class="brow" data-id="${task.id}" style="--c:${color}">`
-  + `<span class="btext">${titleHtml(task)}${openBefore ? `<small>mit ${openBefore} Vorher-To-Do${pluralS(openBefore)}</small>` : ''}</span>`
-  + `<button class="mini" data-act="tozeit" data-id="${task.id}" title="Nach Zeitnah holen" aria-label="${title} nach Zeitnah holen">↑</button>`
-  + `<button class="mini" data-act="move" data-id="${task.id}" aria-label="${title} verschieben" title="Verschieben nach …">${ICON_DOTS}</button>`
-  + `${deleteMiniHtml(task)}</div>`;
+/* ---------- Version D: Karte mit To-Dos ----------
+   Oben ein dicker farbiger Rand, in dem der Fortschritt läuft. Darunter optional der Kopf (Titel ohne Kästchen;
+   ein Kästchen erst, wenn keine offenen To-Dos mehr auf der Karte stehen). Dann die offenen To-Dos, das erste
+   oben. Hängt ein To-Do am To-Do darüber, verbindet sie eine senkrechte Linie zwischen den Häkchen, und es ist
+   ausgegraut, bis das darüber erledigt ist. ⋯ oben rechts: Kopf, Verschieben, Karte löschen.
+   „Nur Startklares“ (collapse): ausgegraute To-Dos sind eingeklappt; der Pfeil neben dem Heute-Schalter des
+   To-Dos davor klappt sie auf (foldOpen, gilt nur für diese Sitzung). */
+const foldOpen = new Set();
+// Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
+function todoItemHtml(task, color, o = {}) {
+ const blockers = openNeeds(task);
+ const extra = blockers.filter(x => x !== o.aboveId);
+ const hint = extra.length && !task.done
+  ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
+ const cls = `${blockers.length && !task.done ? ' wait' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
+ return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}</h3>${hint}</div>`
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.fold || ''}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
 }
-// Schalter „Machbar“ an: eine Kategorie-Spalte mit Zeitnah (nicht gesperrt), Backlog und Erledigt
-function machbarColumnHtml(bereich, kategorie) {
- const here = task => isIn(task, bereich.id, kategorie.id);
- const doable = allTasks().filter(t => isStartklar(t) && !t.backlog && here(t)).sort(byPrio);
- // 1.0.51: Auch im Backlog nur Startklares. Früher standen hier die „obersten“ Karten (z. B. ein Ziel mit
- // „Erst noch: …“), jetzt stattdessen ihre Unter-To-Dos, mit denen man anfangen kann.
- const backlogTop = allTasks().filter(t => isStartklar(t) && t.backlog && here(t)).sort(byPrio);
- const done = allTasks().filter(t => t.done && here(t)).sort((a, b) => b.doneAt - a.doneAt);
- // Ablageziel fürs Ziehen
- const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}"`;
- const doableHtml = insertRootHtml(bereich, kategorie, '') + (doable.length
-  ? doable.map(t => cardHtml(t, bereich.color, { move: true }) + insertRootHtml(bereich, kategorie, t.id)).join('')
-  : `<div class="empty" style="--c:${bereich.color}">Hier ist gerade nichts zu tun.</div>` + insertRootHtml(bereich, kategorie, '', 'div', false, true));
- const backlogHtml = `<div class="list">${insertRootHtml(bereich, kategorie, '', 'div', true)}`
-  + (backlogTop.length
-   ? backlogTop.map(t => cardHtml(t, bereich.color, { move: true }) + insertRootHtml(bereich, kategorie, t.id, 'div', true)).join('')
-   : `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>` + insertRootHtml(bereich, kategorie, '', 'div', true)) + '</div>';
- return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${doableHtml}</div>
- ${backlogSectionHtml(bereich, kategorie, backlogTop.length, backlogHtml)}${doneBoxHtml(done, bereich.color)}`;
+const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
+ + ` aria-label="Karte ${esc(cardLabel(card))}: Menü" title="Kopf, Verschieben, Löschen">${ICON_DOTS}</button>`;
+const foldButtonHtml = (task, count) => {
+ const open = foldOpen.has(task.id);
+ return `<button class="hbtn fold" data-act="fold" data-id="${task.id}" aria-expanded="${open}"`
+  + ` aria-label="${open ? 'Folgende To-Dos einklappen' : `${count} folgende${count > 1 ? '' : 's'} To-Do${pluralS(count)} zeigen`}"`
+  + ` title="${open ? 'Einklappen' : 'Was danach kommt'}"><small>${count}</small>${ICON_CHEVRON}</button>`;
+};
+// Welche To-Dos stehen sichtbar auf der Karte? Jedes To-Do, das nicht wartet, ist ein „Anker“; wartende hängen
+// am Anker darüber und sind mit collapse eingeklappt, solange der Anker nicht aufgeklappt ist.
+function visibleTodos(todos, collapse) {
+ const followers = new Map();
+ const shown = [];
+ let anchor = null;
+ todos.forEach(task => {
+  const waits = openNeeds(task).length > 0;
+  if (!waits || !anchor) {
+   anchor = task;
+   followers.set(task.id, []);
+   shown.push(task);
+   return;
+  }
+  followers.get(anchor.id).push(task);
+  if (!collapse || foldOpen.has(anchor.id)) shown.push(task);
+ });
+ return { shown, followers };
 }
-// Tab „Übersicht“: ein Knoten im Baum, ruft sich für seine Vorher-To-Dos selbst auf.
-// path = Weg im Baum (für auf/zu), level = Tiefe (0 = Ziel ganz oben), viaSoft = hängt über „hilft nur“ dran,
-// parentId = das To-Do darüber in dieser Karte (nur dann gibt es den Griff zum Umsortieren).
-// Ein Ziel ganz oben (level 0) ist dieselbe Karte wie mit Schalter „Machbar“ an (cardHtml), darunter
-// Fortschritt und die aufklappbaren Vorher-To-Dos.
-// Unter-To-Dos haben keinen Papierkorb (kein Platz): Löschen über Tippen auf den Titel → „Bearbeiten“ → „Löschen“.
-// linked = hängt als einziges Vorher-To-Do am To-Do darüber: Teil einer Kette (Strich nach oben, nicht eingerückt).
-function treeNodeHtml(task, color, path, level, viaSoft, parentId = null, inCard = false, linked = false) {
- const children = [
-  ...task.needs.map(id => [getTask(id), 0]),
-  ...task.soft.map(id => [getTask(id), 1])
- ].filter(([child]) => child).sort((a, b) => a[0].done - b[0].done);
- const key = path + '/' + task.id;
- const title = esc(task.t);
- const inBacklog = task.backlog && !task.done;
- if (level === 0) {
-  // Version C: EIN Pfeil im Kartenkopf klappt alles auf oder zu. Aufgeklappt sieht man alle Ebenen,
-  // die Ebenen zeigen die senkrechten Linien. Zwischen den To-Dos erscheint beim Drüberfahren „+“.
-  const isOpen = treeOpen.get(key) === true;
-  const all = taskAndAllBefore(task.id).size - 1;
-  const chevron = children.length
-   ? `<button class="hbtn cardtog" data-act="tog" data-k="${esc(key)}" data-l="0" aria-expanded="${isOpen}"`
-    + ` aria-label="${isOpen ? 'Alles zuklappen' : `Alles aufklappen: ${all} Vorher-To-Do${pluralS(all)}`}" title="${isOpen ? 'Alles zuklappen' : 'Alles aufklappen'}">`
-    + `<small>${all}</small>${ICON_CHEVRON}</button>`
-   : '';
-  const childList = children.length && isOpen
-   ? `<ul data-act="none">${children.map(([child, soft]) => treeNodeHtml(child, color, key, 1, soft, task.id, true)).join('')}</ul>`
-   : '';
-  const bar = task.done ? '' : `<div class="pbar" data-act="none" aria-hidden="true"><i style="width:${progress(task)}%"></i></div>`;
-  // 1.0.48: Am Handy sitzt der Pfeil mit der Anzahl mittig auf der Trennlinie (Fortschritt) unter dem Titel.
-  // Im Kopf bleibt er für breite Bildschirme; CSS zeigt jeweils nur einen.
-  const divider = children.length ? `<div class="pdiv${task.done ? ' nobar' : ''}">${bar}${chevron.replace('hbtn cardtog', 'hbtn cardtog divtog')}</div>` : '';
-  // 1.0.47: Hat das Ziel noch offene Unter-To-Dos, ist es leicht ausgegraut (.haspre): erst die Unter-To-Dos
-  return cardHtml(task, color, {
-   move: !task.done, tag: 'li', cls: ` tcard${!task.done && openBefore(task).length ? ' haspre' : ''}`,
-   attrs: `data-tid="${task.id}" data-k="${esc(key)}" data-l="0"`,
-   headExtra: chevron,
-   tree: `${divider}${task.done ? '' : insertHtml(task.id, '', color)}${childList}`
+// Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
+function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null) {
+ return shown.map((task, i) => {
+  const above = shown[i - 1];
+  const below = shown[i + 1];
+  const count = collapse && followers.has(task.id) ? followers.get(task.id).length : 0;
+  return (between ? between(above) : '') + todoItemHtml(task, color, {
+   up: !!above && task.needs.includes(above.id),
+   down: !!below && below.needs.includes(task.id),
+   aboveId: above && task.needs.includes(above.id) ? above.id : null,
+   fold: count ? foldButtonHtml(task, count) : '',
+   menu: i === 0 ? firstMenu : ''
   });
- }
- // In einer Karte: alles offen, kein eigener Pfeil. Sonst (z. B. „Erreichte Ziele“): Pfeil pro Zeile wie früher.
- const isOpen = inCard || (treeOpen.has(key) ? treeOpen.get(key) : true);
- let toggle = '';
- if (!inCard) {
-  toggle = children.length
-   ? `<button class="mini chev" data-act="tog" data-k="${esc(key)}" data-l="${level}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Zuklappen' : 'Aufklappen'}">${ICON_CHEVRON}</button>`
-   : '<span class="mini"></span>';
- }
- // Griff nur für die Tastatur (gezogen wird die ganze Zeile)
- const grip = parentId
-  ? `<button class="cgrip tgrip" aria-label="${title} umsortieren (Pfeiltasten: hoch/runter = Reihenfolge, rechts/links = Ebene)">${ICON_GRIP}</button>`
-  : '';
- // Version C: Ketten. Hat ein To-Do genau EIN Vorher-To-Do, steht dieses direkt darunter, nicht eingerückt und mit
- // einem Strich verbunden (.down / .up). Nur das letzte Glied einer Kette (das, womit man anfängt) ist kräftig,
- // die anderen leicht ausgegraut. Mehrere Vorher-To-Dos sind parallel: eingerückt, ohne Strich.
- const chainDown = inCard && children.length === 1;
- // 1.0.47: .haspre = hat noch offene Unter-To-Dos, auch mehrere parallele: leicht ausgegraut wie ein Kettenglied
- const chainClass = `${chainDown ? ' down' : ''}${linked ? ' up' : ''}${linked && viaSoft ? ' upsoft' : ''}${!task.done && openBefore(task).length ? ' haspre' : ''}`;
- const row = `<div class="row${task.done ? ' isdone' : ''}${inBacklog ? ' inbl' : ''}${chainClass}">${grip}${checkButtonHtml(task, color)}`
-  + `<span class="tw">${titleHtml(task)}${inBacklog ? ' <span class="tag bl" title="Liegt im Backlog">Backlog</span>' : ''}</span>`
-  + `${viaSoft ? '<span class="tag">hilft</span>' : ''}
- ${task.done ? '' : todaySwitchHtml(task, 1)}${inCard ? taskActionsHtml(task) : ''}${toggle}</div>`;
- const childList = children.length && isOpen
-  ? `<ul data-act="none"${chainDown ? ' class="chainul"' : ''}>${children.map(([child, soft]) => treeNodeHtml(child, color, key, level + 1, soft, task.id, inCard, chainDown)).join('')}</ul>`
-  : '';
- // Einfüge-Streifen: direkt unter der Zeile = kommt als Erstes vor dieses To-Do (eine Ebene tiefer),
- // ganz am Ende = kommt danach auf derselben Ebene
- // In einer Kette: der Streifen zwischen zwei Gliedern fügt mitten in die Kette ein
- const insertFirst = !inCard || task.done ? ''
-  : chainDown ? insertHtml(task.id, '', color, ' inchain', children[0][0].id)
-  : insertHtml(task.id, '', color, ' deeper');
- // Innerhalb einer Kette kein eigener „danach“-Streifen (sonst stapeln sich leere Streifen am Kettenende)
- const insertAfter = inCard && parentId && !linked ? insertHtml(parentId, task.id, color) : '';
- // Oben an einer Kette (nur ein Vorher-To-Do): am Ende der Kette ein „+“ für eine zweite, parallele Kette
- const insertParallel = inCard && chainDown && !linked && !task.done
-  ? insertHtml(task.id, children[0][0].id, color, ' deeper parallel', '', 'Was muss parallel vorher passieren?')
-  : '';
- // Handy, „+ danach“: neues To-Do kommt in die Kette zwischen dieses To-Do und das darüber
- // (darüber braucht dann das neue, das neue braucht dieses). Streifen bleibt unsichtbar, nur die Leiste klickt ihn.
- const insertChainAfter = inCard && parentId
-  ? insertHtml(parentId, '', color, ' chainafter', task.id, 'Was kommt danach?')
-  : '';
- return `<li data-tid="${task.id}" data-k="${esc(key)}" data-l="${level}" style="--c:${color}">${row}
- ${listHtml(task, color)}${insertFirst}${childList}${insertParallel}${insertAfter}${insertChainAfter}</li>`;
+ }).join('') + (between && shown.length ? between(shown.at(-1)) : '');
 }
-// Schalter „Machbar“ aus: eine Kategorie-Spalte mit den Zielen als Wurzeln
-function uebersichtColumnHtml(bereich, kategorie) {
- const inThisBereich = t => bereich.id ? t.cat === bereich.id : !t.cat || !getBereich(t.cat);
- const roots = allTasks().filter(t => (t.goal || !parentsOf(t.id).length) && inThisBereich(t)
-  && (!kategorie.id || kategorieIn(t, bereich.id) === kategorie.id));
- const soon = roots.filter(t => !t.done && !t.backlog).sort(byPrio);
- const backlog = roots.filter(t => !t.done && t.backlog).sort(byPrio);
- const done = roots.filter(t => t.done);
- const nodes = (tasks, level) => tasks.map(t => treeNodeHtml(t, bereich.color, bereich.id, level)).join('');
- const emptyText = backlog.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts in ${esc(kategorie.name || bereich.name)}.`;
- // Ablageflächen fürs Ziehen von Karten (wie mit Schalter „Machbar“ an)
+function todoCardHtml(card, color, { collapse = false } = {}) {
+ const all = todosOf(card);
+ const open = all.filter(t => !t.done);
+ const doneCount = all.length - open.length;
+ const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
+ const menu = cardMenuHtml(card);
+ const head = hasHead(card)
+  ? `<div class="chd">${open.length ? '' : checkButtonHtml(card, color)}<h3 class="ht"><span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button"`
+   + ` title="Doppelt tippen: Kopf bearbeiten">${esc(card.t)}</span></h3>${menu}</div>`
+  : '';
+ const { shown, followers } = visibleTodos(open, collapse);
+ // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
+ const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
+  + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
+ const rows = todoRowsHtml(shown, followers, color, collapse, hasHead(card) ? '' : menu, between);
+ return `<article class="card tc${hasHead(card) ? ' hashead' : ''}" data-id="${card.id}" style="--c:${color}">`
+  + `<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>${head}<div class="tlist">${rows}</div></article>`;
+}
+// Eine Kategorie-Spalte (gleich für Übersicht und „Nur Startklares“): Zeitnah, Backlog und Erledigt.
+// Die Sammlung hat kein Zeitnah und Backlog.
+function cardColumnHtml(bereich, kategorie) {
+ const collapse = state.view === 'jetzt';
+ const here = card => isIn(card, bereich.id, kategorie.id);
+ const shownCards = allCards().filter(c => here(c) && !c.done && (hasHead(c) || openTodosOf(c).length)).sort(byPrio);
+ const doneItems = [
+  ...allTasks().filter(t => t.done && cardOf(t) && here(cardOf(t))),
+  ...allCards().filter(c => here(c) && c.done)
+ ].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+ const cardsHtml = (cards, bl) => insertRootHtml(bereich, kategorie, '', 'div', bl)
+  + cards.map(c => todoCardHtml(c, bereich.color, { collapse }) + insertRootHtml(bereich, kategorie, c.id, 'div', bl)).join('');
+ if (kategorie.inbox) {
+  const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0"`;
+  const empty = shownCards.length ? '' : `<div class="empty" style="--c:${bereich.color}">Hier schnell notieren, einsortieren später.</div>`;
+  return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(shownCards, false)}${empty}</div>${doneBoxHtml(doneItems, bereich.color)}`;
+ }
+ const soon = shownCards.filter(c => !c.backlog);
+ const backlog = shownCards.filter(c => c.backlog);
  const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}"`;
- const soonHtml = soon.length
-  ? `<ul class="tree">${insertRootHtml(bereich, kategorie, '', 'li')}${soon.map(t => treeNodeHtml(t, bereich.color, bereich.id, 0) + insertRootHtml(bereich, kategorie, t.id, 'li')).join('')}</ul>`
-  : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>` + insertRootHtml(bereich, kategorie, '', 'div', false, true);
- const backlogHtml = backlogSectionHtml(bereich, kategorie, backlog.length, backlog.length
-  ? `<ul class="tree">${insertRootHtml(bereich, kategorie, '', 'li', true)}${backlog.map(t => treeNodeHtml(t, bereich.color, bereich.id, 0) + insertRootHtml(bereich, kategorie, t.id, 'li', true)).join('')}</ul>`
-  : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>` + insertRootHtml(bereich, kategorie, '', 'div', true));
- const doneHtml = done.length
-  ? `<details class="done"><summary>Erledigt · ${done.length}</summary><ul class="tree">${nodes(done, 1)}</ul></details>`
-  : '';
- return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone tzone" ${dropTarget} data-bl="0">${soonHtml}</div>
- ${backlogHtml}${doneHtml}`;
+ const emptyText = backlog.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts in ${esc(kategorie.name || bereich.name)}.`;
+ const soonHtml = soon.length ? cardsHtml(soon, false)
+  : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
+ const backlogHtml = `<div class="list">${backlog.length ? cardsHtml(backlog, true)
+  : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
+ return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${soonHtml}</div>
+ ${backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)}${doneBoxHtml(doneItems, bereich.color)}`;
 }
-// Spalte „Sammlung“: alle offenen To-Dos dieser Kategorie als Karten, ohne Zeitnah/Backlog. Neues über „+“.
-function sammlungColumnHtml(bereich, kategorie) {
- const here = t => isIn(t, bereich.id, kategorie.id);
- const roots = allTasks().filter(t => here(t) && (t.goal || !parentsOf(t.id).some(here)));
- // 1.0.51: Mit „Nur Startklares“ (Ansicht 'jetzt') auch hier nur startklare To-Dos, auf jeder Ebene, statt der
- // ganzen Karten. Ohne den Schalter bleibt die Sammlung, wie sie war: Karten mit ihren Unter-To-Dos.
- const open = (state.view === 'jetzt' ? allTasks().filter(t => here(t) && isStartklar(t)) : roots.filter(t => !t.done)).sort(byPrio);
- const done = roots.filter(t => t.done).sort((a, b) => b.doneAt - a.doneAt);
- const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0"`;
- const card = t => state.view === 'baum' ? treeNodeHtml(t, bereich.color, bereich.id, 0) : cardHtml(t, bereich.color, { move: true });
- const tag = state.view === 'baum' ? 'li' : 'div';
- const items = open.length
-  ? open.map(t => card(t) + insertRootHtml(bereich, kategorie, t.id, tag)).join('')
-  : '';
- const inner = state.view === 'baum'
-  ? `<ul class="tree">${insertRootHtml(bereich, kategorie, '', 'li')}${items}</ul>`
-  : insertRootHtml(bereich, kategorie, '') + items;
- const empty = open.length ? '' : `<div class="empty" style="--c:${bereich.color}">Hier schnell notieren, einsortieren später.</div>`;
- return `<div class="list zone sammlung${state.view === 'baum' ? ' tzone' : ''}" ${dropTarget}>${inner}${empty}${open.length ? '' : insertRootHtml(bereich, kategorie, '', 'div', false, true)}</div>${doneBoxHtml(done, bereich.color)}`;
-}
-// Tab „Heute“: freie To-Dos (ziehbar), „Danach dran“ (noch gesperrt) und „Heute geschafft“
+// Tab „Heute“: To-Dos, mit denen man anfangen kann, als Karten (ziehbar). Was in derselben Kette danach wartet
+// (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Heute-Schalter klappt es auf.
 function heuteViewHtml() {
  const byTodayOrder = (a, b) => (a.todayOrder ?? 1e12) - (b.todayOrder ?? 1e12) || byPrio(a, b);
- const free = allTasks().filter(t => t.today && !t.done && !openNeeds(t).length).sort(byTodayOrder);
- const waiting = allTasks().filter(t => t.today && !t.done && openNeeds(t).length).sort(byPrio);
+ const today = allTasks().filter(t => t.today && !t.done);
+ const free = today.filter(t => !openNeeds(t).length).sort(byTodayOrder);
+ const followers = new Map(free.map(t => [t.id, []]));
+ const orphans = [];
+ today.filter(t => openNeeds(t).length).sort((a, b) => byOrd(a, b)).forEach(task => {
+  // Anker = das freie To-Do, auf das es (über die Kette) wartet
+  let anchor = getTask(openNeeds(task)[0]);
+  const seen = new Set();
+  while (anchor && openNeeds(anchor).length && !seen.has(anchor.id)) { seen.add(anchor.id); anchor = getTask(openNeeds(anchor)[0]); }
+  if (anchor && followers.has(anchor.id)) followers.get(anchor.id).push(task);
+  else orphans.push(task);
+ });
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
- const emptyText = waiting.length ? 'Gerade ist nichts frei.' : 'Noch nichts für heute.<br>Hake in der Übersicht bei einem To-Do „Heute“ an.';
- const freeHtml = free.length
-  ? free.map(t => cardHtml(t, colorOf(t), { grip: true })).join('')
+ const dayCard = (task, waiting) => {
+  const color = colorOf(task);
+  const after = waiting ? [] : followers.get(task.id).sort(byOrd);
+  const shown = [task, ...(foldOpen.has(task.id) ? after : [])];
+  const fol = new Map([[task.id, after]]);
+  return `<article class="card tc hc${waiting ? ' hwait' : ''}" data-id="${task.id}" style="--c:${color}">`
+   + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
+   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true)}</div></article>`;
+ };
+ const emptyText = orphans.length ? 'Gerade ist nichts frei.' : 'Noch nichts für heute.<br>Schalte in der Übersicht bei einem To-Do „Heute“ an.';
+ const freeHtml = free.length || orphans.length
+  ? free.map(t => dayCard(t, false)).join('') + orphans.map(t => dayCard(t, true)).join('')
   : `<div class="empty">${emptyText}</div>`;
- const waitingHtml = waiting.length
-  ? `<details class="done"><summary>Danach dran · ${waiting.length}</summary>`
-   + waiting.map(t => `<div class="drow wrow"><span>${titleHtml(t)}<small>erst: ${openNeeds(t).map(id => esc(getTask(id).t)).join(', ')}</small></span>${deleteMiniHtml(t)}</div>`).join('')
-   + '</details>'
-  : '';
  const doneHtml = doneToday.length
   ? `<details class="done"><summary>Heute geschafft · ${doneToday.length}</summary>`
    + doneToday.map(t => `<div class="drow">${checkButtonHtml(t, colorOf(t))}<span>${titleHtml(t)}</span>${deleteMiniHtml(t)}</div>`).join('')
@@ -1032,7 +1159,6 @@ function heuteViewHtml() {
   + ` title="Ist das an, sind morgens um ${DAY_STARTS_AT_HOUR} Uhr alle Heute-Schalter wieder aus"><span>Jeden Tag leeren</span><i></i></button>`;
  return `<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${resetSwitch}</div>
  <div class="list" id="daylist">${freeHtml}</div>
- ${waitingHtml}
  ${doneHtml}</section>`;
 }
 // „3 zeitnah · 2 im Backlog“ für die Leiste eines Bereichs
@@ -1102,8 +1228,7 @@ function bereichOpenHtml(bereich) {
    ? `<div class="colhead">${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2>${hideEye}<button class="iconbtn" data-act="editsub" data-id="${bereich.id}" data-s="${kategorie.id}"`
     + ` aria-label="Kategorie ${esc(kategorie.name)} bearbeiten">${ICON_PEN}</button></div>`
    : '';
-  const content = kategorie.inbox ? sammlungColumnHtml(bereich, kategorie)
-   : state.view === 'baum' ? uebersichtColumnHtml(bereich, kategorie) : machbarColumnHtml(bereich, kategorie);
+  const content = cardColumnHtml(bereich, kategorie);
   return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
  }).join('')
   // Handy (Version C 1.0.35): nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
@@ -1619,7 +1744,7 @@ function quickAdd(heuteBereichId) {
  const top = quickOpen && $('#qopts [name=qpos]:checked')?.value === 'top';
  undoSnapshot = snapshot();
  // Reihenfolge in der Spalte: höhere prio zuerst, bei gleicher prio das ältere zuerst
- const prios = allTasks().filter(t => !t.done && !!t.backlog === backlog && isIn(t, cat, area) && !parentsOf(t.id).length).map(t => t.prio);
+ const prios = allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)).map(c => c.prio);
  const prio = top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
  const task = createTask(text, { goal: true, cat: cat || null, area: area || null, backlog, today, prio });
  input.value = '';
@@ -2698,238 +2823,148 @@ document.addEventListener('keydown', event => {
  document.querySelector(`#acc .catbar[data-cat="${id}"], #acc .cathead [data-act="opencat"][data-cat="${id}"]`)?.focus({ preventScroll: true });
 });
 
-// 5) Tab „Übersicht“: Unter-To-Dos innerhalb einer Karte am Griff umsortieren – wie die Vorher-Liste
-//    im Popup: hoch/runter = Reihenfolge, nach rechts = kommt vor das To-Do darüber (eine Ebene tiefer),
-//    nach links = eine Ebene höher. Eine farbige Linie zeigt, wo und auf welcher Ebene es landet.
-const TREE_INDENT = 18;   // so weit rückt die Linie beim Ziehen je Ebene ein (die Zeilen selbst sind nicht eingerückt)
-// Das To-Do darüber in der Karte (li-Element) bzw. dessen ID
-const treeParentLi = li => li.parentElement.closest('li');
-// Wo das gezogene To-Do landen würde. rows = sichtbare Zeilen der Karte ohne das gezogene (mit Unterbaum),
-// y = Zeiger, wantedLevel = gewünschte Ebene. Gibt { level, parentLi, afterLi, lineY } zurück.
-function treeDropTarget(rows, y, wantedLevel, up) {
- if (up) return treeDropTargetUp(rows, y, wantedLevel);
- let index = rows.findIndex((r, i) => i > 0 && y < r.box.top + r.box.height / 2);
- if (index < 0) index = rows.length;
- const above = rows[index - 1];
- const below = rows[index];
- const level = Math.max(1, below ? below.level : 1, Math.min(wantedLevel, above.level + 1));
- let parentLi = null;
- let afterLi = null;
- for (let i = index - 1; i >= 0; i--) {
-  if (rows[i].level === level && !afterLi) afterLi = rows[i].li;
-  if (rows[i].level === level - 1) { parentLi = rows[i].li; break; }
- }
- const lineY = below ? below.box.top : above.li.getBoundingClientRect().bottom;
- return { level, parentLi, afterLi, lineY };
-}
-// 1.0.55: Dasselbe für Karten, die nach oben aufklappen. rows sind dort von oben nach unten sortiert: jedes
-// To-Do steht UNTER seinen Unter-To-Dos (das Haupt-To-Do ganz unten), Geschwister stehen in ihrer Reihenfolge.
-// Das Eltern-To-Do einer Lücke liegt also darunter, das Geschwister davor direkt darüber.
-function treeDropTargetUp(rows, y, wantedLevel) {
- let index = rows.findIndex(r => y < r.box.top + r.box.height / 2);
- if (index < 0 || index > rows.length - 1) index = rows.length - 1;  // nie unter das Haupt-To-Do
- const above = rows[index - 1];
- const below = rows[index];
- const level = Math.max(1, above ? above.level : 1, Math.min(wantedLevel, below.level + 1));
- let parentLi = null;
- for (let i = index; i < rows.length; i++) {
-  if (rows[i].level === level - 1) { parentLi = rows[i].li; break; }
- }
- const afterLi = above && above.level === level ? above.li : null;
- const lineY = below.box.top - 3;
- return { level, parentLi, afterLi, lineY };
-}
-// Hängt das To-Do `id` von oldParentId nach newParentId um, direkt hinter afterId
-// (null = ganz nach vorn, undefined = ans Ende). Die Art (geht sonst nicht / hilft nur) bleibt.
-// Gibt false zurück, wenn es nicht geht (es würde vor sich selbst kommen).
-function moveInTree(id, oldParentId, newParentId, afterId) {
- const oldParent = getTask(oldParentId);
- const newParent = getTask(newParentId);
- if (!oldParent || !newParent) return false;
- if (newParentId === id || taskAndAllBefore(id).has(newParentId)) return false;
- const kind = oldParent.soft.includes(id) ? 'soft' : 'needs';
- oldParent[kind] = oldParent[kind].filter(x => x !== id);
- // Hing es schon auf anderem Weg am neuen To-Do, bleibt diese Verbindung, nur die Stelle ändert sich
- const otherKind = kind === 'soft' ? 'needs' : 'soft';
- const target = newParent[otherKind].includes(id) ? otherKind : kind;
- const list = newParent[target].filter(x => x !== id);
- let at = list.length;
- if (afterId === null) at = 0;
- else if (afterId !== undefined) {
-  const i = list.indexOf(afterId);
-  if (i >= 0) at = i + 1;
-  else if (target === 'soft' && newParent.needs.includes(afterId)) at = 0; // „hilft nur“ steht immer hinter den anderen
- }
- list.splice(at, 0, id);
- newParent[target] = list;
- if (target === 'needs') getTask(id).prio = Math.max(getTask(id).prio, newParent.prio + 1);
- return true;
-}
-// Unter-To-Do aus seiner Karte lösen: wird ein eigenes To-Do (eigene Karte) an diesem Ort.
-// Seine eigenen Vorher-To-Dos kommen mit. order = Reihenfolge der Karten in der Ablagefläche (oder null).
-function makeOwnTask(id, oldParentId, { cat, area, bl }, order) {
+
+// 5b) Version D: Ein To-Do ziehen. Auf eine Karte (dieselbe oder eine andere): an die markierte Stelle; liegt sie
+//     mitten in einer Kette, kommt es in die Kette. Unter/zwischen die Karten einer Spalte, auf einen Kategorie-Knopf
+//     oder eine Bereich-Leiste: wird eine eigene Karte (steht es allein auf einer Karte ohne Kopf, zieht die Karte um).
+function dragTodo(event, item) {
+ const id = item.dataset.id;
  const task = getTask(id);
- const parent = getTask(oldParentId);
- if (!task || !parent) return;
- undoSnapshot = snapshot();
- parent.needs = parent.needs.filter(x => x !== id);
- parent.soft = parent.soft.filter(x => x !== id);
- task.goal = true;
- task.cat = cat || null;
- task.area = area || null;
- if (bl !== undefined) {
-  // Backlog/Zeitnah gilt für die ganze Kette darunter
-  [...taskAndAllBefore(id)].forEach(x => { if (!getTask(x).done) getTask(x).backlog = bl; });
- }
- if (order) order.forEach((x, i) => { if (getTask(x)) getTask(x).prio = order.length - i; });
- save();
- render();
- toast(`„${esc(task.t)}“ ist jetzt ein eigenes To-Do.`, true);
-}
-// Umhängen ausführen, neuen Ast aufklappen, speichern und Hinweis zeigen
-function applyTreeMove(id, oldParentId, newParentLi, afterId, quiet) {
- const before = snapshot();
- const newParentId = newParentLi.dataset.tid;
- if (!moveInTree(id, oldParentId, newParentId, afterId)) {
-  toast('Geht nicht: Das kommt schon vor diesem To-Do.');
-  return null;
- }
- if (snapshot() === before) return null;
- treeOpen.set(newParentLi.dataset.k, true);
- undoSnapshot = before;
- save();
- render();
- if (!quiet) toast(oldParentId === newParentId ? 'Reihenfolge geändert.' : `Kommt jetzt vor „${esc(getTask(newParentId).t)}“.`, true);
- return newParentLi.dataset.k + '/' + id;
-}
-function dragTreeRow(event, grip) {
- const li = grip.closest('li');
- const card = li.closest('.tree > li');
- const id = li.dataset.tid;
- const oldParentId = treeParentLi(li).dataset.tid;
- const startLevel = +li.dataset.l;
- // Alle sichtbaren Zeilen der Karte, ohne das gezogene To-Do und seinen Unterbaum
- const rows = [card, ...card.querySelectorAll('li')]
-  .filter(x => x !== li && !li.contains(x))
-  .map(x => ({ li: x, level: +x.dataset.l, row: x.querySelector(':scope > .row, :scope > .cbody') }));
- // 1.0.55: Nach oben aufklappende Karte: Zeilen nach ihrer Lage auf dem Bildschirm ordnen. Die Haupt-Zeile
- // (.cbody) ist am Handy nur ein Rahmen ohne eigene Größe (display: contents), gemessen wird am Häkchen.
- const up = isDropUp(card);
- if (up) {
-  rows.forEach(r => { if (r.li === card) r.row = card.querySelector(':scope > .cbody > .check'); });
-  rows.sort((a, b) => a.row.getBoundingClientRect().top - b.row.getBoundingClientRect().top);
- }
- const line = document.createElement('div');
- line.className = 'treeline';
- line.style.setProperty('--c', card.style.getPropertyValue('--c'));
+ const srcCard = cardOf(task);
+ if (!task || !srcCard) return;
+ const color = item.style.getPropertyValue('--c');
  const ghost = document.createElement('div');
  ghost.className = 'colghost dragghost';
- ghost.textContent = getTask(id).t;
- ghost.style.setProperty('--c', card.style.getPropertyValue('--c'));
+ ghost.textContent = shownTitle(task);
+ ghost.style.setProperty('--c', color);
+ const line = document.createElement('div');
+ line.className = 'treeline';
+ line.style.setProperty('--c', color);
  const startX = event.clientX;
  const startY = event.clientY;
  let moved = false;
- let drop = null;
- let outside = null;     // Ablagefläche außerhalb der Karte unter dem Zeiger
- let beforeEl = null;    // dort: Karte, vor der es landet
+ let target = null;
+ let over = null;
+ let lastEdgeScroll = 0;
+ const setOver = el => {
+  if (el === over) return;
+  over?.classList.remove('over');
+  over = el;
+  over?.classList.add('over');
+ };
+ const showLine = (left, width, y) => {
+  Object.assign(line.style, { left: left + 'px', width: width + 'px', top: y - 1 + 'px' });
+  if (!line.isConnected) document.body.append(line);
+ };
  trackPointer(moveEvent => {
   if (!moved) {
    if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 6) return;
    moved = true;
-   li.classList.add('tdrag');
-   document.body.append(line, ghost);
+   item.classList.add('tdrag');
+   document.body.append(ghost);
    document.body.classList.add('treedrag');
   }
-  ghost.style.left = Math.max(4, Math.min(moveEvent.clientX - 24, innerWidth - ghost.offsetWidth - 4)) + 'px';
-  ghost.style.top = moveEvent.clientY - 20 + 'px';
-  const wanted = startLevel + Math.round((moveEvent.clientX - startX) / 26);
-  rows.forEach(r => { r.box = r.row.getBoundingClientRect(); });  // jedes Mal neu, falls die Seite gescrollt hat
-  // Außerhalb der Karte: wird ein eigenes To-Do (Ablage in Zeitnah/Backlog einer Spalte, Kategorie-Knopf, Bereich)
-  const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
-  const target = under && !card.contains(under) ? under.closest('[data-drop]') : null;
-  if (target !== outside) {
-   outside?.classList.remove('over');
-   outside = target;
-   outside?.classList.add('over');
-   document.body.classList.toggle('dnd', !!outside);
+  const x = moveEvent.clientX;
+  const y = moveEvent.clientY;
+  ghost.style.left = Math.max(4, Math.min(x - 24, innerWidth - ghost.offsetWidth - 4)) + 'px';
+  ghost.style.top = y - 20 + 'px';
+  const under = document.elementFromPoint(x, y);
+  const cardEl = under && under.closest('#acc .tc:not(.hc)');
+  if (cardEl) {
+   setOver(null);
+   document.body.classList.remove('dnd');
+   const items = [...cardEl.querySelectorAll('.titem')].filter(el => el !== item);
+   let after = null;
+   items.forEach(el => { const box = el.getBoundingClientRect(); if (y > box.top + box.height / 2) after = el; });
+   const listBox = cardEl.querySelector('.tlist').getBoundingClientRect();
+   const lineY = after ? after.getBoundingClientRect().bottom : items[0] ? items[0].getBoundingClientRect().top : listBox.top;
+   const cardBox = cardEl.getBoundingClientRect();
+   showLine(cardBox.left + 10, cardBox.width - 20, lineY);
+   target = { cardId: cardEl.dataset.id, afterId: after ? after.dataset.id : '' };
+  } else {
+   const zone = under && under.closest('[data-drop]');
+   setOver(zone);
+   document.body.classList.toggle('dnd', !!zone);
+   if (zone) {
+    const items = zone.dataset.bl !== undefined ? dropItems(zone, null) : [];
+    const beforeEl = items.length ? itemBelow(items, null, y) : null;
+    if (items.length) {
+     const zoneBox = zone.getBoundingClientRect();
+     showLine(zoneBox.left + 8, zoneBox.width - 16, beforeEl ? beforeEl.getBoundingClientRect().top - 5 : items.at(-1).getBoundingClientRect().bottom + 5);
+    } else line.remove();
+    target = { zone, beforeEl };
+   } else {
+    line.remove();
+    target = null;
+   }
   }
-  if (outside) {
-   line.style.top = '-99px';
-   const items = outside.dataset.bl !== undefined ? dropItems(outside, null) : [];
-   beforeEl = items.length ? itemBelow(items, null, moveEvent.clientY) : null;
-   return;
+  // Am Rand: zur Nachbarspalte wischen bzw. die Seite scrollen
+  const cols = $('#cols');
+  const now = Date.now();
+  if (cols && cols.scrollWidth > cols.clientWidth + 4 && now - lastEdgeScroll > 700) {
+   if (x < 30 && currentColumn > 0) { lastEdgeScroll = now; goToColumn(currentColumn - 1); }
+   else if (x > innerWidth - 30 && currentColumn < cols.children.length - 1) { lastEdgeScroll = now; goToColumn(currentColumn + 1); }
   }
-  drop = treeDropTarget(rows, moveEvent.clientY, wanted, up);
-  const cardBox = card.getBoundingClientRect();
-  const left = cardBox.left + 10 + drop.level * TREE_INDENT;
-  Object.assign(line.style, { left: left + 'px', width: Math.max(40, cardBox.right - 10 - left) + 'px', top: drop.lineY - 1 + 'px' });
-  edgeScroll(moveEvent.clientX, moveEvent.clientY);
+  edgeScroll(x, y);
  }, upEvent => {
-  line.remove();
   ghost.remove();
-  li.classList.remove('tdrag');
+  line.remove();
+  item.classList.remove('tdrag');
   document.body.classList.remove('treedrag', 'dnd');
-  outside?.classList.remove('over');
+  setOver(null);
   if (!moved) return;
   ignoreClicksUntil = Date.now() + 350;
-  if (upEvent.type === 'pointercancel') return;
-  if (outside) {
-   const place = outside.dataset;
-   let order = null;
-   if (place.bl !== undefined) {
-    order = dropItems(outside, null).map(el => el.dataset.id);
-    order.splice(beforeEl ? order.indexOf(beforeEl.dataset.id) : order.length, 0, id);
-   }
-   const bereich = getBereich(place.cat);
-   const area = place.drop === 'cat' ? (bereich && bereich.subs.length ? bereich.subs[0].id : '') : place.area;
-   makeOwnTask(id, oldParentId, { cat: place.cat, area, bl: place.bl === undefined ? undefined : place.bl === '1' }, order);
+  if (upEvent.type === 'pointercancel' || !target) return;
+  const before = snapshot();
+  if (target.cardId) {
+   if (!moveTodo(id, target.cardId, target.afterId)) return;
+   if (snapshot() === before) return;
+   undoSnapshot = before;
+   save();
+   render();
+   toast(target.cardId === srcCard.id ? 'Reihenfolge geändert.' : `„${esc(task.t)}“ steht jetzt auf einer anderen Karte.`, true);
    return;
   }
-  if (!drop || !drop.parentLi) return;
-  applyTreeMove(id, oldParentId, drop.parentLi, drop.afterLi ? drop.afterLi.dataset.tid : null);
+  const drop = target.zone.dataset;
+  const bereich = getBereich(drop.cat);
+  const area = drop.drop === 'cat' ? (bereich && bereich.subs.length ? (bereich.subs.find(k => !k.inbox) || bereich.subs[0]).id : '') : drop.area;
+  const bl = drop.bl === undefined ? undefined : drop.bl === '1';
+  let order = null;
+  if (drop.bl !== undefined) {
+   order = dropItems(target.zone, null).map(el => el.dataset.id).filter(x => x !== srcCard.id);
+   order.splice(target.beforeEl && order.includes(target.beforeEl.dataset.id) ? order.indexOf(target.beforeEl.dataset.id) : order.length, 0, id);
+  }
+  const alone = todosOf(srcCard).length === 1 && !hasHead(srcCard);
+  if (alone) {
+   // Die Karte selbst zieht um (gleiche Karte, nur anderer Platz)
+   if (order) dropCard(srcCard.id, { cat: drop.cat, area, bl }, order.map(x => x === id ? srcCard.id : x));
+   else moveTo(srcCard.id, { cat: drop.cat, area });
+   return;
+  }
+  todoToNewCard(id, { cat: drop.cat, area, bl }, order);
+  undoSnapshot = before;
+  save();
+  render();
+  toast(`„${esc(task.t)}“ ist jetzt eine eigene Karte.`, true);
  });
 }
-// Tastatur am Griff: hoch/runter = Reihenfolge, rechts = kommt vor das To-Do darüber, links = eine Ebene höher
-document.addEventListener('keydown', event => {
- const grip = event.target.closest && event.target.closest('.tree .tgrip');
- if (!grip || !$('#modal').hidden || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
- event.preventDefault();
- const li = grip.closest('li');
- const parentLi = treeParentLi(li);
- const id = li.dataset.tid;
- const previous = li.previousElementSibling;
- const next = li.nextElementSibling;
- let newKey = null;
- if (event.key === 'ArrowUp' && previous) {
-  newKey = applyTreeMove(id, parentLi.dataset.tid, parentLi, previous.previousElementSibling ? previous.previousElementSibling.dataset.tid : null, true);
- } else if (event.key === 'ArrowDown' && next) {
-  newKey = applyTreeMove(id, parentLi.dataset.tid, parentLi, next.dataset.tid, true);
- } else if (event.key === 'ArrowRight' && previous) {
-  newKey = applyTreeMove(id, parentLi.dataset.tid, previous, undefined, true);
- } else if (event.key === 'ArrowLeft' && +li.dataset.l > 1) {
-  newKey = applyTreeMove(id, parentLi.dataset.tid, treeParentLi(parentLi), parentLi.dataset.tid, true);
- }
- if (newKey) document.querySelector(`.tree li[data-k="${CSS.escape(newKey)}"] > .row .tgrip`)?.focus();
-});
 
 // 6) Version C: Gezogen wird, wo man anfasst – keine Griffe mehr.
 //    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
 //    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen. Ein kurzer Klick auf den Text bearbeitet ihn.
 const HOLD_MS = 320;
-const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput';
+const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline';
 let touchDragging = false;  // während des Ziehens mit dem Finger: Seite nicht scrollen lassen
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
 function dragTargetAt(target) {
  if (!target.closest || target.closest(NO_DRAG) || !target.closest('#acc')) return null;
- const li = target.closest('.tree li');
- if (li && !li.classList.contains('card')) {
-  // Unter-To-Do in einer Ziel-Karte (nicht in „Erreichte Ziele“)
-  return li.closest('.tcard') ? [dragTreeRow, li.querySelector(':scope > .row')] : null;
- }
- // Punkt einer Abhak-Liste (vor der Karte prüfen, sonst würde die ganze Karte gezogen)
+ // Punkt einer Abhak-Liste (vor dem To-Do prüfen, sonst würde das ganze To-Do gezogen)
  const listRow = target.closest('.llist .litem');
  if (listRow) return [dragListItem, listRow];
+ // Version D: To-Do auf einer Karte (nicht in „Heute“, dort wird die ganze Karte gezogen)
+ const todoItem = target.closest('.tc:not(.hc) .titem');
+ if (todoItem && !todoItem.classList.contains('editing')) return [dragTodo, todoItem];
  const dayCard = target.closest('#daylist .card');
  if (dayCard) return [dragDayCard, dayCard];
  const card = target.closest('.card, .brow');
@@ -2954,7 +2989,7 @@ document.addEventListener('pointerdown', event => {
   return;
  }
  // Finger oder Stift: erst nach kurzem Halten
- const lifted = element.closest('.litem, .card, .brow, li, .col');
+ const lifted = element.closest('.litem, .titem, .card, .brow, li, .col');
  const startX = event.clientX;
  const startY = event.clientY;
  const stop = () => {
@@ -3078,7 +3113,8 @@ function startInsertRoot(button) {
   save();
   render();
   if (isList(task) && focusListInput(task.id)) return;
-  document.querySelector(`.ins[data-act="insroot"][data-cat="${cat}"][data-area="${area}"][data-bl="${bl}"][data-after="${task.id}"]`)?.click();
+  const cardId = (getTask(task.id) || {}).in || task.id;
+  document.querySelector(`.ins[data-act="insroot"][data-cat="${cat}"][data-area="${area}"][data-bl="${bl}"][data-after="${cardId}"]`)?.click();
  };
  input.addEventListener('keydown', event => {
   event.stopPropagation();
@@ -3117,6 +3153,32 @@ function startRename(titleEl) {
  input.focus();
  input.setSelectionRange(input.value.length, input.value.length);
  let finished = false;
+ // Version D: kleiner Bearbeitungsmodus auf der Karte. Über dem To-Do „+ To-Do davor“, darunter „+ To-Do danach“
+ // und über die ganze Breite „+ To-Do parallel“. Antippen speichert den Text und öffnet dort ein Eingabefeld.
+ const item = titleEl.closest('.titem');
+ const card = cardOf(task);
+ if (item && card && !item.closest('.hc')) {
+  item.classList.add('editing');
+  const line = (kind, label) => {
+   const b = document.createElement('button');
+   b.type = 'button';
+   b.className = 'eline e' + kind;
+   b.style.setProperty('--c', item.style.getPropertyValue('--c'));
+   b.innerHTML = `<span aria-hidden="true">+</span>${label}`;
+   b.addEventListener('mousedown', event => event.preventDefault());
+   b.addEventListener('pointerdown', event => event.stopPropagation());
+   b.addEventListener('click', event => {
+    event.stopPropagation();
+    finished = true;
+    const text = input.value.trim();
+    if (text && text !== task.t) { undoSnapshot = snapshot(); task.t = text; ensureList(task); save(); }
+    openTodoInsert(card.id, kind, task.id);
+   });
+   return b;
+  };
+  item.before(line('before', 'To-Do davor'));
+  item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
+ }
  // Fokus im Feld lassen, damit das Antippen des Stifts nicht erst das Feld schließt
  linkButton.addEventListener('mousedown', event => event.preventDefault());
  linkButton.addEventListener('pointerdown', event => event.stopPropagation());
@@ -3161,9 +3223,128 @@ function startRename(titleEl) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
-// Abhaken oder wieder öffnen. Danach fragt die App für jedes To-Do, das dadurch frei wird: „Jetzt machen?“
+// Version D: Eingabefeld für ein neues To-Do auf der Karte cardId. kind/refId wie bei hookTodo.
+// Enter legt an und öffnet gleich das nächste Feld (davor: wieder davor, sonst hinter dem neuen).
+function openTodoInsert(cardId, kind, refId) {
+ const card = getTask(cardId);
+ if (!isCard(card)) { render(); return; }
+ // Mit „Nur Startklares“ die Karte ganz aufklappen, sonst wäre das neue To-Do gleich wieder eingeklappt
+ todosOf(card).forEach(t => foldOpen.add(t.id));
+ render();
+ const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
+ if (!cardEl) return;
+ const itemOf = id => id ? cardEl.querySelector(`.titem[data-id="${id}"]`) : null;
+ const box = document.createElement('div');
+ box.className = 'insrow tinsrow';
+ box.style.setProperty('--c', cardEl.style.getPropertyValue('--c'));
+ const label = { before: 'To-Do davor', after: 'To-Do danach', parallel: 'To-Do parallel' }[kind] || 'Neues To-Do';
+ box.innerHTML = `<input class="tinput" placeholder="${label}" aria-label="${label}" autocomplete="off" enterkeyhint="done">`;
+ const ref = getTask(refId);
+ if (kind === 'before' && itemOf(refId)) itemOf(refId).before(box);
+ else if (kind === 'parallel' && ref) {
+  let end = ref;
+  for (let next = chainNext(end); next && !next.done; next = chainNext(end)) end = next;
+  (itemOf(end.id) || itemOf(refId))?.after(box);
+ } else if (itemOf(refId)) itemOf(refId).after(box);
+ else cardEl.querySelector('.tlist')?.prepend(box);
+ if (!box.isConnected) cardEl.querySelector('.tlist').append(box);
+ const input = box.querySelector('input');
+ input.focus();
+ let finished = false;
+ const finish = keep => {
+  if (finished) return;
+  finished = true;
+  const text = input.value.trim();
+  if (!keep || !text || !isCard(getTask(cardId))) { render(); return; }
+  undoSnapshot = snapshot();
+  const task = insertTodo(text, getTask(cardId), kind, refId);
+  save();
+  if (isList(task)) { render(); focusListInput(task.id); return; }
+  if (kind === 'before') openTodoInsert(cardId, 'before', refId);
+  else openTodoInsert(cardId, kind === 'at' ? 'at' : kind, task.id);
+ };
+ input.addEventListener('keydown', event => {
+  event.stopPropagation();
+  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+ });
+ input.addEventListener('blur', () => finish(true));
+ input.addEventListener('click', event => event.stopPropagation());
+}
+// Version D: Kopf einer Karte bearbeiten (oder neu anlegen). Leer = kein Kopf.
+function startHeadEdit(cardId) {
+ const card = getTask(cardId);
+ const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
+ if (!isCard(card) || !cardEl) return;
+ let head = cardEl.querySelector('.chd');
+ if (!head) {
+  head = document.createElement('div');
+  head.className = 'chd';
+  cardEl.querySelector('.cprog').after(head);
+  cardEl.classList.add('hashead');
+ }
+ const input = editField(card.t || '', 'Kopf der Karte');
+ input.placeholder = 'Thema der Karte';
+ head.textContent = '';
+ head.append(input);
+ head.classList.add('editing');
+ fitEditField(input);
+ input.focus();
+ input.setSelectionRange(input.value.length, input.value.length);
+ let finished = false;
+ const finish = keep => {
+  if (finished) return;
+  finished = true;
+  const text = input.value.trim();
+  if (keep && text !== (card.t || '')) {
+   undoSnapshot = snapshot();
+   card.t = text;
+   save();
+  }
+  render();
+ };
+ input.addEventListener('keydown', event => {
+  event.stopPropagation();
+  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+ });
+ input.addEventListener('blur', () => finish(true));
+ input.addEventListener('click', event => event.stopPropagation());
+}
+function removeHead(cardId) {
+ const card = getTask(cardId);
+ if (!isCard(card) || !hasHead(card)) return;
+ undoSnapshot = snapshot();
+ const title = card.t;
+ card.t = '';
+ card.done = false;
+ save();
+ render();
+ toast(`Kopf „${esc(title)}“ entfernt.`, true);
+}
+// Menü ⋯ einer Karte
+function openCardMenu(anchor, cardId) {
+ const card = getTask(cardId);
+ if (!isCard(card)) return;
+ const head = hasHead(card)
+  ? `<button role="menuitem" data-act="headren" data-id="${card.id}">Kopf umbenennen</button>`
+   + `<button role="menuitem" data-act="headdel" data-id="${card.id}">Kopf entfernen</button>`
+  : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Kopf hinzufügen</button>`;
+ openPopMenu(anchor, head + `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>`
+  + `<hr><button role="menuitem" data-act="carddel" data-id="${card.id}">Karte löschen</button>`, 'Karte');
+ const menu = document.querySelector('.ctxmenu');
+ if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
+}
+function toggleFold(id) {
+ if (foldOpen.has(id)) foldOpen.delete(id);
+ else foldOpen.add(id);
+ render();
+}
+// Abhaken oder wieder öffnen. Version D: kein Popup mehr danach. Das To-Do, das in der Kette darunter wartet,
+// ist danach von selbst nicht mehr ausgegraut. Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
 async function toggleDone(id) {
  const task = getTask(id);
+ if (!task) return;
  undoSnapshot = snapshot();
  if (task.done) {
   task.done = false;
@@ -3172,45 +3353,21 @@ async function toggleDone(id) {
   render();
   return;
  }
- // To-Dos, bei denen nur noch dieses eine fehlte
- const freed = parentsNeeding(id).filter(p => !p.done && openNeeds(p).length === 1);
- const cardEl = document.querySelector(`#acc .card[data-id="${id}"]`);
- if (cardEl && state.anim) {
-  cardEl.querySelector('.check').setAttribute('aria-checked', 'true');
-  cardEl.classList.add('leaving');
+ const el = document.querySelector(`#acc .titem[data-id="${id}"], #acc .card[data-id="${id}"]`);
+ if (el && state.anim) {
+  el.querySelector('.check')?.setAttribute('aria-checked', 'true');
+  el.classList.add('leaving');
   await new Promise(resolve => setTimeout(resolve, 320));
  }
  task.done = true;
  task.doneAt = Date.now();
  save();
  render();
- // 1.0.47: In „Heute“ kein Popup nach dem Abhaken (gehört später zum überarbeiteten Fokusmodus)
- if (state.view === 'heute') return;
- for (const parent of freed) {
-  if (parent.goal) {
-   const r = await modal(`<div class="next" style="--c:${colorOf(parent)}"><p class="yay">Alles dafür erledigt!</p><h2>${esc(parent.t)}</h2>
-    <div class="nbtns">${buttonHtml('', 'Noch nicht', 'ghost')}${buttonHtml('reached', 'Ziel erreicht!', 'pri')}${buttonHtml('more', '+ To-Do')}</div></div>`);
-   if (r.v === 'reached') {
-    undoSnapshot = snapshot();
-    parent.done = true;
-    parent.doneAt = Date.now();
-    save();
-    render();
-    toast(`Ziel erreicht: ${esc(parent.t)}`, true);
-   }
-   if (r.v === 'more') await askBefore(parent.id);
-   continue;
-  }
-  const r = await modal(`<div class="next" style="--c:${colorOf(parent)}"><p class="yay">Cool, geschafft! Next!</p><h2>${esc(parent.t)}</h2>
-   <div class="nbtns">${buttonHtml('later', 'Später', 'ghost')}${buttonHtml('go', 'Jetzt machen', 'pri')}${buttonHtml('more', '+ Vorher-To-Do')}</div></div>`);
-  if (r.v === 'go') { showCard(parent.id); break; }
-  if (r.v === 'more') await askBefore(parent.id);
- }
 }
 // Zeigt die Karte eines To-Dos: hinscrollen und kurz aufleuchten lassen (z. B. nach „Jetzt machen“).
 // Version C 1.0.35: ersetzt den Fokusmodus, bis der an passenden Stellen neu eingebaut wird.
 function showCard(id) {
- const el = document.querySelector(`.card[data-id="${id}"], li[data-tid="${id}"] > .row`);
+ const el = document.querySelector(`.card[data-id="${id}"], .titem[data-id="${id}"]`);
  if (!el) return;
  const column = el.closest('#cols > .col');
  if (column) goToColumn([...column.parentElement.children].indexOf(column));
@@ -3395,48 +3552,22 @@ function editDialogHtml(task) {
    <div><button class="link" data-v="addp">+ Zahlt auch auf ein anderes To-Do ein</button></div>
    <div class="btns">${buttonHtml('del', 'Löschen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`;
 }
-// Popup „Verbindungen“ (über 🔗 im Bearbeitungsfeld): was kommt erst vorher, wozu gehört es noch.
-// Vorhandene To-Dos lassen sich dazuholen (auch aus anderen Bereichen); × löst eine Verbindung.
-async function connectionsDialog(id, before = snapshot()) {
- for (;;) {
-  const task = getTask(id);
-  if (!task) return;
-  const r = await modal(connectionsHtml(task));
-  const [action, otherId] = (r.v || '').split(':');
-  if (action === 'kind') toggleKind(task, otherId);
-  else if (action === 'rmk') unlinkBefore(task, otherId);
-  else if (action === 'rmp') { unlinkBefore(getTask(otherId), id); if (!parentsOf(id).length) task.goal = true; }
-  else if (action === 'addk' || action === 'addp') await linkExisting(task, action === 'addk');
-  else {
-   save();
-   render();
-   if (snapshot() !== before) { undoSnapshot = before; toast('Verbindungen gespeichert.', true); }
-   return;
-  }
-  save();
-  render();
- }
-}
 function connectionsHtml(task) {
  return `<h2>🔗 „${esc(shownTitle(task))}“</h2>${connectionsBodyHtml(task)}
   <div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div>`;
 }
+// Version D: Nur noch „Erst freischalten nach …“ (needs). „Hilft nur“ und „Gehört auch zu“ sind raus.
+// Die Kette auf der Karte steht hier mit: Löst man die Verbindung zum To-Do darüber, ist es parallel.
 function connectionsBodyHtml(task) {
- const beforeList = [...task.needs.map(x => [x, 0]), ...task.soft.map(x => [x, 1])].filter(([x]) => getTask(x));
- const parents = parentsOf(task.id);
+ const beforeList = task.needs.filter(x => getTask(x));
  const row = (title, buttons) => `<div class="lrow"><span>${esc(title)}</span>${buttons}</div>`;
+ const prev = chainPrev(task);
  const beforeRows = beforeList.length
-  ? beforeList.map(([x, soft]) => row(shownTitle(getTask(x)),
-   `<button class="link" data-v="kind:${x}" title="Umschalten">${soft ? 'hilft nur' : 'geht sonst nicht'}</button>`
-   + `<button class="mini" data-v="rmk:${x}" aria-label="Verbindung lösen">×</button>`)).join('')
-  : '<p class="prehint">Noch nichts.</p>';
- const parentRows = parents.length
-  ? parents.map(parent => row(shownTitle(parent), `<button class="mini" data-v="rmp:${parent.id}" aria-label="Verbindung lösen">×</button>`)).join('')
-  : '<p class="prehint">Zu keinem anderen To-Do.</p>';
- return `<label class="lbl">Kommt erst nach …</label>${beforeRows}
-  <button class="link" data-v="addk">+ Ein vorhandenes To-Do muss vorher erledigt sein</button>
-  <label class="lbl">Gehört auch zu …</label>${parentRows}
-  <button class="link" data-v="addp">+ Gehört auch zu einem anderen To-Do</button>`;
+  ? beforeList.map(x => row(shownTitle(getTask(x)) + (prev && x === prev.id ? ' (Kette)' : ''),
+   `<button class="mini" data-v="rmk:${x}" aria-label="Verbindung lösen">×</button>`)).join('')
+  : '<p class="prehint">An nichts gebunden, startklar.</p>';
+ return `<label class="lbl">Erst freischalten nach …</label>${beforeRows}
+  <button class="link" data-v="addk">+ Erst freischalten, wenn ein anderes To-Do erledigt ist</button>`;
 }
 /* 1.0.54: Popup „Ordnen“ hinter dem Stift im Bearbeitungsfeld. Oben „Wohin“ (nur für eigene Karten, nicht für
    Unter-To-Dos, die ihren Ort vom Haupt-To-Do erben): Bereich und Kategorie als Knöpfe, darunter Zeitnah/Backlog.
@@ -3444,7 +3575,7 @@ function connectionsBodyHtml(task) {
    „Rückgängig“ nimmt danach alles aus diesem Popup auf einmal zurück. */
 function arrangeHtml(task) {
  let where = '';
- if (!parentsOf(task.id).length) {
+ if (cardOf(task) || !parentsOf(task.id).length) {
   const [bereichId, kategorieId] = placeOf(task).split('|');
   const bereich = getBereich(bereichId);
   const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
@@ -3453,10 +3584,11 @@ function arrangeHtml(task) {
   const bereichChips = visibleBereiche().map(b => chip('pc:' + b.id, b.name, b.id === bereichId, b.color)).join('');
   const kategorieChips = bereich ? bereich.subs.map(k => chip('pk:' + k.id, k.name, k.id === kategorieId)).join('') : '';
   // Die Sammlung kennt kein Zeitnah/Backlog
+  const inBacklog = !!(cardOf(task) || task).backlog;
   const seg = kategorie && kategorie.inbox ? ''
    : `<div class="aseg" role="group" aria-label="Zeitnah oder Backlog">`
-    + `<button type="button" data-v="bl:0" aria-pressed="${!task.backlog}">${wideNarrow('Zeitnah', 'Aktuell')}</button>`
-    + `<button type="button" data-v="bl:1" aria-pressed="${!!task.backlog}">Backlog</button></div>`;
+    + `<button type="button" data-v="bl:0" aria-pressed="${!inBacklog}">${wideNarrow('Zeitnah', 'Aktuell')}</button>`
+    + `<button type="button" data-v="bl:1" aria-pressed="${inBacklog}">Backlog</button><small class="ahint">gilt für die ganze Karte</small></div>`;
   where = `<label class="lbl">Wohin</label><div class="achips">${bereichChips}</div>`
    + (kategorieChips ? `<div class="achips" style="--c:${bereich.color}">${kategorieChips}</div>` : '') + seg;
  }
@@ -3517,7 +3649,7 @@ async function linkExisting(task, asBefore) {
  const pending = modal(`<h2>${asBefore ? 'Was muss vorher erledigt sein?' : 'Wozu gehört es noch?'}</h2><p>Auch aus anderen Bereichen.</p>`
   + (choices.length ? `<label class="lbl">Bereich</label><select class="field" name="lb" aria-label="Bereich"></select>`
    + `<div class="lkat"><label class="lbl">Kategorie</label><select class="field" name="lk" aria-label="Kategorie"></select></div>`
-   + `<label class="lbl">To-Do</label><select class="field" name="o" aria-label="To-Do"></select>${kindChoiceHtml()}` : '<p>Gerade passt nichts.</p>')
+   + `<label class="lbl">To-Do</label><select class="field" name="o" aria-label="To-Do"></select>` : '<p>Gerade passt nichts.</p>')
   + `<div class="btns">${buttonHtml('', 'Zurück', 'ghost')}${choices.length ? buttonHtml('ok', 'Verknüpfen', 'pri') : ''}</div>`);
  // Version C: Schritt für Schritt wählen – erst Bereich, dann Kategorie, dann das To-Do.
  // Es stehen nur Bereiche und Kategorien zur Wahl, in denen auch etwas Passendes liegt.
@@ -3549,62 +3681,46 @@ async function linkExisting(task, asBefore) {
  }
  const q = await pending;
  if (q.v !== 'ok' || !q.vals.o || !getTask(q.vals.o)) return;
- if (asBefore) linkBefore(task, getTask(q.vals.o), q.vals.kind);
- else linkBefore(getTask(q.vals.o), task, q.vals.kind);
+ if (asBefore) unlockAfter(task, getTask(q.vals.o));
+ else linkBefore(getTask(q.vals.o), task, 'hard');
+}
+// Version D: task erst freischalten, wenn other erledigt ist. Steht other auf derselben Karte weiter unten,
+// rutscht task unter das Ende von others Kette (parallel), damit die Reihenfolge oben → unten stimmt.
+function unlockAfter(task, other) {
+ if (!task.needs.includes(other.id)) task.needs.push(other.id);
+ const card = cardOf(task);
+ if (card && other.in === card.id && byOrd(other, task) > 0) {
+  const keep = task.needs.filter(x => x !== (chainPrev(task) || {}).id);
+  unhook(task);
+  task.needs = [...new Set([...task.needs, ...keep])];
+  hookTodo(task, card, 'parallel', other.id);
+ }
 }
 // Löschen mit Hinweis und „Rückgängig“ (Papierkorb-Knopf)
 function deleteWithUndo(id) {
  const task = getTask(id);
  if (!task) return;
  undoSnapshot = snapshot();
- const idsBefore = new Set(Object.keys(state.tasks));
+ const label = isCard(task) ? cardLabel(task) : task.t;
+ const count = isCard(task) ? todosOf(task).length : 0;
  deleteTask(id);
  save();
  render();
- const alsoGone = [...idsBefore].filter(x => !state.tasks[x]).length - 1;
- toast(`„${esc(task.t)}“ gelöscht${alsoGone > 0 ? ` – mit ${alsoGone} Unter-To-Do${pluralS(alsoGone)}` : ''}.`, true);
+ toast(isCard(task) ? `Karte „${esc(label)}“ gelöscht${count ? ` – mit ${count} To-Do${pluralS(count)}` : ''}.` : `„${esc(label)}“ gelöscht.`, true);
 }
-// Version C: Ein Unter-To-Do mitten aus einer Kette löschen, ohne den Rest zu verlieren. Seine Vorher-To-Dos
-// rücken an seine Stelle (A → B → C, B löschen: A → C). „hilft nur“ bleibt „hilft nur“, wenn eine der beiden
-// Verbindungen „hilft nur“ war.
-function bridgeOver(id) {
+// Version D: Löscht ein To-Do (die Kette schließt sich: A → B → C, B weg = A → C) oder eine ganze Karte
+// mit allen ihren To-Dos. Verbindungen anderer To-Dos dorthin fallen weg.
+function deleteTask(id) {
  const task = getTask(id);
  if (!task) return;
- parentsOf(id).forEach(parent => {
-  const kind = parent.needs.includes(id) ? 'needs' : 'soft';
-  const list = parent[kind];
-  const fill = [
-   ...task.needs.map(child => [child, kind]),
-   ...task.soft.map(child => [child, 'soft'])
-  ].filter(([child]) => child !== parent.id && !parent.needs.includes(child) && !parent.soft.includes(child)
-    && !taskAndAllBefore(child).has(parent.id));
-  const here = fill.filter(([, k]) => k === kind).map(([child]) => child);
-  list.splice(list.indexOf(id), 1, ...here);
-  if (kind === 'needs') fill.filter(([, k]) => k === 'soft').forEach(([child]) => parent.soft.push(child));
-  here.forEach(child => {
-   if (kind === 'needs' && getTask(child)) getTask(child).prio = Math.max(getTask(child).prio, parent.prio + 1);
-  });
+ const ids = new Set(isCard(task) ? [id, ...todosOf(task).map(t => t.id)] : [id]);
+ if (!isCard(task)) unhook(task);
+ ids.forEach(x => { delete state.tasks[x]; });
+ allTasks().forEach(t => {
+  t.needs = t.needs.filter(x => !ids.has(x));
+  t.soft = t.soft.filter(x => !ids.has(x));
+  if (ids.has(t.todayBy)) t.todayBy = null;
  });
-}
-// Löscht das To-Do und alle Vorher-To-Dos, die danach zu nichts mehr gehören (und keine Ziele sind).
-// Hängt das To-Do an einem anderen (Unter-To-Do), bleiben seine Vorher-To-Dos erhalten (bridgeOver).
-function deleteTask(id) {
- if (parentsOf(id).length) bridgeOver(id);
- const remove = removeId => {
-  delete state.tasks[removeId];
-  allTasks().forEach(t => {
-   t.needs = t.needs.filter(x => x !== removeId);
-   t.soft = t.soft.filter(x => x !== removeId);
-  });
- };
- remove(id);
- let changed = true;
- while (changed) {
-  changed = false;
-  allTasks().forEach(t => {
-   if (!t.goal && !parentsOf(t.id).length) { remove(t.id); changed = true; }
-  });
- }
 }
 // Bereich löschen, nach Sicherheitsfrage. Die To-Dos bleiben und stehen danach unter „Ohne Bereich“.
 // Gibt true zurück, wenn gelöscht wurde.
@@ -3618,7 +3734,7 @@ async function deleteBereich(id) {
  undoSnapshot = snapshot();
  state.cats = state.cats.filter(b => b !== bereich);
  if (state.openCat === id) state.openCat = state.cats[0] ? state.cats[0].id : null;
- allTasks().forEach(t => { if (t.cat === id) t.cat = null; });
+ Object.values(state.tasks).forEach(t => { if (t.cat === id) t.cat = null; });
  save();
  render();
  toast('Bereich gelöscht. Die To-Dos sind noch da.', true);
@@ -3711,7 +3827,7 @@ function moveKategorieTo(fromBereichId, kategorieId, toBereichId, index) {
   // Gibt es die Kennung im Ziel-Bereich schon, bekommt die Kategorie eine neue
   const oldId = kategorie.id;
   if (to.subs.some(k => k.id === oldId)) kategorie.id = uid();
-  allTasks().forEach(t => {
+  Object.values(state.tasks).forEach(t => {
    if (t.cat === fromBereichId && t.area === oldId) { t.cat = toBereichId; t.area = kategorie.id; }
   });
  }
@@ -3731,19 +3847,20 @@ function duplicateKategorie(fromBereichId, kategorieId, toBereichId, index) {
  const kategorie = from.subs.find(k => k.id === kategorieId);
  undoSnapshot = snapshot();
  const copy = { id: uid(), name: `${kategorie.name} (Kopie)`, ...(kategorie.icon ? { icon: kategorie.icon } : {}) };
- const originals = allTasks().filter(t => !t.done && isIn(t, fromBereichId, kategorieId));
- const newIds = new Map(originals.map(t => [t.id, uid()]));
- originals.forEach(t => {
+ // Version D: Karten mit ihren offenen To-Dos kopieren (Kopf, Ketten, Listen; ohne „Heute“)
+ const cards = allCards().filter(c => !c.done && isIn(c, fromBereichId, kategorieId));
+ const originals = cards.flatMap(c => openTodosOf(c));
+ const newIds = new Map([...cards, ...originals].map(t => [t.id, uid()]));
+ [...cards, ...originals].forEach(t => {
   const c = JSON.parse(JSON.stringify(t));
   c.id = newIds.get(t.id);
   c.needs = t.needs.filter(x => newIds.has(x)).map(x => newIds.get(x));
-  c.soft = t.soft.filter(x => newIds.has(x)).map(x => newIds.get(x));
+  c.soft = [];
   delete c.today; delete c.todayOrder; delete c.todayBy;
   c.created = Date.now();
   if (Array.isArray(c.list)) c.list = c.list.map(item => ({ ...item, id: uid() }));
-  // Wurzeln (gehören zu keinem anderen kopierten To-Do) kommen fest in die neue Kategorie
-  const isRoot = !originals.some(o => o.needs.includes(t.id) || o.soft.includes(t.id));
-  if (isRoot || t.cat === fromBereichId) { c.cat = toBereichId; c.area = copy.id; }
+  if (isCard(t)) { c.cat = toBereichId; c.area = copy.id; }
+  else c.in = newIds.get(t.in);
   state.tasks[c.id] = c;
  });
  to.subs.splice(Math.min(index, to.subs.length), 0, copy);
@@ -3815,7 +3932,7 @@ async function kategorieDialog(bereichId, kategorieId) {
   undoSnapshot = snapshot();
   const index = bereich.subs.indexOf(kategorie);
   bereich.subs.splice(index, 1);
-  allTasks().forEach(t => { if (t.area === kategorieId) t.area = null; });
+  Object.values(state.tasks).forEach(t => { if (t.area === kategorieId) t.area = null; });
   currentColumn = 0;
   save();
   render();
@@ -3871,6 +3988,22 @@ function moveKategorie(bereichId, kategorieId, to, hasSnapshot) {
 async function moveTo(id, { cat, area, bl }) {
  const task = getTask(id);
  if (!task) return;
+ // Version D: Ein To-Do auf einer Karte an einen anderen Ort = es wird dort eine eigene Karte (steht es allein
+ // auf einer Karte ohne Kopf, zieht einfach die Karte um). Zeitnah/Backlog gilt immer für die ganze Karte.
+ if (!isCard(task) && cardOf(task)) {
+  const card = cardOf(task);
+  const alone = todosOf(card).length === 1 && !hasHead(card);
+  if (cat !== undefined && !alone && placeOf(task) !== (cat || '') + '|' + (area || '')) {
+   const before = snapshot();
+   todoToNewCard(id, { cat, area, bl }, null);
+   undoSnapshot = before;
+   save();
+   render();
+   toast(`„${esc(task.t)}“ liegt jetzt in ${placeName(cat, area)}.`, true);
+   return true;
+  }
+  return moveTo(card.id, { cat, area, bl });
+ }
  const before = snapshot();
  const messages = [];
  if (cat !== undefined) {
@@ -3889,6 +4022,7 @@ async function moveTo(id, { cat, area, bl }) {
     const other = getTask(otherId);
     other.backlog = true;
     if (other.today) { other.today = false; other.todayBy = null; }
+    if (isCard(other)) todosOf(other).forEach(t => { t.today = false; t.todayBy = null; });
    });
    messages.push(ids.length > 1 ? `ist mit ${ids.length - 1} weiteren im Backlog` : 'ist im Backlog');
   } else {
@@ -3902,7 +4036,7 @@ async function moveTo(id, { cat, area, bl }) {
  undoSnapshot = before;
  save();
  render();
- toast(`„${esc(task.t)}“ ${messages.join(' und ')}.`, true);
+ toast(`„${esc(isCard(task) ? cardLabel(task) : task.t)}“ ${messages.join(' und ')}.`, true);
  return true;
 }
 // Karte wurde abgelegt: an den neuen Ort (moveTo) und, falls order angegeben ist, in diese Reihenfolge.
@@ -3943,7 +4077,7 @@ async function askWhatGoesToBacklog(task) {
 async function moveMenu(id) {
  const task = getTask(id);
  if (!task) return;
- const r = await modal(`<h2>Verschieben</h2><p>${esc(task.t)}</p>
+ const r = await modal(`<h2>Verschieben</h2><p>${esc(isCard(task) ? cardLabel(task) : task.t)}</p>
   <div class="seg" role="radiogroup" aria-label="Zeitnah oder Backlog"><label><input type="radio" name="bl" value="0"${task.backlog ? '' : ' checked'}>${wideNarrow('Zeitnah', 'Aktuell')}</label><label><input type="radio" name="bl" value="1"${task.backlog ? ' checked' : ''}>Backlog</label></div>
   ${placePickerHtml(placeOf(task))}
   <p><button class="link" data-v="more">Details und Verbindungen …</button></p>
@@ -4037,6 +4171,7 @@ function isValidTask(key, task) {
  return task && typeof task === 'object' && ID_PATTERN.test(key) && task.id === key && typeof task.t === 'string'
   && isOptionalIdList(task.needs) && isOptionalIdList(task.soft)
   && isOptionalId(task.cat) && isOptionalId(task.area) && isOptionalId(task.todayBy)
+  && isOptionalId(task.in) && (task.kind == null || task.kind === 'card')
   && (task.list == null || (Array.isArray(task.list) && task.list.every(item => item && typeof item.t === 'string' && typeof item.id === 'string')));
 }
 function isValidBereich(bereich) {
@@ -4134,10 +4269,10 @@ document.addEventListener('toggle', event => {
 // Heute-Schalter geklickt
 function toggleToday(id, button) {
  const task = getTask(id);
- const wasInBacklog = !!task.backlog;
+ const wasInBacklog = !!(cardOf(task) || task).backlog;
  const count = setToday(id, !task.today);
  if (count > 0 && task.today) {
-  toast(`Mit ${count} Vorher-To-Do${pluralS(count)} in „Heute“.` + (wasInBacklog ? ` Aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.` : ''));
+  toast(`Mit ${count} To-Do${pluralS(count)} davor in „Heute“.` + (wasInBacklog ? ` Aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.` : ''));
  } else if (wasInBacklog && task.today) {
   toast(`In „Heute“ und aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.`);
  }
@@ -4224,7 +4359,7 @@ document.addEventListener('click', event => {
   case 'add': addTask(); break;
   case 'addsub': addTask({ parent: id, mode: 'sub' }); break;
   case 'edit': editTask(id); break;
-  case 'rename': if (secondTap(button)) startRename(button); break;
+  case 'rename': if (secondTap(button)) startRename(button.matches('.t') ? button : button.querySelector('.t')); break;
   case 'lcopy': copyList(id); break;
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;
@@ -4276,11 +4411,23 @@ document.addEventListener('click', event => {
   case 'move': case 'mgrip': moveMenu(id); break;
   case 'tozeit': moveTo(id, { bl: false }); break;
   case 'tog': toggleTreeBranch(button.dataset.k, +button.dataset.l); break;
+  case 'cmenu': openCardMenu(button, id); break;
+  case 'fold': toggleFold(id); break;
+  case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
+  case 'hren': if (secondTap(button)) startHeadEdit(id); break;
+  case 'headadd': case 'headren': startHeadEdit(id); break;
+  case 'headdel': removeHead(id); break;
+  case 'carddel': deleteWithUndo(id); break;
  }
 });
 // Tastatur: Enter/Leertaste auf Titeln bearbeitet, Pfeiltasten wechseln die Kategorie
 document.addEventListener('keydown', event => {
  if (!$('#modal').hidden) return;
+ if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.t[data-act="hren"]')) {
+  event.preventDefault();
+  startHeadEdit(event.target.dataset.id);
+  return;
+ }
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.t[data-act="rename"]')) {
   event.preventDefault();
   startRename(event.target);

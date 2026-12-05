@@ -963,6 +963,66 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .tcard .row.up::before{top:calc(50% + 14px);bottom:-9px}
 }
 
+/* ============================================================================
+   Version D: Karte mit To-Dos (todoCardHtml in app.js). Kein festes Haupt-To-Do mehr: eine Karte hat einen
+   dicken farbigen Rand oben mit dem Fortschritt (zum Anfassen und Ziehen der ganzen Karte), optional einen Kopf
+   (.chd) und darunter die To-Dos (.titem). Verbundene To-Dos (Kette): senkrechte Linie zwischen den Häkchen
+   (.lku = Linie nach oben, .lkd = nach unten). Wartende To-Dos (.wait) sind ausgegraut.
+   ============================================================================ */
+.card.tc{display:block;padding:0 0 4px;overflow:hidden;overflow:clip}
+.card.tc::after{display:none}
+.card.tc:hover{transform:none}
+.tc>.cprog{position:relative;z-index:2;height:7px;background:color-mix(in srgb,var(--c) 26%,var(--card));cursor:grab}
+.tc>.cprog::before{content:'';position:absolute;left:0;right:0;top:0;height:14px}
+.tc>.cprog i{display:block;height:100%;background:var(--c);border-radius:0 4px 4px 0;transition:width .3s}
+.tc .chd{display:flex;align-items:center;gap:10px;padding:8px 6px 6px 12px;min-height:42px;border-bottom:1px solid color-mix(in srgb,var(--c) 14%,transparent)}
+.tc .chd .ht{flex:1;min-width:0;margin:0;font-size:16.5px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.tc .chd.editing{padding-right:12px}
+.tc .chd .tinput{flex:1 1 auto;margin:0}
+.tc .tlist{padding:2px 0}
+.titem{position:relative;transition:opacity .25s}
+.trow{position:relative;display:flex;align-items:center;gap:10px;padding:7px 6px 7px 12px;min-height:46px}
+.trow>.check{flex:none}
+.ttext{flex:1 1 auto;min-width:0;cursor:pointer}
+.ttext h3{margin:0;font-size:15.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.ttext .after{display:block;margin-top:1px;font-size:12px;color:var(--mute)}
+.titem.lku>.trow::before,.titem.lkd>.trow::after{content:'';position:absolute;left:23px;width:2px;border-radius:1px;background:color-mix(in srgb,var(--c) 60%,transparent)}
+.titem.lku>.trow::before{top:0;bottom:calc(50% + 12px)}
+.titem.lkd>.trow::after{top:calc(50% + 12px);bottom:0}
+.titem.lkd>.llist{position:relative}
+.titem.lkd>.llist::before{content:'';position:absolute;left:23px;top:0;bottom:0;width:2px;background:color-mix(in srgb,var(--c) 60%,transparent)}
+.titem.wait>.trow>.check,.titem.wait>.trow>.ttext{opacity:.42;transition:opacity .15s}
+.titem.wait>.trow>.today{opacity:.55}
+.titem.wait:hover>.trow>.check,.titem.wait:hover>.trow>.ttext{opacity:.7}
+/* Heute-Schalter auf der Karte: das Wort immer über dem Schalter, egal wie lang der Text ist */
+.trow>.today{flex:none;flex-direction:column-reverse;flex-wrap:nowrap;justify-content:center;gap:2px;margin:0;padding:2px 4px;min-height:0;background:transparent;font-size:11px;line-height:1}
+.trow>.today[aria-checked=true]{background:transparent}
+.trow>.today i{width:28px;height:17px}.trow>.today i::after{width:13px;height:13px}.trow>.today[aria-checked=true] i::after{transform:translateX(11px)}
+.trow>.fold{width:auto;height:32px;padding:0 4px;border-radius:16px;display:flex;align-items:center;gap:1px;opacity:.75}
+.trow>.fold small{font-size:11.5px;font-weight:700}
+.trow>.fold svg{transform:rotate(90deg);transition:transform .2s}.trow>.fold[aria-expanded=true] svg{transform:rotate(-90deg)}
+.trow>.cmenu,.chd>.cmenu{width:32px;height:32px}
+.titem.tdrag{opacity:.35}
+.titem.leaving{opacity:0}
+/* Kleiner Bearbeitungsmodus (Doppeltipp): Text, Stift, Mülleimer; darüber/darunter die „+“-Linien */
+.titem.editing>.trow{background:color-mix(in srgb,var(--c) 8%,var(--card))}
+.titem.editing>.trow>.today,.titem.editing>.trow>.fold,.titem.editing>.trow>.cmenu{display:none}
+.titem.editing .t.editing{display:flex;align-items:center;gap:4px;width:100%}
+.titem.editing .t.editing>.tinput{flex:1 1 auto}
+.eline{display:flex;align-items:center;gap:8px;width:calc(100% - 58px);margin:3px 12px 3px 46px;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600;text-align:left;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 9%,var(--card))}
+.eline.eparallel{width:calc(100% - 24px);margin-left:12px}
+.eline span{flex:none;width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1}
+.eline:hover,.eline:focus-visible{background:color-mix(in srgb,var(--c) 16%,var(--card))}
+.tinsrow{padding:4px 12px 4px 46px}
+.tins{height:12px;margin:-6px 0}
+/* Handy: kein „+“ zwischen To-Dos und Karten (neue Karten kommen über die Schnelleingabe unten) */
+@media(hover:none){.tins,.insroot,.insroot.last .ins,.insroot.tvis .ins{display:none !important}}
+/* „Heute“: jede Karte ist ein To-Do; was danach wartet, klappt der Pfeil auf */
+.tc.hc{padding:0;border-left:4px solid var(--c)}
+.tc.hc>.cgrip{position:absolute;left:4px;top:4px;z-index:2;opacity:0;pointer-events:none}
+.tc.hc>.cgrip:focus-visible{opacity:1;pointer-events:auto}
+.tc.hc.hwait .trow{opacity:.6}
+.ahint{align-self:center;margin-left:8px;font-size:12px;color:var(--mute)}
 /* ---------- Synchronisation (js/sync.js) ----------
    Wolken-Symbol oben neben dem Menü, nur sichtbar, wenn die Synchronisation eingerichtet ist.
    Der kleine Punkt zeigt den Zustand: grün = abgeglichen, blau pulsierend = läuft, grau = offline, rot = gestört. */
