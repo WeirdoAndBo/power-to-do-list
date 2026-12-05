@@ -1634,3 +1634,10 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .colnew:focus-within .cnok,.colnew:has(.colnewin:not(:placeholder-shown)) .cnok{display:flex}
  .colnew:focus-within .colnewin{padding-left:4px}
 }
+
+/* ============================================================================
+   Version D 1.4.1 – Ziehen: parallel oder in die Kette
+   Die Ziel-Linie sagt, was beim Loslassen passiert (data-label). Eingerückt mit Haken = in die Kette.
+   ============================================================================ */
+.treeline[data-label]::after{content:attr(data-label);position:absolute;right:0;top:6px;padding:1px 8px;border-radius:9px;background:var(--c);color:#fff;font:700 12px/18px system-ui,sans-serif;white-space:nowrap;box-shadow:0 0 0 2px var(--card)}
+.treeline.chain::before{left:-14px;top:-12px;width:10px;height:12px;border-radius:0 0 0 6px;background:none;border:solid var(--c);border-width:0 0 3px 3px}
