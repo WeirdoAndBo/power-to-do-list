@@ -1425,3 +1425,116 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .tc .chd.editing{display:flex;align-items:center;gap:6px}
 .tc .chd.editing input{flex:1;min-width:0}
 .tc .chd.editing .editdel{margin-left:0}
+
+/* =====================================================================   Version D 1.3.0 – Desktop nach Bos Wünschen
+   - Übersicht: Bereiche über die volle Fensterbreite (schmaler Rand), runde Ecken, oben bündig an der Kopfleiste.
+   - Senkrecht rastet die Seite an jedem Bereich ein (html.desksnap). Ein offener Bereich füllt die Höhe bis unten,
+     nur ein schmaler Streifen des nächsten Bereichs schaut noch hervor (--teaser).
+   - Keine Kategorie-Knöpfe mehr über den Spalten; stattdessen Randpfeile in einer leichten Abdunklung, die erst
+     erscheinen, wenn die Maus in die Nähe des Rands kommt (.near-l/.near-r, app.js).
+   - „Alles / Nur Startklares“ flach und mittig im Bereichskopf.
+   - Eingabe: Feld „+ Neues To-Do“ am Ende jeder Spalte (.colnew), gestrichelte „+“-Linien beim Drüberfahren
+     (.hot-before/.hot-after am To-Do, .insroot.hot zwischen Karten), senkrechte Linie zwischen Spalten (.colins),
+     gestrichelte Platzhalter-Spalte „Neue Kategorie“ am Ende.
+   - Heute: Kopf und Eingabezeile so breit wie die To-Dos.
+   ============================================================================ */
+.colnew,.colins{display:none}
+@media(min-width:601px){
+ :root{--topbar:52px;--teaser:40px}
+ body{padding-top:var(--topbar)}
+ .wrap{max-width:none;padding:0 8px}
+ #acc{gap:8px;padding-bottom:96px}
+ html.desksnap{scroll-snap-type:y proximity;scroll-padding-top:var(--topbar)}
+ html.desksnap #acc>.cat,html.desksnap #acc>.catbar{scroll-snap-align:start}
+ /* Bereichsleisten (zu) und Kopf (offen) haben ihre volle Farbe */
+
+ /* Offener Bereich: Kopf, darunter die Spalten bis unten */
+ .cat.open{display:flex;flex-direction:column;align-items:stretch;position:relative;height:calc(100dvh - var(--topbar) - 8px - var(--teaser));min-height:340px;padding:0 8px 8px;border-radius:18px}
+ .cat.open>.cathead{flex:none;margin:0 -8px 8px;min-height:50px}
+ .cat.open>.subtabs{display:none}
+ .cat.open>.colwrap{flex:1 1 auto;min-height:0;position:relative}
+ .cat.open .cols{height:100%;gap:16px;padding-bottom:0}
+ .cat.open .cols>.col{height:100%;max-height:none;padding-bottom:64px}
+ .cat.ovf-r .cols,.cat.ovf-l .cols,.cat.ovf-l.ovf-r .cols{-webkit-mask-image:none;mask-image:none}
+
+ /* „Alles / Nur Startklares“: flach, mittig im Kopf */
+ .cat.open>.mfilter{position:absolute;top:25px;left:50%;transform:translate(-50%,-50%);z-index:3;margin:0;gap:2px;padding:3px;border-radius:999px;background:rgb(0 0 0/.14)}
+ .cat.open>.mfilter button{min-height:26px;padding:0 13px;font-size:13px;line-height:1;background:none;color:rgb(255 255 255/.85)}
+ .cat.open>.mfilter button:hover{background:rgb(255 255 255/.14)}
+ .cat.open>.mfilter button[aria-pressed=true]{background:#fff;color:color-mix(in srgb,var(--c) 85%,#000)}
+
+ /* Randpfeile in einer schmalen, leichten Abdunklung */
+ .colwrap>.colarrow{display:grid;place-items:center;position:absolute;top:0;bottom:0;width:52px;height:auto;margin:0;z-index:6;padding:0;color:#fff;opacity:0;pointer-events:none;transition:opacity .18s;border-radius:0}
+ .colwrap>.colarrow.prev{left:0;background:linear-gradient(to right,rgb(10 15 25/.26),transparent);border-radius:16px 0 0 16px}
+ .colwrap>.colarrow.next{right:0;background:linear-gradient(to left,rgb(10 15 25/.26),transparent);border-radius:0 16px 16px 0}
+ .colwrap>.colarrow svg{width:30px;height:30px;stroke-width:3;filter:drop-shadow(0 1px 3px rgb(0 0 0/.4))}
+ .colwrap>.colarrow.prev svg{transform:rotate(180deg)}
+ .cat.ovf-l .colwrap.near-l>.colarrow.prev,.cat.ovf-r .colwrap.near-r>.colarrow.next{opacity:1;pointer-events:auto}
+ .colwrap>.colarrow.prev:hover{background:linear-gradient(to right,rgb(10 15 25/.38),transparent)}
+ .colwrap>.colarrow.next:hover{background:linear-gradient(to left,rgb(10 15 25/.38),transparent)}
+ .colwrap>.colarrow:focus-visible{opacity:1;pointer-events:auto}
+
+ /* Neue Kategorie: gestrichelte Platzhalter-Spalte am Ende, senkrechte Linie mit „+“ zwischen den Spalten */
+ .cat.open .cols>.col.coladd{display:grid;place-items:center;flex:0 0 240px;max-width:240px;margin:0;padding:0;background:color-mix(in srgb,var(--ink) 5%,transparent);box-shadow:none;border:2px dashed color-mix(in srgb,var(--ink) 22%,transparent)}
+ .cat.open .col.coladd .addcol{display:grid;justify-items:center;gap:10px;width:100%;height:100%;align-content:center;padding:20px;font-size:15px;font-weight:600;color:var(--mute)}
+ .cat.open .col.coladd .addcol span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:26px;line-height:1;font-weight:400;color:#fff;background:color-mix(in srgb,var(--ink) 30%,transparent)}
+ .cat.open .col.coladd:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+ .cat.open .col.coladd:hover .addcol{color:var(--ink)}
+ .colins{display:block;position:absolute;z-index:7;width:26px;margin-left:-13px;padding:0;background:none;cursor:pointer;border-radius:0}
+ .colins[hidden]{display:none}
+ .colins::before{content:'';position:absolute;left:50%;top:4px;bottom:4px;margin-left:-1px;border-left:2px dashed color-mix(in srgb,var(--c) 75%,var(--ink))}
+ .colins span{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:600;line-height:1;color:#fff;background:color-mix(in srgb,var(--c) 75%,var(--ink));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 12%,var(--bg))}
+
+ /* Feld „+ Neues To-Do“ am Ende jeder Spalte */
+ .colnew{display:flex;align-items:center;gap:8px;margin:2px 0 12px;padding:0 12px;min-height:46px;border-radius:14px;border:1.5px dashed rgb(255 255 255/.5);background:rgb(255 255 255/.12);color:#fff;cursor:text}
+ .colnew:hover{background:rgb(255 255 255/.2)}
+ .colnew:focus-within{background:var(--card);color:var(--ink);border:1.5px solid transparent;box-shadow:var(--shadow)}
+ .cnplus{flex:none;width:22px;text-align:center;font-size:22px;line-height:1;font-weight:400}
+ .colnew:focus-within .cnplus{color:var(--c)}
+ .colnewin{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
+ .colnewin::placeholder{color:rgb(255 255 255/.9);font-weight:600}
+ .colnew:focus-within .colnewin::placeholder{color:var(--mute);font-weight:500}
+
+ /* Unten: die Schnelleingabe schwebt ohne Verlauf (der Teaser des nächsten Bereichs bleibt sichtbar).
+    Beim Tippen weicht das „+“ links einem Haken rechts, wie am Handy. */
+ body:not(.vheute) .dock{background:none}
+ .qok{flex:none;width:36px;height:36px;margin-right:5px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:#fff}
+ .qok svg{display:block}
+ .qbar.qtyping .qadd{display:none}
+ .qbar.qtyping .qok{display:flex}
+ .qbar.qtyping .qin{padding:0 8px 0 20px}
+ .cat .col.qtarget{box-shadow:0 0 0 3px color-mix(in srgb,#fff 85%,var(--c))}
+
+ /* Heute: Kopf und Eingabezeile so breit wie die To-Dos */
+ body.vheute .dayview{width:100%;max-width:720px;margin:10px auto 14px}
+ body.vheute .qbar{width:min(100% - 32px,720px)}
+}
+/* Maus: gestrichelte „+“-Linien, immer nur an einer Stelle */
+@media(min-width:601px) and (hover:hover){
+ .tc:not(.hc) .titem{transition:padding .14s ease}
+ body.noanim .tc:not(.hc) .titem{transition:none}
+ .tc:not(.hc) .titem:hover>.hl{display:none}
+ .tc:not(.hc) .titem.hot-before{padding-top:26px}
+ .tc:not(.hc) .titem.hot-after{padding-bottom:26px}
+ .tc:not(.hc) .titem>.hl{position:absolute;left:8px;right:8px;top:auto;bottom:auto;height:24px;align-items:center;gap:6px;padding:0 4px;border-radius:8px;background:none;box-shadow:none;font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--c) 80%,var(--ink));cursor:pointer}
+ .tc:not(.hc) .titem>.hl::after{content:'';flex:1 1 auto;min-width:8px;border-top:2px dashed color-mix(in srgb,var(--c) 55%,transparent)}
+ .tc:not(.hc) .titem>.hl b{font-weight:600;white-space:nowrap}
+ .tc:not(.hc) .titem>.hl span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:13px;line-height:1;color:#fff;background:var(--c)}
+ .tc:not(.hc) .titem>.hl:hover,.tc:not(.hc) .titem>.hl:focus-visible{background:color-mix(in srgb,var(--c) 10%,var(--card))}
+ .tc:not(.hc) .titem>.hl:hover::after{border-top-color:var(--c)}
+ .tc:not(.hc) .titem.hot-before>.hl-before{display:flex;top:1px}
+ .tc:not(.hc) .titem.hot-after>.hl-after{display:flex;bottom:1px;right:84px}
+ .tc:not(.hc) .titem.hot-after>.hl-parallel{display:flex;bottom:1px;left:auto;right:8px;padding:0 6px}
+ .tc:not(.hc) .titem>.hl-parallel::after{content:none}
+ .tc:not(.hc):has(.titem.editing) .hl,.tc:not(.hc):has(.tinsrow) .hl,body.dnd .hl{display:none !important}
+ /* Zwischen den Karten einer Spalte: „+ Neues To-Do“ */
+ #acc .cat .list>.insroot{display:block !important;height:0;margin:0;overflow:hidden;transition:height .14s ease,margin .14s ease}
+ body.noanim #acc .cat .list>.insroot{transition:none}
+ #acc .cat .list>.insroot.hot{height:28px;margin:-2px 0 8px}
+ #acc .cat .list>.insroot .ins{display:flex;align-items:center;gap:6px;height:28px;margin:0;padding:0 4px;opacity:1;border-radius:8px;color:#fff}
+ #acc .cat .list>.insroot .ins::before{content:none}
+ #acc .cat .list>.insroot .ins::after{content:'';flex:1 1 auto;border-top:2px dashed rgb(255 255 255/.7)}
+ #acc .cat .list>.insroot .ins span{position:static;flex:none;margin:0;width:18px;height:18px;line-height:18px;font-size:14px;background:#fff;color:var(--c)}
+ #acc .cat .list>.insroot .ins em{position:static;transform:none;padding:0;background:none;color:#fff;font-size:12.5px;opacity:1}
+ #acc .cat .list>.insroot .ins:hover{background:rgb(255 255 255/.14)}
+}

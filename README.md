@@ -13,7 +13,15 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
-- **Desktop wie Handy, ab 1.2.0**: Am Desktop sieht die App aus wie am Handy und funktioniert gleich, nur die Bedienung passt zu Maus und Tastatur. Oben die dunkle Leiste (Name der Liste, Übersicht | Heute, ⋯), Bereichskopf in der Bereichsfarbe mit „Planen“, darunter links die Kategorie-Knöpfe und rechts der Filter Alles / Nur Startklares, Spalten ganz in der Bereichsfarbe, „Heute“ mit grauem Kopf. Kein Stift mehr.
+- **Desktop nach Bos Wünschen, ab 1.3.0**:
+  - Übersicht: Bereiche über die ganze Fensterbreite mit schmalem Rand, oben bündig an der dunklen Leiste. Mausrad bzw. Touchpad rastet am nächsten oder vorigen Bereich ein (offen oder zu). Ein offener Bereich füllt die Höhe bis unten, vom nächsten schaut ein schmaler Streifen hervor. Kann eine Spalte unter der Maus noch scrollen, scrollt erst sie.
+  - Keine Kategorie-Knöpfe mehr über den Spalten. Kommt die Maus an den linken oder rechten Rand, erscheinen dort (nur wenn es weitergeht) eine leichte Abdunklung und ein Pfeil: Klick = eine Spalte weiter, lange drücken oder Rechtsklick = Menü mit allen Kategorien.
+  - „Alles / Nur Startklares“ flach und mittig im Bereichskopf, der Schalter heißt am Desktop „Planungsmodus“ (am Handy weiter „Planen“).
+  - Neue To-Dos: Am Ende jeder Spalte das Feld „+ Neues To-Do“ (Enter legt unten eine Karte an, das Feld bleibt offen). Beim Drüberfahren erscheint immer nur eine gestrichelte Linie, und der Abstand rückt dort etwas auseinander: obere Hälfte eines To-Dos „+ Neues To-Do davor“, untere Hälfte „+ Neues To-Do danach“ und „+ parallel“, zwischen zwei Karten „+ Neues To-Do“. Spalten muss man nicht mehr anklicken.
+  - Neue Kategorie: gestrichelte Platzhalter-Spalte am Ende, oder zwischen zwei Spalten die senkrechte gestrichelte Linie mit „+“.
+  - Schnelleingabe unten: Beim Tippen weicht das „+“ links einem Haken rechts (wie am Handy). Ziel ist die erste sichtbare Spalte des Bereichs, der oben steht; beim Tippen hat sie einen hellen Rand.
+  - „Heute“: Kopf und Eingabezeile sind so breit wie die To-Dos.
+- **Desktop wie Handy, ab 1.2.0** (teils durch 1.3.0 ersetzt): Am Desktop sieht die App aus wie am Handy und funktioniert gleich, nur die Bedienung passt zu Maus und Tastatur. Oben die dunkle Leiste (Name der Liste, Übersicht | Heute, ⋯), Bereichskopf in der Bereichsfarbe mit „Planen“, darunter links die Kategorie-Knöpfe und rechts der Filter Alles / Nur Startklares, Spalten ganz in der Bereichsfarbe, „Heute“ mit grauem Kopf. Kein Stift mehr.
   - Mehrere Bereiche können gleichzeitig offen sein. Ein Klick auf den Kopf (Pfeil oder Fläche) klappt sofort nur diesen Bereich zu, Doppelklick auf den Namen = „Bereich bearbeiten“.
   - Beim Drüberfahren über ein To-Do erscheinen „+ To-Do davor“ (darüber), „+ To-Do danach“ und „+ To-Do parallel“ (darunter), wie im Bearbeitungsmodus am Handy. ⋯ einer Karte erscheint beim Drüberfahren.
   - Rechtsklick öffnet dieselben Menüs wie ⋯: auf einem To-Do (Bearbeiten, + davor/danach/parallel, Heute, Verschieben, Abhängigkeit, Verbindungen, Löschen), auf einer Karte, einem Bereichs- oder Spaltenkopf.

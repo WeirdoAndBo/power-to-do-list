@@ -173,6 +173,12 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | 1.2.0 Ziel der Schnelleingabe am Desktop | `deskTarget`, `currentPlace`, `markQuickTarget` (Klasse `.qtarget`) |
 | 1.2.0 „+ To-Do davor/danach/parallel“ beim Drüberfahren | `hoverLinesHtml` (`.hl`, `data-act="hline"`) |
 | 1.2.0 Rechtsklick, Doppelklick, Tastenkürzel | Abschnitt „1.2.0, Desktop: Rechtsklick, Doppelklick, Tastenkürzel“: `openContextMenu`, `todoContextMenuHtml`, `cardMenuItemsHtml`, `todoKey`, `SHORTCUTS`, `shortcutsDialog` |
+| 1.3.0 Desktop: Aussehen | CSS-Abschnitt „Version D 1.3.0“ ganz am Ende von `app.css` |
+| 1.3.0 Einrasten an den Bereichen | `wheel`-Listener mit `snapStep`, `deskSnapPad` (Platz unten), Klasse `html.desksnap` |
+| 1.3.0 Randpfeile, Linie für neue Kategorie | `deskStepColumn`, `deskGoColumn`, `showColIns` (`data-act="newsubat"`, `kategorieDialog(bereichId, null, afterId)`), Klassen `.near-l/.near-r` |
+| 1.3.0 „+“-Linien beim Drüberfahren | `deskHover`, `setHot` (Klassen `.hot-before`, `.hot-after` am To-Do, `.insroot.hot` zwischen Karten) |
+| 1.3.0 Feld „+ Neues To-Do“ am Spaltenende | `colNewHtml` (`.colnewin`), Enter-Listener darunter |
+| 1.3.0 Ziel der Schnelleingabe | `deskSyncTarget` (erste sichtbare Spalte des Bereichs oben), ersetzt das Anklicken einer Spalte |
 | Neues To-Do / Ziel                     | `addTask`, `askBefore`, `createPreTasks`; Weißer Knopf = `newTaskDialog` (Popup wie eine Karte, Zeilen `.nrow`); „+“ zwischen Karten einer Spalte = `data-act="insroot"` → `startInsertRoot`; Unter-To-Do aus der Karte ziehen = `makeOwnTask`; Backlog-Abschnitt = `backlogSectionHtml` |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveMenu`, Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |
