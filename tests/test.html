@@ -1340,6 +1340,78 @@ test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitun
  }
 });
 
+// ---------- Synchronisation (js/store.js, js/sync.js) ----------
+// Prüft nur die Rechenregeln und die Verschlüsselung, ohne GitHub. Im Testrahmen schreibt der Speicher
+// absichtlich nichts für die Synchronisation mit, deshalb wird hier direkt mit den Funktionen gerechnet.
+test('Synchronisation: neuere Änderung gewinnt, Gelöschtes bleibt gelöscht, Neues kommt dazu', async () => {
+ await freshApp();
+ const S = win.PowerStore;
+ const now = Date.now();
+ const rec = (t, v) => ({ t: now + t, v });
+ const a = { recs: { 'tasks:x': rec(100, { id: 'x', t: 'alt' }), 'tasks:y': rec(50, { id: 'y', t: 'Y' }), 'field:name': rec(10, 'A') }, tomb: {} };
+ const b = { recs: { 'tasks:x': rec(200, { id: 'x', t: 'neu' }), 'tasks:z': rec(60, { id: 'z', t: 'Z' }), 'field:name': rec(10, 'A') }, tomb: { 'tasks:y': now + 70 } };
+ const m = S.merge(a, b);
+ expect(m.recs['tasks:x'].v.t === 'neu', 'Neuere Änderung hat nicht gewonnen');
+ expect(!m.recs['tasks:y'] && m.tomb['tasks:y'] === now + 70, 'Gelöschtes ist zurückgekommen');
+ expect(m.recs['tasks:z'], 'Neues To-Do vom anderen Gerät fehlt');
+ expect(S.sameDoc(m, S.merge(b, a)), 'Ergebnis hängt von der Reihenfolge ab');
+ // Nach dem Löschen wieder bearbeitet (z. B. Rückgängig) = wieder da
+ const c = S.merge(m, { recs: { 'tasks:y': rec(80, { id: 'y', t: 'Y' }) }, tomb: {} });
+ expect(c.recs['tasks:y'] && !c.tomb['tasks:y'], 'Wiederhergestelltes To-Do bleibt gelöscht');
+});
+test('Synchronisation: Liste zerlegen und zusammensetzen, Ansicht bleibt pro Gerät', async () => {
+ await freshApp();
+ const S = win.PowerStore;
+ const data = testData();
+ data.neuesFeld = { a: 1 };
+ const parts = S.split(data);
+ expect(parts['tasks:g1'] && parts['cats:arbeit'] && parts['order:cats'] && parts['field:name'] && parts['field:neuesFeld'], 'Einträge fehlen');
+ expect(!parts['field:view'] && !parts['field:openCat'], 'Ansicht würde auf andere Geräte übertragen');
+ const back = S.join(parts, { view: 'heute' });
+ expect(JSON.stringify(back.cats) === JSON.stringify(data.cats), 'Bereiche oder Reihenfolge haben sich verändert');
+ expect(JSON.stringify(back.tasks.g1) === JSON.stringify(data.tasks.g1), 'To-Do hat sich verändert');
+ expect(back.neuesFeld.a === 1 && back.view === 'heute', 'Neues Feld oder Ansicht falsch');
+});
+test('Synchronisation: Karten (Kopf, Kette, Freischalten) werden pro Eintrag abgeglichen', async () => {
+ await freshApp();
+ const S = win.PowerStore;
+ const d = saved();
+ const card = cardIdOf('g1');
+ const parts = S.split(d);
+ expect(parts['tasks:' + card] && parts['tasks:' + card].kind === 'card', 'Karte ist kein eigener Eintrag');
+ expect(JSON.stringify(S.join(parts).tasks) === JSON.stringify(d.tasks), 'Karten oder To-Dos verändert');
+ // Gerät A gibt der Karte einen Kopf, Gerät B schaltet ein To-Do erst nach einem anderen frei
+ const docOf = (entries, changed, t) => ({ recs: Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, { t: k === changed ? t : 1, v }])), tomb: {} });
+ const a = { ...parts, ['tasks:' + card]: { ...parts['tasks:' + card], t: 'Projekt' } };
+ const b = { ...parts, 'tasks:g8': { ...parts['tasks:g8'], needs: ['desk'] } };
+ const merged = S.merge(docOf(a, 'tasks:' + card, 100), docOf(b, 'tasks:g8', 200));
+ const next = S.join(Object.fromEntries(Object.entries(merged.recs).map(([k, r]) => [k, r.v])));
+ win.localStorage.setItem(KEY, JSON.stringify(next));
+ await loadApp();
+ const s = saved();
+ expect(s.tasks[card].t === 'Projekt' && $(`.tc[data-id="${card}"] .chd`), 'Kopf vom anderen Gerät fehlt');
+ expect(s.tasks.g8.needs.includes('desk'), 'Freischalt-Bedingung vom anderen Gerät fehlt');
+ expect(todos().filter(t => t.in === card).sort((x, y) => x.ord - y.ord).map(t => t.id).join(',') === todos().filter(t => d.tasks[t.id] && d.tasks[t.id].in === card).sort((x, y) => x.ord - y.ord).map(t => t.id).join(','), 'Kette hat sich verändert');
+});
+test('Synchronisation: verschlüsseln, entschlüsseln, falsches Passwort', async () => {
+ await freshApp();
+ const T = win.PowerSync._test;
+ const salt = win.crypto.getRandomValues(new win.Uint8Array(16));
+ const b64 = bytes => win.btoa(String.fromCharCode(...bytes));
+ const key = b64(await T.deriveKey('richtiges Passwort', salt, 1000));
+ const cfg = { salt: b64(salt), key, iterations: 1000 };
+ const doc = { recs: { 'tasks:x': { t: 1, v: { id: 'x', t: 'Geheimes To-Do äöü' } } }, tomb: {} };
+ const text = await T.seal(doc, cfg);
+ expect(!text.includes('Geheimes'), 'Klartext steht in der Datei');
+ const back = await T.unseal(text, key);
+ expect(back.recs['tasks:x'].v.t === 'Geheimes To-Do äöü', 'Entschlüsseln liefert nicht dasselbe');
+ const wrong = b64(await T.deriveKey('falsches Passwort', salt, 1000));
+ let error = null;
+ try { await T.unseal(text, wrong); } catch (e) { error = e; }
+ expect(error && error.code === 'passwort', 'Falsches Passwort wurde nicht erkannt');
+ expect(!win.PowerSync.status.connected && !$('#syncSlot button'), 'Im Test darf die Synchronisation nicht aktiv sein');
+});
+
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';

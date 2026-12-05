@@ -963,7 +963,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .tcard .row.up::before{top:calc(50% + 14px);bottom:-9px}
 }
 
-/* =====================================================================   Version D: Karte mit To-Dos (todoCardHtml in app.js). Kein festes Haupt-To-Do mehr: eine Karte hat einen
+/* ============================================================================
+   Version D: Karte mit To-Dos (todoCardHtml in app.js). Kein festes Haupt-To-Do mehr: eine Karte hat einen
    dicken farbigen Rand oben mit dem Fortschritt (zum Anfassen und Ziehen der ganzen Karte), optional einen Kopf
    (.chd) und darunter die To-Dos (.titem). Verbundene To-Dos (Kette): senkrechte Linie zwischen den Häkchen
    (.lku = Linie nach oben, .lkd = nach unten). Wartende To-Dos (.wait) sind ausgegraut.
@@ -1022,7 +1023,23 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .tc.hc>.cgrip:focus-visible{opacity:1;pointer-events:auto}
 .tc.hc.hwait .trow{opacity:.6}
 .ahint{align-self:center;margin-left:8px;font-size:12px;color:var(--mute)}
-=======
+/* ---------- Synchronisation (js/sync.js) ----------
+   Wolken-Symbol oben neben dem Menü, nur sichtbar, wenn die Synchronisation eingerichtet ist.
+   Der kleine Punkt zeigt den Zustand: grün = abgeglichen, blau pulsierend = läuft, grau = offline, rot = gestört. */
+.syncbtn{position:relative}
+.syncbtn i{position:absolute;right:9px;bottom:10px;width:9px;height:9px;border-radius:50%;background:#3f9a6b;box-shadow:0 0 0 2px var(--bg)}
+.syncbtn.sync-laeuft i{background:#5b8def;animation:syncpulse 1s ease-in-out infinite alternate}
+.syncbtn.sync-offline i{background:var(--mute)}
+.syncbtn.sync-fehler{color:#c8463b}
+.syncbtn.sync-fehler i{background:#c8463b}
+@keyframes syncpulse{from{opacity:1}to{opacity:.3}}
+@media(max-width:600px){header .syncbtn{width:38px}}
+.box .syncerr{color:#b8392e;font-weight:600}
+.box .synchint{font-size:13px;margin-top:6px}
+.synchelp{padding-left:20px;margin:10px 0;color:var(--mute);font-size:15px}
+.synchelp li{margin:0 0 10px}
+.synchelp a,.box a{color:inherit;text-decoration:underline}
+.synchelp code{font-size:14px;background:var(--soft);padding:1px 5px;border-radius:6px}
 /* version-d: Eine Kategorie-Spalte ist höchstens so hoch wie der Bildschirm (ohne Leiste unten) und scrollt in sich.
    render() merkt sich die senkrechte Position jeder Spalte, edgeScroll() scrollt sie beim Ziehen am Rand. */
 .cat .col{max-height:calc(100dvh - var(--dockh,96px) - 16px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}

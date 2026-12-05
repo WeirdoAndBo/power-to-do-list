@@ -29,9 +29,7 @@
 // Die geschweifte Klammer hält alle Namen dieser Datei privat (nichts landet in „window“).
 {
 /* ---------- Einstellungen ---------- */
-// Unter diesem Schlüssel liegt die Liste im Speicher des Browsers (localStorage). Nie ändern,
-// sonst sind die gespeicherten Daten „weg“.
-const STORAGE_KEY = 'powerliste-b-v1';
+// Wo und wie die Liste gespeichert wird, steht nur in js/store.js (PowerStore), der Abgleich zwischen Geräten in js/sync.js.
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
@@ -198,27 +196,25 @@ function migrate(data) {
  data.format = FORMAT;
  return data;
 }
-// Liest die Liste aus dem Browser-Speicher. Gibt es keine (oder ist sie kaputt): Beispieldaten.
+// Liest die Liste aus dem Speicher (js/store.js). Gibt es keine (oder ist sie kaputt): Beispieldaten.
 function load() {
  try {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-   const data = JSON.parse(saved);
-   if (data && data.tasks && data.cats) {
-    const older = (data.format || 1) < FORMAT;
-    const migrated = migrate(data);
-    // Umgestellte Daten gleich so speichern (Version D: Karten), damit sie nicht bei jedem Start neu umgebaut werden
-    if (older) try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch (e) {}
-    return migrated;
-   }
+  const data = PowerStore.read();
+  if (data && data.tasks && data.cats) {
+   const older = (data.format || 1) < FORMAT;
+   const migrated = migrate(data);
+   // Umgestellte Daten gleich so speichern (Version D: Karten), damit sie nicht bei jedem Start neu umgebaut werden
+   if (older) PowerStore.write(migrated);
+   return migrated;
   }
  } catch (e) {}
  return migrate(seed());
 }
-// Schreibt die Liste in den Browser-Speicher. Fehler (z. B. voller Speicher) werden still ignoriert.
+// Speichert die Liste (js/store.js). Der Speicher merkt sich dabei auch, was sich geändert hat,
+// damit die Synchronisation es auf andere Geräte bringen kann.
 function save() {
  normalizeCards();
- try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+ PowerStore.write(state);
 }
 // Momentaufnahme des Zustands als Text, für „Rückgängig“
 const snapshot = () => JSON.stringify(state);
@@ -4096,6 +4092,7 @@ async function moveMenu(id) {
 function openAppMenu(anchor) {
  if (document.querySelector('.ctxmenu.appmenu')) { closeKatMenu(); return; }
  openPopMenu(anchor, `<button role="menuitem" data-act="about">Über diese App</button>`
+  + `<button role="menuitem" data-act="sync">Synchronisation …</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
   + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`, 'Menü');
  document.querySelector('.ctxmenu').classList.add('appmenu');
@@ -4108,7 +4105,8 @@ function toggleAnim(button) {
 }
 function aboutDialog() {
  modal(`<h2>Über diese App</h2>
-  <p><b>Alles bleibt auf diesem Gerät.</b> Kein Konto, kein Tracking, keine Werbung. Deine Liste liegt nur im Speicher dieses Browsers und wird nirgendwohin geschickt.</p>
+  <p><b>Alles bleibt auf diesem Gerät.</b> Kein Konto, kein Tracking, keine Werbung. Deine Liste liegt im Speicher dieses Browsers und wird nirgendwohin geschickt.</p>
+  <p><b>Synchronisation (freiwillig):</b> Wenn du sie einrichtest (Menü ⋯ → Synchronisation), wird deine Liste auf dem Gerät mit deinem Passwort verschlüsselt und in einem privaten GitHub-Repository abgelegt, damit deine anderen Geräte sie abgleichen können. Lesen kann sie nur, wer das Passwort kennt.</p>
   <p><b>Datensicherung:</b> Weil nichts in einer Cloud liegt, speichere ab und zu eine Sicherung als Datei (Menü ⋯ → Datensicherung). Damit holst du deine Liste auch auf ein anderes Gerät. Löschst du die Website-Daten des Browsers, ist die Liste sonst weg.</p>
   <p><b>Funktioniert offline:</b> Einmal geöffnet, läuft die App auch ohne Internet.</p>
   <div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
@@ -4149,14 +4147,15 @@ async function settingsDialog() {
 
 /* ---------- Datensicherung: Export und Import als JSON-Datei ----------
    Aufbau der Datei: {app:'power-liste', format:<Datenformat>, appVersion, exportedAt, data:<kompletter Zustand>} */
-function exportData() {
+// data: welche Liste (sonst die aktuelle), suffix: Zusatz im Dateinamen
+function exportData(data = state, suffix = '') {
  const date = new Date();
  const twoDigits = n => String(n).padStart(2, '0');
- const backup = { app: BACKUP_APP_NAME, format: FORMAT, appVersion: APP_VERSION, exportedAt: date.toISOString(), data: state };
+ const backup = { app: BACKUP_APP_NAME, format: FORMAT, appVersion: APP_VERSION, exportedAt: date.toISOString(), data };
  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }));
  const link = document.createElement('a');
  link.href = url;
- link.download = `power-liste-${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}.json`;
+ link.download = `power-liste-${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}${suffix ? '-' + suffix : ''}.json`;
  document.body.append(link);
  link.click();
  link.remove();
@@ -4369,6 +4368,7 @@ document.addEventListener('click', event => {
   case 'inbox': sortInbox(); break;
   case 'menu': openAppMenu(button); break;
   case 'about': closeKatMenu(); aboutDialog(); break;
+  case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
   case 'qheute': quickAdd(button.dataset.id); break;
@@ -4480,6 +4480,24 @@ if (isNarrow()) {
 const hadOpenToday = startNewDayIfNeeded();
 render();
 armExitGuard();
+// Synchronisation (js/sync.js). Ohne Einrichtung passiert dort nichts, die App bleibt rein lokal.
+// Gerade beschäftigt = Popup offen, es wird gezogen oder getippt. Dann wartet der Abgleich mit dem Anzeigen.
+const isBusy = () => !$('#modal').hidden || !!document.querySelector('.dragging')
+ || !!(document.activeElement && document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]'));
+PowerSync.init({
+ format: FORMAT,
+ getState: () => state,
+ // Liste von einem anderen Gerät übernehmen
+ applyState(next) {
+  state = migrate(next);
+  undoSnapshot = null; // „Rückgängig“ würde sonst die Änderungen vom anderen Gerät zurückdrehen
+  if ($('#undo')) $('#toast').hidden = true;
+  startNewDayIfNeeded();
+  save();
+  render();
+ },
+ isBusy, modal, buttonHtml, esc, toast, exportData
+});
 if (hadOpenToday) toast('Guten Morgen. „Heute“ ist wieder leer – Offenes steht weiter in der Übersicht.');
 // Beim Zurückkehren zur App (z. B. am nächsten Morgen) prüfen, ob ein neuer Tag begonnen hat
 document.addEventListener('visibilitychange', () => {
@@ -4508,9 +4526,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
  };
  navigator.serviceWorker.addEventListener('controllerchange', () => {
   if (!hadController) return; // allererste Installation: nichts neu zu laden
-  const typing = document.activeElement && document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]');
-  const busy = !$('#modal').hidden || document.querySelector('.dragging') || typing;
-  if (busy) reloadPending = true;
+  if (isBusy()) reloadPending = true;
   else reloadNow();
  });
  document.addEventListener('visibilitychange', () => {

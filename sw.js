@@ -1,4 +1,5 @@
-// Offline-Cache der Power-Liste. Es gibt keine Netzwerkaufrufe außer zum Laden der eigenen Dateien.
+// Offline-Cache der Power-Liste. Er kümmert sich nur um die eigenen Dateien der App.
+// Aufrufe an andere Adressen (die Synchronisation mit api.github.com) lässt er unberührt durch.
 // Bei jeder Änderung an den App-Dateien VERSION erhöhen (und APP_VERSION in js/app.js gleich setzen).
 // Die neue VERSION sorgt dafür, dass der Browser den neuen Service Worker installiert und die App
 // sich einmal neu lädt. Die Dateien selbst holt der Service Worker immer zuerst aus dem Netz.
@@ -8,6 +9,8 @@ const FILES = [
   './',
   './index.html',
   './css/app.css',
+  './js/store.js',
+  './js/sync.js',
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon.svg',
