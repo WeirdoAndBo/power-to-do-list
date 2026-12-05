@@ -33,7 +33,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.1-d';
+const APP_VERSION = '1.1.2-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -120,7 +120,8 @@ function startNewDayIfNeeded() {
   return false;
  }
  const hadOpenToday = allTasks().some(task => task.today && !task.done);
- allTasks().forEach(task => { task.today = false; });
+ // 1.1.2: auch der Heute-Schalter am Kopf einer Karte
+ Object.values(state.tasks).forEach(task => { task.today = false; });
  state.day = dayStart();
  save();
  return hadOpenToday;
@@ -857,7 +858,7 @@ async function copyList(taskId) {
  const count = (task.list || []).length;
  const text = listAsText(task);
  if (await copyText(text)) {
-  toast(`Liste kopiert (${count} ${count === 1 ? 'Punkt' : 'Punkte'}).`);
+  toast(`Liste kopiert (${count} ${count === 1 ? 'Punkt' : 'Punkte'}).`, false, true);
   return;
  }
  // Notlösung: Text markiert zeigen, dann geht „Kopieren“ über das Menü des Handys
@@ -907,6 +908,14 @@ function editField(value, label) {
  field.setAttribute('aria-label', label);
  field.setAttribute('autocomplete', 'off');
  field.setAttribute('enterkeyhint', 'done');
+ // 1.1.2: Das Feld ist immer genau so hoch wie der Text. Ändert sich seine Breite (z. B. weil im Bearbeitungsmodus
+ // der Heute-Schalter verschwindet), wird neu gemessen; vorher blieb es oft eine Zeile zu hoch.
+ let measuredWidth = 0;
+ if (window.ResizeObserver) new ResizeObserver(() => {
+  if (!field.isConnected || field.clientWidth === measuredWidth) return;
+  measuredWidth = field.clientWidth;
+  fitEditField(field);
+ }).observe(field);
  field.addEventListener('input', () => {
   if (/[\r\n]/.test(field.value)) {
    const at = field.selectionStart;
@@ -1043,16 +1052,19 @@ function todoItemHtml(task, color, o = {}) {
   ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
  const cls = `${blockers.length && !task.done ? ' wait' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}</h3>${hint}${o.headLabel || ''}</div>`
-  + `${task.done ? '' : todaySwitchHtml(task)}${o.fold || ''}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
 }
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
  + ` aria-label="Karte ${esc(cardLabel(card))}: Menü" title="Kopf, Verschieben, Löschen">${ICON_DOTS}</button>`;
+// 1.1.2: Kein Knopf mehr rechts neben dem Heute-Schalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
+// der Anzahl der eingeklappten Glieder. Einmal auf das To-Do tippen klappt die Kette auf und zu (toggleFoldSoon),
+// wie bei einer Liste; doppelt tippen bearbeitet weiter den Text.
 const foldButtonHtml = (task, count) => {
  const open = foldOpen.has(task.id);
- return `<button class="hbtn fold" data-act="fold" data-id="${task.id}" aria-expanded="${open}"`
+ return ` <span class="fcount${open ? ' fopen' : ''}" data-act="fold" data-id="${task.id}" role="button" tabindex="0" aria-expanded="${open}"`
   + ` aria-label="${open ? 'Folgende To-Dos einklappen' : `${count} folgende${count > 1 ? '' : 's'} To-Do${pluralS(count)} zeigen`}"`
-  + ` title="${open ? 'Einklappen' : 'Was danach kommt'}"><small>${count}</small>${ICON_CHEVRON}</button>`;
+  + ` title="${open ? 'Einklappen' : 'Was danach kommt'}">${ICON_CHEVRON}<small>${count}</small></span>`;
 };
 // Welche To-Dos stehen sichtbar auf der Karte? Jedes To-Do, das nicht wartet, ist ein „Anker“; wartende hängen
 // am Anker darüber und sind mit collapse eingeklappt, solange der Anker nicht aufgeklappt ist.
@@ -1104,7 +1116,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const menu = cardMenuHtml(card);
  const head = hasHead(card)
   ? `<div class="chd">${open.length ? '' : checkButtonHtml(card, color)}<h3 class="ht"><span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button"`
-   + ` title="Doppelt tippen: Kopf bearbeiten">${esc(card.t)}</span></h3>${menu}</div>`
+   + ` title="Doppelt tippen: Kopf bearbeiten">${esc(card.t)}</span></h3>${card.done ? '' : todaySwitchHtml(card)}${menu}</div>`
   : '';
  const { shown, followers } = visibleTodos(open, collapse);
  // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
@@ -1258,9 +1270,14 @@ function bereichOpenHtml(bereich) {
   // Handy (Version C 1.0.35): nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
   + (bereich.id ? `<section class="col coladd" aria-label="Neue Kategorie"><button class="addcol" data-act="newsub" data-id="${bereich.id}">`
    + `<span aria-hidden="true">+</span>Neue Kategorie</button></section>` : '');
+ // 1.1.2, Handy: Name der aktuellen Kategorie klein zwischen Bereichskopf und Spalte (scrollt nicht mit weg).
+ // Antippen = Kategorie bearbeiten. Text setzt updateColName (auch beim Wischen).
+ const colName = bereich.id && bereich.subs.length
+  ? `<button class="colname" data-act="editsub" data-id="${bereich.id}" style="--c:${bereich.color}"></button>` : '';
  return `<section class="cat open" style="--c:${bereich.color}" aria-label="${name}">
  ${head}
  ${tabs}
+ ${colName}
  <div class="colwrap${bereich.id ? '' : ' noarrows'}">${arrow(-1, 'Vorherige Kategorie')}<div class="cols" id="cols">${columns}</div>${arrow(1, 'Nächste Kategorie')}</div></section>`;
 }
 
@@ -1269,6 +1286,9 @@ function bereichOpenHtml(bereich) {
 function render() {
  closeKatMenu();
  document.body.classList.toggle('noanim', !state.anim);
+ // 1.1.2, Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der
+ // Umschalter Übersicht/Heute an seine Stelle (CSS body.compact). Gilt auch in „Heute“, damit nichts springt.
+ document.body.classList.toggle('compact', state.openCat !== null && visibleBereiche().some(b => b.id === state.openCat));
  const nameField = $('#name');
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
@@ -1311,6 +1331,7 @@ function render() {
   }
  }
  lastRenderedBereich = state.openCat;
+ updateColName();
  updateColumnEdges();
  markTouchStrips();
  markLongTitles();
@@ -1414,7 +1435,19 @@ function updateColumnEdges() {
 // Markiert den Knopf der Kategorie-Spalte Nr. index in der Kategorie-Navigation als aktuell
 function markCurrentTab(index) {
  document.querySelectorAll('.tab[data-i]').forEach(b => b.setAttribute('aria-current', +b.dataset.i === index));
+ updateColName();
  updateQuickBar();
+}
+// 1.1.2: Name der sichtbaren Kategorie über der Spalte (Handy, .colname in bereichOpenHtml)
+function updateColName() {
+ const label = $('.colname');
+ const bereich = label && getBereich(label.dataset.id);
+ const kategorie = bereich && columnsOf(bereich)[currentColumn];
+ if (!kategorie) { if (label) label.hidden = true; return; }
+ label.hidden = false;
+ label.dataset.s = kategorie.id;
+ label.innerHTML = katLabelHtml(kategorie);
+ label.setAttribute('aria-label', `Kategorie ${kategorie.name} bearbeiten`);
 }
 // Zu Kategorie-Spalte Nr. index wischen/scrollen. Mit highlight leuchtet die Spalte kurz auf
 // (Klick in der Kategorie-Navigation), damit man sieht, wo man gelandet ist.
@@ -1453,10 +1486,20 @@ function stepColumn(direction, button) {
 function closeKatMenu() {
  const menu = document.querySelector('.ctxmenu');
  if (menu) menu.remove();
+ popMenuKey = null;
 }
+// 1.1.2: Ein Menü (z. B. ⋯) geht beim erneuten Tippen auf denselben Knopf wieder zu. Das Tippen schließt es schon
+// beim Aufsetzen (pointerdown, siehe unten); der Klick danach darf es dann nicht gleich wieder öffnen.
+let popMenuKey = null;
+let skipMenuKey = null, skipMenuUntil = 0;
+const menuKey = el => el && el.dataset ? `${el.dataset.act || ''}:${el.dataset.id || ''}` : '';
 // Kleines Menü neben einem Knopf (anchor). html = Inhalt. Links vom Bildschirm-Mittelpunkt öffnet es nach rechts.
 function openPopMenu(anchor, html, label) {
+ const key = menuKey(anchor);
+ const wasOpen = !!document.querySelector('.ctxmenu') && popMenuKey === key;
  closeKatMenu();
+ if (wasOpen || (skipMenuKey === key && Date.now() < skipMenuUntil)) { skipMenuKey = null; return; }
+ popMenuKey = key;
  const menu = document.createElement('div');
  menu.className = 'ctxmenu';
  menu.setAttribute('role', 'menu');
@@ -1504,7 +1547,11 @@ function setBereichColor(id, color) {
 document.addEventListener('pointerdown', event => {
  // Tippen außerhalb des Menüs schließt es
  const menu = document.querySelector('.ctxmenu');
- if (menu && !menu.contains(event.target)) closeKatMenu();
+ if (menu && !menu.contains(event.target)) {
+  const anchor = event.target.closest && event.target.closest('[data-act]');
+  if (anchor && menuKey(anchor) === popMenuKey) { skipMenuKey = popMenuKey; skipMenuUntil = Date.now() + 1000; }
+  closeKatMenu();
+ }
  const arrow = event.target.closest && event.target.closest('.colarrow, .qarrow');
  if (!arrow || event.button > 0 || !arrow.dataset.id) return;
  swallowArrowClick = false;
@@ -1660,13 +1707,15 @@ addEventListener('resize', () => { syncDockHeight(); fitColumns(); });
 /* 1.1.1: Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
    ihrer Oberkante auf der Seite (nicht im Fenster). So sieht man das Ende der Spalte, ohne die Seite zu schieben.
    Steht der Bereich weit unten, ist die Spalte mindestens 300 px hoch; dann schiebt man die Seite ein Stück. */
+const DOCK_OVERLAP = 22; // = Rundung der Leiste unten (.qbar, border-radius in app.css)
 function fitColumns() {
  const col = document.querySelector('#cols > .col');
  if (!col) return;
  const dock = document.querySelector('.dock');
  const dockHeight = dock ? dock.offsetHeight : 96;
  const top = col.getBoundingClientRect().top + window.scrollY;
- const room = window.innerHeight - dockHeight - top - 10;
+ // 1.1.2, Handy: Die Spalte reicht ohne Lücke bis an die Leiste unten, sogar etwas unter ihre runden Ecken
+ const room = window.innerHeight - dockHeight - top + (isNarrow() ? DOCK_OVERLAP : -10);
  document.documentElement.style.setProperty('--colmax', Math.max(300, Math.round(room)) + 'px');
 }
 // Version C 1.0.37: Tastatur. Der Viewport-Tag (interactive-widget=resizes-visual) sorgt dafür, dass die Tastatur
@@ -1954,7 +2003,7 @@ function backAtHome() {
  const now = Date.now();
  if (now - lastHomeBack < EXIT_DOUBLE_MS) { lastHomeBack = 0; askLeave(); return; }
  lastHomeBack = now;
- toast('Zum Verlassen zweimal schnell „Zurück“ drücken.');
+ toast('Zum Verlassen zweimal schnell „Zurück“ drücken.', false, true);
 }
 async function askLeave() {
  const r = await modal(`<h2>App verlassen?</h2><p>Deine Liste ist gespeichert.</p>`
@@ -1971,7 +2020,7 @@ async function askLeave() {
    leaving = false;
    try { window.close(); } catch (e) {}
    if (history.state?.powerliste !== 'base') return;
-   toast('Noch einmal „Zurück“ drücken zum Schließen.');
+   toast('Noch einmal „Zurück“ drücken zum Schließen.', false, true);
   }, 700);
  }, 150);
 }
@@ -2042,7 +2091,10 @@ function undoLast() {
 }
 // toast: kurzer Hinweis unten, verschwindet nach 7 Sekunden.
 // withUndo = true zeigt „Rückgängig“ (undoLast).
-function toast(message, withUndo) {
+// 1.1.2: Am Handy erscheinen Hinweise nach Änderungen nicht mehr (sie störten mehr, als sie halfen). Nur was
+// man wirklich wissen muss (important = true: Fehler, Kopieren, Zurück-Taste, neuer Tag, Synchronisation) kommt noch.
+function toast(message, withUndo, important) {
+ if (!important && isNarrow()) return;
  const toastEl = $('#toast');
  clearTimeout(toastTimer);
  toastEl.innerHTML = `<span>${message}</span>${withUndo ? '<button id="undo">Rückgängig</button>' : ''}`;
@@ -3302,7 +3354,8 @@ function openTodoInsert(cardId, kind, refId) {
   const task = insertTodo(text, getTask(cardId), kind, refId);
   save();
   if (isList(task)) { render(); focusListInput(task.id); return; }
-  if (kind === 'before') openTodoInsert(cardId, 'before', refId);
+  // 1.1.2: Das nächste Feld „davor“ kommt vor das eben angelegte To-Do (vorher landete es dahinter)
+  if (kind === 'before') openTodoInsert(cardId, 'before', task.id);
   else openTodoInsert(cardId, kind === 'at' ? 'at' : kind, task.id);
  };
  input.addEventListener('keydown', event => {
@@ -3376,6 +3429,15 @@ function openCardMenu(anchor, cardId) {
   + `<hr><button role="menuitem" data-act="carddel" data-id="${card.id}">Karte löschen</button>`, 'Karte');
  const menu = document.querySelector('.ctxmenu');
  if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
+}
+// 1.1.2: Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
+let foldTimer = null;
+function toggleFoldSoon(id) {
+ clearTimeout(foldTimer);
+ foldTimer = setTimeout(() => {
+  if (document.querySelector('.titem.editing, .tinput:focus')) return;
+  toggleFold(id);
+ }, DOUBLE_TAP_MS);
 }
 function toggleFold(id) {
  if (foldOpen.has(id)) foldOpen.delete(id);
@@ -4137,7 +4199,7 @@ function openAppMenu(anchor) {
   + `<button role="menuitem" data-act="sync">Synchronisation …</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
   + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`, 'Menü');
- document.querySelector('.ctxmenu').classList.add('appmenu');
+ document.querySelector('.ctxmenu')?.classList.add('appmenu');
 }
 function toggleAnim(button) {
  state.anim = !state.anim;
@@ -4180,9 +4242,9 @@ async function settingsDialog() {
  if (r.v === 'copy') {
   try {
    await navigator.clipboard.writeText(snapshot());
-   toast('Kopiert.');
+   toast('Kopiert.', false, true);
   } catch (e) {
-   toast('Kopieren ging hier nicht.');
+   toast('Kopieren ging hier nicht.', false, true);
   }
  }
 }
@@ -4202,7 +4264,7 @@ function exportData(data = state, suffix = '') {
  link.click();
  link.remove();
  setTimeout(() => URL.revokeObjectURL(url), 4000);
- toast('Sicherung gespeichert.');
+ toast('Sicherung gespeichert.', false, true);
 }
 // Regeln für eine Sicherung: IDs nur aus Buchstaben, Ziffern, _ und -; Farben als #rgb … #rrggbbaa
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -4248,9 +4310,9 @@ function readBackup(text) {
 }
 async function importFile(file) {
  let text;
- try { text = await file.text(); } catch (e) { toast('Die Datei ließ sich nicht lesen.'); return; }
+ try { text = await file.text(); } catch (e) { toast('Die Datei ließ sich nicht lesen.', false, true); return; }
  const result = readBackup(text);
- if (typeof result === 'string') { toast(result); return; }
+ if (typeof result === 'string') { toast(result, false, true); return; }
  const openCount = Object.values(result.data.tasks).filter(t => !t.done).length;
  const date = result.when ? new Date(result.when) : null;
  const dateText = date && !isNaN(date) ? ` · vom ${date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
@@ -4402,8 +4464,9 @@ document.addEventListener('click', event => {
   case 'addsub': addTask({ parent: id, mode: 'sub' }); break;
   case 'edit': editTask(id); break;
   case 'rename':
-   if (secondTap(button)) { clearTimeout(listFoldTimer); startRename(button.matches('.t') ? button : button.querySelector('.t')); }
+   if (secondTap(button)) { clearTimeout(listFoldTimer); clearTimeout(foldTimer); startRename(button.matches('.t') ? button : button.querySelector('.t')); }
    else if (button.closest('.titem') && isList(getTask(id))) toggleListFold(id);
+   else if (button.closest('.titem')?.querySelector(':scope>.trow .fcount')) toggleFoldSoon(id);
    break;
   case 'lcopy': copyList(id); break;
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
@@ -4457,7 +4520,7 @@ document.addEventListener('click', event => {
   case 'tozeit': moveTo(id, { bl: false }); break;
   case 'tog': toggleTreeBranch(button.dataset.k, +button.dataset.l); break;
   case 'cmenu': openCardMenu(button, id); break;
-  case 'fold': toggleFold(id); break;
+  case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
   case 'hren': if (secondTap(button)) startHeadEdit(id); break;
   case 'headadd': case 'headren': startHeadEdit(id); break;
@@ -4541,14 +4604,15 @@ PowerSync.init({
   save();
   render();
  },
- isBusy, modal, buttonHtml, esc, toast, exportData
+ isBusy, modal, buttonHtml, esc, exportData,
+ toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
 });
-if (hadOpenToday) toast('Guten Morgen. „Heute“ ist wieder leer – Offenes steht weiter in der Übersicht.');
+if (hadOpenToday) toast('Guten Morgen. „Heute“ ist wieder leer – Offenes steht weiter in der Übersicht.', false, true);
 // Beim Zurückkehren zur App (z. B. am nächsten Morgen) prüfen, ob ein neuer Tag begonnen hat
 document.addEventListener('visibilitychange', () => {
  if (document.visibilityState === 'visible' && startNewDayIfNeeded()) {
   render();
-  toast('Neuer Tag. „Heute“ ist wieder leer.');
+  toast('Neuer Tag. „Heute“ ist wieder leer.', false, true);
  }
 });
 // Offline-Betrieb und Updates: Der Service Worker legt alle Dateien der App lokal ab. Er greift nur über http(s), nicht bei file://.
@@ -4585,7 +4649,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
  try {
   if (sessionStorage.getItem(UPDATE_FLAG)) {
    sessionStorage.removeItem(UPDATE_FLAG);
-   if (!hadOpenToday) toast(`Neue Version ${APP_VERSION} geladen. Deine Liste ist unverändert.`);
+   if (!hadOpenToday) toast(`Neue Version ${APP_VERSION} geladen. Deine Liste ist unverändert.`, false, true);
   }
  } catch (e) {}
  // Den Browser bitten, die gespeicherte Liste nicht bei Platzmangel von selbst zu löschen.
