@@ -242,7 +242,8 @@ test('1.1.8: Oben Übersicht | Heute, Filter Alles / Nur Startklares, Filter ble
  expect(saved().view === 'jetzt', 'Modus Startklares wurde nicht gespeichert');
  await click('.catbar[data-cat="privat"] .cball');
  expect($('#acc .titem[data-id="k1"]') && saved().view === 'jetzt', 'Startklares gilt im anderen Bereich nicht');
- await click('.catbar[data-cat="arbeit"] .cball');
+ // 1.2.0: Am Desktop bleibt Arbeit dabei offen; Privat wieder zuklappen
+ await click('.cat.open[data-cat="privat"] .cathead .cdot');
 });
 test('1.1.4: Schalter „Planen“ blendet die Heute-Schalter ein und aus, ohne das Wort „Heute“', async () => {
  await zeige(false);
@@ -1126,15 +1127,46 @@ async function sammlungMitUnterToDo() {
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
 }
-test('Aufgeklappter Bereich steht oben, zugeklappt gilt die gespeicherte Reihenfolge', async () => {
+test('Handy: Aufgeklappter Bereich steht oben, zugeklappt gilt die gespeicherte Reihenfolge', async () => {
+ await freshApp();
+ frame.style.width = '360px';
+ await sleep(200);
+ try {
+  await click('.cat.open .cathead .cdot');
+  await sleep(400);
+  expect(bereichOrder() === 'arbeit,privat,hobby', 'Start-Reihenfolge ist ' + bereichOrder());
+  await click('.catbar[data-cat="hobby"] .cball');
+  expect(bereichOrder().startsWith('hobby'), 'Hobby steht aufgeklappt nicht oben: ' + bereichOrder());
+  expect(saved().cats.map(c => c.id).join(',') === 'arbeit,privat,hobby', 'Aufklappen hat die gespeicherte Reihenfolge verändert');
+  await click('.cat.open .cathead .cdot');
+  await sleep(400);
+  expect(saved().openCat === null, 'Bereich ist nicht zugeklappt');
+  expect(bereichOrder() === 'arbeit,privat,hobby', 'Alle zu: Reihenfolge ist nicht wie angelegt: ' + bereichOrder());
+ } finally {
+  frame.style.width = '';
+  await sleep(150);
+ }
+});
+test('1.2.0, Desktop: mehrere Bereiche offen, Reihenfolge bleibt, Zuklappen nur des einen', async () => {
  await freshApp();
  expect(bereichOrder() === 'arbeit,privat,hobby', 'Start-Reihenfolge ist ' + bereichOrder());
- await click('.catbar[data-cat="hobby"] .cball');
- expect(bereichOrder() === 'hobby,arbeit,privat', 'Hobby steht aufgeklappt nicht oben: ' + bereichOrder());
- expect(saved().cats.map(c => c.id).join(',') === 'arbeit,privat,hobby', 'Aufklappen hat die gespeicherte Reihenfolge verändert');
- await click('.cat.open .cathead [data-act="opencat"]');
- expect(saved().openCat === null, 'Bereich ist nicht zugeklappt');
- expect(bereichOrder() === 'arbeit,privat,hobby', 'Alle zu: Reihenfolge ist nicht wie angelegt: ' + bereichOrder());
+ await click('.catbar[data-cat="hobby"]');
+ expect($('.cat.open[data-cat="arbeit"]') && $('.cat.open[data-cat="hobby"]'), 'Aufklappen von Hobby hat Arbeit zugeklappt');
+ expect(bereichOrder() === 'arbeit,privat,hobby', 'Offene Bereiche sind nach oben gerückt: ' + bereichOrder());
+ expect($$('#cols').length === 1, 'Spalten-ID gibt es mehrfach');
+ await click('.cat.open[data-cat="arbeit"] .cathead .cdot');
+ expect(!$('.cat.open[data-cat="arbeit"]') && $('.cat.open[data-cat="hobby"]'), 'Zuklappen von Arbeit hat Hobby mit zugeklappt');
+ await click('.cat.open[data-cat="hobby"] .cathead .cdot');
+ expect(saved().openCat === null && !saved().openMore, 'Nicht alle Bereiche zu');
+ // Klick auf den Namen tut nichts (Doppelklick = bearbeiten)
+ await click('.catbar[data-cat="arbeit"]');
+ await click('.cat.open[data-cat="arbeit"] .cname');
+ expect($('.cat.open[data-cat="arbeit"]'), 'Klick auf den Namen hat zugeklappt');
+ $('.cat.open[data-cat="arbeit"] .cname').dispatchEvent(new win.MouseEvent('dblclick', { bubbles: true }));
+ await sleep(80);
+ expect(modalOpen() && /Bereich/.test($('#modal').textContent), 'Doppelklick auf den Namen öffnet nicht „Bereich bearbeiten“');
+ await click('#modal [data-v=""]').catch(() => {});
+ if (modalOpen()) $('#modal').hidden = true;
 });
 test('Bereiche per Ziehen umsortieren (Maus), bleibt nach Neuladen, Rückgängig geht', async () => {
  await freshApp();
@@ -1153,19 +1185,18 @@ test('Bereiche per Ziehen umsortieren (Maus), bleibt nach Neuladen, Rückgängig
  expect(saved().cats.map(c => c.id).join(',') === 'privat,hobby,arbeit', 'Rückgängig stellt die Reihenfolge nicht her');
  expect(todoCount() === Object.keys(testData().tasks).length, 'To-Dos sind verloren gegangen');
 });
-test('Bereich ziehen, während einer aufgeklappt ist: der offene bleibt oben', async () => {
+test('1.2.0, Desktop: Bereich ziehen, während einer aufgeklappt ist: die gespeicherte Reihenfolge gilt', async () => {
  await freshApp();   // Arbeit ist offen
  rowOf('privat').scrollIntoView({ block: 'center' });
  await sleep(60);
  await dragBereichTo(rowOf('hobby'), rowOf('privat').getBoundingClientRect().top + 3);
  expect(saved().cats.map(c => c.id).join(',') === 'arbeit,hobby,privat', 'Hobby steht nicht vor Privat: ' + saved().cats.map(c => c.id));
  expect(bereichOrder() === 'arbeit,hobby,privat', 'Anzeige stimmt nicht: ' + bereichOrder());
- // Über den offenen Bereich gezogen = ganz nach vorne
  win.scrollTo(0, 0);
  await sleep(60);
  await dragBereichTo(rowOf('privat'), rowOf('arbeit').getBoundingClientRect().top + 3);
- expect(saved().cats.map(c => c.id).join(',') === 'privat,arbeit,hobby', 'Privat ist nicht ganz nach vorne gekommen: ' + saved().cats.map(c => c.id));
- expect(bereichOrder() === 'arbeit,privat,hobby', 'Der offene Bereich steht nicht mehr oben: ' + bereichOrder());
+ expect(saved().cats.map(c => c.id).join(',') === 'privat,arbeit,hobby', 'Privat ist nicht nach vorne gekommen: ' + saved().cats.map(c => c.id));
+ expect(bereichOrder() === 'privat,arbeit,hobby', 'Anzeige folgt nicht der gespeicherten Reihenfolge: ' + bereichOrder());
  expect(saved().openCat === 'arbeit', 'Ziehen hat den offenen Bereich gewechselt');
 });
 test('Bereiche mit Alt + Pfeil umsortieren (Tastatur)', async () => {
@@ -1532,7 +1563,7 @@ test('1.1.2: zweimal „davor“ hintereinander kommt jeweils vor das eben angel
  expect(v2.ord < v1.ord && v1.ord < s.tasks.b.ord, 'Reihenfolge ist nicht Davor 2, Davor 1, b');
  expect(s.tasks.b.needs.includes(v1.id) && v1.needs.includes(v2.id), 'Kette Davor 2 → Davor 1 → b stimmt nicht');
 });
-test('1.1.2: Kette per Tippen auf das To-Do auf- und zuklappen, Anzahl klein hinter dem Text', async () => {
+test('1.1.2/1.2.0: Kette über den Pfeil mit Anzahl auf- und zuklappen (Maus: sofort, Klick auf den Text tut nichts)', async () => {
  await freshApp();
  await zeige(true);
  const count = $('.titem .ttext h3 .fcount');
@@ -1542,10 +1573,76 @@ test('1.1.2: Kette per Tippen auf das To-Do auf- und zuklappen, Anzahl klein hin
  const before = $$('.titem').length;
  await click(titleOf(id));
  await sleep(550);
- expect($$('.titem').length > before, 'Einmal tippen klappt die Kette nicht auf');
- await click(titleOf(id));
- await sleep(550);
- expect($$('.titem').length === before, 'Nochmal tippen klappt die Kette nicht zu');
+ expect($$('.titem').length === before, 'Mit der Maus klappt ein Klick auf den Text die Kette auf');
+ await click(`.fcount[data-id="${id}"]`);
+ expect($$('.titem').length > before, 'Pfeil klappt die Kette nicht sofort auf');
+ await click(`.fcount[data-id="${id}"]`);
+ expect($$('.titem').length === before, 'Pfeil klappt die Kette nicht wieder zu');
+});
+test('1.2.0, Desktop: Rechtsklick-Menü auf einem To-Do, „+ To-Do davor/danach/parallel“ beim Drüberfahren', async () => {
+ await freshApp();
+ await zeige(false);
+ const item = $('.tc:not(.hc) .titem');
+ const id = item.dataset.id;
+ expect(item.querySelectorAll('.hl').length === 3 && item.querySelector('.hl-before') && item.querySelector('.hl-after') && item.querySelector('.hl-parallel'), 'Linien davor/danach/parallel fehlen');
+ item.querySelector('.t').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }));
+ await sleep(60);
+ const menu = $('.ctxmenu');
+ expect(menu && /Bearbeiten/.test(menu.textContent) && /To-Do davor/.test(menu.textContent) && /Löschen/.test(menu.textContent), 'Rechtsklick öffnet kein Menü des To-Dos');
+ await click(menu.querySelector('[data-act="tafter"]'));
+ expect($('.tinsrow .tinput'), '„+ To-Do danach“ im Menü öffnet kein Feld');
+ const input = $('.tinsrow .tinput');
+ input.value = 'Danach per Menü';
+ input.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+ await sleep(60);
+ await click(`.titem[data-id="${id}"] .hl-before`);
+ expect($('.tinsrow .tinput') && $('.tinsrow').nextElementSibling?.dataset.id === id, '„+ To-Do davor“ steht nicht vor dem To-Do');
+ $('.tinsrow .tinput').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+ await sleep(60);
+ // Rechtsklick auf Bereichskopf und Spaltenkopf
+ $('.cat.open .cathead').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
+ await sleep(40);
+ expect($('.ctxmenu [data-act="editcat"]'), 'Rechtsklick auf den Bereichskopf öffnet kein Menü');
+ win.eval('closeKatMenu()');
+ $('.cat .col > .colhead').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
+ await sleep(40);
+ expect($('.ctxmenu [data-act="editsub"]'), 'Rechtsklick auf den Spaltenkopf öffnet kein Menü');
+ win.eval('closeKatMenu()');
+});
+test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async () => {
+ await freshApp();
+ await zeige(false);
+ const key = (k, opts = {}, target = doc.body) => { target.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts })); return sleep(80); };
+ const planen = saved().planen;
+ await key('p');
+ expect(saved().planen === !planen, 'P schaltet „Planen“ nicht um');
+ await key('p');
+ await key('n');
+ expect(doc.activeElement === $('#qin'), 'N springt nicht in die Schnelleingabe');
+ doc.activeElement.blur();
+ const titles = () => $$('#acc .titem .t[data-act="rename"]');
+ const first = titles()[0];
+ first.focus();
+ await key('ArrowDown', {}, first);
+ expect(doc.activeElement === titles()[1], 'Pfeil runter geht nicht zum nächsten To-Do');
+ const id = doc.activeElement.closest('.titem').dataset.id;
+ const open = todoCount();
+ await key(' ', {}, doc.activeElement);
+ expect(saved().tasks[id].done, 'Leertaste hakt nicht ab');
+ await undoLast();
+ const victim = titles()[0].closest('.titem').dataset.id;
+ titles()[0].focus();
+ await key('Delete', {}, titles()[0]);
+ expect(!saved().tasks[victim], 'Entf löscht nicht');
+ await key('z', { ctrlKey: true });
+ expect(saved().tasks[victim] && todoCount() === open, 'Strg+Z holt es nicht zurück');
+ await key('?');
+ expect(modalOpen() && /Tastenkürzel/.test($('#modal').textContent), '? zeigt die Tastenkürzel nicht');
+ await click('#modal [data-v=""]');
+ await key('2');
+ expect(saved().view === 'heute', '2 wechselt nicht zu Heute');
+ await key('1');
+ expect(saved().view !== 'heute', '1 wechselt nicht zur Übersicht');
 });
 test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
  await freshApp();

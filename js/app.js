@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.12-d';
+const APP_VERSION = '1.2.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -91,6 +91,7 @@ let state;                      // die ganze Liste (siehe seed() und DEVELOPING.
 let undoSnapshot = null;        // Kopie von state als Text, für „Rückgängig“
 let toastTimer;                 // Timer des Hinweises unten
 let currentColumn = 0;          // Nummer der sichtbaren Kategorie-Spalte
+let deskTarget = null;          // 1.2.0, Desktop: zuletzt angeklickte Spalte in einem anderen offenen Bereich { cat, area }
 let columnJumpUntil = 0;        // bis wann gerade per Kategorie-Navigation gescrollt wird
 let lastRenderedBereich;        // welcher Bereich beim letzten render() offen war
 let ignoreClicksUntil = 0;      // Zeitpunkt, bis zu dem Klicks ignoriert werden (direkt nach dem Ziehen)
@@ -635,6 +636,8 @@ function visibleBereiche() {
 // Die gespeicherte Reihenfolge selbst ändert sich beim Aufklappen nicht.
 function displayedBereiche() {
  const list = visibleBereiche();
+ // 1.2.0, Desktop: mehrere Bereiche können offen sein, alle bleiben in der gespeicherten Reihenfolge stehen
+ if (!isNarrow()) return list;
  const open = list.find(b => b.id === state.openCat);
  return open ? [open, ...list.filter(b => b !== open)] : list;
 }
@@ -646,7 +649,8 @@ function moveBereich(id, beforeId) {
  if (!bereich || beforeId === id) return false;
  const before = state.cats.map(b => b.id);
  const others = state.cats.filter(b => b.id !== id);
- const openId = state.openCat;
+ // Desktop (1.2.0): Offene Bereiche rücken nicht nach oben, also gilt die gespeicherte Reihenfolge ohne Ausnahme
+ const openId = isNarrow() ? state.openCat : null;
  let at;
  if (beforeId && beforeId === openId && openId !== id) at = 0;
  else if (beforeId && others.some(b => b.id === beforeId)) at = others.findIndex(b => b.id === beforeId);
@@ -661,7 +665,7 @@ function moveBereich(id, beforeId) {
  state.cats = others;
  save();
  render();
- toast(state.openCat === id && others.length > 1
+ toast(openId === id && others.length > 1
   ? `„${esc(bereich.name)}“ verschoben. Solange er offen ist, steht er oben.`
   : `„${esc(bereich.name)}“ verschoben.`, true);
  return true;
@@ -732,6 +736,9 @@ function placeName(bereichId, kategorieId) {
 }
 // Der gerade sichtbare Ort, als Vorbelegung für „Neues To-Do“
 function currentPlace() {
+ // 1.2.0, Desktop: zuletzt angeklickte Spalte eines anderen offenen Bereichs (deskTarget)
+ if (deskTarget && !isNarrow() && openBereichIds().includes(deskTarget.cat)
+  && getBereich(deskTarget.cat)?.subs.some(k => k.id === deskTarget.area && !k.hidden)) return deskTarget.cat + '|' + deskTarget.area;
  const bereichId = state.openCat ?? (state.cats[0] ? state.cats[0].id : '');
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.length
@@ -816,7 +823,7 @@ function titleHtml(task) {
 }
 // Liste ein- oder ausklappen. Erst nach kurzer Wartezeit, denn ein zweites Antippen bearbeitet den Text.
 let listFoldTimer = null;
-function toggleListFold(id) {
+function toggleListFold(id, wait = DOUBLE_TAP_MS) {
  clearTimeout(listFoldTimer);
  listFoldTimer = setTimeout(() => {
   const task = getTask(id);
@@ -825,7 +832,7 @@ function toggleListFold(id) {
   if (!task.listClosed) delete task.listClosed;
   save();
   render();
- }, DOUBLE_TAP_MS);
+ }, wait);
 }
 // Abhak-Liste unter einem Listen-To-Do: offene Punkte oben, erledigte blass darunter, ganz unten ein Feld für
 // den nächsten Punkt (Enter = hinzufügen und gleich weiter). Punkt doppelt antippen = Text bearbeiten (leer = löschen).
@@ -1093,7 +1100,15 @@ function todoItemHtml(task, color, o = {}) {
  const cls = `${blockers.length && !task.done ? ' wait' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
-  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}${task.done ? '' : hoverLinesHtml(task)}</div>`;
+}
+// 1.2.0, Desktop: Beim Drüberfahren dieselben Linien wie im Bearbeitungsmodus am Handy, an denselben Stellen:
+// „+ To-Do davor“ über dem To-Do, darunter „+ To-Do danach“ und „+ To-Do parallel“. Sie liegen über den
+// Nachbarn (position:absolute), damit nichts springt. Nur mit Maus sichtbar (CSS), nicht in „Heute“.
+const HOVER_LINES = [['before', 'To-Do davor'], ['after', 'To-Do danach'], ['parallel', 'To-Do parallel']];
+function hoverLinesHtml(task) {
+ return HOVER_LINES.map(([kind, label]) => `<button type="button" class="hl hl-${kind}" data-act="hline" data-k="${kind}" data-id="${task.id}"`
+  + ` tabindex="-1" aria-label="${label}: ${esc(shownTitle(task))}"><span aria-hidden="true">+</span>${label}</button>`).join('');
 }
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
  + ` aria-label="Karte ${esc(cardLabel(card))}: Menü" title="Themenkopf, Verschieben, Löschen">${ICON_DOTS}</button>`;
@@ -1284,7 +1299,7 @@ function modesHtml() {
    .map(([v, label]) => `<button data-view="${v}" aria-pressed="${state.view === v}">${label}</button>`).join('') + `</div>`;
 }
 // Bereich aufgeklappt: Kopf, Kategorie-Navigation (kleine Knöpfe) und die Spalten nebeneinander
-function bereichOpenHtml(bereich) {
+function bereichOpenHtml(bereich, primary = true) {
  const name = esc(bereich.name);
  const editButton = bereich.id
   ? `<button class="iconbtn" data-act="editcat" data-id="${bereich.id}" aria-label="Bereich ${name} bearbeiten">${ICON_PEN}</button>`
@@ -1309,7 +1324,7 @@ function bereichOpenHtml(bereich) {
      : '';
     if (k.hidden) return `<button class="tab off" data-act="eye" data-id="${bereich.id}" data-s="${k.id}" style="--c:${bereich.color}" aria-label="${esc(k.name)} einblenden">${katLabelHtml(k)}${eye}</button>`;
     return `<button class="tab" data-act="gocol" data-i="${i}" data-drop="zone" data-cat="${bereich.id}" data-area="${k.id}"`
-     + ` style="--c:${bereich.color}" aria-current="${i === currentColumn}">${katLabelHtml(k)}${eye}</button>`;
+     + ` style="--c:${bereich.color}" aria-current="${currentPlace() === bereich.id + '|' + k.id}">${katLabelHtml(k)}${eye}</button>`;
    }).join('')
    + `<button class="tab new" data-act="newsub" data-id="${bereich.id}">+ Kategorie</button></nav>`
   : '';
@@ -1331,18 +1346,18 @@ function bereichOpenHtml(bereich) {
     + ` aria-label="Kategorie ${esc(kategorie.name)} bearbeiten">${ICON_PEN}</button></div>`
    : '';
   const content = cardColumnHtml(bereich, kategorie);
-  return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
+  return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
  }).join('')
   // Handy (Version C 1.0.35): nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
   + (bereich.id ? `<section class="col coladd" aria-label="Neue Kategorie"><button class="addcol" data-act="newsub" data-id="${bereich.id}">`
    + `<span aria-hidden="true">+</span>Neue Kategorie</button></section>` : '');
  // 1.1.5, Handy: Bei offenem Bereich steht der Bereichskopf ganz oben, darunter die drei Modi, darunter die Spalten.
  // Der Umschalter oben und das Menü ⋯ sind dann ausgeblendet (CSS body.compact), hier steht eine Kopie der Modi.
- return `<section class="cat open" style="--c:${bereich.color}" aria-label="${name}">
+ return `<section class="cat open" data-cat="${bereich.id}" style="--c:${bereich.color}" aria-label="${name}">
  ${head}
  ${modesHtml()}
  ${tabs}
- <div class="colwrap${bereich.id ? '' : ' noarrows'}">${arrow(-1, 'Vorherige Kategorie')}<div class="cols" id="cols">${columns}</div>${arrow(1, 'Nächste Kategorie')}</div></section>`;
+ <div class="colwrap${bereich.id ? '' : ' noarrows'}">${arrow(-1, 'Vorherige Kategorie')}<div class="cols"${primary ? ' id="cols"' : ''}>${columns}</div>${arrow(1, 'Nächste Kategorie')}</div></section>`;
 }
 
 /* ---------- Seite aufbauen ---------- */
@@ -1385,8 +1400,21 @@ function render() {
  const scrollBefore = $('#cols')?.scrollLeft || 0;
  // Spalten scrollen in sich (Höhe = Bildschirm): senkrechte Position jeder Spalte merken
  const columnScrollBefore = [...document.querySelectorAll('#cols > .col')].map(col => col.scrollTop);
- $('#acc').innerHTML = bereiche.map(b => b === openBereich ? bereichOpenHtml(b) : bereichBarHtml(b)).join('')
+ // 1.2.0, Desktop: weitere offene Bereiche behalten ihre Scroll-Positionen ebenfalls
+ const otherScroll = new Map([...document.querySelectorAll('#acc .cat.open[data-cat]')].map(section => {
+  const sectionCols = section.querySelector('.cols');
+  return [section.dataset.cat, { left: sectionCols ? sectionCols.scrollLeft : 0, tops: sectionCols ? [...sectionCols.children].map(col => col.scrollTop) : [] }];
+ }));
+ const openIds = openBereichIds();
+ $('#acc').innerHTML = bereiche.map(b => b === openBereich ? bereichOpenHtml(b, true)
+  : openIds.includes(b.id) ? bereichOpenHtml(b, false) : bereichBarHtml(b)).join('')
   + `<button class="catbar new" data-act="newcat">+ Bereich</button>`;
+ document.querySelectorAll('#acc .cat.open[data-cat] .cols:not(#cols)').forEach(sectionCols => {
+  const before = otherScroll.get(sectionCols.closest('.cat').dataset.cat);
+  if (!before) return;
+  sectionCols.scrollLeft = before.left;
+  [...sectionCols.children].forEach((col, i) => { if (before.tops[i]) col.scrollTop = before.tops[i]; });
+ });
  // Seitliche Position der Spalten wiederherstellen (gleicher Bereich) oder zur aktuellen Spalte springen
  const cols = $('#cols');
  if (cols) {
@@ -1394,6 +1422,11 @@ function render() {
   if (lastRenderedBereich === state.openCat) {
    cols.scrollLeft = scrollBefore;
    [...cols.children].forEach((col, i) => { if (columnScrollBefore[i]) col.scrollTop = columnScrollBefore[i]; });
+  } else if (otherScroll.has(state.openCat)) {
+   // 1.2.0, Desktop: war schon offen (als weiterer Bereich), also bleibt alles, wie es war
+   const before = otherScroll.get(state.openCat);
+   cols.scrollLeft = before.left;
+   [...cols.children].forEach((col, i) => { if (before.tops[i]) col.scrollTop = before.tops[i]; });
   } else if (currentColumn) {
    const column = cols.children[currentColumn];
    if (column) cols.scrollLeft = column.offsetLeft - cols.offsetLeft;
@@ -1404,6 +1437,7 @@ function render() {
  markTouchStrips();
  markLongTitles();
  updateQuickBar();
+ markQuickTarget();
 }
 /* 1.0.52, Handy: Ist der Text einer Karte (Titel, ggf. mit „Gehört zu: …“) länger als eine Zeile, steht das Wort „Heute“ über dem Schalter
    statt rechts daneben (Klasse .tlong an der Karte). So bekommt der Titel mehr Breite.
@@ -1502,8 +1536,11 @@ function updateColumnEdges() {
 }
 // Markiert den Knopf der Kategorie-Spalte Nr. index in der Kategorie-Navigation als aktuell
 function markCurrentTab(index) {
- document.querySelectorAll('.tab[data-i]').forEach(b => b.setAttribute('aria-current', +b.dataset.i === index));
+ // 1.2.0: über den Ort (Bereich und Kategorie), damit es auch mit mehreren offenen Bereichen stimmt
+ const [cat, area] = currentPlace().split('|');
+ document.querySelectorAll('.tab[data-i]').forEach(b => b.setAttribute('aria-current', b.dataset.cat === cat && b.dataset.area === area));
  updateQuickBar();
+ markQuickTarget();
 }
 // Zu Kategorie-Spalte Nr. index wischen/scrollen. Mit highlight leuchtet die Spalte kurz auf
 // (Klick in der Kategorie-Navigation), damit man sieht, wo man gelandet ist.
@@ -1953,6 +1990,8 @@ document.addEventListener('scroll', event => {
  const cols = event.target;
  if (!cols || cols.id !== 'cols') return;
  updateColumnEdges();
+ // 1.2.0, Desktop: mehrere Spalten sind zugleich zu sehen; aktuell ist die zuletzt angeklickte, nicht die ganz links
+ if (!isNarrow()) return;
  if (Date.now() < columnJumpUntil) return;
  const columnWidth = cols.firstElementChild?.offsetWidth || 1;
  const index = Math.round(cols.scrollLeft / (columnWidth + 14));
@@ -1961,11 +2000,28 @@ document.addEventListener('scroll', event => {
   markCurrentTab(index);
  }
 }, { capture: true, passive: true });
-// Desktop: die zuletzt angetippte Spalte gilt als aktuelle Kategorie (z. B. als Vorbelegung bei „Neues To-Do“)
+// Desktop: die zuletzt angetippte Spalte gilt als aktuelle Kategorie (Ziel der Schnelleingabe unten, Vorbelegung
+// bei „Neues To-Do“). 1.2.0: auch in weiteren offenen Bereichen (deskTarget); die Spalte bekommt einen hellen Rand.
 document.addEventListener('pointerdown', event => {
- const column = event.target.closest && event.target.closest('#cols > .col');
- if (column) currentColumn = [...column.parentElement.children].indexOf(column);
+ const column = event.target.closest && event.target.closest('#acc .cat.open .cols > .col:not(.coladd)');
+ if (!column) return;
+ if (column.parentElement.id === 'cols') {
+  currentColumn = [...column.parentElement.children].indexOf(column);
+  deskTarget = null;
+ } else if (!isNarrow()) {
+  deskTarget = { cat: column.closest('.cat').dataset.cat, area: column.dataset.area };
+ }
+ if (!isNarrow()) { markCurrentTab(currentColumn); markQuickTarget(); }
 }, true);
+// 1.2.0, Desktop: Die Spalte, in die die Schnelleingabe unten schreibt, hat einen hellen Rand (.qtarget)
+function markQuickTarget() {
+ document.querySelectorAll('#acc .col.qtarget').forEach(col => col.classList.remove('qtarget'));
+ if (isNarrow() || state.view === 'heute' || quickAsksBereich()) return;
+ const [cat, area] = quickTargetPlace().split('|');
+ const section = [...document.querySelectorAll('#acc .cat.open[data-cat]')].find(el => el.dataset.cat === cat);
+ const col = section && [...section.querySelectorAll('.cols > .col')].find(el => el.dataset.area === area);
+ if (col) col.classList.add('qtarget');
+}
 
 /* ---------- Popup & Hinweis ---------- */
 // buttonHtml(wert, beschriftung, art): Knopf für Popups. art 'pri' = Hauptknopf, 'ghost' = unauffällig
@@ -2305,6 +2361,8 @@ function addNewRow(list, where, level) {
    Enter in einer leeren Zeile = fertig (Anlegen). Rücktaste in einer leeren Zeile = Zeile weg.
    Gilt am Handy (bis 600 px). Am Desktop bleibt das Popup wie bisher (newTaskDialog). */
 const isNarrow = () => matchMedia('(max-width:600px)').matches;
+// 1.2.0: Bedienung nach Eingabegerät, Aussehen nach Breite. isTouch = Gerät ohne Maus (kein Drüberfahren).
+const isTouch = () => matchMedia('(hover:none)').matches;
 const M_PLACEHOLDER = { top: 'Was ist zu tun?', before: 'Was muss vorher passieren?', after: 'Was kommt danach?' };
 function mRowHtml(level, kind = level ? 'before' : 'top') {
  return `<div class="mrow" data-l="${level}" style="--l:${level}"><span class="ncheck" aria-hidden="true"></span>`
@@ -3604,14 +3662,18 @@ async function moveTodoDialog(id) {
 function openCardMenu(anchor, cardId) {
  const card = getTask(cardId);
  if (!isCard(card)) return;
+ openPopMenu(anchor, cardMenuItemsHtml(card), 'Karte');
+ const menu = document.querySelector('.ctxmenu');
+ if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
+}
+// Einträge im Menü ⋯ einer Karte (auch beim Rechtsklick auf die Karte, 1.2.0)
+function cardMenuItemsHtml(card) {
  // 1.1.7: Umbenennen geht per Doppeltipp auf den Themenkopf, deshalb nicht mehr im Menü
  const head = hasHead(card)
   ? `<button role="menuitem" data-act="headdel" data-id="${card.id}">Themenkopf entfernen</button>`
   : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
- openPopMenu(anchor, head + `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>`
-  + `<hr><button role="menuitem" data-act="carddel" data-id="${card.id}">Karte löschen</button>`, 'Karte');
- const menu = document.querySelector('.ctxmenu');
- if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
+ return head + `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>`
+  + `<hr><button role="menuitem" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
 // 1.1.2: Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
 let foldTimer = null;
@@ -4385,7 +4447,9 @@ function openAppMenu(anchor) {
  openPopMenu(anchor, `<button role="menuitem" data-act="about">Über diese App</button>`
   + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
-  + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`, 'Menü');
+  + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`
+  // 1.2.0: Übersicht der Tastenkürzel, nur mit Maus und Tastatur
+  + (isTouch() ? '' : `<button role="menuitem" data-act="keys">Tastenkürzel</button>`), 'Menü');
  document.querySelector('.ctxmenu')?.classList.add('appmenu');
 }
 function toggleAnim(button) {
@@ -4493,6 +4557,8 @@ function readBackup(text) {
  }
  if (data.inbox != null && !isValidInbox(data.inbox)) return damaged;
  if (!isOptionalId(data.openCat) || !['heute', 'jetzt', 'baum', undefined].includes(data.view)) return damaged;
+ // 1.2.0: weitere offene Bereiche am Desktop (nur auf diesem Gerät); Unbrauchbares einfach weglassen
+ if (data.openMore !== undefined && !(Array.isArray(data.openMore) && data.openMore.every(isOptionalId))) delete data.openMore;
  return { data: migrate(data), when: wrapped && parsed.exportedAt };
 }
 async function importFile(file) {
@@ -4570,7 +4636,7 @@ function toggleToday(id, button) {
  save();
  // Im Tab „Heute“ gleitet die Karte erst sanft hinaus
  if (state.view === 'heute' && !task.today) {
-  const cardEl = button.closest('.card');
+  const cardEl = button?.closest('.card');
   if (cardEl && state.anim) {
    cardEl.classList.add('leaving');
    setTimeout(render, 280);
@@ -4586,8 +4652,47 @@ function setPlanen(on) {
  render();
  document.querySelector('.mswitch.planen')?.focus();
 }
+/* 1.2.0, Desktop: Mehrere Bereiche können gleichzeitig offen sein. state.openCat ist der „erste“ offene Bereich
+   (zuletzt geöffnet; seine Spalten haben id="cols"), state.openMore die übrigen offenen (nur auf diesem Gerät,
+   LOCAL_ONLY in store.js). Am Handy zählt nur state.openCat, dort ist immer höchstens ein Bereich offen. */
+function openBereichIds() {
+ const ids = state.openCat === null ? [] : [state.openCat];
+ if (!isNarrow()) (state.openMore || []).forEach(id => { if (!ids.includes(id)) ids.push(id); });
+ const visible = visibleBereiche().map(b => b.id);
+ return ids.filter(id => visible.includes(id));
+}
+function setOpenMore(list) {
+ const more = [...new Set(list)].filter(id => id !== state.openCat && id !== null && id !== undefined);
+ if (more.length) state.openMore = more;
+ else delete state.openMore;
+}
+// Macht einen offenen Bereich zum ersten (z. B. Klick auf einen Kategorie-Knopf in einem anderen offenen Bereich)
+function makePrimaryBereich(bereichId) {
+ if (state.openCat === bereichId) return false;
+ const more = (state.openMore || []).filter(id => id !== bereichId);
+ if (state.openCat !== null) more.unshift(state.openCat);
+ state.openCat = bereichId;
+ setOpenMore(more);
+ return true;
+}
 // Bereich auf-/zuklappen
 function toggleBereich(bereichId) {
+ if (!isNarrow()) {
+  // Desktop: Aufklappen schließt keinen anderen Bereich, Zuklappen nur diesen einen
+  deskTarget = null;
+  if (openBereichIds().includes(bereichId)) {
+   const more = (state.openMore || []).filter(id => id !== bereichId && id !== state.openCat);
+   if (state.openCat === bereichId) { state.openCat = more.length ? more.shift() : null; currentColumn = 0; }
+   setOpenMore(more);
+  } else {
+   makePrimaryBereich(bereichId);
+   currentColumn = 0;
+  }
+  save();
+  render();
+  if (state.openCat === bereichId) document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"]`)?.scrollIntoView({ block: 'nearest', behavior: state.anim ? 'smooth' : 'auto' });
+  return;
+ }
  state.openCat = state.openCat === bereichId ? null : bereichId;
  currentColumn = 0;
  save();
@@ -4629,10 +4734,10 @@ function headTap(bereichId) {
  }
  clearTimeout(headTapTimer);
  headTapKey = key;
- const wasOpen = state.openCat === bereichId;
+ const wasOpen = openBereichIds().includes(bereichId);
  headTapTimer = setTimeout(() => {
   headTapTimer = null;
-  if ((state.openCat === bereichId) === wasOpen) { editingBereichName = null; toggleBereich(bereichId); }
+  if (openBereichIds().includes(bereichId) === wasOpen) { editingBereichName = null; toggleBereich(bereichId); }
  }, HEAD_TAP_MS);
 }
 function arrowTap(bereichId) {
@@ -4673,13 +4778,17 @@ document.addEventListener('click', event => {
  // 1.1.5: Ein Tipp irgendwo auf den Kopf des offenen Bereichs (Name, Pfeil, Hintergrund) klappt ihn zu.
  // Ausnahme: Knöpfe im Kopf (Planen, Stift). 1.1.6, Handy: Doppeltipp = „Bereich bearbeiten“; deshalb klappt
  // ein einzelner Tipp erst nach kurzer Wartezeit zu (headTap).
+ // 1.2.0: Mit der Maus (breites Fenster) klappt ein Klick sofort; ein Klick auf den Namen tut nichts, denn
+ // Doppelklick auf den Namen = „Bereich bearbeiten“ (dblclick-Listener unten). Mit Finger wie bisher (headTap).
  const openHead = state.openCat !== null && event.target.closest('.cat.open > .cathead');
  if (openHead && !event.target.closest('.mswitch, .iconbtn:not(.cdot), input')) {
-  if (isNarrow()) { if (event.target.closest('.cdot')) arrowTap(state.openCat); else headTap(state.openCat); return; }
-  if (!button) { toggleBereich(state.openCat); return; }
+  const headId = bereichIdOf(openHead) ?? state.openCat;
+  if (isNarrow() || isTouch()) { if (event.target.closest('.cdot')) arrowTap(headId); else headTap(headId); return; }
+  if (event.target.closest('.cname')) return;
+  if (!button) { toggleBereich(headId); return; }
  }
  // 1.1.12, Handy: Leiste eines zugeklappten Bereichs. Pfeil = sofort aufklappen, sonst wie beim offenen Kopf.
- const bar = isNarrow() && event.target.closest('#acc .catbar:not(.new)');
+ const bar = (isNarrow() || isTouch()) && event.target.closest('#acc .catbar:not(.new)');
  if (bar) {
   if (event.target.closest('.cball, .catbar > svg')) arrowTap(bar.dataset.cat);
   else headTap(bar.dataset.cat);
@@ -4705,6 +4814,8 @@ document.addEventListener('click', event => {
   case 'edit': editTask(id); break;
   case 'rename':
    if (secondTap(button)) { clearTimeout(listFoldTimer); clearTimeout(foldTimer); startRename(button.matches('.t') ? button : button.querySelector('.t')); }
+   // 1.2.0, Maus: Ein Klick auf den Text klappt nichts; Listen und Ketten nur über ihren Pfeil, dafür sofort
+   else if (!isTouch()) { if (event.target.closest('.lfold') && isList(getTask(id))) toggleListFold(id, 0); }
    else if (button.closest('.titem') && isList(getTask(id))) toggleListFold(id);
    else if (button.closest('.titem')?.querySelector(':scope>.trow .fcount')) toggleFoldSoon(id);
    break;
@@ -4731,7 +4842,14 @@ document.addEventListener('click', event => {
    render();
    toast(dailyResetOn() ? `„Heute“ wird jeden Morgen um ${DAY_STARTS_AT_HOUR} Uhr geleert.` : '„Heute“ bleibt stehen, bis du die Schalter selbst ausmachst.');
    break;
-  case 'gocol': goToColumn(+button.dataset.i, true); break;
+  case 'gocol': {
+   // 1.2.0, Desktop: Knopf in einem weiteren offenen Bereich macht diesen zum ersten
+   const section = button.closest('#acc .cat.open[data-cat]');
+   deskTarget = null;
+   if (section && !section.querySelector('#cols') && makePrimaryBereich(section.dataset.cat)) { currentColumn = +button.dataset.i; save(); render(); }
+   goToColumn(+button.dataset.i, true);
+   break;
+  }
   case 'colstep':
    if (swallowArrowClick) { swallowArrowClick = false; break; }
    stepColumn(+button.dataset.d, button);
@@ -4766,6 +4884,20 @@ document.addEventListener('click', event => {
   case 'cmenu': openCardMenu(button, id); break;
   case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
+  // 1.2.0: „+ To-Do davor / danach / parallel“ beim Drüberfahren (Desktop) und im Rechtsklick-Menü
+  case 'hline': case 'tbefore': case 'tafter': case 'tpar': {
+   const kind = button.dataset.k || { tbefore: 'before', tafter: 'after', tpar: 'parallel' }[button.dataset.act];
+   const card = cardOf(getTask(id));
+   if (card) openTodoInsert(card.id, kind, id);
+   break;
+  }
+  case 'tedit': {
+   const title = document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .t[data-act="rename"]`);
+   if (title) startRename(title);
+   break;
+  }
+  case 'ttoday': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
+  case 'keys': closeKatMenu(); shortcutsDialog(); break;
   case 'hren': if (button.classList.contains('tph') || secondTap(button)) startHeadEdit(id); break;
   case 'headadd': case 'headren': startHeadEdit(id); break;
   case 'headdel': removeHead(id); break;
@@ -4791,7 +4923,9 @@ document.addEventListener('keydown', event => {
   startHeadEdit(event.target.dataset.id);
   return;
  }
- if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.t[data-act="rename"]')) {
+ // 1.2.0: Leertaste hakt ab (siehe Tastenkürzel unten), Enter und F2 bearbeiten
+ if ((event.key === 'Enter' || event.key === 'F2') && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey
+  && event.target.matches('.t[data-act="rename"]')) {
   event.preventDefault();
   startRename(event.target);
   return;
@@ -4811,6 +4945,232 @@ document.addEventListener('keydown', event => {
   const count = columnsOf(visibleBereiche().find(b => b.id === state.openCat)).length;
   goToColumn((currentColumn + (event.key === 'ArrowRight' ? 1 : count - 1)) % count);
   document.querySelector(`.tab[data-i="${currentColumn}"]`)?.focus();
+ }
+});
+/* ---------- 1.2.0, Desktop: Rechtsklick, Doppelklick, Tastenkürzel ----------
+   Mit der Maus gibt es dieselben Menüs wie ⋯ bzw. langes Drücken am Handy, nur zusätzlich per Rechtsklick.
+   Keine Funktion gibt es nur per Rechtsklick oder nur per Taste. Mit Finger (isTouch) bleibt alles wie am Handy. */
+// Kleines Menü an der Stelle des Mauszeigers (at = {x, y}) oder unter dem Element anchor (Kontextmenü-Taste)
+function openContextMenu(html, label, anchor, at) {
+ closeKatMenu();
+ const menu = document.createElement('div');
+ menu.className = 'ctxmenu';
+ menu.setAttribute('role', 'menu');
+ menu.setAttribute('aria-label', label);
+ const colored = anchor.closest('[style*="--c"]');
+ if (colored) menu.style.setProperty('--c', colored.style.getPropertyValue('--c'));
+ menu.innerHTML = html;
+ document.body.append(menu);
+ const r = anchor.getBoundingClientRect();
+ const x = at ? at.x : r.left + 12;
+ const y = at ? at.y : r.bottom + 4;
+ menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + 'px';
+ menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px';
+ menu.querySelector('button')?.focus({ preventScroll: true });
+}
+// Menü eines To-Dos: Bearbeiten, „+ To-Do davor / danach / parallel“ (nicht in „Heute“), Heute, die Einträge
+// des ⋯ im Bearbeitungsmodus (todoEditMenu) und Löschen
+function todoContextMenuHtml(task, inHeute) {
+ const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${task.id}">${label}</button>`;
+ return item('tedit', 'Bearbeiten')
+  + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
+  + '<hr>' + item('ttoday', task.today ? 'Aus „Heute“ nehmen' : 'Für heute')
+  + item('tmove', 'Verschieben …') + item('tdep', 'Abhängigkeit hinzufügen …') + item('tlinks', 'Alle Verbindungen …')
+  + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
+}
+function bereichContextMenuHtml(bereich) {
+ const open = openBereichIds().includes(bereich.id);
+ return `<button role="menuitem" data-act="editcat" data-id="${bereich.id}">Bereich bearbeiten …</button>`
+  + `<button role="menuitem" data-act="opencat" data-cat="${bereich.id}">${open ? 'Zuklappen' : 'Aufklappen'}</button>`;
+}
+function kategorieContextMenuHtml(bereich, kategorie) {
+ return `<button role="menuitem" data-act="editsub" data-id="${bereich.id}" data-s="${kategorie.id}">Kategorie bearbeiten …</button>`
+  + `<button role="menuitem" data-act="newsub" data-id="${bereich.id}">Neue Kategorie …</button>`;
+}
+document.addEventListener('contextmenu', event => {
+ if (isTouch() || event.defaultPrevented || !$('#modal').hidden) return;
+ const target = event.target;
+ if (!target.closest || target.closest('input, textarea, select, .ctxmenu, .tinput')) return;
+ // Kontextmenü-Taste der Tastatur: kein Mauszeiger, das Menü kommt unter das Element
+ const at = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : null;
+ const item = target.closest('#acc .titem:not(.editing)');
+ if (item) {
+  const task = getTask(item.dataset.id);
+  if (!task) return;
+  event.preventDefault();
+  openContextMenu(todoContextMenuHtml(task, !!item.closest('.hc')), 'To-Do', item.querySelector('.t') || item, at);
+  return;
+ }
+ const cardEl = target.closest('#acc .card.tc:not(.hc)');
+ if (cardEl && isCard(getTask(cardEl.dataset.id))) {
+  event.preventDefault();
+  openContextMenu(cardMenuItemsHtml(getTask(cardEl.dataset.id)), 'Karte', cardEl, at);
+  return;
+ }
+ const colHead = target.closest('#acc .cat .col > .colhead');
+ if (colHead) {
+  const section = colHead.closest('.cat');
+  const bereich = getBereich(section.dataset.cat);
+  const kategorie = bereich && bereich.subs.find(k => k.id === colHead.closest('.col').dataset.area);
+  if (!kategorie) return;
+  event.preventDefault();
+  openContextMenu(kategorieContextMenuHtml(bereich, kategorie), 'Kategorie', colHead, at);
+  return;
+ }
+ const head = target.closest('#acc .cat.open > .cathead, #acc .catbar:not(.new)');
+ if (head) {
+  const bereich = getBereich(bereichIdOf(head));
+  if (!bereich || !bereich.id) return;
+  event.preventDefault();
+  openContextMenu(bereichContextMenuHtml(bereich), 'Bereich', head, at);
+ }
+});
+// Doppelklick auf den Namen im Bereichskopf = „Bereich bearbeiten“ (am Handy: Doppeltipp auf den Kopf)
+document.addEventListener('dblclick', event => {
+ if (isNarrow() || isTouch() || !$('#modal').hidden || !event.target.closest) return;
+ const name = event.target.closest('#acc .cat.open > .cathead .cname');
+ if (!name) return;
+ const id = bereichIdOf(name.closest('.cathead'));
+ if (getBereich(id) && id) bereichDialog(id, true);
+});
+// Tastenkürzel. Einzelne Buchstaben wirken nur, wenn gerade kein Textfeld aktiv ist.
+const SHORTCUTS = [
+ ['N', 'Neues To-Do (springt in die Eingabe unten)'],
+ ['P', '„Planen“ an oder aus'],
+ ['S', 'Filter „Alles“ / „Nur Startklares“'],
+ ['1 / 2', 'Übersicht / Heute'],
+ ['↑ ↓', 'Zum To-Do darüber / darunter'],
+ ['Leertaste', 'Abhaken'],
+ ['Enter oder F2', 'Bearbeiten'],
+ ['Umschalt + Enter', '+ To-Do davor'],
+ ['Strg + Enter', '+ To-Do danach'],
+ ['Alt + Enter', '+ To-Do parallel'],
+ ['T', 'Für heute an oder aus'],
+ ['→ ←', 'Kette oder Liste auf- und zuklappen'],
+ ['Alt + ↑ ↓', 'To-Do auf der Karte nach oben / unten'],
+ ['Entf', 'Löschen (mit Rückgängig)'],
+ ['Strg + Z', 'Rückgängig'],
+ ['Kontextmenü-Taste', 'Menü des To-Dos (wie Rechtsklick)'],
+ ['Esc', 'Menü, Popup oder Eingabe schließen'],
+ ['?', 'Diese Übersicht']
+];
+async function shortcutsDialog() {
+ await modal(`<h2>Tastenkürzel</h2><dl class="keys">${SHORTCUTS.map(([keys, what]) => `<dt>${keys}</dt><dd>${what}</dd>`).join('')}</dl>
+  <div class="btns">${buttonHtml('', 'Schließen', 'pri')}</div>`);
+}
+// Fokus nach dem Neuaufbau wieder auf das To-Do (oder, wenn es weg ist, auf das daneben) setzen
+function focusTodoTitle(...ids) {
+ setTimeout(() => {
+  for (const id of ids) {
+   const title = id && document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .t[data-act="rename"]`);
+   if (title) { title.focus({ preventScroll: false }); return; }
+  }
+ }, 0);
+}
+// Tasten auf einem To-Do (sein Titel hat den Fokus). true = Taste wurde benutzt.
+function todoKey(event, title) {
+ const item = title.closest('.titem');
+ const id = item.dataset.id;
+ const task = getTask(id);
+ if (!task) return false;
+ const key = event.key;
+ const all = [...document.querySelectorAll('#acc .titem .t[data-act="rename"]')];
+ const index = all.indexOf(title);
+ const neighbour = () => (all[index + 1] || all[index - 1])?.closest('.titem')?.dataset.id;
+ const card = cardOf(task);
+ const inHeute = !!item.closest('.hc');
+ if ((key === 'ArrowDown' || key === 'ArrowUp') && event.altKey) {
+  if (!card || inHeute) return false;
+  const open = todosOf(card).filter(t => !t.done);
+  const i = open.indexOf(task);
+  const afterId = key === 'ArrowUp' ? (i >= 2 ? open[i - 2].id : '') : open[i + 1]?.id;
+  if ((key === 'ArrowUp' && i <= 0) || (key === 'ArrowDown' && afterId === undefined)) return true;
+  undoSnapshot = snapshot();
+  moveTodo(id, card.id, afterId);
+  save();
+  render();
+  toast('Verschoben.', true);
+  focusTodoTitle(id);
+  return true;
+ }
+ if (event.altKey || event.ctrlKey || event.metaKey) {
+  if (key !== 'Enter') return false;
+ }
+ if (key === 'ArrowDown' || key === 'ArrowUp') {
+  all[index + (key === 'ArrowDown' ? 1 : -1)]?.focus();
+  return true;
+ }
+ if (key === ' ') {
+  const next = neighbour();
+  toggleDone(id);
+  focusTodoTitle(id, next);
+  return true;
+ }
+ if (key === 'Enter' && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) {
+  if (!card || inHeute) return true;
+  openTodoInsert(card.id, event.shiftKey ? 'before' : event.altKey ? 'parallel' : 'after', id);
+  return true;
+ }
+ if (key === 't' || key === 'T') {
+  const next = neighbour();
+  toggleToday(id, item.querySelector('.today'));
+  focusTodoTitle(id, next);
+  return true;
+ }
+ if (key === 'Delete') {
+  const next = neighbour();
+  deleteWithUndo(id);
+  focusTodoTitle(next);
+  return true;
+ }
+ if (key === 'ArrowRight' || key === 'ArrowLeft') {
+  const wantOpen = key === 'ArrowRight';
+  const fold = item.querySelector(':scope > .trow .fcount');
+  if (fold && fold.classList.contains('fopen') !== wantOpen) toggleFold(id);
+  else if (isList(task) && !task.listClosed !== wantOpen) {
+   task.listClosed = !wantOpen;
+   if (!task.listClosed) delete task.listClosed;
+   save();
+   render();
+  } else return true;
+  focusTodoTitle(id);
+  return true;
+ }
+ return false;
+}
+document.addEventListener('keydown', event => {
+ if (!$('#modal').hidden || event.defaultPrevented || document.querySelector('.ctxmenu')) return;
+ const target = event.target;
+ if (target.matches && target.matches('input, textarea, select, [contenteditable="true"]')) return;
+ const mod = event.ctrlKey || event.metaKey;
+ if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
+  if (undoSnapshot) { event.preventDefault(); undoLast(); }
+  return;
+ }
+ const title = target.closest && target.closest('#acc .titem .t[data-act="rename"]');
+ if (title && todoKey(event, title)) { event.preventDefault(); event.stopPropagation(); return; }
+ if (mod || event.altKey) return;
+ const pressView = view => document.querySelector(`.wrap>.switch [data-view="${view}"]`)?.click();
+ switch (event.key) {
+  case 'n': case 'N': {
+   const input = $('#qin');
+   if (!input || !input.offsetParent) return;
+   event.preventDefault();
+   input.focus();
+   break;
+  }
+  case 'p': case 'P': event.preventDefault(); setPlanen(!state.planen); break;
+  case '1': event.preventDefault(); pressView('baum'); break;
+  case '2': event.preventDefault(); pressView('heute'); break;
+  case 's': case 'S':
+   if (state.view === 'heute') return;
+   event.preventDefault();
+   state.view = state.view === 'jetzt' ? 'baum' : 'jetzt';
+   state.machbar = state.view === 'jetzt';
+   save();
+   render();
+   break;
+  case '?': event.preventDefault(); shortcutsDialog(); break;
  }
 });
 // Name der Liste oben

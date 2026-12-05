@@ -1275,6 +1275,134 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .tc>.chd+.cprog i{background:color-mix(in srgb,var(--c) 85%,#000)}
 }
 
+/* =====================================================================   Version D 1.2.0 – Desktop wie Handy (Entwurf A)
+   Aussehen nach Breite (ab 601 px), Bedienung nach Eingabegerät ((hover:hover) = Maus).
+   - Oben eine dunkle Leiste: links Name der Liste, Mitte Übersicht | Heute, rechts ⋯.
+   - Offener Bereich: farbiger Kopf (Pfeil und Name weiß, „Planen“ rechts), darunter links die Kategorie-Knöpfe,
+     rechts der Filter Alles / Nur Startklares, darunter die Spalten ganz in der Bereichsfarbe. Kein Stift.
+   - Mehrere Bereiche können offen sein; zugeklappte stehen als getönte Leisten mit farbigem Pfeil.
+   - „Heute“: grauer Kopf mit Datum und ⋯, Karten mittig.
+   - Schnelleingabe unten statt „+ Neues To-Do“; die Zielspalte hat einen hellen Rand (.qtarget).
+   ============================================================================ */
+.hl{display:none}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:10px 0 18px;font-size:14px}
+.keys dt{font-weight:700;white-space:nowrap}
+.keys dd{margin:0;color:var(--mute)}
+.ctxmenu .danger{color:#b8392e}
+@media(min-width:601px){
+ /* Dunkle Leiste oben */
+ body{padding-top:58px}
+ .wrap>header{position:fixed;top:0;left:0;right:0;z-index:30;height:52px;padding:0 max(2vw,16px);margin:0;flex-wrap:nowrap;background:#1d2126}
+ .wrap>header .name{flex:0 1 300px;font-size:17px;line-height:1.2;color:#fff;padding:6px 8px;margin:0}
+ .wrap>header .name:hover{background:rgb(255 255 255/.08)}
+ .wrap>header .name:focus{background:rgb(255 255 255/.14);box-shadow:none}
+ #inboxSlot{margin-left:auto}
+ .wrap>header .iconbtn{margin-left:auto;color:rgb(255 255 255/.75);width:40px;height:40px}
+ #inboxSlot:not(:empty)~.iconbtn{margin-left:0}
+ .wrap>header .iconbtn:hover{background:rgb(255 255 255/.12)}
+ .wrap>.switch{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:31;height:52px;margin:0;padding:0;border-radius:0;background:none;box-shadow:none}
+ .wrap>.switch button{min-height:52px;padding:0 34px;border-radius:0;font-size:16px;font-weight:700;background:none;box-shadow:none;color:rgb(255 255 255/.55);border-bottom:3px solid transparent}
+ .wrap>.switch button:hover{color:rgb(255 255 255/.85)}
+ .wrap>.switch button[aria-pressed=true]{background:none;box-shadow:none;color:#fff;border-bottom-color:#fff}
+ #acc{padding-bottom:110px}
+
+ /* Offener Bereich */
+ .cat.open{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:start;padding:0 14px 14px;border-radius:18px;background:color-mix(in srgb,var(--c) 12%,var(--bg));box-shadow:none}
+ .cat.open>.cathead{grid-column:1/-1;min-height:54px;margin:0 -14px 12px;padding:0 10px 0 8px;gap:8px;border-radius:18px 18px 0 0;background:var(--c);user-select:none}
+ .cat.open>.subtabs{grid-column:1;grid-row:2;padding:0 0 12px}
+ .cat.open>.mfilter{grid-column:2;grid-row:2;margin:0 0 12px}
+ .cat.open>.colwrap{grid-column:1/-1}
+ .cathead .ct:not(.keep),.cathead .iconbtn[data-act=editcat],.cathead .cattog{display:none}
+ .cathead .ct.keep{color:#fff}
+ .cathead .ct.keep small{color:rgb(255 255 255/.8)}
+ .ctm{display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:2px;cursor:pointer}
+ .cdot{flex:none;width:40px;height:44px;display:grid;place-items:center;border-radius:12px}
+ .cdot i{display:grid;place-items:center}
+ .cdot i svg{width:22px;height:22px;transform:rotate(90deg);color:#fff;stroke-width:3}
+ .cdot:hover{background:rgb(255 255 255/.16)}
+ .cname{min-width:0;padding:4px 8px;border-radius:8px;font-size:19px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+ .cname:hover{background:rgb(255 255 255/.12)}
+ .cat.open>.cathead .mswitch{background:color-mix(in srgb,#fff 22%,transparent);color:#fff;box-shadow:none}
+ .cat.open>.cathead .mswitch i{background:color-mix(in srgb,#fff 45%,transparent)}
+ .cat.open>.cathead .mswitch[aria-checked=true]{background:#fff;color:var(--c)}
+ .cat.open>.cathead .mswitch[aria-checked=true] i{background:var(--c)}
+
+ /* Zugeklappte Bereiche: getönte Leiste mit farbigem Pfeil, ohne Zahlen (wie am Handy) */
+ .catbar:not(.new){min-height:50px;padding:0 16px 0 8px;gap:6px;box-shadow:none;background:color-mix(in srgb,var(--c) 16%,var(--bg))}
+ .catbar:not(.new)::before,.catbar:not(.new)>svg,.catbar:not(.new) small{display:none}
+ .catbar:not(.new) .cball{display:grid;place-items:center;flex:none;width:40px;height:40px}
+ .catbar:not(.new) .cball svg{width:22px;height:22px;color:var(--c);stroke-width:3}
+ .catbar:not(.new) b{flex:1;font-size:17px;font-weight:700}
+ .catbar:not(.new):hover{background:color-mix(in srgb,var(--c) 24%,var(--bg))}
+
+ /* Spalten ganz in der Bereichsfarbe, Name oben klein in Großbuchstaben, bleibt beim Scrollen stehen */
+ .cat .col{background:var(--c);box-shadow:none;padding-top:0}
+ .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 70%,var(--bg))}
+ .cat .col>.colhead{position:sticky;top:0;z-index:4;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,#fff 35%,transparent)}
+ .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:#fff;cursor:default}
+ .cat .col>.colhead h2 .kico{width:15px;height:15px;vertical-align:-2px;stroke:#fff}
+ .cat .col>.colhead .colgrip{position:absolute;left:6px;top:50%;margin:-18px 0 0;color:#fff}
+ .cat .col .empty{background:color-mix(in srgb,#fff 18%,transparent);color:#fff}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel{color:#fff}
+ .zlabel.zsoon{display:none}
+ .cat .col.qtarget{box-shadow:0 0 0 3px var(--bg),0 0 0 6px color-mix(in srgb,var(--c) 55%,#fff)}
+ .cat .col.jump{animation:none}
+ .tc .chd{background:color-mix(in srgb,var(--c) 40%,var(--card));border-bottom:0}
+ .tc>.chd+.cprog{height:4px;background:color-mix(in srgb,var(--c) 70%,var(--card))}
+ .tc>.chd+.cprog i{background:color-mix(in srgb,var(--c) 85%,#000)}
+ /* Neue Karten kommen über die Schnelleingabe unten (wie am Handy), neue To-Dos über die „+“-Linien */
+ .insroot,.insroot.last,.tins{display:none !important}
+
+ /* „Heute“: grauer Kopf wie der Bereichskopf, Karten mittig */
+ .dayview{display:block;margin:0 0 14px}
+ .dayhd{display:flex;align-items:center;gap:8px;min-height:54px;padding:0 10px 0 22px;border-radius:18px;background:var(--c)}
+ .dayhd .cname{flex:1;color:#fff;pointer-events:none}
+ .dayhd .daymenu{color:#fff;margin-left:auto}
+ .dayhead{display:none}
+ .daywrap{width:100%;max-width:720px;margin:0 auto;background:none;box-shadow:none;padding-top:0}
+
+ /* Schnelleingabe unten statt „+ Neues To-Do“; Kategorie wechseln über die Knöpfe, deshalb ohne runde Pfeile */
+ .dock{z-index:20;padding:8px 0 16px;background:linear-gradient(transparent,var(--bg) 45%)}
+ .dock .plus{display:none}
+ .qbar{display:grid;pointer-events:auto;width:min(100% - 32px,600px);justify-items:center}
+ .qrow{display:flex;align-items:center;gap:8px;width:100%}
+ .qarrow{display:none}
+ .qfield{flex:1;min-width:0;height:46px;display:flex;align-items:center;border-radius:23px;background:var(--acc);color:var(--accInk);box-shadow:0 6px 18px rgb(0 0 0/.18);padding:0}
+ .qfield:focus-within{box-shadow:0 6px 18px rgb(0 0 0/.18),0 0 0 3px color-mix(in srgb,var(--c) 60%,transparent)}
+ .qin{flex:1;min-width:0;height:46px;padding:0 16px 0 12px;border:0;border-radius:23px;background:transparent;color:inherit;font-size:16px;font-weight:600}
+ .qin::placeholder{color:color-mix(in srgb,var(--accInk) 45%,transparent);font-weight:500}
+ .qin:focus{outline:none}
+ .qadd{flex:none;width:36px;height:36px;margin-left:5px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff}
+ .qadd svg{display:block}
+ .qmore{width:56px;height:20px;display:grid;place-items:center;color:var(--mute);border-radius:10px}
+ .qmore svg{transition:transform .25s}
+ .qbar.open .qmore svg{transform:rotate(180deg)}
+ .qopts{width:100%;max-height:0;overflow:hidden;opacity:0;transition:max-height .28s ease,opacity .2s,padding .28s;border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:0 14px}
+ .qbar.open .qopts{max-height:330px;opacity:1;padding:4px 14px 12px;margin-top:2px}
+ .qopts .lbl{margin-top:6px}
+ .qline{display:flex;align-items:center;gap:12px;margin-top:8px}
+ .qline .seg{flex:1;margin:0}
+ .qfull{display:block;margin:6px auto 0;font-size:14px}
+ #toast{bottom:calc(var(--dockh,96px) + 6px)}
+}
+/* Maus: ⋯ einer Karte erst beim Drüberfahren; „+ To-Do davor / danach / parallel“ beim Drüberfahren über einem To-Do */
+@media(hover:hover){
+ .tc .cmenu{opacity:0;transition:opacity .12s}
+ .tc:hover .cmenu,.tc .cmenu:focus-visible,.tc .cmenu[aria-expanded=true]{opacity:.6}
+ .tc .cmenu:hover{opacity:1}
+ .lfold{cursor:pointer}
+ .card.tc:not(.hc){overflow:visible}
+ .card.tc:not(.hc)>.chd{border-radius:16px 16px 0 0}
+ .card.tc:not(.hc):hover{z-index:5}
+ .hl{position:absolute;left:46px;right:10px;z-index:6;height:22px;align-items:center;gap:7px;padding:0 10px 0 4px;border-radius:9px;font-size:12.5px;font-weight:600;text-align:left;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 10%,var(--card));box-shadow:0 2px 8px rgb(20 25 30/.12)}
+ .hl span{flex:none;width:16px;height:16px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:13px;line-height:1}
+ .hl:hover,.hl:focus-visible{background:color-mix(in srgb,var(--c) 20%,var(--card))}
+ .hl-before{top:-11px}
+ .hl-after{bottom:-11px}
+ .hl-parallel{bottom:-35px;left:12px}
+ .tc:not(.hc) .titem:hover>.hl{display:flex}
+ .tc:not(.hc):has(.titem.editing) .hl,.tc:not(.hc):has(.tinsrow) .hl,body.dnd .hl,.titem.tdrag>.hl{display:none !important}
+}
 /* 1.1.10, Handy: Das App-Menü ⋯ steht immer rechts in der dunklen Leiste neben Übersicht | Heute (nicht mehr im Kopf). */
 .wrap>.switch .topmenu{display:none}
 @media(max-width:600px){
