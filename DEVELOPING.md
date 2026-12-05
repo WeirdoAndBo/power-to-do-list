@@ -86,7 +86,7 @@ To-Do = {
 
 Die To-Dos bilden einen Graphen: Ein To-Do kann Vorher-To-Do von mehreren anderen sein. Ein To-Do ist **machbar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer).
 
-**„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück. Nichts wird gelöscht.
+**„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück, außer der Schalter „Jeden Tag leeren“ in „Heute“ ist aus (`state.dailyReset === false`). Nichts wird gelöscht.
 
 **Datenstruktur ändern:** `FORMAT` in `js/app.js` erhöhen und in `migrate()` ergänzen, wie alte Daten umgebaut werden. Sonst gehen bei bestehenden Nutzer*innen Daten kaputt. Auch `readBackup()` prüft neue Felder, falls sie IDs enthalten.
 
@@ -127,6 +127,10 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | „+ davor / parallel / danach“ am Handy | Leiste `.mbar` (Klick-Listener nach `markTouchStrips`), „danach“ = Streifen `.chainafter` in `treeNodeHtml` |
 | Abhaken                                | `toggleDone`                                   |
 | Listen („Liste: …“)                    | `LIST_PATTERN`, `isList`, `shownTitle`, `listHtml`, `listCountHtml`, `startItemEdit`; optionales Feld `task.list = [{ id, t, done }]` (Datenformat bleibt 1) |
+| Listenpunkte ziehen (Reihenfolge)      | `dragListItem` (Abschnitt „Ziehen“ Nr. 2b), `moveListItems`; offene bleiben bei offenen, erledigte bei erledigten |
+| Tastatur-Eingabetaste überall „Fertig“ | `setDoneKeys` + `MutationObserver` im Abschnitt „Start“ setzt `enterkeyhint="done"` an jedes Textfeld (ein freies Wort wie „OK“ erlaubt der Browser nicht) |
+| Schalter „Jeden Tag leeren“ in Heute   | `dailyResetOn`, `startNewDayIfNeeded`, `data-act="dailyreset"`; optionales Feld `state.dailyReset` (fehlt = an) |
+| Kategorie-Spalten höchstens bildschirmhoch | CSS-Abschnitt „version-d“ am Ende von `app.css`; `render` merkt sich `scrollTop` jeder Spalte, `edgeScroll` scrollt beim Ziehen |
 | Neues To-Do / Ziel                     | `addTask`, `askBefore`, `createPreTasks`; Weißer Knopf = `newTaskDialog` (Popup wie eine Karte, Zeilen `.nrow`); „+“ zwischen Karten einer Spalte = `data-act="insroot"` → `startInsertRoot`; Unter-To-Do aus der Karte ziehen = `makeOwnTask`; Backlog-Abschnitt = `backlogSectionHtml` |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveMenu`, Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |
