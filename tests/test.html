@@ -261,14 +261,15 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   const vis = el => el && el.offsetParent !== null;
   // 1.1.8: Oben die dunkle Leiste Übersicht | Heute, dann Bereichskopf, Filter, Spalten. Kein Menü ⋯.
   const bar = $('.wrap>.switch');
-  expect(!vis($('header [data-act="menu"]')) && vis(bar) && bar.getBoundingClientRect().top < 2, 'Menü steht da oder die Leiste Übersicht | Heute ist nicht ganz oben');
+  // 1.1.10: Menü ⋯ immer rechts in der Leiste oben
+  expect(vis($('.wrap>.switch .topmenu')) && !vis($('header [data-act="menu"]')) && vis(bar) && bar.getBoundingClientRect().top < 2, 'Menü steht nicht in der Leiste oder die Leiste ist nicht ganz oben');
   const head = $('.cat.open>.cathead').getBoundingClientRect(), modes = $('.cat.open .mfilter'), col = $('#cols>.col').getBoundingClientRect();
   expect(vis(modes) && bar.getBoundingClientRect().bottom <= head.top + 1 && head.bottom <= modes.getBoundingClientRect().top && modes.getBoundingClientRect().bottom <= col.top, 'Reihenfolge Leiste, Kopf, Filter, Spalten stimmt nicht');
   await click(modes.querySelector('[data-view="baum"]'));
   expect(saved().view === 'baum', 'Filter im Bereich schaltet nicht');
   await click('.cat.open>.cathead .cname');
   await sleep(400);
-  expect(saved().openCat === null && vis($('header [data-act="menu"]')), 'Tipp auf den Namen klappt nicht zu oder Menü fehlt danach');
+  expect(saved().openCat === null && vis($('.wrap>.switch .topmenu')), 'Tipp auf den Namen klappt nicht zu oder Menü fehlt danach');
   await click('.catbar[data-cat="privat"]');
   await click('.cat.open>.cathead');
   await sleep(400);
@@ -290,7 +291,10 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   await click('.wrap>.switch [data-view="heute"]');
   const day = $('.dayview .dayhd');
   expect(day && day.offsetParent !== null && day.querySelector('[data-act="daymenu"]') && vis($('.wrap>.switch')), 'Tageskopf oder Leiste oben in „Heute“ fehlen');
-  expect(!$('header [data-act="menu"]').offsetParent, 'Menü steht in „Heute“ oben');
+  expect(vis($('.wrap>.switch .topmenu')), 'Menü fehlt in „Heute“ in der Leiste oben');
+  await click('.wrap>.switch .topmenu');
+  expect($('.ctxmenu.appmenu'), 'Menü in der Leiste öffnet sich nicht');
+  await click('.wrap>.switch .topmenu');
  } finally { frame.style.width = ''; await sleep(200); await freshApp(); }
 });
 test('Reihenfolge oben: Übersicht, Heute; Filter: Alles, Nur Startklares', async () => {

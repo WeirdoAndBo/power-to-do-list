@@ -1274,3 +1274,11 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .tc>.chd+.cprog{background:color-mix(in srgb,var(--c) 70%,var(--card))}
  .tc>.chd+.cprog i{background:color-mix(in srgb,var(--c) 85%,#000)}
 }
+
+/* 1.1.10, Handy: Das App-Menü ⋯ steht immer rechts in der dunklen Leiste neben Übersicht | Heute (nicht mehr im Kopf). */
+.wrap>.switch .topmenu{display:none}
+@media(max-width:600px){
+ header [data-act="menu"]{display:none}
+ body .wrap>.switch .topmenu{display:grid;flex:none;width:44px;min-height:44px;border:0;color:rgb(255 255 255/.8);margin-right:-8px}
+ body .wrap>.switch .topmenu:active{color:#fff}
+}
