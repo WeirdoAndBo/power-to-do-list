@@ -73,7 +73,7 @@ async function device(browser, name) {
  return { context, page, name };
 }
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('powerliste-b-v1')));
-const titles = async page => Object.values((await saved(page)).tasks).map(t => t.t).sort();
+const titles = async page => Object.values((await saved(page)).tasks).filter(t => t.kind !== 'card').map(t => t.t).sort();
 async function addTask(page, text) {
  await page.fill('#qin', text);
  await page.press('#qin', 'Enter');
