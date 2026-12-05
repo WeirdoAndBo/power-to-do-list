@@ -1182,3 +1182,35 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.areaopen .inswitch{display:flex;margin:10px auto 12px}
  body.areaopen .inswitch button{min-height:34px}
 }
+
+/* ============================================================================
+   Version D 1.1.6 – Handy: Feinschliff oben
+   - Bereichskopf etwas höher, ganz in der Bereichsfarbe, Pfeil und Name weiß.
+   - Modi flacher: die ganze Pille so hoch wie vorher der aktive Knopf, der aktive Knopf entsprechend kleiner.
+   - Spaltenkopf (Kategorie) etwas höher, aber niedriger als der Bereichskopf.
+   - Themenkopf einer Karte etwas niedriger.
+   - „Heute“: grauer Tageskopf (.dayview) im selben Format, darunter die Modi. Die alte Zeile zeigt nur noch
+     „Jeden Tag leeren“.
+   ============================================================================ */
+.dayview{display:none}
+@media(max-width:600px){
+ body.areaopen .cat.open>.cathead,body.areaopen .dayhd{min-height:52px;background:var(--c)}
+ body.areaopen .cat.open>.cathead .cname,body.areaopen .dayhd .cname{color:#fff}
+ body.areaopen .cat.open>.cathead .cdot i svg{color:#fff}
+ body.areaopen .cat.open>.cathead.pressing{background:color-mix(in srgb,var(--c) 85%,#000)}
+ body.areaopen .cat.open>.cathead .mswitch,body.areaopen .dayhd .mswitch{background:color-mix(in srgb,#fff 22%,transparent);color:#fff}
+ body.areaopen .cat.open>.cathead .mswitch[aria-checked=true],body.areaopen .dayhd .mswitch[aria-checked=true]{background:#fff;color:var(--ink)}
+ body.areaopen .cat.open>.cathead .mswitch i,body.areaopen .dayhd .mswitch i{background:color-mix(in srgb,#fff 45%,transparent)}
+ body.areaopen .cat.open>.cathead .mswitch[aria-checked=true] i,body.areaopen .dayhd .mswitch[aria-checked=true] i{background:var(--c)}
+ body.areaopen .inswitch{padding:3px;margin:10px auto 12px}
+ body.areaopen .inswitch button{min-height:28px;font-size:14px;padding:0 13px}
+ .cat .col>.colhead{padding-top:13px;padding-bottom:11px}
+ .cat .col>.colhead h2{font-size:12.5px}
+ .tc .chd{min-height:34px;padding-top:4px;padding-bottom:4px}
+ /* Heute */
+ body.areaopen .dayview{display:block;margin:0 calc(-1 * max(4vw,16px))}
+ .dayhd{display:flex;align-items:center;gap:8px;padding:0 10px 0 max(4vw,16px);position:sticky;top:0;z-index:3}
+ .dayhd .cname{flex:1;min-width:0;font-size:18px;font-weight:700;pointer-events:none}
+ body.areaopen .dayhead p,body.areaopen .dayhead .mswitch.planen{display:none}
+ body.areaopen .dayhead{justify-content:flex-end;margin-top:0}
+}
