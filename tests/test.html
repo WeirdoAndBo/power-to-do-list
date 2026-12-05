@@ -111,7 +111,7 @@ async function dragTo(grip, x, y) {
  at('pointerup', x, y);
  await sleep(400); // direkt nach dem Ziehen ignoriert die App Klicks kurz
 }
-// 1.3.1: Zieht ein Element über mehrere Punkte [[x, y], …] (z. B. erst hinhalten, dann nach rechts einrücken).
+// 1.4.1: Zieht ein Element über mehrere Punkte [[x, y], …] (z. B. erst hinhalten, dann nach rechts einrücken).
 // pointerType 'touch' hält vorher kurz (wie ein Finger), check(x, y) läuft vor dem Loslassen.
 async function dragPath(el, points, pointerType = 'mouse', check = null) {
  const from = el.getBoundingClientRect();
@@ -1432,9 +1432,9 @@ test('Ziehen in einer Karte: einrücken = in die Kette, hinhalten = parallel', a
   await click('#undo');
  } finally { frame.style.width = ''; await sleep(200); }
 });
-// 1.3.1: Reihenfolge der To-Dos auf der Karte von g1 (c, desk → a, ex, b → g1 in den Testdaten)
+// 1.4.1: Reihenfolge der To-Dos auf der Karte von g1 (c, desk → a, ex, b → g1 in den Testdaten)
 const g1Order = () => todos().filter(t => t.in === cardIdOf('g1')).sort((x, y) => x.ord - y.ord).map(t => t.id).join(',');
-test('1.3.1: Hinhalten = parallel – darunter unter das Kettenende, darüber über den Kettenanfang', async () => {
+test('1.4.1: Hinhalten = parallel – darunter unter das Kettenende, darüber über den Kettenanfang', async () => {
  await freshApp();
  await zeige(false);
  // Unter „desk“ (desk → a): parallel kommt unter das Ende der Kette, nicht dazwischen
@@ -1451,7 +1451,7 @@ test('1.3.1: Hinhalten = parallel – darunter unter das Kettenende, darüber ü
  s = saved();
  expect(!s.tasks.ex.needs.length && g1Order() === 'ex,desk,a,c,b,g1', 'ex steht nicht parallel über der Kette: ' + g1Order());
 });
-test('1.3.1: Einrücken = Kette – darunter danach, darüber davor; zurück nach links = wieder parallel', async () => {
+test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nach links = wieder parallel', async () => {
  await freshApp();
  await zeige(false);
  // Unter „c“, dann nach rechts: ex kommt in die Kette nach c
@@ -1480,7 +1480,7 @@ test('1.3.1: Einrücken = Kette – darunter danach, darüber davor; zurück nac
  await click('#undo');
  expect(!g1Order().startsWith('g1,'), 'Rückgängig hat nichts zurückgenommen');
 });
-test('1.3.1: Kette, die sich selbst blockieren würde, geht nicht', async () => {
+test('1.4.1: Kette, die sich selbst blockieren würde, geht nicht', async () => {
  await freshApp();
  await zeige(false);
  const before = JSON.stringify(saved().tasks);
@@ -1490,7 +1490,7 @@ test('1.3.1: Kette, die sich selbst blockieren würde, geht nicht', async () => 
  expect(JSON.stringify(saved().tasks) === before, 'Die Liste hat sich verändert');
  expect(toastText().includes('Geht nicht'), 'Kein Hinweis „Geht nicht“');
 });
-test('1.3.1, Handy: halten, ziehen und einrücken = Kette, nur hinhalten = parallel', async () => {
+test('1.4.1, Handy: halten, ziehen und einrücken = Kette, nur hinhalten = parallel', async () => {
  frame.style.width = '360px';
  await sleep(250);
  try {
@@ -1691,12 +1691,11 @@ test('1.1.2/1.2.0: Kette über den Pfeil mit Anzahl auf- und zuklappen (Maus: so
  await click(`.fcount[data-id="${id}"]`);
  expect($$('.titem').length === before, 'Pfeil klappt die Kette nicht wieder zu');
 });
-test('1.2.0, Desktop: Rechtsklick-Menü auf einem To-Do, „+ To-Do davor/danach/parallel“ beim Drüberfahren', async () => {
+test('1.2.0, Desktop: Rechtsklick-Menü auf einem To-Do', async () => {
  await freshApp();
  await zeige(false);
  const item = $('.tc:not(.hc) .titem');
  const id = item.dataset.id;
- expect(item.querySelectorAll('.hl').length === 3 && item.querySelector('.hl-before') && item.querySelector('.hl-after') && item.querySelector('.hl-parallel'), 'Linien davor/danach/parallel fehlen');
  item.querySelector('.t').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }));
  await sleep(60);
  const menu = $('.ctxmenu');
@@ -1706,10 +1705,6 @@ test('1.2.0, Desktop: Rechtsklick-Menü auf einem To-Do, „+ To-Do davor/danach
  const input = $('.tinsrow .tinput');
  input.value = 'Danach per Menü';
  input.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
- await sleep(60);
- await click(`.titem[data-id="${id}"] .hl-before`);
- expect($('.tinsrow .tinput') && $('.tinsrow').nextElementSibling?.dataset.id === id, '„+ To-Do davor“ steht nicht vor dem To-Do');
- $('.tinsrow .tinput').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
  await sleep(60);
  // Rechtsklick auf Bereichskopf und Spaltenkopf
  $('.cat.open .cathead').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
@@ -1721,42 +1716,86 @@ test('1.2.0, Desktop: Rechtsklick-Menü auf einem To-Do, „+ To-Do davor/danach
  expect($('.ctxmenu [data-act="editsub"]'), 'Rechtsklick auf den Spaltenkopf öffnet kein Menü');
  win.eval('closeKatMenu()');
 });
-// 1.3.0, Desktop: gestrichelte „+“-Linien beim Drüberfahren, immer nur eine Stelle
-test('1.3.0, Desktop: „+ Neues To-Do davor/danach“ beim Drüberfahren, „+ Neues To-Do“ zwischen Karten', async () => {
+// 1.4.0, Desktop: schwebende „+“-Linien im Zwischenraum, immer nur eine Stelle, nichts verschiebt sich
+test('1.4.0, Desktop: „+“-Linien davor/danach/parallel schweben im Zwischenraum, nicht auf dem To-Do', async () => {
  await freshApp();
  await zeige(false);
- const hover = (el, y) => el.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: el.getBoundingClientRect().left + 80, clientY: y, pointerType: 'mouse' }));
- const item = $('.titem[data-id="b"]');
- const row = item.querySelector(':scope > .trow').getBoundingClientRect();
- hover(item.querySelector('.ttext'), row.top + 3);
- expect(item.classList.contains('hot-before') && item.querySelector('.hl-before').offsetParent !== null, 'Obere Hälfte zeigt keine Linie „davor“');
- expect($$('.hot-before, .hot-after, .insroot.hot').length === 1, 'Es ist mehr als eine Linie zu sehen');
- const row2 = item.querySelector(':scope > .trow').getBoundingClientRect();
- hover(item.querySelector('.ttext'), row2.bottom - 3);
- expect(item.classList.contains('hot-after') && !item.classList.contains('hot-before'), 'Untere Hälfte zeigt keine Linie „danach“');
- expect(item.querySelector('.hl-after').offsetParent !== null && item.querySelector('.hl-parallel').offsetParent !== null, 'Linie darunter ohne „danach“ und „parallel“');
- expect(/Neues To-Do danach/.test(item.querySelector('.hl-after').textContent), 'Beschriftung „Neues To-Do danach“ fehlt');
- await click(item.querySelector('.hl-after'));
- expect($('.tinsrow .tinput') && $('.tinsrow').previousElementSibling?.dataset.id === 'b', '„danach“ öffnet kein Feld unter dem To-Do');
+ const move = (el, x, y) => el.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerType: 'mouse' }));
+ const shown = () => $$('.rowins').filter(l => !l.hidden && l.offsetParent !== null);
+ const open = () => $$('.tc:not(.hc) .titem').filter(el => !el.classList.contains('tdone'));
+ const items = open();
+ const tops = items.map(el => el.getBoundingClientRect().top);
+ const item = items.find(el => !el.classList.contains('lku'));
+ const r = item.getBoundingClientRect(), text = item.querySelector('.ttext').getBoundingClientRect();
+ move(item.querySelector('.ttext'), text.left + 20, r.top + r.height / 2);
+ expect(!shown().length, 'Auf dem To-Do selbst erscheint eine Linie');
+ move(item.querySelector('.ttext'), text.left + 20, r.top + 3);
+ expect(shown().length === 1 && shown()[0].dataset.k === 'before' && shown()[0].textContent.includes('davor') && !shown()[0].textContent.includes('Neues'), 'Am oberen Rand fehlt die Linie „+ davor“');
+ expect(Math.abs(shown()[0].getBoundingClientRect().left - text.left) < 2, 'Linie „davor“ beginnt nicht links am Text');
+ expect(open().every((el, i) => Math.abs(el.getBoundingClientRect().top - tops[i]) < 1), 'Die Linie verschiebt die To-Dos');
+ await click(shown()[0]);
+ expect($('.tinsrow .tinput') && $('.tinsrow').nextElementSibling?.dataset.id === item.dataset.id, '„+ davor“ öffnet kein Feld vor dem To-Do');
  $('.tinsrow .tinput').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
  await sleep(60);
- // Zwischen zwei Karten (Orga hat zwei Karten? sonst eine anlegen)
+ // Ende einer Kette: rechts „danach“ (ab dem Text), links beim Abhak-Kreis „parallel“ (ab dem Kreis)
+ const end = open().find(el => !el.classList.contains('lkd'));
+ const e = end.getBoundingClientRect(), check = end.querySelector('.trow').firstElementChild.getBoundingClientRect(), t2 = end.querySelector('.ttext').getBoundingClientRect();
+ move(end, t2.left + 30, e.bottom - 3);
+ expect(shown().length === 1 && shown()[0].dataset.k === 'after' && shown()[0].textContent.includes('danach'), 'Unter dem Ende der Kette fehlt „+ danach“');
+ move(end, check.left + 4, e.bottom - 3);
+ const par = shown()[0];
+ expect(shown().length === 1 && par.dataset.k === 'parallel' && par.textContent.includes('parallel') && Math.abs(par.getBoundingClientRect().left - check.left) < 2, 'Links beim Abhak-Kreis fehlt „+ parallel“ ab dem Kreis');
+ // Zwischen zwei Karten bzw. über der ersten Karte: „+ Neues To-Do“
  const zone = $('.col[data-area="akq"] .list.zone');
- const first = zone.querySelector('.card');
- const gapY = first.getBoundingClientRect().top - 4;
- zone.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: first.getBoundingClientRect().left + 40, clientY: gapY, pointerType: 'mouse' }));
- const hotRoot = $('.insroot.hot');
- expect(hotRoot && hotRoot.offsetHeight > 10 && /Neues To-Do/.test(hotRoot.textContent), 'Zwischen den Karten erscheint keine Linie „+ Neues To-Do“');
- expect(!$('.hot-before, .hot-after'), 'Die Linie am To-Do bleibt stehen');
+ const first = zone.querySelector(':scope > .card');
+ const cardTop = first.getBoundingClientRect().top;
+ move(zone, first.getBoundingClientRect().left + 40, cardTop - 10);
+ const root = shown()[0];
+ expect(shown().length === 1 && root.dataset.k === 'root' && root.textContent.includes('Neues To-Do'), 'Zwischen den Karten erscheint keine Linie „+ Neues To-Do“');
+ expect(Math.abs(first.getBoundingClientRect().top - cardTop) < 1, 'Die Linie zwischen den Karten verschiebt die Karten');
+ await click(root);
+ expect($('.insrowroot input') && doc.activeElement === $('.insrowroot input'), 'Klick auf die Linie öffnet kein Feld');
+ doc.activeElement.blur();
+ await sleep(60);
+});
+test('1.4.0, Desktop: gleiche Abstände Karte–Karte, letzte Karte–Feld und Platzhalter–Feld', async () => {
+ localStorage.setItem(KEY, JSON.stringify({ ...testData(), openCat: 'privat' }));
+ await loadApp();
+ await zeige(false);
+ const input = $('.col[data-area="haus"] .colnewin');
+ input.focus();
+ input.value = 'Zweite Karte';
+ await pressKey(input, 'Enter');
+ doc.activeElement.blur();
+ const col = $('.col[data-area="haus"]');
+ const cards = [...col.querySelectorAll(':scope > .list.zone > .card')];
+ expect(cards.length >= 2, 'Zweite Karte fehlt');
+ const gap = cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom;
+ const last = col.querySelector(':scope > .colnew').getBoundingClientRect().top - cards.at(-1).getBoundingClientRect().bottom;
+ expect(gap >= 12 && Math.abs(gap - last) < 1.5, `Abstand Karte–Karte (${gap}) ist nicht gleich letzte Karte–Feld (${last})`);
+ const empty = $('.col[data-area="ges"]');
+ const space = empty.querySelector(':scope > .colnew').getBoundingClientRect().top - empty.querySelector('.list.zone > .empty').getBoundingClientRect().bottom;
+ expect(Math.abs(space - gap) < 1.5, `Abstand Platzhalter–Feld (${space}) ist nicht gleich Karte–Karte (${gap})`);
 });
 test('1.3.0, Desktop: Feld „+ Neues To-Do“ am Spaltenende, neue Kategorie zwischen Spalten und am Ende', async () => {
  await freshApp();
  await zeige(false);
  const input = $('.col[data-area="fin"] .colnewin');
  expect(input && input.offsetParent !== null, 'Feld „+ Neues To-Do“ am Ende der Spalte fehlt');
- input.focus();
- input.value = 'Am Spaltenende';
- await pressKey(input, 'Enter');
+ const plus = input.parentElement.querySelector('.cnplus');
+ await click(plus);
+ expect(doc.activeElement === input, 'Klick auf das „+“ setzt den Cursor nicht ins Feld');
+ const ok = input.parentElement.querySelector('.cnok');
+ expect(ok.offsetParent !== null && plus.offsetParent === null, 'Beim Tippen steht nicht der Haken rechts statt des „+“ links');
+ input.value = 'Mit Haken';
+ await click(ok);
+ expect(todos().some(t => t.t === 'Mit Haken'), 'Haken trägt nicht ein');
+ await undoLast();
+ input.blur();
+ const input2 = $('.col[data-area="fin"] .colnewin');
+ input2.focus();
+ input2.value = 'Am Spaltenende';
+ await pressKey(input2, 'Enter');
  const neu = todos().find(t => t.t === 'Am Spaltenende');
  expect(neu && where(neu).area === 'fin' && !where(neu).backlog, 'Neues To-Do steht nicht in Finanzen (zeitnah)');
  const cards = $$('.col[data-area="fin"] .list.zone > .card');
@@ -1781,7 +1820,7 @@ test('1.3.0, Desktop: Feld „+ Neues To-Do“ am Spaltenende, neue Kategorie zw
  expect(saved().cats[0].subs.map(k => k.name).join() === 'Akquise,Mitte,Finanzen,Orga', 'Neue Kategorie steht nicht zwischen Akquise und Finanzen');
  await undoLast();
 });
-test('1.3.0, Desktop: Bereich füllt die Höhe, Filter mittig im Kopf, Mausrad rastet am nächsten Bereich ein', async () => {
+test('1.4.0, Desktop: Bereich füllt die Höhe, Filter mittig im Kopf, kein Einrasten, Rand zum Scrollen', async () => {
  await freshApp();
  await zeige(false);
  const open = $('.cat.open');
@@ -1793,13 +1832,44 @@ test('1.3.0, Desktop: Bereich füllt die Höhe, Filter mittig im Kopf, Mausrad r
  const filter = open.querySelector('.mfilter').getBoundingClientRect(), cathead = open.querySelector('.cathead').getBoundingClientRect();
  expect(filter.top >= cathead.top && filter.bottom <= cathead.bottom && Math.abs((filter.left + filter.right) / 2 - (cathead.left + cathead.right) / 2) < 3, '„Alles / Nur Startklares“ sitzt nicht mittig im Kopf');
  expect(filter.height <= 34, '„Alles / Nur Startklares“ ist nicht flach');
- open.querySelector('.cathead').dispatchEvent(new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 }));
- await sleep(200);
- expect(Math.abs(nextBar.getBoundingClientRect().top - head) < 2, 'Mausrad rastet nicht am nächsten Bereich ein');
- await sleep(600);
- nextBar.dispatchEvent(new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -120 }));
- await sleep(200);
- expect(Math.abs(open.getBoundingClientRect().top - head) < 2, 'Mausrad nach oben rastet nicht am vorigen Bereich ein');
+ const wheel = new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 });
+ open.querySelector('.cathead').dispatchEvent(wheel);
+ expect(!wheel.defaultPrevented, 'Das Mausrad wird noch abgefangen (Einrasten)');
+ const box = open.getBoundingClientRect();
+ expect(box.left >= 20 && win.innerWidth - box.right >= 20, 'Links und rechts fehlt der fingerbreite Rand zum Scrollen');
+});
+test('1.4.0, Desktop: runder „+“-Knopf rechts unten öffnet Eingaben für die Sammlungen aller Bereiche', async () => {
+ await freshApp();
+ await zeige(false);
+ const shows = el => !!el && win.getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
+ const fab = $('#fab'), button = $('.fabbtn');
+ expect(shows(button) && !shows($('.dock')), 'Statt der Eingabezeile unten fehlt der runde Knopf');
+ const r = button.getBoundingClientRect();
+ expect(win.innerWidth - r.right < 40 && win.innerHeight - r.bottom < 40, 'Knopf steht nicht rechts unten');
+ expect(win.getComputedStyle(button).boxShadow !== 'none', 'Knopf hat keinen Schatten');
+ await click(button);
+ const fields = $$('.fabin');
+ expect(fab.classList.contains('open') && fields.length === saved().cats.length, 'Nicht für jeden Bereich eine Eingabezeile');
+ expect(fields[0].placeholder === 'Neues To-Do Arbeit' && fields[1].placeholder === 'Neues To-Do Privat', 'Hinweistext „Neues To-Do <Bereich>“ fehlt');
+ expect(button.getAttribute('aria-expanded') === 'true' && /schließen/.test(button.getAttribute('aria-label')), 'Knopf wird nicht zum Schließen-Knopf');
+ const privat = fields[1];
+ privat.focus();
+ await sleep(20);
+ expect(privat.parentElement.classList.contains('typing') && privat.parentElement.querySelector('.fabok').offsetParent !== null, 'Beim Reinklicken steht kein Haken rechts');
+ privat.value = 'Über den runden Knopf';
+ await pressKey(privat, 'Enter');
+ const neu = todos().find(t => t.t === 'Über den runden Knopf');
+ expect(neu && where(neu).cat === 'privat' && where(neu).area === 'haus', 'To-Do landet nicht in der Sammlung bzw. ersten Spalte von Privat');
+ expect(doc.activeElement === privat && !privat.value, 'Feld ist danach nicht bereit für das nächste');
+ await undoLast();
+ await click(button);
+ expect(!fab.classList.contains('open') && button.getAttribute('aria-expanded') === 'false', 'Zweiter Klick schließt die Eingaben nicht');
+ // Auch mit allen Bereichen zu da, in „Heute“ nicht
+ localStorage.setItem(KEY, JSON.stringify({ ...testData(), openCat: null, view: 'baum' }));
+ await loadApp();
+ expect(shows($('.fabbtn')), 'Mit allen Bereichen zu fehlt der Knopf');
+ await click('.wrap>.switch [data-view="heute"]');
+ expect(!shows($('.fabbtn')) && shows($('#qin')), 'In „Heute“ steht der Knopf statt der eigenen Eingabezeile');
 });
 test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async () => {
  await freshApp();
@@ -1810,8 +1880,9 @@ test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async (
  expect(saved().planen === !planen, 'P schaltet „Planen“ nicht um');
  await key('p');
  await key('n');
- expect(doc.activeElement === $('#qin'), 'N springt nicht in die Schnelleingabe');
+ expect($('#fab').classList.contains('open') && doc.activeElement && doc.activeElement.matches('.fabin'), 'N öffnet die Eingaben rechts unten nicht');
  doc.activeElement.blur();
+ await click('.fabbtn');
  const titles = () => $$('#acc .titem .t[data-act="rename"]');
  const first = titles()[0];
  first.focus();
