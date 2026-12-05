@@ -1152,3 +1152,20 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .cat .col>.colhead .iconbtn{position:absolute;right:4px;top:50%;width:32px;height:32px;margin:-16px 0 0;opacity:.55}
  .cat .col>.colhead .iconbtn svg{width:15px;height:15px}
 }
+
+/* ============================================================================
+   Version D 1.1.4 – Drei Modi oben (Übersicht / Startklares / Heute) und Schalter „Planen“
+   - Der Umschalter oben hat drei Knöpfe. Am Handy etwas schmaler; ist ein Bereich offen (body.compact),
+     steht er links, damit rechts Platz für ⋯ bleibt.
+   - „Planen“ sitzt im Bereichskopf (wo vorher „Nur Startklares“ stand) und oben in „Heute“.
+   ============================================================================ */
+@media(max-width:600px){
+ .switch button{padding:0 14px}
+ body.compact .switch{margin-left:0}
+}
+@media(max-width:380px){
+ .switch button{padding:0 11px;font-size:14px}
+}
+.dayhead p{flex:1 1 auto}
+/* Handy: Datum in „Heute“ eine eigene Zeile, darunter „Jeden Tag leeren“ und „Planen“ nebeneinander */
+@media(max-width:600px){.dayhead{row-gap:6px;justify-content:flex-start}.dayhead p{flex-basis:100%}}

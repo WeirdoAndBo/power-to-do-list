@@ -17,8 +17,9 @@
      task.cat / task.area = eigener Bereich / eigene Kategorie eines To-Dos (IDs)
      task.needs           = Vorher-To-Dos „geht sonst nicht“ (sperren)
      task.soft            = Vorher-To-Dos „würde nur helfen“ (sperren nicht)
-     state.view           = 'heute' (Tab Heute), 'baum' (Tab Übersicht), 'jetzt' (Übersicht mit Schalter „Machbar“ an)
-     state.machbar        = Schalter „Machbar“ an/aus (merkt ihn sich auch, während „Heute“ offen ist)
+     state.view           = 'baum' (Modus Übersicht), 'jetzt' (Modus Startklares), 'heute' (Modus Heute)
+     state.planen         = Schalter „Planen“ an/aus: nur wenn an, stehen hinter To-Dos und Kartenköpfen die Heute-Schalter
+     state.machbar        = alt (bis 1.1.3), wird nur noch beim Laden alter Daten gelesen
      state.openCat        = ID des aufgeklappten Bereichs
 
    Aufbau der Datei (Abschnitte mit „----------“ markiert):
@@ -33,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.3-d';
+const APP_VERSION = '1.1.4-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -766,11 +767,13 @@ function checkButtonHtml(task, color) {
   + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${esc(task.t)}"`
   + ` data-act="check" data-id="${task.id}" style="--c:${color}">${ICON_TICK}</button>`;
 }
-// Schalter „Heute“ auf Karten und (klein, mini = true) in der Übersicht
+// Schalter „Heute“ auf Karten und (klein, mini = true) in der Übersicht.
+// 1.1.4: Nur zu sehen, wenn der Schalter „Planen“ an ist (state.planen), und ohne das Wort „Heute“.
 function todaySwitchHtml(task, mini) {
+ if (!state.planen) return '';
  return `<button class="today${mini ? ' tmini' : ''}" role="switch" aria-checked="${!!task.today}"`
   + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: für heute"`
-  + ` title="Für heute – mit allen Vorher-To-Dos"><i></i><span>Heute</span></button>`;
+  + ` title="Für heute – mit allen Vorher-To-Dos"><i></i></button>`;
 }
 // Titel eines To-Dos. 1.0.47: Doppelt antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
@@ -1181,7 +1184,7 @@ function heuteViewHtml() {
    + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
    + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true)}</div></article>`;
  };
- const emptyText = orphans.length ? 'Gerade ist nichts frei.' : 'Noch nichts für heute.<br>Schalte in der Übersicht bei einem To-Do „Heute“ an.';
+ const emptyText = orphans.length ? 'Gerade ist nichts frei.' : 'Noch nichts für heute.<br>Schalte „Planen“ an und dann bei einem To-Do den Schalter.';
  const freeHtml = free.length || orphans.length
   ? free.map(t => dayCard(t, false)).join('') + orphans.map(t => dayCard(t, true)).join('')
   : `<div class="empty">${emptyText}</div>`;
@@ -1193,7 +1196,7 @@ function heuteViewHtml() {
  // version-d: Schalter, ob „Heute“ jeden Morgen (DAY_STARTS_AT_HOUR) geleert wird. Standard: an.
  const resetSwitch = `<button class="mswitch dayreset" role="switch" aria-checked="${dailyResetOn()}" data-act="dailyreset" style="--c:${GRAY}"`
   + ` title="Ist das an, sind morgens um ${DAY_STARTS_AT_HOUR} Uhr alle Heute-Schalter wieder aus"><span>Jeden Tag leeren</span><i></i></button>`;
- return `<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${resetSwitch}</div>
+ return `<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${resetSwitch}${planenSwitchHtml(GRAY)}</div>
  <div class="list" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
 }
@@ -1210,12 +1213,13 @@ function bereichBarHtml(bereich) {
  return `<button class="catbar" data-act="opencat" data-cat="${bereich.id}" data-drop="cat" style="--c:${bereich.color}" aria-expanded="false">`
   + `<span class="cball" aria-hidden="true">${ICON_CHEVRON}</span><b>${esc(bereich.name)}</b><small>${bereichCountsText(bereich)}</small>${ICON_CHEVRON}</button>`;
 }
-// Schalter „Machbar“ im Kopf eines aufgeklappten Bereichs. An = nur To-Dos, die man jetzt tun kann.
-// Gilt für alle Bereiche gleich (bleibt an, wenn man einen anderen Bereich aufklappt).
-function machbarSwitchHtml(bereich) {
- const on = state.view === 'jetzt';
- return `<button class="mswitch" role="switch" aria-checked="${on}" data-act="machbar" style="--c:${bereich.color}"`
-  + ` title="${on ? 'Wieder alles zeigen' : 'Nur zeigen, was du jetzt tun kannst'}"><span class="lg">Nur startklare To-Dos anzeigen</span><span class="sm">Nur Startklares</span><i></i></button>`;
+// 1.1.4: Schalter „Planen“ im Kopf eines aufgeklappten Bereichs (und oben in „Heute“), dort, wo bis 1.1.3
+// „Nur Startklares“ stand (das ist jetzt ein eigener Modus oben). An = hinter allen To-Dos und Kartenköpfen
+// stehen die Heute-Schalter. Aus = keine Heute-Schalter. Gilt überall gleich, gemerkt nur auf diesem Gerät.
+function planenSwitchHtml(color) {
+ const on = !!state.planen;
+ return `<button class="mswitch planen" role="switch" aria-checked="${on}" data-act="planen" style="--c:${color}"`
+  + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>Planen</span><i></i></button>`;
 }
 // Bereich aufgeklappt: Kopf, Kategorie-Navigation (kleine Knöpfe) und die Spalten nebeneinander
 function bereichOpenHtml(bereich) {
@@ -1224,14 +1228,14 @@ function bereichOpenHtml(bereich) {
   ? `<button class="iconbtn" data-act="editcat" data-id="${bereich.id}" aria-label="Bereich ${name} bearbeiten">${ICON_PEN}</button>`
   : '';
  // Handy (Version C 1.0.40): Der farbige Kreis links trägt den Pfeil und klappt den Bereich zu.
- // Daneben nur Name und „Nur Startklares“. Farbe, Name und „Bereich löschen“: Kopf lange drücken → Popup
+ // Daneben nur Name und „Planen“ (1.1.4; vorher „Nur Startklares“). Farbe, Name und „Bereich löschen“: Kopf lange drücken → Popup
  // (bereichDialog, wie am Desktop über den Stift). Am Desktop bleibt alles wie vorher.
  const editing = false;
  const mobileTitle = !bereich.id ? ''
   : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen (lange drücken: bearbeiten)"><i>${ICON_CHEVRON}</i></button>`
    + `<span class="cname" title="Lange drücken: bearbeiten">${name}</span></div>`;
  const head = `<div class="cathead${editing ? ' editing' : ''}"><button class="ct${bereich.id ? '' : ' keep'}" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" title="Zuklappen">`
-  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : machbarSwitchHtml(bereich) + editButton}`
+  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : planenSwitchHtml(bereich.color) + editButton}`
   // Version C: Pfeil zum Auf- und Zuklappen ganz rechts außen
   + (editing ? '' : `<button class="iconbtn cattog" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen">${ICON_CHEVRON}</button>`) + `</div>`;
  const tabs = bereich.id
@@ -1287,8 +1291,9 @@ function render() {
  const nameField = $('#name');
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
- // Tab „Übersicht“ ist gedrückt, egal ob der Schalter „Machbar“ an oder aus ist
- document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (state.view === 'heute' ? 'heute' : 'baum')));
+ // 1.1.4: drei Modi oben: Übersicht ('baum'), Startklares ('jetzt'), Heute ('heute')
+ document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === state.view));
+ document.body.classList.toggle('planen', !!state.planen);
  $('#inboxSlot').innerHTML = state.inbox.length
   ? `<button class="inbox" data-act="inbox">Später einsortieren · <b>${state.inbox.length}</b></button>`
   : '';
@@ -1299,7 +1304,7 @@ function render() {
   updateQuickBar();
   return;
  }
- // Übersicht (Schalter „Machbar“ an oder aus): Bereiche untereinander, einer davon aufgeklappt
+ // Übersicht (Modus Übersicht oder Startklares): Bereiche untereinander, einer davon aufgeklappt
  if (state.openCat !== null && !visibleBereiche().some(b => b.id === state.openCat)) {
   const first = visibleBereiche()[0];
   state.openCat = first ? first.id : null;
@@ -4378,13 +4383,12 @@ function toggleToday(id, button) {
  }
  render();
 }
-// Schalter „Machbar“ an/aus
-function setMachbar(on) {
- state.machbar = on;
- state.view = on ? 'jetzt' : 'baum';
+// Schalter „Planen“ an/aus (1.1.4)
+function setPlanen(on) {
+ state.planen = on;
  save();
  render();
- document.querySelector('.mswitch')?.focus();
+ document.querySelector('.mswitch.planen')?.focus();
 }
 // Bereich auf-/zuklappen
 function toggleBereich(bereichId) {
@@ -4431,8 +4435,8 @@ document.addEventListener('click', event => {
  if (event.target.closest('details.chain')) return;
  const viewButton = event.target.closest('[data-view]');
  if (viewButton) {
-  // „Übersicht“ öffnet sich so, wie der Schalter „Machbar“ zuletzt stand
-  state.view = viewButton.dataset.view === 'heute' ? 'heute' : (state.machbar ? 'jetzt' : 'baum');
+  // 1.1.4: Übersicht, Startklares und Heute sind drei Modi
+  state.view = ['baum', 'jetzt', 'heute'].includes(viewButton.dataset.view) ? viewButton.dataset.view : 'baum';
   save();
   render();
   return;
@@ -4466,7 +4470,7 @@ document.addEventListener('click', event => {
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
   case 'qheute': quickAdd(button.dataset.id); break;
-  case 'machbar': setMachbar(state.view !== 'jetzt'); break;
+  case 'planen': setPlanen(!state.planen); break;
   case 'dailyreset':
    state.dailyReset = !dailyResetOn();
    save();
