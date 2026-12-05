@@ -1606,6 +1606,9 @@ let popMenuKey = null;
 let skipMenuKey = null, skipMenuUntil = 0;
 const menuKey = el => el && el.dataset ? `${el.dataset.act || ''}:${el.dataset.id || ''}` : '';
 // Kleines Menü neben einem Knopf (anchor). html = Inhalt. Links vom Bildschirm-Mittelpunkt öffnet es nach rechts.
+// 1.2.1: Ist der Knopf ein ⋯ (drei Punkte), geht das Menü von den Punkten aus auf: Die Punkte liegen dann rechts oben
+// im Menü, genau an ihrer alten Stelle (passt es unten nicht hin, rechts unten und das Menü geht nach oben auf).
+const isDotsButton = el => !!el && el.querySelectorAll(':scope > svg circle').length === 3;
 function openPopMenu(anchor, html, label) {
  const key = menuKey(anchor);
  const wasOpen = !!document.querySelector('.ctxmenu') && popMenuKey === key;
@@ -1621,12 +1624,39 @@ function openPopMenu(anchor, html, label) {
  menu.innerHTML = html;
  document.body.append(menu);
  const r = anchor.getBoundingClientRect();
+ if (isDotsButton(anchor)) { placeDotsMenu(menu, anchor, r); return; }
  const width = menu.offsetWidth;
  const left = r.left + r.width / 2 < innerWidth / 2 ? r.right + 6 : r.left - width - 6;
  menu.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px';
  const top = Math.max(8, Math.min(r.top, innerHeight - menu.offsetHeight - 8));
  menu.style.top = top + 'px';
  menu.querySelector('button')?.focus({ preventScroll: true });
+}
+function placeDotsMenu(menu, anchor, r) {
+ const pad = 6;
+ const dots = document.createElement('button');
+ dots.type = 'button';
+ dots.className = 'ctxdots';
+ dots.dataset.act = 'closemenu';
+ dots.setAttribute('aria-label', 'Menü schließen');
+ dots.innerHTML = anchor.querySelector('svg').outerHTML;
+ dots.style.width = r.width + 'px';
+ dots.style.height = r.height + 'px';
+ menu.classList.add('fromdots');
+ menu.style.setProperty('--dh', r.height + 'px');
+ menu.prepend(dots);
+ const width = Math.max(menu.offsetWidth, r.width + 2 * pad);
+ const height = menu.offsetHeight;
+ const up = r.top - pad + height > innerHeight - 8 && r.bottom + pad - height >= 8;
+ if (up) menu.classList.add('up');
+ const left = Math.max(8, Math.min(r.right + pad - width, innerWidth - width - 8));
+ const top = up ? r.bottom + pad - menu.offsetHeight : Math.max(8, Math.min(r.top - pad, innerHeight - height - 8));
+ menu.style.left = left + 'px';
+ menu.style.top = top + 'px';
+ // Die Punkte im Menü genau über die Punkte darunter legen (auch wenn das Menü am Rand verschoben wurde)
+ dots.style.left = (r.left - left) + 'px';
+ dots.style.top = (r.top - top) + 'px';
+ menu.querySelector('button:not(.ctxdots)')?.focus({ preventScroll: true });
 }
 function openKatMenu(anchor) {
  const bereich = getBereich(anchor.dataset.id);
@@ -1801,6 +1831,8 @@ function updateQuickBar() {
  const count = open && !heute ? columnsOf(open).length : 0;
  // 1.0.43: In „Heute“ keine Pfeile, das Feld nimmt ihren Platz ein
  bar.classList.toggle('qheute', heute);
+ // 1.2.1: In der Übersicht mit allen Bereichen zu ebenfalls ohne Pfeile (Feld so breit wie in „Heute“)
+ bar.classList.toggle('qwide', !heute && !open);
  bar.querySelectorAll('.qarrow').forEach(arrow => {
   const d = +arrow.dataset.d;
   // Nicht disabled: lange drücken (Menü mit allen Kategorien) soll auch am Ende gehen
@@ -2401,9 +2433,14 @@ function modal(html) {
   const modalEl = $('#modal');
   const previousFocus = document.activeElement;
   $('#toast').hidden = true;
-  modalEl.innerHTML = `<div class="box" role="dialog" aria-modal="true">${html}</div>`;
+  // 1.2.1: Jedes Popup hat rechts oben ein X (am Handy sichtbar, dort sind alle Popups gleich: fast ganzer Bildschirm)
+  modalEl.innerHTML = `<div class="box" role="dialog" aria-modal="true" tabindex="-1"><button type="button" class="mclose" aria-label="Schließen">${ICON_CLOSE}</button>${html}</div>`;
   modalEl.hidden = false;
-  (modalEl.querySelector('input.field') || modalEl.querySelector('.btn.pri') || modalEl.querySelector('button'))?.focus();
+  modalEl.querySelector('.box').scrollTop = 0;
+  // 1.2.1: Am Handy springt die Tastatur nicht von selbst an: Erst wer ins Feld tippt, schreibt. So bleibt das
+  // ganze Popup sichtbar und lässt sich scrollen.
+  if (isTouch()) modalEl.querySelector('.box').focus({ preventScroll: true });
+  else (modalEl.querySelector('input.field') || modalEl.querySelector('.btn.pri') || modalEl.querySelector('button:not(.mclose)'))?.focus();
 
   const close = value => {
    if (closeOpenModal === close) closeOpenModal = null;
@@ -2440,6 +2477,7 @@ function modal(html) {
    if (swallowHoldClick) { swallowHoldClick = false; return; }
    const rowButton = event.target.closest('[data-row]');
    if (rowButton) { preRowAction(rowButton); return; }
+   if (event.target.closest('.mclose')) { close(null); return; }
    const button = event.target.closest('[data-v]');
    if (button) close(button.dataset.v);
    else if (event.target === modalEl) close(null);
@@ -2732,7 +2770,8 @@ async function newTasksDialogMobile(text = '', place = currentPlace()) {
  const box = modalEl.querySelector('.mcards');
  const first = box.querySelector('.mrow');
  first.querySelector('input').value = text;
- mFocus(first);
+ // 1.2.1: Am Handy keine Tastatur von selbst (siehe modal)
+ if (isTouch()) mShowBar(first); else mFocus(first);
  const listening = new AbortController();
  const once = { signal: listening.signal };
  modalEl.querySelector('[data-pick=cat]').addEventListener('change', event => {
@@ -3962,10 +4001,32 @@ async function toggleDone(id) {
   el.classList.add('leaving');
   await new Promise(resolve => setTimeout(resolve, 320));
  }
+ // 1.2.1: Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
+ // die Kette drumherum bleibt bestehen (A → B → C, B abhaken = A → C, C bleibt gesperrt).
+ spliceOutOfChain(task);
  task.done = true;
  task.doneAt = Date.now();
  save();
  render();
+}
+// 1.2.1: Nimmt ein noch gesperrtes To-Do aus allen Ketten, bevor es abgehakt wird. Wer es brauchte, braucht danach
+// das, was davor noch offen war (needs bleibt needs, soft bleibt soft). Ohne offene Vorher-To-Dos ändert sich nichts.
+function spliceOutOfChain(task) {
+ const hard = openNeeds(task);
+ const soft = task.soft.filter(id => getTask(id) && !getTask(id).done);
+ if (!hard.length && !soft.length) return;
+ const uniq = list => [...new Set(list)];
+ allTasks().forEach(other => {
+  if (other === task) return;
+  if (other.needs.includes(task.id)) {
+   other.needs = uniq(other.needs.flatMap(id => id === task.id ? hard : [id]));
+   other.soft = uniq([...other.soft, ...soft]).filter(id => !other.needs.includes(id));
+  } else if (other.soft.includes(task.id)) {
+   other.soft = uniq(other.soft.flatMap(id => id === task.id ? [...hard, ...soft] : [id]));
+  }
+ });
+ task.needs = task.needs.filter(id => !hard.includes(id));
+ task.soft = task.soft.filter(id => !soft.includes(id));
 }
 // Zeigt die Karte eines To-Dos: hinscrollen und kurz aufleuchten lassen (z. B. nach „Jetzt machen“).
 // Version C 1.0.35: ersetzt den Fokusmodus, bis der an passenden Stellen neu eingebaut wird.
@@ -5066,6 +5127,7 @@ document.addEventListener('click', event => {
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
   case 'check': toggleDone(id); break;
+  case 'closemenu': break;  // 1.2.1: ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'block': askBefore(id); break;
   case 'today': toggleToday(id, button); break;
   case 'del': deleteWithUndo(id); break;
