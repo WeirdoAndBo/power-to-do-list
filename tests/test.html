@@ -57,8 +57,6 @@ async function dblclick(sel) {
 // Übersicht mit aufgeklapptem Ziel g1 (Unter-To-Dos sichtbar)
 async function zeigeG1Offen() {
  await zeige(false);
- const toggle = $('.tree li.card[data-id="g1"] > .chead .cardtog');
- if (toggle.getAttribute('aria-expanded') !== 'true') await click(toggle);
 }
 async function type(sel, text) {
  const el = $(sel);
@@ -72,6 +70,14 @@ async function pressKey(el, key) {
 }
 function expect(cond, text) { if (!cond) throw new Error(text); }
 const getTaskTitle = id => saved().tasks[id] && saved().tasks[id].t;
+// Version D: In tasks liegen auch die Karten (kind: 'card'). todos() = nur die To-Dos.
+const todos = () => Object.values(saved().tasks).filter(t => t.kind !== 'card');
+const todoCount = () => todos().length;
+// Ort eines To-Dos = Ort seiner Karte ({cat, area, backlog, prio})
+const where = t => { const s = saved(); const task = typeof t === 'string' ? s.tasks[t] : t; return (task && s.tasks[task.in]) || task || {}; };
+const cardIdOf = id => saved().tasks[id] && saved().tasks[id].in;
+// Doppelt antippen öffnet den kleinen Bearbeitungsmodus eines To-Dos auf der Karte
+const titleOf = id => $(`.titem[data-id="${id}"] .t`);
 // Anlegen zeigt keinen Rückgängig-Knopf mehr (1.0.39). Zum Aufräumen im Test direkt zurücknehmen.
 async function undoLast() { win.eval('undoLast()'); await sleep(60); }
 // Version C: Übersicht öffnen und den Schalter „Machbar“ an (true) oder aus (false) stellen
@@ -87,6 +93,33 @@ async function loadApp() {
  win = frame.contentWindow;
  doc = frame.contentDocument;
  await sleep(100);
+}
+// Zieht ein Element zu (x, y) – wie mit Maus oder Finger
+async function dragTo(grip, x, y) {
+ const from = grip.getBoundingClientRect();
+ const at = (type, px, py, target = win) => target.dispatchEvent(new win.PointerEvent(type, { bubbles: true, clientX: px, clientY: py, pointerId: 1, pointerType: 'mouse' }));
+ at('pointerdown', from.x + 5, from.y + 5, grip);
+ at('pointermove', from.x + 5, from.y + 20);
+ at('pointermove', x, y);
+ at('pointerup', x, y);
+ await sleep(400); // direkt nach dem Ziehen ignoriert die App Klicks kurz
+}
+// 1.0.53: Der aufgeklappte Bereich steht oben, sonst gilt die gespeicherte Reihenfolge. Umsortieren per Ziehen.
+const bereichOrder = () => [...$('#acc').children].filter(el => el.matches('.cat.open, .catbar:not(.new)'))
+ .map(el => el.matches('.catbar') ? el.dataset.cat : el.querySelector('.cathead [data-act="opencat"]').dataset.cat).join(',');
+const rowOf = id => $(`#acc .catbar[data-cat="${id}"]`) || $(`#acc .cathead [data-act="opencat"][data-cat="${id}"]`).closest('.cat');
+function pointer(el, type, x, y, pointerType = 'mouse') {
+ el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerType, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+}
+// Zieht `fromEl` (an seiner Mitte angefasst) senkrecht auf die Höhe y
+async function dragBereichTo(fromEl, y, pointerType = 'mouse', holdMs = 0) {
+ const box = fromEl.getBoundingClientRect();
+ const x = box.left + 40, y0 = box.top + box.height / 2;
+ pointer(fromEl, 'pointerdown', x, y0, pointerType);
+ if (holdMs) await sleep(holdMs);
+ for (let i = 1; i <= 6; i++) { pointer(doc.body, 'pointermove', x, y0 + (y - y0) * i / 6, pointerType); await sleep(20); }
+ pointer(doc.body, 'pointerup', x, y, pointerType);
+ await sleep(120);
 }
 // Testdaten: eine feste Liste mit Zielen, Vorher-To-Dos, Backlog und Erledigtem.
 // Animationen sind aus, damit der Test nicht warten muss.
@@ -161,8 +194,8 @@ test('Jeder Bereich hat eine „Sammlung“ ohne Zeitnah und Backlog, mit Auge z
  if ($('.insrowroot .tinput')) await pressKey($('.insrowroot .tinput'), 'Escape');
  expect(saved().cats.every(b => b.subs[0].inbox && b.subs[0].name === 'Sammlung'), 'Nicht jeder Bereich hat eine Sammlung');
  const sammlungId = saved().cats[0].subs[0].id;
- const note = Object.values(saved().tasks).find(t => t.t === 'Schnell notiert');
- expect(note && note.area === sammlungId && !note.backlog, 'Notiz liegt nicht in der Sammlung');
+ const note = todos().find(t => t.t === 'Schnell notiert');
+ expect(note && where(note).area === sammlungId && !where(note).backlog, 'Notiz liegt nicht in der Sammlung');
  const columns = $$('#cols > .col').length;
  await click('.subtabs .eye');
  expect(saved().cats[0].subs[0].hidden && $$('#cols > .col').length === columns - 1, 'Auge blendet die Sammlung nicht aus');
@@ -179,12 +212,12 @@ test('Jeder Bereich hat eine „Sammlung“ ohne Zeitnah und Backlog, mit Auge z
 test('Testliste laden', async () => {
  await freshApp();
  expect($$('#acc .card').length > 3, 'Karten der Testliste fehlen');
- expect(saved().format === 1, 'Datenformat ist nicht 1');
+ expect(saved().format === 2, 'Datenformat ist nicht 2');
 });
 test('Alte Daten aus dem Tab „Machbar“ öffnen die Übersicht mit Schalter an', async () => {
  expect($('[data-view="baum"]').getAttribute('aria-pressed') === 'true', 'Tab „Übersicht“ ist nicht gedrückt');
  expect($('.mswitch').getAttribute('aria-checked') === 'true', 'Schalter „Machbar“ ist nicht an');
- expect($('#acc .card') && !$('#acc .tree'), 'Es werden nicht die machbaren Karten gezeigt');
+ expect($('#acc .card') && !$('.titem.wait'), 'Es werden nicht die machbaren Karten gezeigt');
 });
 test('Übersicht und Heute wechseln, Schalter „Machbar“ an und aus', async () => {
  await click('[data-view="heute"]');
@@ -193,18 +226,18 @@ test('Übersicht und Heute wechseln, Schalter „Machbar“ an und aus', async (
  await click('[data-view="baum"]');
  expect($('.mswitch[aria-checked="true"]') && $('#acc .card'), 'Nach Heute ist der Schalter „Machbar“ nicht mehr an');
  await click('.mswitch');
- expect($('#acc .tree') && $('.mswitch').getAttribute('aria-checked') === 'false', 'Schalter aus zeigt nicht wieder alles');
+ expect($('.titem.wait') && $('.mswitch').getAttribute('aria-checked') === 'false', 'Schalter aus zeigt nicht wieder alles');
  expect(saved().machbar === false && saved().view === 'baum', 'Schalter aus wurde nicht gespeichert');
  await click('[data-view="heute"]');
  await click('[data-view="baum"]');
- expect($('#acc .tree'), 'Nach Heute ist der Schalter „Machbar“ nicht mehr aus');
+ expect($('.titem.wait'), 'Nach Heute ist der Schalter „Machbar“ nicht mehr aus');
  await click('.mswitch');
- expect($('#acc .card') && !$('#acc .tree'), 'Schalter an zeigt nicht nur das Machbare');
+ expect($('#acc .card') && !$('.titem.wait'), 'Schalter an zeigt nicht nur das Machbare');
 });
 test('Schalter „Machbar“ bleibt an, wenn man einen anderen Bereich aufklappt', async () => {
  await click('.catbar[data-cat="privat"]');
  expect($('.cat.open .mswitch[aria-checked="true"]'), 'Schalter ist im anderen Bereich nicht an');
- expect($('#acc .card[data-id="k1"]'), 'Machbare Karte in Privat fehlt');
+ expect($('#acc .titem[data-id="k1"]'), 'Machbare Karte in Privat fehlt');
  await click('.catbar[data-cat="arbeit"]');
 });
 test('Reihenfolge der Tabs: Übersicht, Heute', async () => {
@@ -327,10 +360,10 @@ test('Handy: In „Heute“ ohne Pfeile, das „+“ fragt nach dem Bereich und 
   const target = saved().cats[0];
   await click(choices[0]);
   await sleep(60);
-  const made = Object.values(saved().tasks).find(t => t.t === 'Heute-Test');
+  const made = todos().find(t => t.t === 'Heute-Test');
   // 1.0.54: Ohne Sammlung landet es in der ersten Kategorie des Bereichs
   const sammlung = target.subs.find(k => k.inbox) || target.subs[0];
-  expect(made && made.today && made.cat === target.id && made.area === (sammlung ? sammlung.id : null), 'To-Do steht nicht für heute in der Sammlung des gewählten Bereichs');
+  expect(made && made.today && where(made).cat === target.id && where(made).area === (sammlung ? sammlung.id : null), 'To-Do steht nicht für heute in der Sammlung des gewählten Bereichs');
   await undoLast();
  } finally {
   await click('[data-view="baum"]');
@@ -363,12 +396,12 @@ test('Handy: Schnelleingabe legt in der sichtbaren Spalte an, ausgefahren auch w
   await pressKey(qin, 'Enter');
   qin.value = 'Schnell 2';
   await click('.qadd'); // „+“ links im Feld statt Enter
-  const tasks = Object.values(saved().tasks);
+  const tasks = todos();
   const s1 = tasks.find(t => t.t === 'Schnell 1'), s2 = tasks.find(t => t.t === 'Schnell 2');
-  expect(s1 && s2 && s1.cat === 'arbeit' && s1.area === 'fin' && !s1.backlog, 'To-Do liegt nicht in Arbeit · Finanzen');
+  expect(s1 && s2 && where(s1).cat === 'arbeit' && where(s1).area === 'fin' && !where(s1).backlog, 'To-Do liegt nicht in Arbeit · Finanzen');
   expect(qin.value === '' && doc.activeElement === qin, 'Feld ist nach Enter nicht leer und bereit');
   const order = $$('.col[aria-label="Finanzen"] .card').map(c => c.dataset.id);
-  expect(order.at(-1) === s2.id && order.at(-2) === s1.id, 'Neue To-Dos stehen nicht unten in der Reihenfolge des Tippens');
+  expect(order.at(-1) === s2.in && order.at(-2) === s1.in, 'Neue To-Dos stehen nicht unten in der Reihenfolge des Tippens');
   // Ausfahren: Ort und Backlog selbst wählen
   await click('.qmore');
   expect($('#qbar').classList.contains('open') && $('#qopts [data-pick=cat]'), 'Einsortier-Optionen fahren nicht aus');
@@ -381,12 +414,12 @@ test('Handy: Schnelleingabe legt in der sichtbaren Spalte an, ausgefahren auch w
   expect($('#qin').placeholder === 'in „Haushalt“ · Backlog', 'Hinweistext zeigt nicht Haushalt · Backlog');
   qin.value = 'Schnell Privat';
   await pressKey(qin, 'Enter');
-  const sp = Object.values(saved().tasks).find(t => t.t === 'Schnell Privat');
-  expect(sp && sp.cat === 'privat' && sp.area === 'haus' && sp.backlog, 'To-Do liegt nicht in Privat · Haushalt · Backlog');
+  const sp = todos().find(t => t.t === 'Schnell Privat');
+  expect(sp && where(sp).cat === 'privat' && where(sp).area === 'haus' && where(sp).backlog, 'To-Do liegt nicht in Privat · Haushalt · Backlog');
   await click('.qmore');
   expect(!$('#qbar').classList.contains('open'), 'Optionen fahren nicht wieder ein');
   await undoLast();
-  expect(!Object.values(saved().tasks).some(t => t.t === 'Schnell Privat'), 'Rückgängig nimmt das Anlegen nicht zurück');
+  expect(!todos().some(t => t.t === 'Schnell Privat'), 'Rückgängig nimmt das Anlegen nicht zurück');
  } finally {
   win.eval('goToColumn(0)'); await sleep(150);
   frame.style.width = '';
@@ -397,7 +430,7 @@ test('Handy: Popup „Neues To-Do“ – Enter legt ein weiteres To-Do an, „+ 
  frame.style.width = '360px';
  await sleep(200);
  try {
-  const before = Object.keys(saved().tasks).length;
+  const before = todoCount();
   const orga = $$('#cols > .col').findIndex(c => c.getAttribute('aria-label') === 'Orga');
   win.eval(`goToColumn(${orga})`); await sleep(150);
   // Weg über die Schnelleingabe: ausfahren → „Mehrere mit davor/danach …“
@@ -421,13 +454,14 @@ test('Handy: Popup „Neues To-Do“ – Enter legt ein weiteres To-Do an, „+ 
   await pressKey(inp(1), 'Enter');
   await pressKey(inp(4), 'Enter'); // leere Zeile = fertig
   expect(!modalOpen(), 'Enter in leerer Zeile legt nicht an');
-  const tasks = Object.values(saved().tasks);
+  const tasks = todos();
   expect(tasks.length === before + 4, 'Es wurden nicht genau 4 To-Dos angelegt');
   const t1 = tasks.find(t => t.t === 'Erstes'), d = tasks.find(t => t.t === 'Danach'), z = tasks.find(t => t.t === 'Zweites'), v = tasks.find(t => t.t === 'Vor Zweitem');
-  expect(t1.goal && t1.area === 'orga' && !t1.needs.length, '„Erstes“ ist kein eigenes To-Do in Orga');
-  expect(d.goal && d.needs[0] === z.id && z.needs[0] === v.id && !z.goal, 'Kette Vor Zweitem → Zweites → Danach stimmt nicht');
+  expect(where(t1).area === 'orga' && !t1.needs.length && t1.in !== d.in, '„Erstes“ ist keine eigene Karte in Orga');
+  expect(d.needs[0] === z.id && z.needs[0] === v.id && d.in === z.in && z.in === v.in, 'Kette Vor Zweitem → Zweites → Danach stimmt nicht');
+  expect(v.ord < z.ord && z.ord < d.ord, 'Auf der Karte steht nicht das Erste oben');
   await undoLast();
-  expect(Object.keys(saved().tasks).length === before, 'Rückgängig nimmt nicht alles zurück');
+  expect(todoCount() === before, 'Rückgängig nimmt nicht alles zurück');
  } finally {
   win.eval('goToColumn(0)'); await sleep(150);
   frame.style.width = '';
@@ -435,7 +469,7 @@ test('Handy: Popup „Neues To-Do“ – Enter legt ein weiteres To-Do an, „+ 
  }
 });
 test('Popup „Neues To-Do“ wie eine Karte: Titel, Unter-To-Dos mit Enter und Tab', async () => {
- const before = Object.keys(saved().tasks).length;
+ const before = todoCount();
  await click('.dock .plus');
  expect(modalOpen(), 'Popup ging nicht auf');
  expect($('#modal [data-pick=cat]') && $('#modal [name=bl]'), 'Bereich/Kategorie oder „Erst mal ins Backlog“ fehlt');
@@ -454,7 +488,7 @@ test('Popup „Neues To-Do“ wie eine Karte: Titel, Unter-To-Dos mit Enter und 
  await pressKey(rowInput(2), 'Enter');
  await pressKey(rowInput(3), 'Enter');   // leere Zeile + Enter = anlegen
  expect(!modalOpen(), 'Enter in leerer Zeile legt nicht an');
- const tasks = Object.values(saved().tasks);
+ const tasks = todos();
  expect(tasks.length === before + 4, 'Es wurden nicht genau 4 To-Dos angelegt');
  const goal = tasks.find(t => t.t === 'Test-Ziel');
  const b = tasks.find(t => t.t === 'Schritt B');
@@ -463,10 +497,10 @@ test('Popup „Neues To-Do“ wie eine Karte: Titel, Unter-To-Dos mit Enter und 
 });
 test('Anlegen lässt sich intern zurücknehmen', async () => {
  await undoLast();
- expect(!Object.values(saved().tasks).some(t => t.t === 'Test-Ziel'), 'Ziel ist noch da');
+ expect(!todos().some(t => t.t === 'Test-Ziel'), 'Ziel ist noch da');
 });
 test('Popup: Titel „Liste: …“ macht aus den Zeilen Listenpunkte', async () => {
- const before = Object.keys(saved().tasks).length;
+ const before = todoCount();
  await click('.dock .plus');
  await type('#modal [name=text]', 'Liste: Packen');
  await pressKey($('#modal [name=text]'), 'Enter');
@@ -476,30 +510,39 @@ test('Popup: Titel „Liste: …“ macht aus den Zeilen Listenpunkte', async ()
  rowInput(1).value = 'Ladekabel';
  await pressKey(rowInput(1), 'Enter');
  await pressKey(rowInput(2), 'Enter');
- const tasks = Object.values(saved().tasks);
+ const tasks = todos();
  const created = tasks.find(t => t.t === 'Liste: Packen');
  expect(tasks.length === before + 1 && created && created.list.length === 2, 'Liste mit 2 Punkten wurde nicht angelegt');
  await undoLast();
- expect(!Object.values(saved().tasks).some(t => t.t === 'Liste: Packen'), 'Rückgängig nimmt die Liste nicht zurück');
+ expect(!todos().some(t => t.t === 'Liste: Packen'), 'Rückgängig nimmt die Liste nicht zurück');
 });
-test('Abhaken, „Cool, geschafft!“ und wieder öffnen', async () => {
- await click('.card[data-id="c"] .check');
- expect(saved().tasks.c.done, '„c“ ist nicht erledigt');
- await click('.card[data-id="desk"] .check');
- expect(modalOpen() && $('#modal').textContent.includes('Cool, geschafft'), 'Frage „Jetzt machen?“ kam nicht');
- await click('#modal [data-v="later"]');
- expect(saved().tasks.desk.done, '„desk“ ist nicht erledigt');
+test('Abhaken: kein Popup, das nächste To-Do der Kette ist danach nicht mehr ausgegraut', async () => {
+ await zeige(false);
+ // Karte g1: Ort festlegen (c), Schreibtisch (desk) → Liste anlegen (a, wartet auf c und desk)
+ expect($('.titem[data-id="a"]').classList.contains('wait'), '„a“ ist nicht ausgegraut, obwohl davor noch etwas offen ist');
+ await click('.titem[data-id="c"] .check');
+ expect(saved().tasks.c.done && !$('.titem[data-id="c"]'), '„c“ ist nicht erledigt oder steht noch auf der Karte');
+ await click('.titem[data-id="desk"] .check');
+ expect(saved().tasks.desk.done && !modalOpen(), 'Nach dem Abhaken kam ein Popup');
+ expect(!$('.titem[data-id="a"]').classList.contains('wait'), '„a“ ist nach dem Abhaken noch ausgegraut');
  await undoLast();
- expect(!saved().tasks.desk.done, 'Rückgängig hat „desk“ nicht wieder geöffnet');
+ expect(!saved().tasks.desk.done && $('.titem[data-id="a"]').classList.contains('wait'), 'Rückgängig hat „desk“ nicht wieder geöffnet');
+ await zeige(true);
 });
-test('Heute-Schalter nimmt offene Vorher-To-Dos mit', async () => {
+test('Heute-Schalter nimmt offene To-Dos davor mit', async () => {
  await zeigeG1Offen();
- await click('.tree li[data-tid="b"] > .row [data-act="today"]');
+ await click('.titem[data-id="g1"] [data-act="today"]');
  const s = saved();
- expect(s.tasks.b.today, '„b“ ist nicht in Heute');
- expect(s.tasks.ex.today && s.tasks.ex.todayBy === 'b', 'Vorher-To-Do „ex“ wurde nicht mitgenommen');
+ expect(s.tasks.g1.today, '„g1“ ist nicht in Heute');
+ expect(s.tasks.a.today && s.tasks.a.todayBy === 'g1' && s.tasks.desk.today, 'To-Dos davor wurden nicht mitgenommen');
  await click('[data-view="heute"]');
- expect($('#daylist .card[data-id="ex"]'), 'Karte fehlt in Heute');
+ expect($('#daylist .card[data-id="desk"]'), 'Karte fehlt in Heute');
+ // Was danach wartet, steht nicht als eigene Karte da, sondern eingeklappt unter dem To-Do davor
+ expect(!$('#daylist .card[data-id="a"]') && !$('.titem[data-id="a"]') && $('#daylist .fold'), 'Wartende To-Dos sind nicht eingeklappt');
+ expect(!/Danach dran/.test($('#acc').textContent), '„Danach dran“ steht noch da');
+ await click('#daylist .fold');
+ expect($('#daylist .titem[data-id="a"].wait'), 'Pfeil klappt die wartenden To-Dos nicht auf');
+ await click('#daylist .fold');
 });
 test('Reihenfolge in Heute mit Pfeiltaste ändern', async () => {
  const first = $('#daylist .card').dataset.id;
@@ -532,30 +575,32 @@ test('Text in „Heute“ direkt bearbeiten (auch mit der Maus angeklickt)', asy
 });
 test('Heute-Schalter aus nimmt Mitgenommene wieder raus', async () => {
  await zeigeG1Offen();
- await click('.tree li[data-tid="b"] > .row [data-act="today"]');
- expect(!saved().tasks.ex.today, '„ex“ ist noch in Heute');
- await click('.tree li.card[data-id="g1"] > .chead .cardtog');
+ await click('.titem[data-id="g1"] [data-act="today"]');
+ expect(!saved().tasks.a.today, '„a“ ist noch in Heute');
  await zeige(true);
 });
-test('Ins Backlog verschieben und zurück', async () => {
- await click('.card[data-id="ex"] [data-act="move"]');
+test('Ins Backlog verschieben (Menü ⋯ der Karte) und zurück', async () => {
+ await click('.titem[data-id="g8"] [data-act="cmenu"]');
+ expect($('.ctxmenu [data-act="headadd"]') && $('.ctxmenu [data-act="move"]') && $('.ctxmenu [data-act="carddel"]'), 'Menü der Karte ist nicht vollständig');
+ await click('.ctxmenu [data-act="move"]');
  $('#modal [name=bl][value="1"]').checked = true;
  await click('#modal [data-v="ok"]');
- expect(modalOpen(), 'Frage „ganze Kette?“ kam nicht');
- await click('#modal [data-v="one"]');
- expect(saved().tasks.ex.backlog, '„ex“ ist nicht im Backlog');
- // Version C: Backlog ist ein eigener Abschnitt mit denselben Karten; zurück nach Zeitnah per Ziehen
- const section = $('.col[aria-label="Akquise"] details.blsec');
+ expect(where('g8').backlog && saved().tasks.g8.backlog, '„g8“ ist nicht im Backlog');
+ const section = $('.col[aria-label="Orga"] details.blsec');
  expect(section && !section.open, 'Backlog-Abschnitt ist nicht eingeklappt');
  await click(section.querySelector('summary'));
- const card = $('.col[aria-label="Akquise"] details.blsec .card[data-id="ex"]');
- expect(card && $('.col[aria-label="Akquise"] details.blsec').open, '„ex“ steht nicht als Karte im aufgeklappten Backlog-Abschnitt');
- const top = $('.col[aria-label="Akquise"] .list.zone[data-bl="0"] > .card').getBoundingClientRect();
- await dragTo(card.querySelector('.ctext'), top.x + 40, top.y + 8);
- expect(!saved().tasks.ex.backlog, '„ex“ ist nicht zurück in Zeitnah');
+ const item = $('.col[aria-label="Orga"] details.blsec .titem[data-id="g8"]');
+ expect(item, '„g8“ steht nicht im aufgeklappten Backlog-Abschnitt');
+ await click('.subtabs .tab[data-area="orga"]');
+ await sleep(150);
+ const zone = $('.col[aria-label="Orga"] .list.zone[data-bl="0"]').getBoundingClientRect();
+ await dragTo(item.querySelector('.ttext'), zone.x + 40, zone.y + 8);
+ expect(!where('g8').backlog, '„g8“ ist nicht zurück in Zeitnah');
+ await click('.subtabs .tab[data-i="0"]');
 });
-test('Löschen mit Rückgängig', async () => {
- await click('.card[data-id="ex"] [data-act="del"]');
+test('Löschen mit Rückgängig (Mülleimer im Bearbeitungsmodus)', async () => {
+ await dblclick(titleOf('ex'));
+ await click('.titem[data-id="ex"] .editdel');
  expect(!saved().tasks.ex, '„ex“ wurde nicht gelöscht');
  await click('#undo');
  expect(saved().tasks.ex, '„ex“ ist nach Rückgängig nicht zurück');
@@ -568,9 +613,9 @@ test('„+“ zwischen den Karten einer Spalte legt dort ein neues To-Do an', as
  input.value = 'Neu in Finanzen';
  await pressKey(input, 'Enter');
  if ($('.insrowroot .tinput')) await pressKey($('.insrowroot .tinput'), 'Escape');
- const created = Object.values(saved().tasks).find(t => t.t === 'Neu in Finanzen');
- expect(created && created.cat === 'arbeit' && created.area === 'fin', 'To-Do liegt nicht in Arbeit · Finanzen');
- expect($(`#acc .card[data-id="${created.id}"]`).closest('.col').getAttribute('aria-label') === 'Finanzen', 'Karte steht nicht in der Spalte Finanzen');
+ const created = todos().find(t => t.t === 'Neu in Finanzen');
+ expect(created && where(created).cat === 'arbeit' && where(created).area === 'fin', 'To-Do liegt nicht in Arbeit · Finanzen');
+ expect($(`#acc .titem[data-id="${created.id}"]`).closest('.col').getAttribute('aria-label') === 'Finanzen', 'Karte steht nicht in der Spalte Finanzen');
 });
 test('Löschen in „Heute geschafft“', async () => {
  await click('[data-view="heute"]');
@@ -583,48 +628,34 @@ test('Löschen in „Heute geschafft“', async () => {
  await click('#undo');
  await zeige(true);
 });
-test('Unter-To-Do in der Übersicht mit dem Mülleimer löschen', async () => {
- await zeige(false);
- const toggle = $('.tree li.card[data-id="g1"] > .chead .cardtog');
- if (toggle.getAttribute('aria-expanded') !== 'true') await click(toggle);
- const trash = $('.tree li[data-tid="b"] > .row [data-act="del"]');
- expect(trash, 'Mülleimer am Unter-To-Do fehlt');
- expect(!$('.tree li[data-tid="b"] > .row [data-act="edit"]'), 'Stift am Unter-To-Do ist noch da');
- await click(trash);
- expect(!saved().tasks.b, '„b“ wurde nicht gelöscht');
- await click('#undo');
- expect(saved().tasks.b, '„b“ ist nach Rückgängig nicht zurück');
- await click('.tree li.card[data-id="g1"] > .chead .cardtog');
- await zeige(true);
-});
 test('Text direkt bearbeiten: antippen, tippen, Enter', async () => {
- const title = $('.card[data-id="g8"] h3 .t');
+ const title = $('.titem[data-id="g8"] h3 .t');
  expect(title, 'Titel zum Antippen fehlt');
  await click(title);
- expect(!$('.card[data-id="g8"] .tinput'), 'Einmal antippen soll noch nicht bearbeiten');
+ expect(!$('.titem[data-id="g8"] .tinput'), 'Einmal antippen soll noch nicht bearbeiten');
  await click(title);
- const input = $('.card[data-id="g8"] .tinput');
+ const input = $('.titem[data-id="g8"] .tinput');
  expect(input && doc.activeElement === input, 'Eingabefeld erscheint nicht');
  input.value = 'Text gut überlegen';
  await pressKey(input, 'Enter');
  expect(saved().tasks.g8.t === 'Text gut überlegen', 'Neuer Text wurde nicht gespeichert');
- expect($('.card[data-id="g8"] h3 .t').textContent === 'Text gut überlegen', 'Neuer Text wird nicht angezeigt');
- await dblclick('.card[data-id="g8"] h3 .t');
- $('.card[data-id="g8"] .tinput').value = 'Verworfen';
- await pressKey($('.card[data-id="g8"] .tinput'), 'Escape');
+ expect($('.titem[data-id="g8"] h3 .t').textContent === 'Text gut überlegen', 'Neuer Text wird nicht angezeigt');
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ $('.titem[data-id="g8"] .tinput').value = 'Verworfen';
+ await pressKey($('.titem[data-id="g8"] .tinput'), 'Escape');
  expect(saved().tasks.g8.t === 'Text gut überlegen', 'Escape hat trotzdem gespeichert');
- await dblclick('.card[data-id="g8"] h3 .t');
- $('.card[data-id="g8"] .tinput').value = 'Mails auf null bringen';
- await pressKey($('.card[data-id="g8"] .tinput'), 'Enter');
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ $('.titem[data-id="g8"] .tinput').value = 'Mails auf null bringen';
+ await pressKey($('.titem[data-id="g8"] .tinput'), 'Enter');
 });
 test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', async () => {
- await dblclick('.card[data-id="g8"] h3 .t');
- $('.card[data-id="g8"] .tinput').value = 'Liste: Baumarkt';
- await pressKey($('.card[data-id="g8"] .tinput'), 'Enter');
- const field = () => $('.card[data-id="g8"] .linput');
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ $('.titem[data-id="g8"] .tinput').value = 'Liste: Baumarkt';
+ await pressKey($('.titem[data-id="g8"] .tinput'), 'Enter');
+ const field = () => $('.titem[data-id="g8"] .linput');
  expect(field() && doc.activeElement === field(), 'Feld für den ersten Punkt ist nicht gleich offen');
- expect($('.card[data-id="g8"] h3 .t').textContent === 'Baumarkt' && $('.card[data-id="g8"] .lmark'), 'Titel ohne „Liste:“ und mit Listen-Kennzeichen fehlt');
- const before = Object.keys(saved().tasks).length;
+ expect($('.titem[data-id="g8"] h3 .t').textContent === 'Baumarkt' && $('.titem[data-id="g8"] .lmark'), 'Titel ohne „Liste:“ und mit Listen-Kennzeichen fehlt');
+ const before = todoCount();
  field().value = 'Öl';
  await pressKey(field(), 'Enter');
  expect(doc.activeElement === field(), 'Nach Enter ist das Feld nicht mehr bereit');
@@ -633,39 +664,39 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
  await pressKey(field(), 'Escape');
  let list = saved().tasks.g8.list;
  expect(list.length === 2 && list[0].t === 'Öl', 'Punkte wurden nicht gespeichert');
- expect(Object.keys(saved().tasks).length === before, 'Punkte sind eigene To-Dos geworden');
- expect($('.card[data-id="g8"] .lmark').textContent === 'Liste 0/2' && !$('.card[data-id="g8"] .chead .lcount'), 'Schild „Liste 0/2“ fehlt');
- await click(`.card[data-id="g8"] .lcheck[data-i="${list[0].id}"]`);
- expect(saved().tasks.g8.list[0].done && $('.card[data-id="g8"] .lmark').textContent === 'Liste 1/2', 'Abhaken klappt nicht');
+ expect(todoCount() === before, 'Punkte sind eigene To-Dos geworden');
+ expect($('.titem[data-id="g8"] .lmark').textContent === 'Liste 0/2' && !$('.titem[data-id="g8"] .chead .lcount'), 'Schild „Liste 0/2“ fehlt');
+ await click(`.titem[data-id="g8"] .lcheck[data-i="${list[0].id}"]`);
+ expect(saved().tasks.g8.list[0].done && $('.titem[data-id="g8"] .lmark').textContent === 'Liste 1/2', 'Abhaken klappt nicht');
  // 1.0.45: Listensymbol antippen kopiert Überschrift und Punkte (offene zuerst, erledigte mit ✓)
  let copied = null;
  Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async text => { copied = text; } } });
- await click('.card[data-id="g8"] .lmark');
+ await click('.titem[data-id="g8"] .lmark');
  expect(copied === 'Baumarkt\n- Magnete\n✓ Öl', 'Liste wurde nicht richtig kopiert: ' + JSON.stringify(copied));
  expect(toastText().includes('Liste kopiert'), 'Meldung „Liste kopiert“ fehlt');
- expect(!$('.card[data-id="g8"] h3 .tinput'), 'Listensymbol soll den Titel nicht zum Bearbeiten öffnen');
+ expect(!$('.titem[data-id="g8"] h3 .tinput'), 'Listensymbol soll den Titel nicht zum Bearbeiten öffnen');
  // 1.0.46: Geht kein Kopierweg (z. B. manches Handy), zeigt ein Popup den Text zum Selbst-Kopieren
  Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('nein'); } } });
  const realExec = doc.execCommand;
  doc.execCommand = () => false;
- await click('.card[data-id="g8"] .lmark');
+ await click('.titem[data-id="g8"] .lmark');
  await sleep(60);
  doc.execCommand = realExec;
  expect(modalOpen() && $('#modal .copyarea') && $('#modal .copyarea').value === 'Baumarkt\n- Magnete\n✓ Öl', 'Popup mit dem Listentext fehlt');
  await click('#modal [data-v="ok"]');
- await click(`.card[data-id="g8"] .ldel[data-i="${list[1].id}"]`);
+ await click(`.titem[data-id="g8"] .ldel[data-i="${list[1].id}"]`);
  expect(saved().tasks.g8.list.length === 1, 'Punkt wurde nicht gelöscht');
- await dblclick('.card[data-id="g8"] h3 .t');
- $('.card[data-id="g8"] .tinput').value = 'Mails auf null bringen';
- await pressKey($('.card[data-id="g8"] .tinput'), 'Enter');
- expect(!$('.card[data-id="g8"] .llist') && saved().tasks.g8.list.length === 1, 'Ohne „Liste:“ soll die Liste ausgeblendet, aber nicht gelöscht sein');
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ $('.titem[data-id="g8"] .tinput').value = 'Mails auf null bringen';
+ await pressKey($('.titem[data-id="g8"] .tinput'), 'Enter');
+ expect(!$('.titem[data-id="g8"] .llist') && saved().tasks.g8.list.length === 1, 'Ohne „Liste:“ soll die Liste ausgeblendet, aber nicht gelöscht sein');
 });
 test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorher erledigt sein', async () => {
- await dblclick('.card[data-id="g8"] h3 .t');
- const link = $('.card[data-id="g8"] .linkbtn');
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ const link = $('.titem[data-id="g8"] .linkbtn');
  expect(link, 'Stift im Bearbeitungsfeld fehlt');
  await click(link);
- expect(modalOpen() && $('#modal [data-v="addk"]') && $('#modal [data-v="addp"]'), 'Popup „Verbindungen“ fehlt');
+ expect(modalOpen() && $('#modal [data-v="addk"]') && /Erst freischalten nach/.test($('#modal').textContent), 'Popup „Erst freischalten nach …“ fehlt');
  await click('#modal [data-v="addk"]');
  const bereichSelect = $('#modal [name=lb]');
  expect(bereichSelect && $('#modal [name=lk]') && $('#modal [name=o]'), 'Auswahl Bereich → Kategorie → To-Do fehlt');
@@ -680,229 +711,38 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  const target = saved().tasks[shown[0]];
  $('#modal [name=o]').value = target.id;
  await click('#modal [data-v="ok"]');
- expect(saved().tasks.g8.needs.includes(target.id) || saved().tasks.g8.soft.includes(target.id), 'Verbindung wurde nicht angelegt');
+ expect(saved().tasks.g8.needs.includes(target.id), 'Verbindung wurde nicht angelegt');
  await click('#modal [data-v="ok"]');
  expect(!modalOpen(), 'Popup schließt nicht');
  await click('#undo');
  expect(!saved().tasks.g8.needs.includes(target.id) && !saved().tasks.g8.soft.includes(target.id), 'Rückgängig löst die Verbindung nicht');
 });
-test('Übersicht: Ziel-Karte hat Heute und ⋯ im Kopf, + und Mülleimer hinter dem Titel', async () => {
- await zeige(false);
- const head = $('.tree li[data-tid="g1"] > .chead');
- expect(head, 'Kopfbereich auf der Karte fehlt');
- expect(head.querySelector('[data-act="today"]') && head.querySelector('[data-act="move"]'), 'Heute oder ⋯ fehlt im Kopf');
- expect(!$('.tree li[data-tid="g1"] [data-act="edit"]') && !$('.tree li[data-tid="g1"] .ask'), 'Stift oder „+ To-Do“ unten ist noch da');
- expect(!$('.tree li[data-tid="g1"] > .cbody [data-act="block"]') && $('.tree li[data-tid="g1"] > .cbody [data-act="del"]'), 'Hinter dem Titel soll nur der Mülleimer stehen');
- expect(head.querySelector('.cardtog'), 'Pfeil zum Auf-/Zuklappen fehlt im Kopf');
- await click(head.querySelector('[data-act="today"]'));
- expect(saved().tasks.g1.today, 'Heute-Schalter im Kopf hat nicht geschaltet');
- await click('.tree li[data-tid="g1"] > .chead [data-act="today"]');
- expect(!saved().tasks.g1.today, 'Heute-Schalter ging nicht wieder aus');
- await click('.tree li[data-tid="g8"] > .cbody [data-act="del"]');
- expect(!saved().tasks.g8, '„g8“ wurde nicht gelöscht');
- await click('#undo');
- expect(saved().tasks.g8, '„g8“ ist nach Rückgängig nicht zurück');
-});
-test('Übersicht: Unter-To-Dos mit Pfeiltasten umsortieren und einrücken', async () => {
- await click('.tree li[data-tid="g1"] > .chead .cardtog');
- let grip = $('.tree li[data-tid="b"] > .row .tgrip');
- expect(grip, 'Griff am Unter-To-Do fehlt');
- expect(!$('.tree li[data-tid="g1"] > .row .tgrip'), 'Ziel ganz oben darf keinen Griff haben');
- grip.focus();
- await pressKey(grip, 'ArrowUp');
- expect(saved().tasks.g1.needs.join() === 'b,a', 'Reihenfolge ist nicht „b, a“');
- grip = $('.tree li[data-tid="a"] > .row .tgrip');
- await pressKey(grip, 'ArrowRight');
- let s = saved();
- expect(s.tasks.g1.needs.join() === 'b' && s.tasks.b.needs.includes('a'), '„a“ kommt nicht vor „b“');
- grip = $('.tree li[data-tid="a"] > .row .tgrip');
- expect(doc.activeElement === grip, 'Griff hat nach dem Verschieben den Fokus verloren');
- await pressKey(grip, 'ArrowLeft');
- s = saved();
- expect(s.tasks.g1.needs.join() === 'b,a' && !s.tasks.b.needs.includes('a'), '„a“ ist nicht wieder eine Ebene höher');
- grip = $('.tree li[data-tid="a"] > .row .tgrip');
- await pressKey(grip, 'ArrowUp');
- expect(saved().tasks.g1.needs.join() === 'a,b', 'Reihenfolge ist nicht „a, b“');
- await click('#undo');
- expect(saved().tasks.g1.needs.join() === 'b,a', 'Rückgängig hat die Reihenfolge nicht zurückgesetzt');
-});
-test('Übersicht: Unter-To-Do per Ziehen nach oben verschieben (anfassen, wo man will)', async () => {
- const grip = $('.tree li[data-tid="a"] > .row .tw');
- const target = $('.tree li[data-tid="b"] > .row').getBoundingClientRect();
- const from = grip.getBoundingClientRect();
- const pointer = (type, x, y) => grip.dispatchEvent(new win.PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }));
- pointer('pointerdown', from.x + 5, from.y + 5);
- const move = (x, y) => win.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 1 }));
- move(from.x + 5, from.y - 10);
- move(from.x + 5, target.top + 4);
- win.dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true, clientX: from.x + 5, clientY: target.top + 4, pointerId: 1 }));
- await sleep(60);
- expect(saved().tasks.g1.needs.join() === 'a,b', 'Reihenfolge ist nach dem Ziehen nicht „a, b“');
- await sleep(400); // direkt nach dem Ziehen ignoriert die App Klicks kurz
- await zeige(true);
-});
-// Zieht ein Element am Griff zu (x, y) – wie mit Maus oder Finger
-async function dragTo(grip, x, y) {
- const from = grip.getBoundingClientRect();
- const at = (type, px, py, target = win) => target.dispatchEvent(new win.PointerEvent(type, { bubbles: true, clientX: px, clientY: py, pointerId: 1, pointerType: 'mouse' }));
- at('pointerdown', from.x + 5, from.y + 5, grip);
- at('pointermove', from.x + 5, from.y + 20);
- at('pointermove', x, y);
- at('pointerup', x, y);
- await sleep(400); // direkt nach dem Ziehen ignoriert die App Klicks kurz
-}
-test('Karten sehen mit Schalter „Machbar“ an und aus gleich aus', async () => {
- await zeige(false);
- const goal = $('.tree li.card[data-id="g1"]');
- expect(goal, 'Ziel ist in der Übersicht keine Karte');
- const parts = el => ['[data-act="today"]', '[data-act="move"]', '.cbody [data-act="del"]', '.cbody .check', '.cbody h3 .t']
-  .filter(sel => el.querySelector(sel)).join();
- const goalParts = parts(goal);
- await zeige(true);
- const cardParts = parts($('.list.zone > .card'));
- expect(goalParts === cardParts, 'Aufbau unterschiedlich: ' + goalParts + ' / ' + cardParts);
-});
-test('Unter-To-Dos auf der Ziel-Karte: nur wenig eingerückt, ohne Punkte', async () => {
- await zeige(false);
- if ($('.tree li.card[data-id="g1"] > .chead .cardtog').getAttribute('aria-expanded') !== 'true') await click('.tree li.card[data-id="g1"] > .chead .cardtog');
- const one = $('.tcard li[data-tid="a"] > .row');
- const two = $('.tcard li[data-tid="c"] > .row');
- expect(one && two, 'Unter-To-Dos fehlen');
- const l1 = one.getBoundingClientRect(), l2 = two.getBoundingClientRect();
- const indent = l2.left - l1.left;
- expect(indent > 5 && indent <= 20, 'Zweite Ebene ist nicht schmal eingerückt (' + indent + ' px)');
- expect(!$('.lvl'), 'Ebenen-Punkte sind noch da');
- await zeige(true);
-});
-test('Ein Pfeil im Kartenkopf klappt alle Ebenen auf und zu', async () => {
- await zeige(false);
- const tog = () => $('.tree li.card[data-id="g1"] > .chead .cardtog');
- if (tog().getAttribute('aria-expanded') === 'true') await click(tog());
- expect(!$('.tree li[data-tid="a"]'), 'Zugeklappt sind Unter-To-Dos zu sehen');
- await click(tog());
- expect($('.tree li[data-tid="a"]') && $('.tree li[data-tid="c"]') && $('.tree li[data-tid="ex"]'), 'Aufgeklappt fehlen tiefere Ebenen');
- expect(!$('.tcard .row .chev'), 'Zeilen haben noch eigene Pfeile');
- const row = $('.tree li[data-tid="b"] > .row');
- expect(row.querySelector('[data-act="today"]') && row.querySelector('[data-act="del"]') && !row.querySelector('[data-act="block"], [data-act="addsub"]'), 'Hinter dem To-Do sollen nur Heute und Mülleimer stehen');
- await click(tog());
- expect(!$('.tree li[data-tid="a"]'), 'Zuklappen ging nicht');
- await click(tog());
-});
-test('„+“ zwischen To-Dos: neues To-Do an genau dieser Stelle eintippen', async () => {
- const ins = $('.ins[data-p="g1"][data-after="a"]');
- expect(ins, 'Einfüge-Streifen zwischen „a“ und „b“ fehlt');
- const question = ins.querySelector('em') && ins.querySelector('em').textContent;
- await click(ins);
- const input = $('.insrow .tinput');
- expect(input && doc.activeElement === input, 'Eingabefeld erscheint nicht');
- expect(question && input.placeholder === question, 'Frage am „+“ passt nicht zur Frage im Eingabefeld');
- input.value = 'Dazwischen';
- await pressKey(input, 'Enter');
- const created = Object.values(saved().tasks).find(t => t.t === 'Dazwischen');
- expect(created, 'Neues To-Do wurde nicht angelegt');
- expect(saved().tasks.g1.needs.join() === ['a', created.id, 'b'].join(), 'Steht nicht zwischen „a“ und „b“: ' + saved().tasks.g1.needs.join());
- const next = $('.insrow .tinput');
- expect(next && doc.activeElement === next, 'Danach öffnet sich kein Feld für das nächste To-Do');
- await pressKey(next, 'Escape');
- expect(!$('.insrow'), 'Escape schließt das Feld nicht');
- await undoLast();
- expect(!saved().tasks[created.id], 'Rückgängig hat das Einfügen nicht zurückgenommen');
- await zeige(true);
-});
-test('Ketten: verbunden und nicht eingerückt, nur das letzte Glied kräftig; Paralleles ohne Strich', async () => {
- await zeige(false);
- const tog = $('.tree li.card[data-id="g1"] > .chead .cardtog');
- if (tog.getAttribute('aria-expanded') !== 'true') await click(tog);
- const rowOf = id => $(`.tree li[data-tid="${id}"] > .row`);
- // b hat genau ein Vorher-To-Do (ex, „hilft nur“): Kette
- expect(rowOf('b').classList.contains('down') && rowOf('ex').classList.contains('up'), '„b“ und „ex“ sind nicht als Kette verbunden');
- expect(rowOf('ex').classList.contains('upsoft'), '„hilft nur“ ist nicht gestrichelt markiert');
- expect(Math.abs(rowOf('b').getBoundingClientRect().left - rowOf('ex').getBoundingClientRect().left) < 2, 'Kettenglied ist eingerückt');
- expect(+win.getComputedStyle(rowOf('b').querySelector('.tw')).opacity < 0.8 && +win.getComputedStyle(rowOf('ex').querySelector('.tw')).opacity === 1, 'Nur das letzte Glied soll kräftig sein');
- // a hat zwei Vorher-To-Dos (c, desk): parallel, eingerückt, kein Strich
- expect(!rowOf('a').classList.contains('down') && !rowOf('c').classList.contains('up'), 'Parallele To-Dos sind mit Strich verbunden');
- expect(rowOf('c').getBoundingClientRect().left > rowOf('a').getBoundingClientRect().left + 5, 'Parallele To-Dos sind nicht eingerückt');
-});
-test('Ein Glied mitten aus einer Kette löschen: der Rest der Kette bleibt', async () => {
- // g1 → b → ex (ex „hilft nur“ für b). b löschen: ex hängt danach direkt an g1, nichts anderes geht verloren.
- const before = Object.keys(saved().tasks).length;
- await click('.tree li[data-tid="b"] > .row [data-act="del"]');
- const tasks = saved().tasks;
- expect(!tasks.b && tasks.ex, '„ex“ wurde mit gelöscht');
- expect(Object.keys(tasks).length === before - 1, 'Es wurde mehr als ein To-Do gelöscht');
- expect(tasks.g1.needs.includes('ex') || tasks.g1.soft.includes('ex'), '„ex“ hängt nicht mehr an „g1“');
- expect(toastText().includes('gelöscht') && !toastText().includes('Unter-To-Do'), 'Hinweis spricht von mitgelöschten Unter-To-Dos');
- await click('#undo');
- expect(saved().tasks.b && saved().tasks.b.soft.includes('ex'), 'Rückgängig stellt die Kette nicht wieder her');
-});
-test('Zweite Kette unter einem To-Do anlegen („parallel vorher“)', async () => {
- // b hat genau ein Vorher-To-Do (ex): Kette. Das „+“ am Ende der Kette legt ein zweites, paralleles an.
- const strip = $('.ins.parallel[data-p="b"]');
- expect(strip && strip.querySelector('em').textContent.includes('parallel'), '„+“ für eine parallele Kette fehlt');
- await click(strip);
- const input = $('.insrow .tinput');
- expect(input && input.placeholder.includes('parallel'), 'Frage im Eingabefeld passt nicht');
- input.value = 'Zweite Kette';
- await pressKey(input, 'Enter');
- if ($('.insrow .tinput')) await pressKey($('.insrow .tinput'), 'Escape');
- const b = saved().tasks.b;
- const created = Object.values(saved().tasks).find(t => t.t === 'Zweite Kette');
- expect(created && (b.needs.length + b.soft.length) === 2, '„b“ hat nicht zwei Vorher-To-Dos');
- const rowOf = id => $(`.tree li[data-tid="${id}"] > .row`);
- expect(!rowOf('b').classList.contains('down') && rowOf('ex').getBoundingClientRect().left > rowOf('b').getBoundingClientRect().left + 5, 'Zwei Ketten sind nicht eingerückt');
- await click('#undo');
-});
-test('„+“ zwischen zwei Kettengliedern fügt mitten in die Kette ein', async () => {
- await click('.ins[data-p="b"][data-into="ex"]');
- const input = $('.insrow .tinput');
- expect(input, 'Eingabefeld erscheint nicht');
- input.value = 'Mittendrin';
- await pressKey(input, 'Enter');
- const created = Object.values(saved().tasks).find(t => t.t === 'Mittendrin');
- expect(created, 'Neues To-Do wurde nicht angelegt');
- expect(saved().tasks.b.soft.join() === created.id && created.soft.join() === 'ex', 'Kette ist nicht b → neu → ex');
- if ($('.insrow .tinput')) await pressKey($('.insrow .tinput'), 'Escape');
- await click('#undo');
- expect(saved().tasks.b.soft.join() === 'ex', 'Rückgängig hat die Kette nicht wiederhergestellt');
- await zeige(true);
-});
-test('Karte innerhalb der Kategorie an eine andere Stelle ziehen (Machbar an)', async () => {
+test('Karte am farbigen Rand oben an eine andere Stelle der Spalte ziehen', async () => {
  await click('.subtabs .tab[data-i="0"]');
+ await click('.ins[data-act="insroot"][data-cat="arbeit"][data-area="akq"][data-bl="0"][data-after="' + cardIdOf('g1') + '"]');
+ $('.insrowroot .tinput').value = 'Zweite Karte';
+ await pressKey($('.insrowroot .tinput'), 'Enter');
+ if ($('.insrowroot .tinput')) await pressKey($('.insrowroot .tinput'), 'Escape');
  const ids = () => $$('.col[aria-label="Akquise"] .list.zone > .card').map(c => c.dataset.id);
  const before = ids();
- expect(before.length >= 2, 'Zu wenig Karten zum Umsortieren');
- const last = before[before.length - 1];
+ expect(before.length === 2, 'Zweite Karte fehlt');
  const first = $(`.card[data-id="${before[0]}"]`).getBoundingClientRect();
- await dragTo($(`.card[data-id="${last}"] .ctext`), first.x + 40, first.y + 8);
- expect(ids()[0] === last, 'Gezogene Karte steht nicht oben: ' + ids().join());
+ await dragTo($(`.card[data-id="${before[1]}"] > .cprog`), first.x + 40, first.y + 8);
+ expect(ids()[0] === before[1], 'Gezogene Karte steht nicht oben: ' + ids().join());
  expect(toastText().includes('Reihenfolge'), 'Hinweis „Reihenfolge geändert“ fehlt');
  await click('#undo');
  expect(ids().join() === before.join(), 'Rückgängig hat die Reihenfolge nicht zurückgesetzt');
+ await undoLast();
 });
-test('Ziel-Karte in eine andere Kategorie ziehen und dort einsortieren (Machbar aus)', async () => {
+test('To-Do aus der Karte auf eine andere Kategorie ziehen: wird dort eine eigene Karte', async () => {
  await zeige(false);
  const tab = $('.subtabs .tab[data-area="fin"]').getBoundingClientRect();
- await dragTo($('.tree li.card[data-id="g1"] > .cbody .ctext'), tab.x + 10, tab.y + 8);
- expect(saved().tasks.g1.area === 'fin', 'Ziel liegt nicht in Finanzen');
- await click('.subtabs .tab[data-area="fin"]');
- await sleep(150);
- const ids = () => $$('.col[aria-label="Finanzen"] .tree > li.card').map(c => c.dataset.id);
- const before = ids();
- expect(before.includes('g1') && before.length > 1, 'Ziel fehlt in der Spalte Finanzen');
- const last = before[before.length - 1];
- const top = $(`.tree li.card[data-id="${before[0]}"]`).getBoundingClientRect();
- await dragTo($(`.tree li.card[data-id="${last}"] > .cbody .ctext`), top.x + 40, top.y + 8);
- expect(ids()[0] === last, 'Ziel wurde nicht nach oben gezogen: ' + ids().join());
+ const g1Card = cardIdOf('g1');
+ await dragTo($('.titem[data-id="ex"] .ttext'), tab.x + 10, tab.y + 8);
+ expect(where('ex').area === 'fin' && cardIdOf('ex') !== g1Card, '„ex“ ist keine eigene Karte in Finanzen');
+ expect(where('g1').area === 'akq', 'Der Rest der Karte ist mitgewandert');
  await click('#undo');
- expect(ids().join() === before.join(), 'Rückgängig hat die Reihenfolge nicht zurückgesetzt');
- await click('.tree li.card[data-id="g1"] [data-act="move"]');
- $('#modal [data-pick=cat]').value = 'arbeit';
- $('#modal [data-pick=cat]').dispatchEvent(new Event('change', { bubbles: true }));
- $('#modal [data-pick=kat]').value = 'akq';
- $('#modal [data-pick=kat]').dispatchEvent(new Event('change', { bubbles: true }));
- await click('#modal [data-v="ok"]');
- expect(saved().tasks.g1.area === 'akq', 'Zurückverschieben nach Akquise ging nicht');
- await click('.subtabs .tab[data-i="0"]');
+ expect(cardIdOf('ex') === g1Card, 'Rückgängig holt „ex“ nicht auf die Karte zurück');
  await zeige(true);
 });
 test('Kategorie-Spalte mit Pfeiltaste verschieben (mit Rückgängig)', async () => {
@@ -925,7 +765,8 @@ test('Kategorie im Popup verschieben: Position in diesem Bereich', async () => {
  expect(saved().cats[0].subs.map(k => k.id).join() === 'akq,orga,fin', 'Reihenfolge ist nicht Akquise, Orga, Finanzen');
 });
 test('Kategorie in einen anderen Bereich verschieben: ihre To-Dos kommen mit (mit Rückgängig)', async () => {
- const inFin = Object.values(saved().tasks).filter(t => t.area === 'fin').map(t => t.id);
+ const inFin = todos().filter(t => where(t).area === 'fin').map(t => t.id);
+ expect(inFin.length, 'Keine To-Dos in Finanzen');
  await click('[data-act="editsub"][data-s="fin"]');
  await click('#modal [data-v="move"]');
  const select = $('#modal [name=tcat]');
@@ -936,22 +777,23 @@ test('Kategorie in einen anderen Bereich verschieben: ihre To-Dos kommen mit (mi
  await click('#modal [data-v="ok"]');
  const cats = saved().cats;
  expect(!cats[0].subs.some(k => k.id === 'fin') && cats[1].subs[0].id === 'fin', 'Finanzen steht nicht ganz vorne in Privat');
- expect(inFin.every(id => saved().tasks[id].cat === 'privat'), 'To-Dos sind nicht mitgekommen');
+ expect(inFin.every(id => where(id).cat === 'privat'), 'To-Dos sind nicht mitgekommen');
  await click('#undo');
  expect(saved().cats[0].subs.some(k => k.id === 'fin'), 'Rückgängig holt die Kategorie nicht zurück');
 });
 test('Kategorie duplizieren: Kopie mit ihren offenen To-Dos', async () => {
- const before = Object.keys(saved().tasks).length;
- const open = Object.values(saved().tasks).filter(t => !t.done && t.area === 'akq').length;
+ const before = todoCount();
+ const open = todos().filter(t => !t.done && where(t).area === 'akq').length;
+ expect(open, 'Keine offenen To-Dos in Akquise');
  await click('[data-act="editsub"][data-s="akq"]');
  await click('#modal [data-v="dup"]');
  await click('#modal [data-v="ok"]');
  const subs = saved().cats[0].subs;
  const copy = subs.find(k => k.name === 'Akquise (Kopie)');
  expect(copy && subs[subs.indexOf(copy) - 1].id === 'akq', 'Kopie steht nicht direkt nach Akquise');
- expect(Object.keys(saved().tasks).length > before && Object.values(saved().tasks).filter(t => t.area === copy.id).length >= open, 'To-Dos wurden nicht mitkopiert');
+ expect(todoCount() > before && todos().filter(t => where(t).area === copy.id).length >= open, 'To-Dos wurden nicht mitkopiert');
  await undoLast();
- expect(!saved().cats[0].subs.some(k => k.name === 'Akquise (Kopie)') && Object.keys(saved().tasks).length === before, 'Rückgängig entfernt die Kopie nicht');
+ expect(!saved().cats[0].subs.some(k => k.name === 'Akquise (Kopie)') && todoCount() === before, 'Rückgängig entfernt die Kopie nicht');
 });
 test('Kategorie bekommt ein Linien-Symbol aus der Auswahl', async () => {
  await click('[data-act="editsub"][data-s="orga"]');
@@ -998,10 +840,11 @@ test('Sicherung speichern erzeugt eine gültige Datei', async () => {
  expect(blob, 'Es wurde keine Datei erzeugt');
  backup = await blob.text();
  const parsed = JSON.parse(backup);
- expect(parsed.app === 'power-liste' && parsed.format === 1 && parsed.data.tasks.g1, 'Datei hat nicht den erwarteten Aufbau');
+ expect(parsed.app === 'power-liste' && parsed.format === 2 && parsed.data.tasks.g1, 'Datei hat nicht den erwarteten Aufbau');
 });
 test('Sicherung laden ersetzt die Liste (mit Rückgängig)', async () => {
- await click('.card[data-id="ex"] [data-act="del"]');
+ await dblclick(titleOf('ex'));
+ await click('.titem[data-id="ex"] .editdel');
  await importText(backup);
  expect(modalOpen() && $('#modal').textContent.includes('Sicherung laden?'), 'Frage „Sicherung laden?“ kam nicht');
  await click('#modal [data-v="ok"]');
@@ -1016,7 +859,7 @@ test('Alte Sicherung ohne Formatnummer lädt weiter', async () => {
  await importText(JSON.stringify(old));
  await click('#modal [data-v="ok"]');
  const s = saved();
- expect(s.format === 1 && Array.isArray(s.inbox) && s.cats.every(c => Array.isArray(c.subs)), 'Alte Daten wurden nicht ergänzt');
+ expect(s.format === 2 && Array.isArray(s.inbox) && s.cats.every(c => Array.isArray(c.subs)), 'Alte Daten wurden nicht ergänzt');
 });
 test('Kaputte und zu neue Dateien werden abgelehnt', async () => {
  await importText('{kaputt');
@@ -1035,15 +878,6 @@ test('Gespeicherte Liste bleibt nach Neuladen erhalten', async () => {
 });
 
 // 1.0.47
-test('Nur Startklares: To-Do mit offenem Unter-To-Do (auch „hilft nur“) fehlt, ausgegraut in der Übersicht', async () => {
- await freshApp();
- await zeige(true);
- expect(!$('.card[data-id="b"]'), '„b“ hat ein offenes Unter-To-Do und steht trotzdem in „Nur Startklares“');
- expect($('.card[data-id="ex"]') && $('.card[data-id="g8"]'), 'Startklare To-Dos fehlen');
- await zeige(false);
- expect($('.tree li.card[data-id="g1"]').classList.contains('haspre') && !$('.tree li.card[data-id="g8"]').classList.contains('haspre'), 'Ziel mit offenen Unter-To-Dos ist nicht ausgegraut');
- await zeige(true);
-});
 test('Abhaken in „Heute“ zeigt kein Popup', async () => {
  await freshApp();
  await click('[data-view="heute"]');
@@ -1063,49 +897,37 @@ test('Listenpunkt erst beim Doppeltippen bearbeiten, Tasten-Hinweis „Senden“
  const d = saved(); d.tasks.g8.t = 'Liste: Mails'; d.tasks.g8.list = [{ id: 'p1', t: 'Posteingang', done: false }];
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
- const item = () => $('.card[data-id="g8"] .lt[data-i="p1"]');
+ const item = () => $('.titem[data-id="g8"] .lt[data-i="p1"]');
  await click(item());
  expect(!item().querySelector('.tinput'), 'Einmal antippen soll noch nicht bearbeiten');
  await dblclick(item());
  const input = item().querySelector('.tinput');
  expect(input && input.getAttribute('enterkeyhint') === 'done', 'Doppeltippen öffnet das Feld nicht');
  await pressKey(input, 'Escape');
- expect($('.card[data-id="g8"] .linput').getAttribute('enterkeyhint') === 'send', 'Feld „+ Punkt“ zeigt nicht „Senden“');
+ expect($('.titem[data-id="g8"] .linput').getAttribute('enterkeyhint') === 'send', 'Feld „+ Punkt“ zeigt nicht „Senden“');
 });
 
 // 1.0.48
 test('Mülleimer im Bearbeitungsfeld löscht das To-Do (mit Rückgängig)', async () => {
  await freshApp();
- await dblclick('.card[data-id="g8"] h3 .t');
- const trash = $('.card[data-id="g8"] h3 .t.editing .editdel');
- expect(trash && $('.card[data-id="g8"] h3 .t.editing .linkbtn'), 'Mülleimer oder Stift im Bearbeitungsfeld fehlt');
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ const trash = $('.titem[data-id="g8"] h3 .t.editing .editdel');
+ expect(trash && $('.titem[data-id="g8"] h3 .t.editing .linkbtn'), 'Mülleimer oder Stift im Bearbeitungsfeld fehlt');
  await click(trash);
  expect(!saved().tasks.g8, '„g8“ wurde nicht gelöscht');
  await click('#undo');
  expect(saved().tasks.g8 && saved().tasks.g8.t === 'Mails auf null bringen', '„g8“ ist nach Rückgängig nicht unverändert zurück');
 });
-test('Übersicht: Pfeil mit Anzahl sitzt auch auf der Trennlinie', async () => {
- await zeige(false);
- const tog = $('.tree li.card[data-id="g1"] > .pdiv .divtog');
- expect(tog && tog.querySelector('small').textContent === $('.tree li.card[data-id="g1"] > .chead .cardtog small').textContent, 'Pfeil auf der Trennlinie fehlt');
- const open = tog.getAttribute('aria-expanded') === 'true';
- await click(tog);
- expect($('.tree li.card[data-id="g1"] > .pdiv .divtog').getAttribute('aria-expanded') === String(!open), 'Pfeil auf der Trennlinie klappt nicht auf/zu');
- await click('.tree li.card[data-id="g1"] > .pdiv .divtog');
- await zeige(true);
-});
-
-// 1.0.50
 test('Bearbeitungsfeld ist so viele Zeilen hoch wie der Text', async () => {
  await freshApp();
  const d = saved(); d.tasks.g8.t = 'Ein sehr langer Titel, der garantiert über mehrere Zeilen geht, damit das Feld mitwachsen muss';
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
- const shown = $('.card[data-id="g8"] h3 .t');
+ const shown = $('.titem[data-id="g8"] h3 .t');
  const lines = Math.round(shown.getBoundingClientRect().height / parseFloat(win.getComputedStyle(shown).lineHeight));
  expect(lines >= 2, 'Testtitel steht nicht auf mehreren Zeilen');
  await dblclick(shown);
- const field = $('.card[data-id="g8"] h3 .tinput');
+ const field = $('.titem[data-id="g8"] h3 .tinput');
  expect(field && field.tagName === 'TEXTAREA', 'Bearbeitungsfeld ist kein mehrzeiliges Feld');
  const lh = parseFloat(win.getComputedStyle(field).lineHeight);
  expect(field.clientHeight >= lh * 1.8, `Feld ist nur ${field.clientHeight}px hoch (eine Zeile)`);
@@ -1116,32 +938,6 @@ test('Bearbeitungsfeld ist so viele Zeilen hoch wie der Text', async () => {
  expect(field.value === 'Zeile eins Zeile zwei', 'Zeilenumbruch bleibt im Titel');
  await pressKey(field, 'Enter');
  expect(getTaskTitle('g8') === 'Zeile eins Zeile zwei', 'Enter speichert nicht');
-});
-test('Handy: Karte mit Unter-To-Dos zeigt die „+“-Linie nur aufgeklappt, ab 1.0.55 über dem ersten Unter-To-Do', async () => {
- await freshApp();
- frame.style.width = '360px';
- await sleep(200);
- try {
-  await zeige(false);
-  win.eval('markTouchStrips()');
-  const card = () => $('.tree li.card[data-id="g1"]');
-  const tog = () => card().querySelector(':scope > .pdiv .divtog');
-  if (tog().getAttribute('aria-expanded') === 'true') { await click(tog()); win.eval('markTouchStrips()'); }
-  expect(!card().querySelector('.ins.tvis'), 'Zugeklappte Karte zeigt eine „+“-Linie');
-  await click(tog());
-  win.eval('markTouchStrips()');
-  const vis = card().querySelectorAll('.ins.tvis');
-  expect(vis.length === 1, `Aufgeklappt ${vis.length} statt einer „+“-Linie`);
-  // 1.0.55: Die Karte klappt nach oben auf, die „+“-Linie steht oben über allen Unter-To-Dos
-  const tops = [...card().querySelectorAll('li > .row')].map(r => r.getBoundingClientRect().top);
-  expect(vis[0].getBoundingClientRect().bottom <= Math.min(...tops) + 1, '„+“-Linie steht nicht über dem ersten Unter-To-Do');
-  // Kein farbiger Streifen links an der Karte
-  expect(win.getComputedStyle(card(), '::after').display === 'none', 'Farbiger Streifen links an der Karte ist noch da');
-  await click(tog());
- } finally {
-  frame.style.width = '';
-  await sleep(150);
- }
 });
 test('Handy: Schnelleingabe steht auf einer deckenden Fläche, Pfeile ohne Kreis in Bereichsfarbe', async () => {
  await freshApp();
@@ -1179,56 +975,6 @@ async function sammlungMitUnterToDo() {
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
 }
-test('Nur Startklares in der Sammlung: statt Haupt-To-Do steht das Unter-To-Do da, ohne „Erst noch“', async () => {
- await freshApp();
- await sammlungMitUnterToDo();
- await zeige(true);
- const col = () => $('.colsammlung');
- expect(col(), 'Sammlung-Spalte fehlt');
- expect(!col().querySelector('.card[data-id="h"]'), 'Haupt-To-Do mit offenem Unter-To-Do steht in „Nur Startklares“');
- expect(!col().querySelector('.card[data-id="u"]'), 'Unter-To-Do mit offenem Unter-Unter-To-Do steht in „Nur Startklares“');
- expect(col().querySelector('.card[data-id="uu"]'), 'Das startklare Unter-Unter-To-Do fehlt');
- expect(!col().querySelector('.card[data-id="hs"]') && col().querySelector('.card[data-id="us"]'), 'Bei „hilft nur“ steht nicht das Unter-To-Do statt des Haupt-To-Dos da');
- expect(!$$('#acc .wait').length, 'In „Nur Startklares“ steht noch ein Hinweis „Erst noch: …“');
- // Unter-Unter-To-Do abhaken: jetzt ist das Unter-To-Do dran, das Haupt-To-Do noch nicht
- await click(col().querySelector('.card[data-id="uu"] .check'));
- await sleep(60);
- expect(col().querySelector('.card[data-id="u"]') && !col().querySelector('.card[data-id="h"]'), 'Nach dem Abhaken rückt nicht das nächste Unter-To-Do nach');
- // Popup „Cool, geschafft! Next!“ (u ist jetzt frei) mit „Später“ schließen
- if (modalOpen()) await click('#modal [data-v="later"]');
- // Schalter aus: die Sammlung zeigt wieder die ganze Karte mit Unter-To-Dos
- await zeige(false);
- expect($('.colsammlung .card[data-id="h"]'), 'Ohne „Nur Startklares“ fehlt die Karte des Haupt-To-Dos');
- expect(!$('.colsammlung .card[data-id="u"]'), 'Ohne „Nur Startklares“ steht das Unter-To-Do als eigene Karte da');
- await zeige(true);
-});
-test('Nur Startklares im Backlog: statt Ziel steht das Unter-To-Do da', async () => {
- await freshApp();
- await zeige(true);
- const bl = $('.blsec');
- expect(bl, 'Backlog fehlt');
- expect(!bl.querySelector('.card[data-id="g2"]'), 'Ziel mit offenem Unter-To-Do steht im Backlog von „Nur Startklares“');
- expect(bl.querySelector('.card[data-id="n1"]'), 'Startklares Unter-To-Do fehlt im Backlog');
- expect(!$$('#acc .wait').length, 'In „Nur Startklares“ steht noch ein Hinweis „Erst noch: …“');
-});
-
-// 1.0.53: Der aufgeklappte Bereich steht oben, sonst gilt die gespeicherte Reihenfolge. Umsortieren per Ziehen.
-const bereichOrder = () => [...$('#acc').children].filter(el => el.matches('.cat.open, .catbar:not(.new)'))
- .map(el => el.matches('.catbar') ? el.dataset.cat : el.querySelector('.cathead [data-act="opencat"]').dataset.cat).join(',');
-const rowOf = id => $(`#acc .catbar[data-cat="${id}"]`) || $(`#acc .cathead [data-act="opencat"][data-cat="${id}"]`).closest('.cat');
-function pointer(el, type, x, y, pointerType = 'mouse') {
- el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerType, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
-}
-// Zieht `fromEl` (an seiner Mitte angefasst) senkrecht auf die Höhe y
-async function dragBereichTo(fromEl, y, pointerType = 'mouse', holdMs = 0) {
- const box = fromEl.getBoundingClientRect();
- const x = box.left + 40, y0 = box.top + box.height / 2;
- pointer(fromEl, 'pointerdown', x, y0, pointerType);
- if (holdMs) await sleep(holdMs);
- for (let i = 1; i <= 6; i++) { pointer(doc.body, 'pointermove', x, y0 + (y - y0) * i / 6, pointerType); await sleep(20); }
- pointer(doc.body, 'pointerup', x, y, pointerType);
- await sleep(120);
-}
 test('Aufgeklappter Bereich steht oben, zugeklappt gilt die gespeicherte Reihenfolge', async () => {
  await freshApp();
  expect(bereichOrder() === 'arbeit,privat,hobby', 'Start-Reihenfolge ist ' + bereichOrder());
@@ -1254,7 +1000,7 @@ test('Bereiche per Ziehen umsortieren (Maus), bleibt nach Neuladen, Rückgängig
  expect(saved().cats.map(c => c.id).join(',') === 'hobby,privat,arbeit', 'Hobby ist nicht nach oben gezogen: ' + saved().cats.map(c => c.id));
  await undoLast();
  expect(saved().cats.map(c => c.id).join(',') === 'privat,hobby,arbeit', 'Rückgängig stellt die Reihenfolge nicht her');
- expect(Object.keys(saved().tasks).length === Object.keys(testData().tasks).length, 'To-Dos sind verloren gegangen');
+ expect(todoCount() === Object.keys(testData().tasks).length, 'To-Dos sind verloren gegangen');
 });
 test('Bereich ziehen, während einer aufgeklappt ist: der offene bleibt oben', async () => {
  await freshApp();   // Arbeit ist offen
@@ -1335,20 +1081,20 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
 // 1.0.54
 test('Stift im Bearbeitungsfeld: „Ordnen“ verschiebt in eine andere Kategorie (mit Rückgängig)', async () => {
  await freshApp();
- const area = saved().tasks.g8.area;
- await dblclick('.card[data-id="g8"] h3 .t');
- await click('.card[data-id="g8"] h3 .t.editing .editpen');
+ const area = where('g8').area;
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ await click('.titem[data-id="g8"] h3 .t.editing .editpen');
  expect(modalOpen() && $('#modal .arrange'), 'Popup „Ordnen“ fehlt');
  expect($('#modal [data-v="bl:0"]') && $('#modal [data-v="addk"]'), 'Zeitnah/Backlog oder Abhängigkeiten fehlen im Popup');
  const chip = $('#modal .achip[data-v^="pk:"]:not(.on)');
  expect(chip, 'keine andere Kategorie zur Wahl');
  const target = chip.dataset.v.slice(3);
  await click(chip);
- expect(saved().tasks.g8.area === target, 'Kategorie wurde nicht gewechselt');
+ expect(where('g8').area === target, 'Kategorie wurde nicht gewechselt');
  expect(modalOpen() && $(`#modal .achip.on[data-v="pk:${target}"]`), 'Popup ist nicht mehr offen oder zeigt die neue Kategorie nicht');
  await click('#modal [data-v="ok"]');
  await click('#undo');
- expect(saved().tasks.g8.area === area, 'Rückgängig hat die Kategorie nicht zurückgesetzt');
+ expect(where('g8').area === area, 'Rückgängig hat die Kategorie nicht zurückgesetzt');
 });
 
 test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für heute)', async () => {
@@ -1367,9 +1113,9 @@ test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für 
   const target = saved().cats[1];
   await click(choices[1]);
   await sleep(60);
-  const made = Object.values(saved().tasks).find(t => t.t === 'Ohne-Bereich-Test');
+  const made = todos().find(t => t.t === 'Ohne-Bereich-Test');
   const sammlung = target.subs.find(k => k.inbox) || target.subs[0];
-  expect(made && !made.today && made.cat === target.id && made.area === sammlung.id, 'To-Do liegt nicht in der Sammlung des gewählten Bereichs');
+  expect(made && !made.today && where(made).cat === target.id && where(made).area === sammlung.id, 'To-Do liegt nicht in der Sammlung des gewählten Bereichs');
  } finally {
   frame.style.width = '';
   await sleep(200);
@@ -1377,28 +1123,166 @@ test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für 
 });
 
 // 1.0.55
-test('Handy: Karten der Übersicht klappen nach oben auf (Unter-To-Dos über dem Haupt-To-Do)', async () => {
+
+// Version D: Karten ohne festes Haupt-To-Do, Ketten mit davor/danach/parallel
+test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letztes, ohne Kopf', async () => {
+ await freshApp();
+ const s = saved();
+ const card = s.tasks[s.tasks.g1.in];
+ expect(card && card.kind === 'card' && !card.t && card.cat === 'arbeit' && card.area === 'akq', 'g1 steht nicht auf einer Karte ohne Kopf in Akquise');
+ const order = todos().filter(t => t.in === card.id).sort((a, b) => a.ord - b.ord).map(t => t.id).join();
+ expect(order === 'c,desk,a,ex,b,g1', 'Reihenfolge auf der Karte: ' + order);
+ expect(!todos().some(t => t.soft.length || t.goal), '„Hilft nur“ oder Ziele sind noch da');
+ expect(s.format === 2, 'Datenformat ist nicht 2');
+ await zeige(false);
+ expect($('.titem[data-id="a"]').classList.contains('lku') && $('.titem[data-id="g1"]').classList.contains('lku'), 'Verbundene To-Dos haben keine Linie');
+ expect(!$('.titem[data-id="ex"]').classList.contains('lku') && !$('.titem[data-id="ex"]').classList.contains('wait'), 'Paralleles To-Do hat eine Linie oder ist ausgegraut');
+ expect($('.titem[data-id="g1"] .today span').textContent === 'Heute', 'Heute-Schalter fehlt');
+ const sw = $('.titem[data-id="g1"] .today');
+ const label = sw.querySelector('span').getBoundingClientRect(), knob = sw.querySelector('i').getBoundingClientRect();
+ expect(label.bottom <= knob.top + 1, '„Heute“ steht nicht über dem Schalter');
+});
+test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel, ein Tipp genügt', async () => {
+ await zeige(false);
+ await click(titleOf('b'));
+ expect(!$('.eline'), 'Einmal antippen öffnet schon den Bearbeitungsmodus');
+ await click(titleOf('b'));
+ expect($('.eline.ebefore') && $('.eline.eafter') && $('.eline.eparallel'), '„+“-Linien fehlen');
+ expect($('.titem[data-id="b"] .editpen') && $('.titem[data-id="b"] .editdel'), 'Stift oder Mülleimer fehlt');
+ // Text ändern und gleich auf „+ danach“: speichert und öffnet das Feld in einem Schritt
+ $('.titem[data-id="b"] .tinput').value = 'Text gut überlegen';
+ await click('.eline.eafter');
+ expect(getTaskTitle('b') === 'Text gut überlegen', 'Geänderter Text wurde nicht gespeichert');
+ let input = $('.tinsrow .tinput');
+ expect(input && doc.activeElement === input, 'Feld für „danach“ ist nicht offen');
+ input.value = 'Danach 1';
+ await pressKey(input, 'Enter');
+ input = $('.tinsrow .tinput');
+ expect(input, 'Nach Enter ist kein nächstes Feld offen');
+ input.value = 'Danach 2';
+ await pressKey(input, 'Enter');
+ await pressKey($('.tinsrow .tinput'), 'Escape');
+ const d1 = todos().find(t => t.t === 'Danach 1'), d2 = todos().find(t => t.t === 'Danach 2');
+ expect(d1.needs.join() === 'b' && d2.needs.join() === d1.id && saved().tasks.g1.needs.includes(d2.id), 'Kette b → Danach 1 → Danach 2 → g1 stimmt nicht');
+ expect($(`.titem[data-id="${d1.id}"]`).classList.contains('wait'), '„Danach 1“ ist nicht ausgegraut');
+ // davor
+ await dblclick(titleOf('b'));
+ await click('.eline.ebefore');
+ $('.tinsrow .tinput').value = 'Davor';
+ await pressKey($('.tinsrow .tinput'), 'Enter');
+ await pressKey($('.tinsrow .tinput'), 'Escape');
+ const v = todos().find(t => t.t === 'Davor');
+ expect(saved().tasks.b.needs.includes(v.id) && v.ord < saved().tasks.b.ord, '„Davor“ steht nicht vor b in der Kette');
+ // parallel: ohne Verbindung, unter dem Ende der Kette
+ await dblclick(titleOf('b'));
+ await click('.eline.eparallel');
+ $('.tinsrow .tinput').value = 'Nebenher';
+ await pressKey($('.tinsrow .tinput'), 'Enter');
+ await pressKey($('.tinsrow .tinput'), 'Escape');
+ const p = todos().find(t => t.t === 'Nebenher');
+ expect(!p.needs.length && p.ord > saved().tasks.g1.ord && p.in === cardIdOf('b'), '„Nebenher“ ist nicht parallel unter der Kette');
+ expect(!$(`.titem[data-id="${p.id}"]`).classList.contains('lku'), 'Paralleles To-Do hat eine Linie');
+});
+test('Glied aus der Mitte einer Kette löschen: die Kette schließt sich', async () => {
+ const d1 = todos().find(t => t.t === 'Danach 1'), d2 = todos().find(t => t.t === 'Danach 2');
+ await dblclick(titleOf(d1.id));
+ await click(`.titem[data-id="${d1.id}"] .editdel`);
+ expect(!saved().tasks[d1.id] && saved().tasks[d2.id].needs.join() === 'b', 'Kette ist nicht b → Danach 2');
+ await click('#undo');
+});
+test('Ziehen in einer Karte: zwischen zwei verbundene = in die Kette, sonst parallel', async () => {
+ await freshApp();
+ await zeige(false);
+ // „ex“ (parallel) zwischen b und g1 (verbunden) ziehen
+ const g1 = $('.titem[data-id="g1"]').getBoundingClientRect();
+ await dragTo($('.titem[data-id="ex"] .ttext'), g1.x + 60, g1.top + 4);
+ let s = saved();
+ expect(s.tasks.ex.needs.join() === 'b' && s.tasks.g1.needs.includes('ex') && !s.tasks.g1.needs.includes('b'), 'ex ist nicht zwischen b und g1 in der Kette');
+ // „ex“ wieder ganz nach oben: Kette schließt sich (b → g1), ex ist parallel
+ const top = $('.titem[data-id="c"]').getBoundingClientRect();
+ await dragTo($('.titem[data-id="ex"] .ttext'), top.x + 60, top.top + 4);
+ s = saved();
+ expect(!s.tasks.ex.needs.length && s.tasks.g1.needs.includes('b') && s.tasks.ex.ord === 0, 'Nach dem Herausziehen stimmt die Kette nicht');
+ // Auf eine andere Karte (Finanzen)
+ await click('.subtabs .tab[data-area="fin"]');
+ await sleep(150);
+ const r1 = $('.titem[data-id="r1"]').getBoundingClientRect();
+ await dragTo($('.titem[data-id="ex"] .ttext'), r1.x + 60, r1.bottom - 4);
+ expect(cardIdOf('ex') === cardIdOf('r1'), '„ex“ steht nicht auf der Karte in Finanzen');
+ await click('#undo');
+ await click('.subtabs .tab[data-i="0"]');
+});
+test('Menü ⋯: Kopf anlegen, Kästchen am Kopf erst ohne offene To-Dos, Karte löschen', async () => {
+ await freshApp();
+ await zeige(false);
+ await click('.titem[data-id="g8"] [data-act="cmenu"]');
+ await click('.ctxmenu [data-act="headadd"]');
+ const input = $('.chd .tinput');
+ expect(input && doc.activeElement === input, 'Feld für den Kopf ist nicht offen');
+ input.value = 'Postfach';
+ await pressKey(input, 'Enter');
+ const cardId = cardIdOf('g8');
+ expect(saved().tasks[cardId].t === 'Postfach', 'Kopf wurde nicht gespeichert');
+ const cardEl = () => $(`.tc[data-id="${cardId}"]`);
+ expect(cardEl().querySelector('.chd .ht') && !cardEl().querySelector('.chd .check'), 'Kopf hat ein Kästchen, obwohl noch To-Dos offen sind');
+ expect(cardEl().querySelector('.chd [data-act="cmenu"]') && !cardEl().querySelector('.titem [data-act="cmenu"]'), '⋯ steht nicht im Kopf');
+ await click('.titem[data-id="g8"] .check');
+ expect(cardEl() && cardEl().querySelector('.chd .check'), 'Ohne offene To-Dos bekommt der Kopf kein Kästchen');
+ await click(cardEl().querySelector('.chd .check'));
+ expect(saved().tasks[cardId].done && !cardEl(), 'Abgehakter Kopf: Karte ist nicht erledigt');
+ await undoLast();
+ expect(!saved().tasks[cardId].done && cardEl(), 'Rückgängig holt die Karte nicht zurück');
+ await click('.drow [data-act="check"][data-id="g8"]');
+ expect(!saved().tasks.g8.done && !cardEl().querySelector('.chd .check'), 'Wieder geöffnetes To-Do: Kästchen am Kopf ist noch da');
+ await click(cardEl().querySelector('[data-act="cmenu"]'));
+ await click('.ctxmenu [data-act="headdel"]');
+ expect(!saved().tasks[cardId].t && !cardEl().querySelector('.chd'), 'Kopf wurde nicht entfernt');
+ await click(cardEl().querySelector('[data-act="cmenu"]'));
+ await click('.ctxmenu [data-act="carddel"]');
+ expect(!saved().tasks[cardId] && !saved().tasks.g8, 'Karte wurde nicht gelöscht');
+ await click('#undo');
+ expect(saved().tasks.g8, 'Rückgängig holt die Karte nicht zurück');
+});
+test('Nur Startklares: ausgegraute To-Dos eingeklappt, Pfeil neben Heute klappt sie auf', async () => {
+ await freshApp();
+ await zeige(true);
+ expect($('.titem[data-id="desk"]') && !$('.titem[data-id="a"]'), 'Wartendes „a“ ist nicht eingeklappt');
+ const fold = $('.titem[data-id="desk"] [data-act="fold"]');
+ expect(fold && fold.querySelector('small').textContent === '1', 'Pfeil mit Anzahl fehlt');
+ await click(fold);
+ expect($('.titem[data-id="a"].wait'), 'Pfeil klappt nicht auf');
+ await click('.titem[data-id="desk"] [data-act="fold"]');
+ expect(!$('.titem[data-id="a"]'), 'Pfeil klappt nicht wieder zu');
+ await zeige(false);
+ expect($('.titem[data-id="a"]') && !$('[data-act="fold"]'), 'In der Übersicht ist nicht alles offen');
+});
+test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter die Kette', async () => {
+ await freshApp();
+ await zeige(false);
+ // ex (parallel) erst nach g1 (Ende der Kette)
+ await dblclick(titleOf('ex'));
+ await click('.titem[data-id="ex"] .editpen');
+ await click('#modal [data-v="addk"]');
+ const pick = $('#modal [name=o]');
+ expect([...pick.options].some(o => o.value === 'g1'), 'g1 steht nicht zur Wahl');
+ pick.value = 'g1';
+ await click('#modal [data-v="ok"]');
+ await click('#modal [data-v="ok"]');
+ const s = saved();
+ expect(s.tasks.ex.needs.includes('g1') && s.tasks.ex.ord > s.tasks.g1.ord, '„ex“ steht nicht nach g1');
+ expect($('.titem[data-id="ex"]').classList.contains('wait'), '„ex“ ist nicht ausgegraut');
+});
+test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitungsmodus', async () => {
  await freshApp();
  frame.style.width = '360px';
  await sleep(200);
  try {
-  await zeigeG1Offen();
-  await sleep(100);
-  const card = $('.tree li.card[data-id="g1"]');
-  const main = card.querySelector(':scope > .cbody > .check').getBoundingClientRect();
-  const bar = card.querySelector(':scope > .pdiv').getBoundingClientRect();
-  const rows = [...card.querySelectorAll('li > .row')].map(r => r.getBoundingClientRect());
-  expect(rows.length && rows.every(r => r.bottom <= bar.top + 1), 'Unter-To-Dos stehen nicht über dem Fortschritt');
-  expect(bar.bottom <= main.top + 1, 'Fortschritt steht nicht über dem Haupt-To-Do');
-  const plus = card.querySelector(':scope > .ins.tvis');
-  expect(plus && plus.getBoundingClientRect().bottom <= Math.min(...rows.map(r => r.top)) + 1, '„+“-Linie steht nicht oben in der Karte');
-  // Jedes Unter-To-Do mit Vorher-To-Dos steht unter diesen
-  [...card.querySelectorAll('li[data-tid]')].forEach(li => {
-   const own = li.querySelector(':scope > .row').getBoundingClientRect();
-   li.querySelectorAll(':scope > ul > li > .row').forEach(child => {
-    expect(child.getBoundingClientRect().bottom <= own.top + 1, 'Ein Vorher-To-Do steht unter seinem To-Do');
-   });
-  });
+  await zeige(false);
+  expect(!$$('.tins').some(x => x.offsetParent !== null) || !win.matchMedia('(hover:none)').matches, '„+“ zwischen To-Dos ist am Handy sichtbar');
+  expect(doc.documentElement.scrollWidth <= win.innerWidth + 1, 'Seite ist breiter als der Bildschirm');
+  await dblclick(titleOf('c'));
+  expect($('.eline.eparallel') && $('.eline.eparallel').getBoundingClientRect().right <= win.innerWidth, '„+ To-Do parallel“ fehlt oder ragt heraus');
+  await pressKey($('.titem[data-id="c"] .tinput'), 'Escape');
  } finally {
   frame.style.width = '';
   await sleep(200);

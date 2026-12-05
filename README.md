@@ -6,7 +6,23 @@ Eine ruhige To-do-App für neurodivergente Menschen. Große Ziele werden in klei
 - Installierbar als App (PWA) und voll offline nutzbar.
 - Kein Konto, kein Tracking, keine externen Abhängigkeiten. Alle Daten bleiben im Browser des Geräts (localStorage).
 
-Dies ist **Version C** (Experiment, baut auf Version B 1.0.6 auf): Bereiche liegen übereinander wie ein Akkordeon, Kategorien sind Spalten zum Wischen, und jede Kategorie trennt „Zeitnah“ und „Backlog“. Neu in Version C: „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter im Kopf jedes Bereichs der Übersicht. Es gibt nur noch die Tabs Übersicht und Heute.
+Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, baut auf Version B 1.0.6 auf): Bereiche liegen übereinander wie ein Akkordeon, Kategorien sind Spalten zum Wischen, und jede Kategorie trennt „Zeitnah“ und „Backlog“. Neu in Version C: „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter im Kopf jedes Bereichs der Übersicht. Es gibt nur noch die Tabs Übersicht und Heute.
+
+## Version D: Karten mit To-Do-Ketten (ab 1.1.0)
+
+Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
+
+- **Eine Karte = ein Thema mit mehreren To-Dos**, kein festes Haupt-To-Do mehr. Jede Zeile: Abhak-Kästchen, Text, Heute-Schalter (das Wort „Heute“ steht immer über dem Schalter). Das erste To-Do steht oben, das letzte unten.
+- **Ketten**: To-Dos, die voneinander abhängen, verbindet eine senkrechte Linie zwischen den Kästchen. Das oberste offene To-Do einer Kette ist kräftig, die folgenden sind ausgegraut. Hakt man es ab, verschwindet es nach „Erledigt“ und das nächste ist nicht mehr ausgegraut. Parallele To-Dos haben keine Linie.
+- **Doppeltipp auf ein To-Do** öffnet den kleinen Bearbeitungsmodus: Text ändern, Stift (Verschieben und „Erst freischalten nach …“), Mülleimer. Darüber „+ To-Do davor“, darunter „+ To-Do danach“ und über die ganze Breite „+ To-Do parallel“ (kommt unter das Ende der Kette). Ein Tipp auf eine „+“-Linie speichert den Text und öffnet sofort das Feld für das neue To-Do. Enter legt an und öffnet gleich das nächste Feld.
+- **Menü ⋯ oben rechts auf jeder Karte**: Kopf hinzufügen (Titel für das Thema, ohne Kästchen), Kopf umbenennen oder entfernen, Verschieben …, Karte löschen. Sind alle To-Dos einer Karte mit Kopf abgehakt, bekommt der Kopf ein Kästchen; damit ist die ganze Karte erledigt. Kommt ein neues To-Do dazu, ist das Kästchen wieder weg.
+- **Fortschritt** läuft im dicken farbigen Rand oben auf der Karte. Am Rand fasst man auch die ganze Karte an und zieht sie an eine andere Stelle, in eine andere Kategorie oder einen anderen Bereich.
+- **Ziehen**: Jedes To-Do lässt sich ziehen, in der Karte, auf eine andere Karte oder unter die Karten einer Spalte (dann wird es eine eigene Karte). Landet es zwischen zwei verbundenen To-Dos, kommt es in die Kette, sonst ist es parallel. Zieht man eins aus der Mitte einer Kette, schließt sie sich.
+- **Nur Startklares**: Karten bleiben Karten. Ausgegraute To-Dos sind eingeklappt; der Pfeil mit der Anzahl rechts neben dem Heute-Schalter klappt sie auf. Der Kopf steht immer da. In der Übersicht ist alles offen.
+- **Heute**: Was startklar ist, steht als Karte da. Was in derselben Kette danach wartet (und auch für heute ist), hängt eingeklappt darunter, mit demselben Pfeil. „Danach dran“ gibt es nicht mehr. Heute bei einem späteren To-Do nimmt die davor weiter mit.
+- **Keine Popups nach dem Abhaken** mehr („Cool, geschafft!“, „Alles dafür erledigt!“).
+- **Desktop**: „+“ zwischen To-Dos und zwischen Karten beim Drüberfahren. Am Handy entstehen neue Karten über die Schnelleingabe unten.
+- **Bestehende Daten** werden beim ersten Start umgestellt: Jedes bisherige Haupt-To-Do wird mit seinen Unter-To-Dos eine Karte ohne Kopf; die Unter-To-Dos stehen oben, das Haupt-To-Do als letztes. „Hilft nur“ entfällt.
 
 ## So funktioniert die App
 
