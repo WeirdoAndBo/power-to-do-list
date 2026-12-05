@@ -33,7 +33,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.2-d';
+const APP_VERSION = '1.1.3-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1270,14 +1270,9 @@ function bereichOpenHtml(bereich) {
   // Handy (Version C 1.0.35): nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
   + (bereich.id ? `<section class="col coladd" aria-label="Neue Kategorie"><button class="addcol" data-act="newsub" data-id="${bereich.id}">`
    + `<span aria-hidden="true">+</span>Neue Kategorie</button></section>` : '');
- // 1.1.2, Handy: Name der aktuellen Kategorie klein zwischen Bereichskopf und Spalte (scrollt nicht mit weg).
- // Antippen = Kategorie bearbeiten. Text setzt updateColName (auch beim Wischen).
- const colName = bereich.id && bereich.subs.length
-  ? `<button class="colname" data-act="editsub" data-id="${bereich.id}" style="--c:${bereich.color}"></button>` : '';
  return `<section class="cat open" style="--c:${bereich.color}" aria-label="${name}">
  ${head}
  ${tabs}
- ${colName}
  <div class="colwrap${bereich.id ? '' : ' noarrows'}">${arrow(-1, 'Vorherige Kategorie')}<div class="cols" id="cols">${columns}</div>${arrow(1, 'Nächste Kategorie')}</div></section>`;
 }
 
@@ -1331,7 +1326,6 @@ function render() {
   }
  }
  lastRenderedBereich = state.openCat;
- updateColName();
  updateColumnEdges();
  markTouchStrips();
  markLongTitles();
@@ -1435,19 +1429,7 @@ function updateColumnEdges() {
 // Markiert den Knopf der Kategorie-Spalte Nr. index in der Kategorie-Navigation als aktuell
 function markCurrentTab(index) {
  document.querySelectorAll('.tab[data-i]').forEach(b => b.setAttribute('aria-current', +b.dataset.i === index));
- updateColName();
  updateQuickBar();
-}
-// 1.1.2: Name der sichtbaren Kategorie über der Spalte (Handy, .colname in bereichOpenHtml)
-function updateColName() {
- const label = $('.colname');
- const bereich = label && getBereich(label.dataset.id);
- const kategorie = bereich && columnsOf(bereich)[currentColumn];
- if (!kategorie) { if (label) label.hidden = true; return; }
- label.hidden = false;
- label.dataset.s = kategorie.id;
- label.innerHTML = katLabelHtml(kategorie);
- label.setAttribute('aria-label', `Kategorie ${kategorie.name} bearbeiten`);
 }
 // Zu Kategorie-Spalte Nr. index wischen/scrollen. Mit highlight leuchtet die Spalte kurz auf
 // (Klick in der Kategorie-Navigation), damit man sieht, wo man gelandet ist.
@@ -4193,10 +4175,14 @@ async function moveMenu(id) {
 }
 // Einstellungen (Knopf ··· oben rechts)
 // Version C 1.0.43: Die drei Punkte neben dem Namen der Liste öffnen ein kleines Menü.
+// 1.1.3: Die Wolke der Synchronisation (Zustand: Punkt grün/blau/grau/rot) steht nicht mehr oben im Kopf, sondern
+// hier hinter „Synchronisation“. js/sync.js legt sie weiter unsichtbar in #syncSlot ab; hier wird sie kopiert.
 function openAppMenu(anchor) {
  if (document.querySelector('.ctxmenu.appmenu')) { closeKatMenu(); return; }
+ const cloud = $('#syncSlot .syncbtn');
+ const cloudHtml = cloud ? `<span class="syncmark ${[...cloud.classList].filter(c => c.startsWith('sync-')).join(' ')}" title="${esc(cloud.title)}">${cloud.innerHTML}</span>` : '';
  openPopMenu(anchor, `<button role="menuitem" data-act="about">Über diese App</button>`
-  + `<button role="menuitem" data-act="sync">Synchronisation …</button>`
+  + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
   + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`, 'Menü');
  document.querySelector('.ctxmenu')?.classList.add('appmenu');
