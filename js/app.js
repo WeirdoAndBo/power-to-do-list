@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.11-d';
+const APP_VERSION = '1.1.12-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -354,6 +354,9 @@ function cardOf(task) {
 const todosOf = card => card ? allTasks().filter(t => t.in === card.id).sort(byOrd) : [];
 const openTodosOf = card => todosOf(card).filter(t => !t.done);
 const hasHead = card => !!(card && typeof card.t === 'string' && card.t.trim());
+// 1.1.12: Themenkarte = Karte mit Kopf (der Kopf darf leer sein). Aus einem einzelnen To-Do wird eine, sobald ein
+// zweites To-Do dazukommt (Kette oder parallel). Sie bleibt Themenkarte, auch wenn nur noch ein To-Do darauf steht.
+const isTheme = card => !!(card && (card.theme || hasHead(card)));
 // Lesbarer Name einer Karte: Kopf, sonst das erste offene To-Do
 const cardLabel = card => hasHead(card) ? card.t : ((openTodosOf(card)[0] || todosOf(card)[0] || {}).t || 'Karte');
 function newCard(extra = {}) {
@@ -464,6 +467,7 @@ function normalizeCards() {
  allCards().forEach(card => {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
+  if (todos.length > 1 || hasHead(card)) card.theme = true;
   if (card.done && todos.some(t => !t.done)) { card.done = false; card.doneAt = null; }
   card.needs = [];
   card.soft = [];
@@ -1149,26 +1153,29 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const open = all.filter(t => !t.done);
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
- const menu = cardMenuHtml(card);
- const head = hasHead(card)
-  ? `<div class="chd">${open.length ? '' : checkButtonHtml(card, color)}<h3 class="ht"><span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button"`
-   + ` title="Doppelt tippen: Kopf bearbeiten">${esc(card.t)}</span></h3>${card.done ? '' : todaySwitchHtml(card)}${menu}</div>`
+ const theme = isTheme(card);
+ // 1.1.12: Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
+ const title = hasHead(card)
+  ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(card.t)}</span>`
+  : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`;
+ const head = theme
+  ? `<div class="chd">${open.length ? '' : checkButtonHtml(card, color)}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}</div>`
   : '';
  const { shown, followers } = visibleTodos(open, collapse);
  // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
- const rows = todoRowsHtml(shown, followers, color, collapse, hasHead(card) ? '' : menu, between);
- return `<article class="card tc${hasHead(card) ? ' hashead' : ''}" data-id="${card.id}" style="--c:${color}">`
+ const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
+ return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}" data-id="${card.id}" style="--c:${color}">`
   // 1.1.7: Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
-  + (hasHead(card) ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
+  + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
 }
 // Eine Kategorie-Spalte (gleich für Übersicht und „Nur Startklares“): Zeitnah, Backlog und Erledigt.
 // Die Sammlung hat kein Zeitnah und Backlog.
 function cardColumnHtml(bereich, kategorie) {
  const collapse = state.view === 'jetzt';
  const here = card => isIn(card, bereich.id, kategorie.id);
- const shownCards = allCards().filter(c => here(c) && !c.done && (hasHead(c) || openTodosOf(c).length)).sort(byPrio);
+ const shownCards = allCards().filter(c => here(c) && !c.done && (isTheme(c) || openTodosOf(c).length)).sort(byPrio);
  const doneItems = [
   ...allTasks().filter(t => t.done && cardOf(t) && here(cardOf(t))),
   ...allCards().filter(c => here(c) && c.done)
@@ -3100,7 +3107,7 @@ function dragTodo(event, item) {
    order = dropItems(target.zone, null).map(el => el.dataset.id).filter(x => x !== srcCard.id);
    order.splice(target.beforeEl && order.includes(target.beforeEl.dataset.id) ? order.indexOf(target.beforeEl.dataset.id) : order.length, 0, id);
   }
-  const alone = todosOf(srcCard).length === 1 && !hasHead(srcCard);
+  const alone = todosOf(srcCard).length === 1 && !isTheme(srcCard);
   if (alone) {
    // Die Karte selbst zieht um (gleiche Karte, nur anderer Platz)
    if (order) dropCard(srcCard.id, { cat: drop.cat, area, bl }, order.map(x => x === id ? srcCard.id : x));
@@ -3453,10 +3460,22 @@ function startHeadEdit(cardId) {
   cardEl.prepend(head);
   cardEl.classList.add('hashead');
  }
- const input = editField(card.t || '', 'Kopf der Karte');
- input.placeholder = 'Thema der Karte';
+ const input = editField(card.t || '', 'Kartenthema');
+ input.placeholder = 'Kartenthema';
  head.textContent = '';
  head.append(input);
+ // 1.1.12: Wie beim To-Do: drei Punkte (Karte verschieben) und Mülleimer (ganze Karte löschen)
+ const mk = (cls, icon, label) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = label; b.setAttribute('aria-label', label);
+  b.addEventListener('mousedown', event => event.preventDefault());
+  b.addEventListener('pointerdown', event => event.stopPropagation());
+  head.append(b);
+  return b;
+ };
+ const dots = mk('mini linkbtn editpen editdots', ICON_DOTS, 'Menü: Karte verschieben');
+ dots.setAttribute('aria-haspopup', 'menu');
+ const trash = mk('mini del editdel', ICON_TRASH, 'Ganze Karte löschen');
  head.classList.add('editing');
  fitEditField(input);
  input.focus();
@@ -3469,10 +3488,25 @@ function startHeadEdit(cardId) {
   if (keep && text !== (card.t || '')) {
    undoSnapshot = snapshot();
    card.t = text;
+   card.theme = true;
    save();
   }
   render();
  };
+ trash.addEventListener('click', event => {
+  event.stopPropagation();
+  finished = true;
+  deleteWithUndo(cardId);
+ });
+ dots.addEventListener('click', event => {
+  event.stopPropagation();
+  finish(true);
+  const anchor = document.querySelector(`#acc .tc[data-id="${cardId}"] .chd .t`) || document.querySelector(`#acc .tc[data-id="${cardId}"]`);
+  if (!anchor) return;
+  openPopMenu(anchor, `<button role="menuitem" data-act="cmove" data-id="${cardId}">Karte verschieben …</button>`, 'Karte');
+  const menu = document.querySelector('.ctxmenu');
+  if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
+ });
  input.addEventListener('keydown', event => {
   event.stopPropagation();
   if (event.key === 'Enter') { event.preventDefault(); finish(true); }
@@ -3497,7 +3531,11 @@ function todoEditMenu(id) {
  const task = getTask(id);
  const anchor = document.querySelector(`#acc .titem[data-id="${id}"] .t`) || document.querySelector(`#acc [data-id="${id}"]`);
  if (!task || !anchor) return;
- openPopMenu(anchor, `<button role="menuitem" data-act="tmove" data-id="${id}">Verschieben …</button>`
+ // 1.1.12: Ein To-Do allein auf seiner Karte (keine Themenkarte) hat kein Kartenmenü mehr. Backlog/Zeitnah deshalb hier.
+ const card = cardOf(task);
+ const bl = card && !isTheme(card)
+  ? `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>` : '';
+ openPopMenu(anchor, `<button role="menuitem" data-act="tmove" data-id="${id}">Verschieben …</button>` + bl
   + `<button role="menuitem" data-act="tdep" data-id="${id}">Abhängigkeit hinzufügen …</button>`
   + `<button role="menuitem" data-act="tlinks" data-id="${id}">Alle Verbindungen …</button>`, 'To-Do');
  const menu = document.querySelector('.ctxmenu');
@@ -4241,7 +4279,7 @@ async function moveTo(id, { cat, area, bl }) {
  // auf einer Karte ohne Kopf, zieht einfach die Karte um). Zeitnah/Backlog gilt immer für die ganze Karte.
  if (!isCard(task) && cardOf(task)) {
   const card = cardOf(task);
-  const alone = todosOf(card).length === 1 && !hasHead(card);
+  const alone = todosOf(card).length === 1 && !isTheme(card);
   if (cat !== undefined && !alone && placeOf(task) !== (cat || '') + '|' + (area || '')) {
    const before = snapshot();
    todoToNewCard(id, { cat, area, bl }, null);
@@ -4577,14 +4615,31 @@ function toggleTreeBranch(key, level) {
 }
 // 1.1.6: Tipp auf den Kopf des offenen Bereichs. Einmal = zuklappen (nach kurzer Wartezeit), zweimal = bearbeiten.
 let headTapTimer = null;
+// 1.1.12: Gilt auch für die Leiste eines zugeklappten Bereichs: einmal = aufklappen, zweimal = bearbeiten.
+// Ein Tipp direkt auf den Pfeil klappt sofort (arrowTap), ohne auf einen zweiten Tipp zu warten.
+let headTapKey = '';
 function headTap(bereichId) {
- if (headTapTimer) {
+ const key = String(bereichId);
+ if (headTapTimer && headTapKey === key) {
   clearTimeout(headTapTimer);
   headTapTimer = null;
   if (getBereich(bereichId)) bereichDialog(bereichId, true);
+  else toggleBereich(bereichId);
   return;
  }
- headTapTimer = setTimeout(() => { headTapTimer = null; if (state.openCat === bereichId) toggleBereich(bereichId); }, HEAD_TAP_MS);
+ clearTimeout(headTapTimer);
+ headTapKey = key;
+ const wasOpen = state.openCat === bereichId;
+ headTapTimer = setTimeout(() => {
+  headTapTimer = null;
+  if ((state.openCat === bereichId) === wasOpen) { editingBereichName = null; toggleBereich(bereichId); }
+ }, HEAD_TAP_MS);
+}
+function arrowTap(bereichId) {
+ clearTimeout(headTapTimer);
+ headTapTimer = null;
+ editingBereichName = null;
+ toggleBereich(bereichId);
 }
 const HEAD_TAP_MS = 320;
 // 1.0.47: Text bearbeiten erst beim zweiten Antippen desselben Titels bzw. Listenpunkts kurz hintereinander.
@@ -4620,8 +4675,15 @@ document.addEventListener('click', event => {
  // ein einzelner Tipp erst nach kurzer Wartezeit zu (headTap).
  const openHead = state.openCat !== null && event.target.closest('.cat.open > .cathead');
  if (openHead && !event.target.closest('.mswitch, .iconbtn:not(.cdot), input')) {
-  if (isNarrow()) { headTap(state.openCat); return; }
+  if (isNarrow()) { if (event.target.closest('.cdot')) arrowTap(state.openCat); else headTap(state.openCat); return; }
   if (!button) { toggleBereich(state.openCat); return; }
+ }
+ // 1.1.12, Handy: Leiste eines zugeklappten Bereichs. Pfeil = sofort aufklappen, sonst wie beim offenen Kopf.
+ const bar = isNarrow() && event.target.closest('#acc .catbar:not(.new)');
+ if (bar) {
+  if (event.target.closest('.cball, .catbar > svg')) arrowTap(bar.dataset.cat);
+  else headTap(bar.dataset.cat);
+  return;
  }
  // 1.1.6: Doppeltipp auf den Kopf einer Kategorie-Spalte = „Kategorie bearbeiten“
  const colHead = event.target.closest('.cat .col > .colhead');
@@ -4704,10 +4766,12 @@ document.addEventListener('click', event => {
   case 'cmenu': openCardMenu(button, id); break;
   case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
-  case 'hren': if (secondTap(button)) startHeadEdit(id); break;
+  case 'hren': if (button.classList.contains('tph') || secondTap(button)) startHeadEdit(id); break;
   case 'headadd': case 'headren': startHeadEdit(id); break;
   case 'headdel': removeHead(id); break;
   case 'carddel': deleteWithUndo(id); break;
+  case 'cmove': moveMenu(id); break;
+  case 'cardbl': { const card = getTask(id); if (isCard(card)) moveTo(id, { bl: !card.backlog }); break; }
   case 'tmove': moveTodoDialog(id); break;
   case 'tdep': {
    const task = getTask(id);
