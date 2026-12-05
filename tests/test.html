@@ -1691,6 +1691,60 @@ test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Sp
  }
 });
 
+test('1.2.1: Ausgegrautes To-Do abhaken nimmt nur dieses aus der Kette, der Rest bleibt gesperrt', async () => {
+ await freshApp();
+ await zeige(false);
+ // a („Liste an Stellen anlegen“) wartet auf c und desk, g1 wartet auf a und b
+ expect($('.titem.wait[data-id="a"]'), '„Liste an Stellen anlegen“ ist nicht ausgegraut');
+ await click('.titem[data-id="a"] .check');
+ await sleep(400);
+ const s = saved();
+ expect(s.tasks.a.done, 'Das abgehakte To-Do ist nicht erledigt');
+ expect(['c', 'desk', 'b'].every(id => s.tasks.g1.needs.includes(id)) && !s.tasks.g1.needs.includes('a'), 'Die Kette ist nicht zusammengewachsen (g1 braucht nicht mehr c und desk)');
+ expect(!s.tasks.c.done && !s.tasks.desk.done, 'Die To-Dos davor wurden mit abgehakt');
+ expect($('.titem.wait[data-id="g1"]'), 'Das To-Do danach ist nicht mehr gesperrt');
+ await undoLast();
+ expect(!saved().tasks.a.done && saved().tasks.g1.needs.includes('a'), 'Rückgängig stellt die Kette nicht wieder her');
+});
+test('1.2.1: Einzelne Karte ist so hoch wie ihr Inhalt', async () => {
+ await freshApp();
+ await zeige(false);
+ const card = $('.titem[data-id="g8"]').closest('.tc');
+ const row = card.querySelector('.trow').getBoundingClientRect(), box = card.getBoundingClientRect();
+ expect(box.bottom - row.bottom < 10, 'Unter dem To-Do ist die Karte zu lang: ' + Math.round(box.bottom - row.bottom) + ' px');
+});
+test('1.2.1: ⋯-Menü geht von den Punkten aus auf, Punkte rechts oben im Menü', async () => {
+ await freshApp();
+ const anchor = $('header [data-act="menu"]').offsetParent ? $('header [data-act="menu"]') : $('.topmenu');
+ await click(anchor);
+ const menu = $('.ctxmenu');
+ expect(menu && menu.classList.contains('fromdots'), 'Menü ist nicht als ⋯-Menü geöffnet');
+ const dots = menu.querySelector('.ctxdots').getBoundingClientRect(), a = anchor.getBoundingClientRect();
+ expect(Math.abs(dots.left - a.left) < 2 && Math.abs(dots.top - a.top) < 2, 'Die Punkte im Menü liegen nicht über den Punkten darunter');
+ await click(menu.querySelector('.ctxdots'));
+ expect(!$('.ctxmenu'), 'Tippen auf die Punkte im Menü schließt es nicht');
+});
+test('1.2.1, Handy: Popups mit X, alle Bereiche zu = Eingabefeld ohne Pfeile', async () => {
+ await freshApp();
+ frame.style.width = '360px';
+ await sleep(200);
+ try {
+  await click('[data-act="editsub"]');
+  const x = $('#modal .mclose');
+  expect(x && x.offsetParent !== null, 'Kein X im Popup');
+  const box = $('#modal .box').getBoundingClientRect();
+  expect(box.top < 40 && box.left > 2 && box.left < 20, 'Popup füllt den Bildschirm nicht (mit schmalem Rand)');
+  await click(x);
+  expect($('#modal').hidden, 'X schließt das Popup nicht');
+  await click('.cathead [data-act="opencat"]');
+  await sleep(300);
+  expect($('#qbar').classList.contains('qwide') && !$$('#qbar .qarrow').some(a => a.offsetParent !== null), 'Pfeile neben dem Eingabefeld sind noch da');
+ } finally {
+  frame.style.width = '';
+  await sleep(200);
+ }
+});
+
 // ---------- Synchronisation (js/store.js, js/sync.js) ----------
 // Prüft nur die Rechenregeln und die Verschlüsselung, ohne GitHub. Im Testrahmen schreibt der Speicher
 // absichtlich nichts für die Synchronisation mit, deshalb wird hier direkt mit den Funktionen gerechnet.

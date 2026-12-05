@@ -1425,3 +1425,59 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .tc .chd.editing{display:flex;align-items:center;gap:6px}
 .tc .chd.editing input{flex:1;min-width:0}
 .tc .chd.editing .editdel{margin-left:0}
+
+/* ============================================================================
+   Version D 1.2.1 – Feinschliff allgemein und Handy
+   - Einzelne Karten so hoch wie ihr Inhalt (die Ablagefläche einer Spalte streckt sie nicht mehr).
+   - „+ Bereich“ und „+ Neue Kategorie“ als Platzhalter: gestrichelt, leicht grau hinterlegt.
+   - Tageskopf in „Heute“ dunkler (Schiefergrau), hebt sich von Seite und Leiste darüber ab.
+   - Menüs hinter ⋯ gehen von den Punkten aus auf: die Punkte liegen rechts oben im Menü (.fromdots).
+   - Handy: alle Popups gleich – fast ganzer Bildschirm, runde Ecken, schmaler freier Rand, X rechts oben.
+   - Handy: Bereiche mit runden Ecken, zugeklappt in voller Bereichsfarbe.
+   - Handy: alle Bereiche zu = Eingabefeld unten ohne Pfeile, so breit wie in „Heute“.
+   ============================================================================ */
+.zone.list{align-content:start}
+:root{--placeholder:color-mix(in srgb,var(--mute) 9%,transparent);--placeholderLine:color-mix(in srgb,var(--mute) 38%,transparent)}
+.catbar.new,body .catbar.new{border:2px dashed var(--placeholderLine);background:var(--placeholder);box-shadow:none;color:var(--mute);font-weight:600;border-radius:16px}
+.catbar.new:hover{background:color-mix(in srgb,var(--mute) 14%,transparent)}
+.cat .col.coladd,body .cat .col.coladd{background:var(--placeholder);border:2px dashed var(--placeholderLine);box-shadow:none}
+.cat .col.coladd .addcol,body .cat .col.coladd .addcol{color:var(--mute)}
+.cat .col.coladd .addcol span{background:color-mix(in srgb,var(--mute) 55%,transparent);color:#fff}
+.dayview,.daywrap{--c:light-dark(#434a55,#3a414b) !important}
+.dayhd{background:light-dark(#434a55,#3a414b)}
+
+/* ⋯-Menü: die Punkte rechts oben (bzw. unten, wenn es nach oben aufgeht) gehören zum Menü */
+.ctxmenu.fromdots{padding-top:calc(var(--dh,36px) + 4px)}
+.ctxmenu.fromdots.up{padding-top:6px;padding-bottom:calc(var(--dh,36px) + 4px)}
+.ctxmenu .ctxdots{position:absolute;display:grid;place-items:center;padding:0;border-radius:10px;color:var(--ink);min-height:0}
+.ctxmenu .ctxdots:hover{background:var(--soft)}
+.ctxmenu{transform-origin:top right}
+.ctxmenu.fromdots.up{transform-origin:bottom right}
+
+/* X rechts oben im Popup: nur am Handy (dort sind alle Popups gleich gebaut) */
+.box{position:relative}
+.mclose{display:none}
+@media(max-width:600px){
+ #modal,#modal[style]{align-items:stretch;justify-content:stretch;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
+ #modal .box{width:100%;height:100%;max-height:none;border-radius:22px;padding:22px 20px 24px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+ #modal .box:focus{outline:none}
+ .mclose{display:grid;place-items:center;position:sticky;top:-10px;float:right;width:40px;height:40px;margin:-10px -8px 0 8px;border-radius:50%;background:var(--soft);color:var(--ink);z-index:2}
+ .mclose svg{width:20px;height:20px}
+ #modal .box h2{padding-right:4px}
+
+ /* Bereiche: runde Ecken, schmaler Rand links und rechts */
+ .cat.open,.catbar:not(.new),.catbar.new{margin-left:calc(-1 * max(4vw,16px) + 8px);margin-right:calc(-1 * max(4vw,16px) + 8px);width:auto}
+ .catbar:not(.new){border-radius:16px;background:var(--c)}
+ .catbar:not(.new) b{color:#fff}
+ .catbar:not(.new) .cball svg{color:#fff}
+ .catbar:not(.new):hover,.catbar.pressing{background:color-mix(in srgb,var(--c) 88%,#000)}
+ body.areaopen .cat.open>.cathead,body.areaopen .dayhd{border-radius:16px}
+ body.areaopen .cat.open{margin-top:6px}
+ body .dayview,body.areaopen .dayview{margin:6px calc(-1 * max(4vw,16px) + 8px) 12px}
+ /* Spalten bleiben so breit wie vorher (der Bereich hat jetzt 8 px Rand) */
+ .cat.open .colwrap.noarrows,.cat.open .colwrap:not(.noarrows){padding-left:calc(max(4vw,16px) - 8px);padding-right:calc(max(4vw,16px) - 8px)}
+ .catbar.new{min-height:50px;justify-content:center}
+
+ /* Alle Bereiche zu: Eingabefeld ohne Pfeile, so breit wie in „Heute“ */
+ .qbar.qwide .qarrow{display:none}
+}
