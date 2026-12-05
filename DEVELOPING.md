@@ -149,7 +149,7 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Version D: Karten-Daten                | `cardOf`, `todosOf`, `chainPrev`/`chainNext`, `hookTodo` (davor/danach/parallel/at), `unhook`, `insertTodo`, `moveTodo`, `todoToNewCard`, `normalizeCards`, `adoptLoose` |
 | Version D: Bearbeitungsmodus (Doppeltipp) | `startRename` (mit „+“-Linien `.eline`), `openTodoInsert`; Kopf: `startHeadEdit`, `removeHead`; Menü ⋯: `openCardMenu` |
 | Version D: To-Do ziehen                | `dragTodo` (Abschnitt „Ziehen“ 5b); Karte ziehen am farbigen Rand oben (`.cprog`) über `dragCard` |
-| Version D: Pfeil neben „Heute“         | `foldOpen`, `toggleFold`                       |
+| Version D: Kette ein-/ausklappen       | `foldOpen`, `toggleFold`, `toggleFoldSoon`     |
 | Version D: „Erst freischalten nach …“  | `connectionsBodyHtml`, `linkExisting`, `unlockAfter` |
 | Listen („Liste: …“)                    | `LIST_PATTERN`, `isList`, `shownTitle`, `listHtml`, `listCountHtml`, `startItemEdit`; optionales Feld `task.list = [{ id, t, done }]` (Datenformat bleibt 1) |
 | Listen ein-/ausklappen (einmal auf den Titel tippen) | `toggleListFold` (wartet `DOUBLE_TAP_MS`, damit Doppeltipp weiter bearbeitet), Pfeil `.lfold` in `titleHtml`; optionales Feld `task.listClosed` |
@@ -158,6 +158,13 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Tastatur-Eingabetaste überall „Fertig“ | `setDoneKeys` + `MutationObserver` im Abschnitt „Start“ setzt `enterkeyhint="done"` an jedes Textfeld (ein freies Wort wie „OK“ erlaubt der Browser nicht) |
 | Schalter „Jeden Tag leeren“ in Heute   | `dailyResetOn`, `startNewDayIfNeeded`, `data-act="dailyreset"`; optionales Feld `state.dailyReset` (fehlt = an) |
 | Kategorie-Spalten enden über der Leiste unten | `fitColumns` setzt `--colmax` (Fensterhöhe minus Oberkante der Spalte minus Leiste, mindestens 300 px); CSS-Abschnitt „version-d“ in `app.css`; `render` merkt sich `scrollTop` jeder Spalte, `edgeScroll` scrollt beim Ziehen |
+| Handy 1.1.2: Name der Liste nur bei zugeklappten Bereichen, sonst Umschalter oben; andere Bereiche ausgeblendet | `body.compact` (gesetzt in `render`), CSS-Abschnitt „Version D 1.1.2“ in `app.css` |
+| Handy 1.1.2: Name der Kategorie über der Spalte (antippen = bearbeiten) | `.colname` in `bereichOpenHtml`, `updateColName` |
+| Handy 1.1.2: Spalte reicht immer bis an die Leiste unten | `fitColumns` (`DOCK_OVERLAP`), `height: var(--colmax)` |
+| Handy 1.1.2: keine Hinweise nach Änderungen | `toast(text, withUndo, important)`: am Handy nur mit `important` |
+| Kette auf-/zuklappen (einmal auf das To-Do tippen) | `foldButtonHtml` (`.fcount` hinter dem Text), `toggleFoldSoon` |
+| Menü ⋯ beim zweiten Tippen schließen | `openPopMenu` / `popMenuKey`, `pointerdown`-Listener |
+| Heute-Schalter am Kopf einer Karte | `todoCardHtml` (`todaySwitchHtml(card)`), Feld `karte.today`; erscheint (noch) nicht in „Heute“ |
 | Neues To-Do / Ziel                     | `addTask`, `askBefore`, `createPreTasks`; Weißer Knopf = `newTaskDialog` (Popup wie eine Karte, Zeilen `.nrow`); „+“ zwischen Karten einer Spalte = `data-act="insroot"` → `startInsertRoot`; Unter-To-Do aus der Karte ziehen = `makeOwnTask`; Backlog-Abschnitt = `backlogSectionHtml` |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveMenu`, Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |

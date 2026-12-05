@@ -538,11 +538,11 @@ test('Heute-Schalter nimmt offene To-Dos davor mit', async () => {
  await click('[data-view="heute"]');
  expect($('#daylist .card[data-id="desk"]'), 'Karte fehlt in Heute');
  // Was danach wartet, steht nicht als eigene Karte da, sondern eingeklappt unter dem To-Do davor
- expect(!$('#daylist .card[data-id="a"]') && !$('.titem[data-id="a"]') && $('#daylist .fold'), 'Wartende To-Dos sind nicht eingeklappt');
+ expect(!$('#daylist .card[data-id="a"]') && !$('.titem[data-id="a"]') && $('#daylist .fcount'), 'Wartende To-Dos sind nicht eingeklappt');
  expect(!/Danach dran/.test($('#acc').textContent), '„Danach dran“ steht noch da');
- await click('#daylist .fold');
+ await click('#daylist .fcount');
  expect($('#daylist .titem[data-id="a"].wait'), 'Pfeil klappt die wartenden To-Dos nicht auf');
- await click('#daylist .fold');
+ await click('#daylist .fcount');
 });
 test('Reihenfolge in Heute mit Pfeiltaste ändern', async () => {
  const first = $('#daylist .card').dataset.id;
@@ -1344,6 +1344,90 @@ test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitun
   await dblclick(titleOf('c'));
   expect($('.eline.eparallel') && $('.eline.eparallel').getBoundingClientRect().right <= win.innerWidth, '„+ To-Do parallel“ fehlt oder ragt heraus');
   await pressKey($('.titem[data-id="c"] .tinput'), 'Escape');
+ } finally {
+  frame.style.width = '';
+  await sleep(200);
+ }
+});
+
+test('1.1.2: zweimal „davor“ hintereinander kommt jeweils vor das eben angelegte To-Do', async () => {
+ await freshApp();
+ await zeige(false);
+ await dblclick(titleOf('b'));
+ await click('.eline.ebefore');
+ $('.tinsrow .tinput').value = 'Davor 1';
+ await pressKey($('.tinsrow .tinput'), 'Enter');
+ $('.tinsrow .tinput').value = 'Davor 2';
+ await pressKey($('.tinsrow .tinput'), 'Enter');
+ await pressKey($('.tinsrow .tinput'), 'Escape');
+ const s = saved();
+ const v1 = todos().find(t => t.t === 'Davor 1'), v2 = todos().find(t => t.t === 'Davor 2');
+ expect(v2.ord < v1.ord && v1.ord < s.tasks.b.ord, 'Reihenfolge ist nicht Davor 2, Davor 1, b');
+ expect(s.tasks.b.needs.includes(v1.id) && v1.needs.includes(v2.id), 'Kette Davor 2 → Davor 1 → b stimmt nicht');
+});
+test('1.1.2: Kette per Tippen auf das To-Do auf- und zuklappen, Anzahl klein hinter dem Text', async () => {
+ await freshApp();
+ await zeige(true);
+ const count = $('.titem .ttext h3 .fcount');
+ expect(count, 'Anzahl hinter dem Text fehlt');
+ expect(!$('.trow>.fold'), 'Alter Pfeil-Knopf rechts ist noch da');
+ const id = count.dataset.id;
+ const before = $$('.titem').length;
+ await click(titleOf(id));
+ await sleep(550);
+ expect($$('.titem').length > before, 'Einmal tippen klappt die Kette nicht auf');
+ await click(titleOf(id));
+ await sleep(550);
+ expect($$('.titem').length === before, 'Nochmal tippen klappt die Kette nicht zu');
+});
+test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
+ await freshApp();
+ await zeige(false);
+ await click('.cmenu');
+ expect($('.ctxmenu'), 'Menü der Karte geht nicht auf');
+ await click('.cmenu');
+ expect(!$('.ctxmenu'), 'Menü der Karte geht beim zweiten Tippen nicht zu');
+ await click('header [data-act="menu"]');
+ expect($('.ctxmenu'), 'Menü oben geht nicht auf');
+ await click('header [data-act="menu"]');
+ expect(!$('.ctxmenu'), 'Menü oben geht beim zweiten Tippen nicht zu');
+});
+test('1.1.2: Kopf einer Karte hat einen Heute-Schalter (erscheint nicht in „Heute“)', async () => {
+ await freshApp();
+ await zeige(false);
+ const card = $('.tc:not(.hashead)');
+ const cardId = card.dataset.id;
+ await click(card.querySelector('.cmenu'));
+ await click('.ctxmenu [data-act="headadd"]');
+ const input = $(`.tc[data-id="${cardId}"] .chd .tinput`);
+ input.value = 'Thema';
+ await pressKey(input, 'Enter');
+ const sw = $(`.tc[data-id="${cardId}"] .chd .today`);
+ expect(sw, 'Heute-Schalter im Kopf fehlt');
+ await click(sw);
+ expect(saved().tasks[cardId].today === true, 'Schalter im Kopf speichert nicht');
+ await click('[data-view="heute"]');
+ expect(!$(`#daylist .card[data-id="${cardId}"]`), 'Kopf steht in „Heute“');
+});
+test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie über der Spalte, keine Hinweise nach Änderungen', async () => {
+ await freshApp();
+ frame.style.width = '360px';
+ await sleep(200);
+ try {
+  await zeige(false);
+  expect(doc.body.classList.contains('compact') && $('#name').offsetParent === null, 'Name der Liste steht trotz offenem Bereich oben');
+  expect(!$$('#acc>.catbar').some(b => b.offsetParent !== null), 'Andere Bereiche stehen unter dem offenen');
+  const label = $('.colname');
+  expect(label && !label.hidden && label.textContent.trim(), 'Name der Kategorie über der Spalte fehlt');
+  expect(!$$('.cat .col>.colhead').some(h => h.offsetParent !== null), 'Spaltenkopf steht noch in der Spalte');
+  const col = $('#cols>.col').getBoundingClientRect(), bar = $('#qbar').getBoundingClientRect();
+  expect(col.bottom >= bar.top, 'Zwischen Spalte und Leiste unten ist eine Lücke');
+  await dblclick(titleOf('b'));
+  $('.titem[data-id="b"] .tinput').value = 'Anders';
+  await pressKey($('.titem[data-id="b"] .tinput'), 'Enter');
+  expect($('#toast').hidden, 'Nach einer Änderung erscheint ein Hinweis');
+  await click(`.cathead [data-act="opencat"]`);
+  expect(!doc.body.classList.contains('compact') && $('#name').offsetParent !== null, 'Name der Liste fehlt, obwohl alles zu ist');
  } finally {
   frame.style.width = '';
   await sleep(200);

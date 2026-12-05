@@ -1079,3 +1079,56 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .lfold svg{width:16px;height:16px}
 .lfold.lopen{transform:rotate(90deg)}
 .titem.editing .lfold{display:none}
+
+/* ============================================================================
+   Version D 1.1.2 – Handy: mehr Platz in der Höhe und Feinschliff
+   - body.compact (render in app.js): ein Bereich ist offen. Dann kein Name der Liste oben; der Umschalter
+     Übersicht/Heute steht an seiner Stelle, ⋯ bleibt rechts oben. Die übrigen Bereiche und „+ Bereich“ sind
+     ausgeblendet, bis man den offenen Bereich zuklappt.
+   - Spalten sind immer genau so hoch, dass sie ohne Lücke an die Leiste unten reichen (auch leere; fitColumns).
+   - Name der Kategorie klein über der Spalte (.colname), in der Spalte stehen nur noch To-Dos.
+   ============================================================================ */
+.colname{display:none}
+.fcount{display:inline-flex;align-items:center;gap:0;margin-left:3px;vertical-align:-1px;font-size:11.5px;font-weight:600;line-height:1;color:var(--mute);opacity:.75;cursor:pointer;white-space:nowrap;border-radius:6px}
+.fcount svg{width:13px;height:13px;transition:transform .2s}
+.fcount.fopen svg{transform:rotate(90deg)}
+.fcount small{font-size:inherit}
+.chd>.today{flex:none;flex-direction:column-reverse;flex-wrap:nowrap;justify-content:center;gap:2px;margin:0;padding:2px 4px;min-height:0;background:transparent;font-size:11px;line-height:1}
+.chd>.today[aria-checked=true]{background:transparent}
+.chd>.today i{width:28px;height:17px}.chd>.today i::after{width:13px;height:13px}.chd>.today[aria-checked=true] i::after{transform:translateX(11px)}
+@media(max-width:600px){
+ /* Kopf der Seite: Name nur, solange alle Bereiche zu sind */
+ .wrap{position:relative}
+ body.compact header .name{display:none}
+ body.compact header{position:absolute;top:0;right:max(4vw,16px);padding:0;gap:4px;z-index:3}
+ body.compact .switch{margin:8px auto 10px}
+ body.compact .switch button{min-height:34px}
+ body.compact #acc>.catbar{display:none}
+ body.compact #acc{padding-bottom:0}
+ body.compact .foot{display:none}
+ /* Bereichskopf flacher */
+ .cathead{min-height:44px;margin-bottom:0}
+ .cathead .mswitch{min-height:32px}
+ .cdot,.cname{min-height:40px;height:40px}
+ .cname{display:flex;align-items:center}
+ .catbar:not(.new){min-height:46px}
+ /* Name der Kategorie zwischen Bereichskopf und Spalte, klein in gesperrten Großbuchstaben (wie „Backlog“) */
+ .colname{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:30px;padding:2px 12px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 75%,var(--mute))}
+ .colname[hidden]{display:none}
+ .colname .kico{width:15px;height:15px}
+ .colname:active{background:color-mix(in srgb,var(--c) 12%,transparent)}
+ .cat .col>.colhead{display:none}
+ /* Spalten: immer bis an die Leiste unten (auch leer), unten etwas Luft unter den runden Ecken der Leiste */
+ .cat.open{padding-bottom:0}
+ .cat .col,.cat .col.coladd{height:var(--colmax);max-height:none;padding-bottom:calc(12px + 22px)}
+ .cat .col.coladd{overflow:visible}
+ /* Farbiger Rand oben auf der Karte dünner (vorher 7px) */
+ .tc>.cprog{height:4px}
+ /* Heute-Schalter immer ganz rechts, das Menü ⋯ einer Karte steht davor */
+ .trow>.today,.chd>.today{order:2}
+ /* To-Dos enger untereinander */
+ .trow{padding-top:3px;padding-bottom:3px;min-height:40px}
+ .tc .tlist{padding:1px 0}
+ /* Kopf der Karte: keine Trennlinie mehr, dafür etwas kräftiger getönt (hebt sich von Spalte und To-Dos ab) */
+ .tc .chd{border-bottom:0;background:color-mix(in srgb,var(--c) 40%,var(--card));min-height:40px;padding-top:6px;padding-bottom:6px}
+}
