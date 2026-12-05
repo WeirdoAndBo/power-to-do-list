@@ -1415,6 +1415,38 @@ test('1.1.7: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Positi
  await click('#undo');
  expect(cardIdOf('ex') === cardIdOf('g1'), 'Rückgängig holt „ex“ nicht zurück');
 });
+test('1.1.9: Schalter am Themenkopf nimmt alle To-Dos der Karte nach Heute, in Kartenreihenfolge, gekoppelt', async () => {
+ await freshApp();
+ await zeige(false);
+ // Karte von „c“ bekommt einen Kopf
+ const cardId = cardIdOf('c');
+ await click(`.tc[data-id="${cardId}"] .cmenu`);
+ await click('.ctxmenu [data-act="headadd"]');
+ $(`.tc[data-id="${cardId}"] .chd .tinput`).value = 'Thema';
+ await pressKey($(`.tc[data-id="${cardId}"] .chd .tinput`), 'Enter');
+ // Alles aus Heute nehmen, dann den Kopf einschalten
+ let d = saved(); Object.values(d.tasks).forEach(t => { t.today = false; t.todayBy = null; }); win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ await click(`.tc[data-id="${cardId}"] .chd .today`);
+ const open = todos().filter(t => t.in === cardId && !t.done);
+ expect(open.every(t => saved().tasks[t.id].today), 'Nicht alle To-Dos der Karte sind in Heute');
+ await click('[data-view="heute"]');
+ const free = $$('#daylist .card').map(c => c.dataset.id);
+ const onCard = todos().filter(t => t.in === cardId).sort((a, b) => a.ord - b.ord).map(t => t.id).filter(id => free.includes(id));
+ expect(free.slice(0, onCard.length).join() === onCard.join(), 'In Heute nicht in Kartenreihenfolge: ' + free.join() + ' / ' + onCard.join());
+ // In Heute die zweite Karte nach oben: auf der Karte auch
+ const second = $(`#daylist .card[data-id="${onCard[1]}"] .cgrip`);
+ second.focus();
+ await pressKey(second, 'ArrowUp');
+ await sleep(100);
+ const s2 = saved();
+ expect(s2.tasks[onCard[1]].ord < s2.tasks[onCard[0]].ord, 'Reihenfolge aus Heute gilt nicht auf der Karte');
+ // Ausschalten nimmt sie wieder raus
+ await zeige(false);
+ await click(`.tc[data-id="${cardId}"] .chd .today`);
+ expect(open.every(t => !saved().tasks[t.id].today), 'Kopf aus nimmt die To-Dos nicht wieder raus');
+});
 test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitungsmodus', async () => {
  await freshApp();
  frame.style.width = '360px';

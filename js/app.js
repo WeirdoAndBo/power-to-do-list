@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.1.8-d';
+const APP_VERSION = '1.1.9-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -426,6 +426,8 @@ function insertTodo(text, card, kind, refId) {
  const ref = refId && getTask(refId);
  // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Heute-Schalter)
  if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayOrder = nextTodayOrder(); }
+ // 1.1.9: Karte mit Themenkopf ist für heute: neues To-Do darauf auch
+ else if (card.today && !card.done) { task.today = true; task.todayBy = card.id; task.todayOrder = card.todayOrder; }
  hookTodo(task, card, kind, refId);
  return task;
 }
@@ -527,6 +529,24 @@ function setToday(id, on) {
  if (on) task.backlog = false;
  // Version D: Backlog gilt für die ganze Karte. Ein To-Do für heute holt seine Karte aus dem Backlog.
  if (on && cardOf(task)) cardOf(task).backlog = false;
+ // 1.1.9: Schalter am Themenkopf = alle offenen To-Dos der Karte nach „Heute“ (und beim Ausschalten wieder raus,
+ // sofern sie über den Kopf mitgekommen sind). Neue To-Dos auf so einer Karte kommen gleich mit (insertTodo).
+ if (isCard(task)) {
+  if (on) task.backlog = false;
+  todosOf(task).filter(t => !t.done).forEach(other => {
+   if (on && !other.today) {
+    other.today = true;
+    other.todayBy = id;
+    other.todayOrder = task.todayOrder;
+    count++;
+   } else if (!on && other.today && other.todayBy === id) {
+    other.today = false;
+    other.todayBy = null;
+    count++;
+   }
+  });
+  return count;
+ }
  taskAndAllBefore(id).forEach(otherId => {
   if (otherId === id) return;
   const other = getTask(otherId);
@@ -1164,7 +1184,18 @@ function cardColumnHtml(bereich, kategorie) {
 function heuteViewHtml() {
  const byTodayOrder = (a, b) => (a.todayOrder ?? 1e12) - (b.todayOrder ?? 1e12) || byPrio(a, b);
  const today = allTasks().filter(t => t.today && !t.done);
- const free = today.filter(t => !openNeeds(t).length).sort(byTodayOrder);
+ // 1.1.9: To-Dos derselben Karte stehen zusammen, in der Reihenfolge der Karte. Die Gruppe steht dort, wo ihr
+ // vorderstes To-Do in „Heute“ stand (kleinste todayOrder).
+ const freeRaw = today.filter(t => !openNeeds(t).length);
+ const groupKey = new Map();
+ freeRaw.forEach(t => {
+  const key = t.in || t.id;
+  const order = t.todayOrder ?? 1e12;
+  if (!groupKey.has(key) || order < groupKey.get(key)) groupKey.set(key, order);
+ });
+ const keyOf = t => groupKey.get(t.in || t.id);
+ const free = freeRaw.sort((a, b) => keyOf(a) - keyOf(b) || ((a.in || a.id) < (b.in || b.id) ? -1 : (a.in || a.id) > (b.in || b.id) ? 1 : 0)
+  || (a.in && a.in === b.in ? byOrd(a, b) : byTodayOrder(a, b)));
  const followers = new Map(free.map(t => [t.id, []]));
  const orphans = [];
  today.filter(t => openNeeds(t).length).sort((a, b) => byOrd(a, b)).forEach(task => {
@@ -2567,8 +2598,31 @@ document.addEventListener('pointerdown', event => {
 function saveDayOrder() {
  const list = $('#daylist');
  if (!list) return;
- [...list.querySelectorAll('.card')].forEach((cardEl, i) => { getTask(cardEl.dataset.id).todayOrder = i + 1; });
+ const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
+ tasks.forEach((task, i) => { task.todayOrder = i + 1; });
+ // 1.1.9: Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe heuteViewHtml)
+ const byCard = new Map();
+ tasks.forEach(task => { if (task.in) byCard.set(task.in, [...(byCard.get(task.in) || []), task]); });
+ byCard.forEach((anchors, cardId) => { if (anchors.length > 1) reorderCardByAnchors(getTask(cardId), anchors); });
  save();
+}
+// 1.1.9: Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
+// dieser Reihenfolge stehen. Ketten ohne eines dieser To-Dos bleiben an ihrem Platz.
+function reorderCardByAnchors(card, anchors) {
+ if (!isCard(card)) return;
+ const list = todosOf(card);
+ const segments = [];
+ list.forEach(t => {
+  const prev = chainPrev(t);
+  const seg = prev && segments.find(s => s.includes(prev));
+  if (seg) seg.push(t); else segments.push([t]);
+ });
+ const segOf = t => segments.find(s => s.includes(t));
+ const moving = [...new Set(anchors.map(segOf).filter(Boolean))];
+ const slots = segments.map((s, i) => moving.includes(s) ? i : -1).filter(i => i >= 0);
+ const result = segments.slice();
+ slots.forEach((slot, k) => { result[slot] = moving[k]; });
+ renumber(result.flat());
 }
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
