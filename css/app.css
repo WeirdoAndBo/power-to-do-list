@@ -1916,3 +1916,11 @@ span.check.ring:hover{background:transparent}
    (--dx/--dy setzt dragDayCard). Die anderen Karten rücken sanft zur Seite (Animation in dragDayCard). */
 #daylist .card.dlift{position:relative;z-index:30;translate:var(--dx,0) var(--dy,0);scale:1.03;rotate:.6deg;
  box-shadow:0 18px 40px rgb(0 0 0/.24);transform:none;transition:scale .15s,rotate .15s,box-shadow .15s;cursor:grabbing}
+
+/* 1.7.6-d, Desktop: Sind in der Übersicht alle Bereiche zugeklappt, hat die oberste Leiste zur dunklen Kopfzeile
+   denselben Abstand wie links und rechts zum Fensterrand (--edgegap = .wrap 8px + #acc-Rand = --rim).
+   Ein offener Bereich bleibt unverändert: sein Kopf schließt wie bisher direkt unter der Kopfzeile an. */
+@media(min-width:601px){
+ :root{--edgegap:var(--rim)}
+ body:not(.vheute) #acc:not(:has(>.cat.open)){padding-top:var(--edgegap)}
+}
