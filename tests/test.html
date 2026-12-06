@@ -2638,6 +2638,61 @@ test('Tagesplan: Einstellung „Reihenfolge“ zeigt Positionszahlen', async () 
  const nums = $$('#daylist .hnum').map(n => n.textContent);
  expect(nums.length >= 2 && nums[0] === '1' && nums[1] === '2', 'Positionszahlen 1, 2 … fehlen');
 });
+// 1.7.7: Positionszahl gehört der ganzen Kette. Kette w1 → w2 → w3 (Karte „Website neu“), daneben u1 (andere Karte).
+const numOf = id => { const el = $(`#daylist .card[data-id="${id}"] .hnum`); return el ? el.textContent : ''; };
+const colIds = i => [...$$('#daylist .dcol')[i].querySelectorAll('.card')].map(c => c.dataset.id).join(',');
+test('1.7.7 Tagesplan: Kette hat eine Positionszahl, das nächste Glied rückt beim Abhaken auf ihre Stelle', async () => {
+ // w2 und w3 haben absichtlich spätere todayOrder als u1 (so wie nach dem Einplanen oder Ziehen)
+ await mirrorApp(d => {
+  Object.assign(d, { view: 'heute', heuteNumbers: true });
+  [['w1', 1], ['u1', 2], ['w2', 3], ['w3', 4]].forEach(([id, n]) => Object.assign(d.tasks[id], { today: true, todayOrder: n }));
+ });
+ expect(dayIds() === 'w1,u1', 'Kette ist nicht eine Karte: ' + dayIds());
+ expect(numOf('w1') === '1' && numOf('u1') === '2', 'Zahlen stimmen nicht: ' + numOf('w1') + ',' + numOf('u1'));
+ await click('#daylist .card[data-id="w1"] .titem[data-id="w1"] .check');
+ await sleep(80);
+ expect(saved().tasks.w1.done, 'w1 nicht abgehakt');
+ expect(dayIds() === 'w2,u1', 'w2 rückt nicht auf die Stelle von w1: ' + dayIds());
+ expect(numOf('w2') === '1' && numOf('u1') === '2', 'w2 hat nicht die 1: ' + numOf('w2') + ',' + numOf('u1'));
+ // nach Neuladen gleich
+ await loadApp();
+ expect(dayIds() === 'w2,u1' && numOf('w2') === '1', 'Nach Neuladen falsch: ' + dayIds());
+ // Nächstes Glied abhaken: w3 rückt ebenfalls auf die 1
+ await click('#daylist .card[data-id="w2"] .titem[data-id="w2"] .check');
+ await sleep(80);
+ expect(dayIds() === 'w3,u1' && numOf('w3') === '1', 'w3 rückt nicht auf die 1: ' + dayIds());
+});
+test('1.7.7 Tagesplan: wartende Glieder derselben Kette sind eine Karte, Ziehen nimmt die Kette mit', async () => {
+ // w1 nicht im Plan: w2 wartet, w3 hängt darunter statt einer eigenen Karte
+ await mirrorApp(d => {
+  Object.assign(d, { view: 'heute', heuteNumbers: true });
+  [['w2', 1], ['u1', 2], ['w3', 3]].forEach(([id, n]) => Object.assign(d.tasks[id], { today: true, todayOrder: n }));
+ });
+ expect(dayIds() === 'w2,u1', 'Wartende Kette ist nicht eine Karte: ' + dayIds());
+ expect($('#daylist .card.hwait[data-id="w2"]'), 'w2 steht nicht als wartend da');
+ expect($('#daylist .card[data-id="w2"] .fcount'), 'Pfeil zum Aufklappen der Kette fehlt');
+ expect(numOf('w2') === '1' && numOf('u1') === '2', 'Zahlen stimmen nicht');
+ await dragCardTo('u1', 'w2');
+ expect(dayIds() === 'u1,w2' && numOf('u1') === '1' && numOf('w2') === '2', 'Ziehen: Zahlen stimmen nicht: ' + dayIds());
+ // w2 abhaken (wartet noch auf w1): w3 übernimmt die 2
+ await click('#daylist .titem[data-id="w2"] .check');
+ await sleep(500);
+ expect(dayIds() === 'u1,w3' && numOf('w3') === '2', 'w3 rückt nicht auf die 2: ' + dayIds());
+});
+test('1.7.7 Tagesplan: mehrere Tage zählen je Tag, Glieder auf anderen Tagen rücken nicht mit', async () => {
+ await mirrorApp(d => Object.assign(d, { view: 'heute', heuteNumbers: true, planDays: '3' }));
+ const [d1, d2] = win.eval('planWindow()');
+ const d = saved();
+ [['w1', 1, d1], ['u1', 2, d1], ['w2', 3, d2], ['w3', 4, d2]].forEach(([id, n, day]) => Object.assign(d.tasks[id], { today: true, todayOrder: n, todayDay: day }));
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(colIds(0) === 'w1,u1' && colIds(1) === 'w2', 'Spalten stimmen nicht: ' + colIds(0) + ' | ' + colIds(1));
+ expect(numOf('w1') === '1' && numOf('u1') === '2' && numOf('w2') === '1', 'Zählung je Tag stimmt nicht');
+ await click('#daylist .titem[data-id="w1"] .check');
+ await sleep(500);
+ expect(colIds(0) === 'u1' && numOf('u1') === '1', 'Tag 1: u1 rückt nicht auf die 1: ' + colIds(0));
+ expect(colIds(1) === 'w2' && numOf('w2') === '1' && saved().tasks.w2.todayOrder === 3, 'Tag 2 hat sich verändert');
+});
 test('1.7.5: Fortschrittsring: ein Strich pro Punkt, Abhaken der ganzen Liste, Themenkarte „Liste:“', async () => {
  await freshApp();
  const d = saved();
