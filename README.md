@@ -13,7 +13,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
-- **Feinschliff, ab 1.6.4**:
+- **Feinschliff, ab 1.7.1**:
   - Text der To-Dos einen Schnitt schmaler.
   - Themenkarte direkt anlegen: den Haken einer Eingabe lange drücken (Desktop: auch Rechtsklick oder Umschalt+Enter) → „Als Themenkarte erstellen“. Der Text wird der Kartenkopf, darunter öffnet sich gleich das Feld für das erste To-Do.
   - „Wichtig“ im To-Do-Overlay: roter Abhak-Kreis, die Karte steht ganz oben in ihrer Spalte.
@@ -25,6 +25,8 @@ Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „
   - Handy: Kopf des offenen Bereichs (und des Tagesplans) eckig über die ganze Breite; zugeklappte Bereiche bleiben rund.
 - **Tagesplan: Zeitraum im Kopf und Spaltenbreite, ab 1.6.3**: Bei mehreren Tagen steht im Kopf des Tagesplans der Zeitraum, am Desktop „Sonntag, 6. bis Dienstag, 8. Dezember“, am Handy kurz „So 6. – Di 8.12.“. Die Tagesspalten sind mindestens so breit wie die Kategoriespalten (300px) und füllen bei mehr Platz die ganze Fensterbreite. Am Handy ist jede Tagesspalte so breit wie eine Kategoriespalte und rastet beim Wischen genauso ein.
 - **To-Do-Overlay schlanker, ab 1.6.2**: Das ⋯ im Bearbeitungsmodus eines To-Dos zeigt nur noch Text, „Verschieben …“ (mit davor / danach / parallel), „Ins Backlog“ (bei Karten ohne Themenkopf; sonst im ⋯ der Karte), „Abhängigkeiten …“ und ganz unten „Löschen“. „Abhängigkeiten …“ zeigt „Erst freischalten nach …“ mit × zum Lösen und „+“ zum Hinzufügen. Neue To-Dos davor / danach / parallel legt man über die „+“-Linien an, „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder im Tagesplan).
+- **To-Do-Overlay schlanker, ab 1.6.4**: Das ⋯ im Bearbeitungsmodus eines To-Dos zeigt nur noch Text, „Verschieben …“ (mit davor / danach / parallel), „Ins Backlog“ (bei Karten ohne Themenkopf; sonst im ⋯ der Karte), „Abhängigkeiten …“ und ganz unten „Löschen“. „Abhängigkeiten …“ zeigt „Erst freischalten nach …“ mit × zum Lösen und „+“ zum Hinzufügen. Neue To-Dos davor / danach / parallel legt man über die „+“-Linien an, „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder im Tagesplan).
+- **Tagesplan: Zeitraum im Kopf und Spaltenbreite, ab 1.6.3**: Bei mehreren Tagen steht im Kopf des Tagesplans der Zeitraum, am Desktop „Sonntag, 6. bis Dienstag, 8. Dezember“, am Handy kurz „So 6. – Di 8.12.“. Die Tagesspalten sind mindestens so breit wie die Kategoriespalten (300px) und füllen bei mehr Platz die ganze Fensterbreite. Am Handy ist jede Tagesspalte so breit wie eine Kategoriespalte und rastet beim Wischen genauso ein.
 - **Tagesplan, ab 1.6.1**:
   - Der Tab „Heute“ heißt „Tagesplan“.
   - Planungszeitraum „Morgen“: heute bleibt planbar (Tagesschalter Heute und Morgen), neu Eingeplantes landet standardmäßig auf morgen.
@@ -68,6 +70,7 @@ Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „
 - **Ziehen**: Jedes To-Do lässt sich ziehen, in der Karte, auf eine andere Karte oder unter die Karten einer Spalte (dann wird es eine eigene Karte). Über einem anderen To-Do hinhalten macht es **parallel** (ohne Linie; liegt das Ziel in einer Kette, kommt es über deren Anfang bzw. unter deren Ende). Eine kleine Bewegung nach rechts (einrücken) macht es zum **Kettenglied**. Obere Hälfte des Ziels = davor, untere Hälfte = danach. Die Linie mit „parallel“ bzw. „Kette · davor/danach“ zeigt vorher, was passiert; zurück nach links = wieder parallel (ab 1.4.1, am Handy und am Desktop gleich). Zieht man eins aus der Mitte einer Kette, schließt sie sich.
 - **Nur Startklares**: Karten bleiben Karten. Ausgegraute To-Dos sind eingeklappt; der Pfeil mit der Anzahl rechts neben dem Heute-Schalter klappt sie auf. Der Kopf steht immer da. In der Übersicht ist alles offen.
 - **Heute**: Was startklar ist, steht als Karte da. Was in derselben Kette danach wartet (und auch für heute ist), hängt eingeklappt darunter, mit demselben Pfeil. „Danach dran“ gibt es nicht mehr. Heute bei einem späteren To-Do nimmt die davor weiter mit.
+- **Abhängigkeiten gespiegelt, ab 1.7.0**: Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen, steht das andere direkt darunter als echtes To-Do (gestrichelte Linie links, darunter klein, wo es eigentlich steht). Ist es selbst noch ausgegraut, stehen auch alle offenen To-Dos davor dabei, das Erste zuerst. Es ist keine Kopie: Abhaken am Spiegel hakt es überall ab. Ein Tipp auf den Text springt zum Original; Bearbeiten, Ziehen und Löschen gehen dort.
 - **Keine Popups nach dem Abhaken** mehr („Cool, geschafft!“, „Alles dafür erledigt!“).
 - **Desktop**: „+“ zwischen To-Dos und zwischen Karten beim Drüberfahren. Am Handy entstehen neue Karten über die Schnelleingabe unten.
 - **Bestehende Daten** werden beim ersten Start umgestellt: Jedes bisherige Haupt-To-Do wird mit seinen Unter-To-Dos eine Karte ohne Kopf; die Unter-To-Dos stehen oben, das Haupt-To-Do als letztes. „Hilft nur“ entfällt.

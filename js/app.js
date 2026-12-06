@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.6.4-d';
+const APP_VERSION = '1.7.1-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -58,6 +58,8 @@ const ICON_EYE_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none
 const ICON_PEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 const ICON_GRIP = '<svg width="12" height="20" viewBox="0 0 12 20" fill="currentColor"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
 const ICON_GRIP_WIDE = '<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>';
+// 1.7.0: kleines Kettenglied über gespiegelten To-Dos
+const ICON_LINK_SMALL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
 const ICON_CHEVRON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
 const ICON_CARD_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M7.5 13.5h6M7.5 16.5h4"/></svg>';
 const ICON_CLOSE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -454,7 +456,7 @@ function ensureList(task) {
 }
 // Sortierung: höhere prio zuerst, sonst das ältere zuerst
 const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
-// 1.6.4: Hat eine Karte ein wichtiges offenes To-Do?
+// 1.7.1: Hat eine Karte ein wichtiges offenes To-Do?
 const hasImportant = card => openTodosOf(card).some(t => t.important);
 const byImportantThenPrio = (a, b) => hasImportant(b) - hasImportant(a) || byPrio(a, b);
 
@@ -954,7 +956,7 @@ function kindChoiceHtml(preselected = 'hard') {
    die Farbe des Bereichs; sie landet als CSS-Variable --c im HTML. */
 
 // Runder Abhak-Knopf
-// 1.6.4: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
+// 1.7.1: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
  const imp = task.important && !task.done;
  return `<button class="check${imp ? ' imp' : ''}" role="checkbox" aria-checked="${!!task.done}"`
@@ -999,7 +1001,7 @@ function toggleListFold(id, wait = DOUBLE_TAP_MS) {
   render();
  }, wait);
 }
-// 1.6.4: Eine Liste, an der in „Nur Startklares“ eingeklappte To-Dos hängen, hatte zwei Pfeile (Liste und Kette).
+// 1.7.1: Eine Liste, an der in „Nur Startklares“ eingeklappte To-Dos hängen, hatte zwei Pfeile (Liste und Kette).
 // Jetzt steht nur noch der Pfeil der Kette (mit Anzahl) da; er klappt Listenpunkte und Kette zusammen auf und zu.
 // Offen = Punkte oder Kette sichtbar; Zuklappen schließt beides, Aufklappen öffnet beides.
 const listHasChainFold = id => !!document.querySelector(`.titem[data-id="${CSS.escape(id)}"]>.trow .fcount`);
@@ -1178,7 +1180,7 @@ function startItemEdit(el) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
-// 1.6.4: Feld „+ Punkt“ ist ein mehrzeiliges Textfeld (textarea), das mit dem Text wächst. So bleibt ein langer
+// 1.7.1: Feld „+ Punkt“ ist ein mehrzeiliges Textfeld (textarea), das mit dem Text wächst. So bleibt ein langer
 // Punkt beim Tippen ganz lesbar. Zeilenumbrüche gibt es nicht (Enter fügt hinzu, eingefügte Umbrüche = Leerzeichen).
 document.addEventListener('input', event => {
  const field = event.target;
@@ -1283,13 +1285,86 @@ const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
 function todoItemHtml(task, color, o = {}) {
  const blockers = openNeeds(task);
- const extra = blockers.filter(x => x !== o.aboveId);
- const hint = extra.length && !task.done
-  ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
  const cls = `${blockers.length && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
+ // 1.7.0: Statt „erst nach: …“ stehen die To-Dos, die vorher dran sind, gespiegelt unter dem Titel (mirrorsHtml)
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${o.num || ''}${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
-  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${mirrorsHtml(task, o.aboveId)}${listHtml(task, color)}</div>`;
+}
+/* ---------- 1.7.0: Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
+   Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen To-Do X, steht X direkt darunter als echtes
+   To-Do: eigener Abhak-Kreis, eigener Titel. Ist X selbst noch ausgegraut (in einer Kette oder mit eigener
+   Abhängigkeit), stehen auch alle noch offenen To-Dos davor dabei, das Erste zuerst.
+   Ein Spiegel ist keine Kopie: Er hat dieselbe ID, der Haken ruft toggleDone(X) auf, abhaken gilt also überall.
+   Gespeichert wird nichts, der Spiegel entsteht beim Zeichnen aus needs. Deshalb ändern sich Datenformat,
+   Sicherung und Synchronisation nicht, und Löschen (deleteTask nimmt X aus allen needs) lässt ihn verschwinden.
+   Die Linie der eigenen Kette (aboveId) wird nicht gespiegelt, die sieht man schon auf der Karte.
+   Ziehen, Bearbeiten und Löschen gehen nur am Original; ein Tipp auf den Titel springt dorthin (jumpToTask). */
+function mirrorIds(task, aboveId) {
+ if (!task || task.done) return [];
+ const ids = [];
+ const seen = new Set([task.id]);
+ // Tiefensuche über offene needs: erst alles davor, dann das To-Do selbst. seen schützt vor Kreisen
+ // (die eigentlich nicht entstehen können, nach einem Abgleich zweier Geräte aber denkbar sind).
+ const visit = id => {
+  if (seen.has(id)) return;
+  seen.add(id);
+  const other = getTask(id);
+  if (!other || other.done || isCard(other)) return;
+  openNeeds(other).forEach(visit);
+  ids.push(id);
+ };
+ openNeeds(task).filter(x => x !== aboveId).forEach(visit);
+ return ids;
+}
+// Woher der Spiegel kommt: Ort und, falls vorhanden, Kopf der Karte. Auf derselben Karte: nichts.
+function mirrorFromHtml(other, task) {
+ const card = cardOf(other);
+ if (card && card === cardOf(task)) return '';
+ const [bereichId, kategorieId] = placeOf(other).split('|');
+ const where = placeName(bereichId, kategorieId) + (card && hasHead(card) ? ' · ' + card.t : '');
+ return `<small class="mfrom">${esc(where)}</small>`;
+}
+function mirrorsHtml(task, aboveId) {
+ const ids = mirrorIds(task, aboveId);
+ if (!ids.length) return '';
+ const rows = ids.map((id, i) => {
+  const other = getTask(id);
+  const color = colorOf(other);
+  const up = i > 0 && other.needs.includes(ids[i - 1]);
+  const down = i < ids.length - 1 && getTask(ids[i + 1]).needs.includes(id);
+  const cls = `${openNeeds(other).length ? ' wait' : ''}${up ? ' mku' : ''}${down ? ' mkd' : ''}`;
+  return `<div class="mirror${cls}" data-id="${id}" style="--c:${color}">${checkButtonHtml(other, color)}`
+   + `<button class="mtext" data-act="mirrorgo" data-id="${id}" title="Zum Original springen">`
+   + `<span class="mt">${esc(shownTitle(other))}</span>${mirrorFromHtml(other, task)}</button></div>`;
+ }).join('');
+ return `<div class="mirrors" role="group" aria-label="Vorher erledigen"><small class="mhead">${ICON_LINK_SMALL}Vorher erledigen</small>${rows}</div>`;
+}
+// Ein Tipp auf einen Spiegel: zum Original springen. Liegt es in einem zugeklappten Bereich oder eingeklappt in
+// einer Kette, wird das vorher aufgeklappt. Steht es gerade nirgends (z. B. in „Heute“), sagt ein Hinweis, wo es ist.
+function jumpToTask(id) {
+ const task = getTask(id);
+ if (!task) return;
+ const original = () => document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"]`);
+ if (!original() && state.view !== 'heute') {
+  const bereichId = bereicheOf(task)[0];
+  const bereich = getBereich(bereichId);
+  if (bereich) {
+   if (isNarrow()) state.openCat = bereichId;
+   else if (!openBereichIds().includes(bereichId)) makePrimaryBereich(bereichId);
+   if (state.openCat === bereichId) currentColumn = Math.max(0, columnsOf(bereich).findIndex(k => k.id === kategorieIn(task, bereichId)));
+  }
+  const card = cardOf(task);
+  if (card) {
+   const { followers } = visibleTodos(openTodosOf(card), true);
+   followers.forEach((list, anchorId) => { if (list.includes(task)) foldOpen.add(anchorId); });
+  }
+  save();
+  render();
+ }
+ if (original()) { showCard(id); return; }
+ const [bereichId, kategorieId] = placeOf(task).split('|');
+ toast(`„${esc(shownTitle(task))}“ steht in ${esc(placeName(bereichId, kategorieId))}.`, false, true);
 }
 // 1.4.0, Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
@@ -1324,7 +1399,7 @@ function visibleTodos(todos, collapse) {
 }
 // Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
 // withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
-// firstNum (1.6.4, Tagesplan): Positionszahl vor dem ersten To-Do
+// firstNum (1.7.1, Tagesplan): Positionszahl vor dem ersten To-Do
 function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false, firstNum = '') {
  return shown.map((task, i) => {
   const above = shown[i - 1];
@@ -1376,7 +1451,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
 function cardColumnHtml(bereich, kategorie) {
  const collapse = state.view === 'jetzt';
  const here = card => isIn(card, bereich.id, kategorie.id);
- // 1.6.4: Karten mit einem wichtigen offenen To-Do stehen ganz oben (in Zeitnah, Backlog und Sammlung)
+ // 1.7.1: Karten mit einem wichtigen offenen To-Do stehen ganz oben (in Zeitnah, Backlog und Sammlung)
  const shownCards = allCards().filter(c => here(c) && !c.done && (isTheme(c) || openTodosOf(c).length)).sort(byImportantThenPrio);
  const doneItems = [
   ...allTasks().filter(t => t.done && cardOf(t) && here(cardOf(t))),
@@ -1441,7 +1516,7 @@ function heuteViewHtml() {
  });
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
- // 1.6.4: Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
+ // 1.7.1: Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
  const numbers = state.heuteNumbers === true;
  const dayCard = (task, waiting, n) => {
   const color = colorOf(task);
@@ -2645,6 +2720,8 @@ function deskHover(event) {
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;
  if (target.closest('.rowins')) return;
+ // 1.7.0: Über gespiegelten To-Dos keine „+“-Linien
+ if (target.closest('.mirrors')) { setHot(null); return; }
  const col = target.closest('#acc .cat.open .col:not(.coladd)');
  if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
  const card = target.closest('.tc:not(.hc)');
@@ -2667,7 +2744,7 @@ document.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.cnok')) event.preventDefault();
 });
-/* ---------- 1.6.4: Themenkarte direkt anlegen ----------
+/* ---------- 1.7.1: Themenkarte direkt anlegen ----------
    Langes Drücken (oder Rechtsklick) auf den Haken einer Eingabe (Schnelleingabe unten, Desktop-„+“, „+ Neues To-Do“
    am Spaltenende) zeigt „Als Themenkarte erstellen“. Der getippte Text wird dann nicht zum To-Do, sondern zum Kopf
    einer neuen, leeren Themenkarte; darin öffnet sich gleich das Feld für das erste To-Do.
@@ -4046,7 +4123,8 @@ function dragTodo(event, item) {
 //    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
 //    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen. Ein kurzer Klick auf den Text bearbeitet ihn.
 const HOLD_MS = 320;
-const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline';
+// 1.7.0: .mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon)
+const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline, .mirrors';
 let touchDragging = false;  // während des Ziehens mit dem Finger: Seite nicht scrollen lassen
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
@@ -4260,7 +4338,7 @@ function startRename(titleEl) {
    b.type = 'button';
    b.className = 'eline e' + kind;
    b.style.setProperty('--c', item.style.getPropertyValue('--c'));
-   // 1.6.4: gestrichelte Linie mit „+ …“ darauf statt Kasten (CSS .eline)
+   // 1.7.1: gestrichelte Linie mit „+ …“ darauf statt Kasten (CSS .eline)
    b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
    b.addEventListener('mousedown', event => event.preventDefault());
    b.addEventListener('pointerdown', event => event.stopPropagation());
@@ -4667,7 +4745,8 @@ function toggleFold(id) {
 }
 // Abhaken oder wieder öffnen. Version D: kein Popup mehr danach. Das To-Do, das in der Kette darunter wartet,
 // ist danach von selbst nicht mehr ausgegraut. Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
-async function toggleDone(id) {
+// 1.7.0: mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
+async function toggleDone(id, mirrorEl = null) {
  const task = getTask(id);
  if (!task) return;
  undoSnapshot = snapshot();
@@ -4678,10 +4757,12 @@ async function toggleDone(id) {
   render();
   return;
  }
- const el = document.querySelector(`#acc .titem[data-id="${id}"], #acc .card[data-id="${id}"]`);
- if (el && state.anim) {
-  el.querySelector('.check')?.setAttribute('aria-checked', 'true');
-  el.classList.add('leaving');
+ const els = [document.querySelector(`#acc .titem[data-id="${id}"], #acc .card[data-id="${id}"]`), mirrorEl].filter(Boolean);
+ if (els.length && state.anim) {
+  els.forEach(el => {
+   el.querySelector('.check')?.setAttribute('aria-checked', 'true');
+   el.classList.add('leaving');
+  });
   await new Promise(resolve => setTimeout(resolve, 320));
  }
  // 1.2.1: Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
@@ -5140,7 +5221,7 @@ async function todoActions(id) {
  const task = getTask(id);
  if (!task || isCard(task)) return;
  const card = cardOf(task);
- // 1.6.2: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
+ // 1.6.4: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
  // „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder Modus „Heute“). „Alle Verbindungen“ ist raus,
  // die Abhängigkeiten stellt man unter „Abhängigkeiten …“ ein (hinzufügen und lösen).
  const r = await liveModal(`<h2>To-Do</h2>
@@ -5153,7 +5234,7 @@ async function todoActions(id) {
    ['del', 'Löschen', 'danger']
   ])}`, vals => {
    if (vals.text) { task.t = vals.text; ensureList(task); }
-   // 1.6.4: „Wichtig“ (optionales Feld, fehlt = nicht wichtig)
+   // 1.7.1: „Wichtig“ (optionales Feld, fehlt = nicht wichtig)
    if (vals.important) task.important = true;
    else delete task.important;
   });
@@ -5165,7 +5246,7 @@ async function todoActions(id) {
   case 'del': deleteWithUndo(id); break;
  }
 }
-// 1.6.2: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
+// 1.6.4: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
 // Jede Änderung gilt sofort; „Rückgängig“ nimmt danach alles aus diesem Overlay auf einmal zurück.
 async function dependencyDialog(id) {
  const before = snapshot();
@@ -5606,7 +5687,7 @@ async function heuteSettingsDialog() {
  // Kasten, was die Kombination bewirkt (heuteSummaryText)
  const carry = state.heuteCarry === 'carry' ? 'carry' : 'remove';
  const pending = modal(`<h2>Tagesplan: Einstellungen</h2><div class="hset">`
-  // 1.6.4: Positionszahlen zeigen, in welcher Reihenfolge man die To-Dos machen will (Reihenfolge = Ziehen am Griff)
+  // 1.7.1: Positionszahlen zeigen, in welcher Reihenfolge man die To-Dos machen will (Reihenfolge = Ziehen am Griff)
   + `<h3 class="shd">Reihenfolge</h3><div class="sgrp">`
   + radio('numbers', 'off', 'Ohne Zahlen', '', state.heuteNumbers !== true)
   + radio('numbers', 'on', 'Mit Positionszahlen', '1, 2, 3 … vor den To-Dos, in der Reihenfolge des Tagesplans', state.heuteNumbers === true)
@@ -5912,7 +5993,7 @@ function toggleBereich(bereichId) {
  render();
  if (state.openCat !== null) document.querySelector('.cat.open')?.scrollIntoView({ block: 'nearest', behavior: state.anim ? 'smooth' : 'auto' });
 }
-// 1.6.4, Desktop: Der Kopf des eben geöffneten Bereichs steht wie am Handy direkt unter der App-Kopfzeile (8px Abstand).
+// 1.7.1, Desktop: Der Kopf des eben geöffneten Bereichs steht wie am Handy direkt unter der App-Kopfzeile (8px Abstand).
 // Vorher rutschte er unter die feste Kopfzeile. Reicht die Seite nach unten nicht, kommt unten Platz dazu.
 function deskScrollBereichToTop(bereichId) {
  const el = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"]`);
@@ -6034,7 +6115,8 @@ document.addEventListener('click', event => {
  const id = button.dataset.id;
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
-  case 'check': toggleDone(id); break;
+  case 'check': toggleDone(id, button.closest('.mirror')); break;
+  case 'mirrorgo': jumpToTask(id); break;
   case 'closemenu': break;  // 1.2.1: ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'block': askBefore(id); break;
   case 'today': toggleToday(id, button); break;
@@ -6044,7 +6126,7 @@ document.addEventListener('click', event => {
   case 'edit': editTask(id); break;
   case 'rename':
    if (secondTap(button)) { clearTimeout(listFoldTimer); clearTimeout(foldTimer); startRename(button.matches('.t') ? button : button.querySelector('.t')); }
-   // 1.6.4: Auch mit der Maus klappt ein Klick auf den Namen Listen und Ketten auf und zu (wie am Handy, nach
+   // 1.7.1: Auch mit der Maus klappt ein Klick auf den Namen Listen und Ketten auf und zu (wie am Handy, nach
    // kurzer Wartezeit, denn ein zweiter Klick bearbeitet den Text). Der Pfeil daneben klappt sofort.
    else if (event.target.closest('.lfold') && isList(getTask(id))) toggleListFold(id, 0);
    else if (button.closest('.titem') && isList(getTask(id))) toggleListFold(id);
@@ -6222,6 +6304,8 @@ document.addEventListener('contextmenu', event => {
  if (!target.closest || target.closest('input, textarea, select, .ctxmenu, .tinput')) return;
  // Kontextmenü-Taste der Tastatur: kein Mauszeiger, das Menü kommt unter das Element
  const at = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : null;
+ // 1.7.0: Rechtsklick auf einen Spiegel öffnet nicht das Menü des To-Dos, unter dem er steht
+ if (target.closest('.mirrors')) return;
  const item = target.closest('#acc .titem:not(.editing)');
  if (item) {
   const task = getTask(item.dataset.id);
