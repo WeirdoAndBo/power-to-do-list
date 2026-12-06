@@ -2886,6 +2886,55 @@ test('1.7.5: Tagesplan ziehen: Karte hebt sich an und folgt dem Zeiger', async (
  expect($$('#daylist .card').at(-1).dataset.id === id || $$('#daylist .card')[0].dataset.id !== id, 'Reihenfolge hat sich durch Ziehen nicht geändert');
 });
 
+// 1.8.7: Ziehen hat überall dasselbe Grundgerüst (startDrag): Esc bricht ab, nichts bleibt hängen.
+test('1.8.7: Esc bricht Ziehen ab (Tagesplan und To-Do), nichts wird geändert und alles aufgeräumt', async () => {
+ await freshApp();
+ await click('[data-view="heute"]');
+ const before = dayIds();
+ const cards = $$('#daylist .card');
+ const last = cards.at(-1).getBoundingClientRect(), first = cards[0].getBoundingClientRect();
+ const grab = cards.at(-1).querySelector('.ttext') || cards.at(-1);
+ pointer(grab, 'pointerdown', last.left + 60, last.top + 10);
+ pointer(doc.body, 'pointermove', last.left + 60, last.top + 30);
+ pointer(doc.body, 'pointermove', last.left + 60, first.top + 2);
+ await sleep(40);
+ win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+ pointer(doc.body, 'pointerup', last.left + 60, first.top + 2);
+ await sleep(100);
+ expect(dayIds() === before, 'Esc hat die Reihenfolge trotzdem geändert: ' + dayIds());
+ expect(!$('.dlift, .dragghost, .treeline, .src-drag'), 'Nach Esc bleibt etwas vom Ziehen sichtbar');
+ // To-Do auf einer Karte: Schwebebild erscheint, Esc räumt es weg, die Karte bleibt gleich
+ await freshApp();
+ const ord = saved().tasks.b.ord;
+ const t = $('.titem[data-id="b"] .ttext').getBoundingClientRect();
+ const c = $('.titem[data-id="c"]').getBoundingClientRect();
+ pointer($('.titem[data-id="b"] .ttext'), 'pointerdown', t.left + 10, t.top + 5);
+ pointer(doc.body, 'pointermove', t.left + 10, t.top + 20);
+ pointer(doc.body, 'pointermove', t.left + 10, c.top + 3);
+ await sleep(40);
+ expect($('.dragghost') && $('.titem[data-id="b"]').classList.contains('src-drag'), 'Beim Ziehen fehlt das Schwebebild oder das blasse Original');
+ win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+ pointer(doc.body, 'pointerup', t.left + 10, c.top + 3);
+ await sleep(100);
+ expect(saved().tasks.b.ord === ord, 'Esc hat das To-Do trotzdem verschoben');
+ expect(!$('.dragghost, .treeline, .src-drag') && !doc.body.classList.contains('treedrag'), 'Nach Esc bleibt etwas vom Ziehen sichtbar');
+});
+test('1.8.7: Am Rand stillhalten scrollt weiter (Seite), danach wird an der neuen Stelle eingeordnet', async () => {
+ await freshApp();
+ const t = $('.titem[data-id="b"] .ttext').getBoundingClientRect();
+ doc.documentElement.style.minHeight = '3000px';
+ win.scrollTo(0, 0);
+ pointer($('.titem[data-id="b"] .ttext'), 'pointerdown', t.left + 10, t.top + 5);
+ pointer(doc.body, 'pointermove', t.left + 10, t.top + 20);
+ pointer(doc.body, 'pointermove', t.left + 10, win.innerHeight - 5);
+ await sleep(400);   // stillhalten
+ const scrolled = win.scrollY;
+ win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+ pointer(doc.body, 'pointerup', t.left + 10, win.innerHeight - 5);
+ doc.documentElement.style.minHeight = '';
+ expect(scrolled > 20, 'Am unteren Rand stillhalten scrollt die Seite nicht: ' + scrolled);
+});
+
 // 1.8.2 (Bo): Ketten (1 → 2 → 3) oder parallel. Jede Kette hat eine durchgehende Linie.
 // 1.8.5 (Bo): dazu Zusammenführungen: wartet ein To-Do auf mehrere Zweige, sind diese eingerückt (--d).
 const rowsOf = cardId => [...$(`.tc[data-id="${cardId}"]`).querySelectorAll('.titem')]

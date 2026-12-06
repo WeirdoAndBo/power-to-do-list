@@ -252,7 +252,7 @@ body.treedrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .prerow .field{min-height:46px;padding:10px 12px;font-size:16px;margin-right:4px}
 .preadd{margin-top:6px}
 .grip{flex:none;width:28px;height:46px;display:grid;place-items:center;color:var(--mute);cursor:grab;touch-action:none;opacity:.7}
-.prerow.dragging{opacity:.85}.prerow.dragging .field{border-color:var(--ink);box-shadow:var(--shadow)}.prerow.dragging .grip{cursor:grabbing}
+.prerow.dragging .field{border-color:var(--ink);box-shadow:var(--shadow)}.prerow.dragging .grip{cursor:grabbing}
 
 /* ---------- Popup „Cool, geschafft! Next!“ ---------- */
 .next{text-align:center;padding:6px 0 0}
@@ -268,11 +268,11 @@ body.treedrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 body.dnd{user-select:none;-webkit-user-select:none;cursor:grabbing}
 body.dnd .catbar[data-drop],body.dnd .subtabs .tab[data-drop],body.dnd .zone{outline:2px dashed color-mix(in srgb,var(--c) 55%,transparent);outline-offset:-2px}
 body.dnd .over{background:color-mix(in srgb,var(--c) 22%,var(--card))!important;outline:2.5px solid var(--c)!important}
-.dragghost{list-style:none;position:fixed;z-index:60;pointer-events:none;opacity:.93;transform:rotate(1.5deg);box-shadow:0 16px 40px rgb(0 0 0/.25)!important;border-radius:16px}
-.src-drag{opacity:.3}
+.dragghost{list-style:none;position:fixed;z-index:60;pointer-events:none;opacity:.95;scale:1.03;rotate:.6deg;box-shadow:0 18px 40px rgb(0 0 0/.24)!important;border-radius:16px;animation:draglift .15s ease-out}
+.src-drag{opacity:.35}
 
 /* ---------- Kategorie-Spalten umsortieren (Klassen setzt app.js) ----------
-   body.coldrag = es wird gerade eine Spalte gezogen, .lift = die gezogene Spalte,
+   body.coldrag = es wird gerade eine Spalte gezogen (die gezogene ist blass: .src-drag),
    .dropl/.dropr = farbige Kante links/rechts an der Zielstelle, .colghost = Namensschild am Finger */
 body.coldrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 body.coldrag .cat .cols{scroll-snap-type:none!important}
@@ -280,8 +280,6 @@ body.coldrag .cat .cols{scroll-snap-type:none!important}
    .catghost = Namensschild am Zeiger; die Linie (.treeline) zeigt die Zielstelle. */
 body.catdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .catghost{border-radius:14px}
-.cat.open.src-drag,.catbar.src-drag{opacity:.35}
-.cat .col.lift{opacity:.45}
 .cat .col.dropl{box-shadow:inset 4px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
 .cat .col.dropr{box-shadow:inset -4px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
 .colghost{padding:10px 16px;background:var(--card);font-weight:700;font-size:15px;border-left:4px solid var(--c);max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -351,7 +349,7 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 .litem .ldel{opacity:0;width:26px;height:26px}
 .litem:hover .ldel,.litem:focus-within .ldel{opacity:1}
 @media (hover:none){.litem .ldel{opacity:.5}}
-.litem.dragging{background:var(--card,#fff);box-shadow:0 6px 18px rgb(0 0 0/.16);border-radius:8px;position:relative;z-index:2}
+.litem.dlift{background:var(--card,#fff);border-radius:8px}
 .litem .lt{cursor:grab}
 .linput.tinput{margin:2px 0 0;padding:4px 0 4px 24px;font-size:14.5px;box-shadow:none;background:transparent;color:var(--ink)}
 .linput.tinput::placeholder{color:var(--mute)}
@@ -786,7 +784,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .trow>.fold{width:auto;height:32px;padding:0 4px;border-radius:16px;display:flex;align-items:center;gap:1px;opacity:.75}
 .trow>.fold small{font-size:11.5px;font-weight:700}
 .trow>.fold svg{transform:rotate(90deg);transition:transform .2s}.trow>.fold[aria-expanded=true] svg{transform:rotate(-90deg)}
-.titem.tdrag{opacity:.35}
 .titem.leaving{opacity:0}
 /* Kleiner Bearbeitungsmodus (Doppeltipp): Text, Stift, Mülleimer; darüber/darunter die „+“-Linien */
 .titem.editing>.trow{background:color-mix(in srgb,var(--c) 8%,var(--card))}
@@ -1660,8 +1657,7 @@ span.check.ring:hover{background:transparent}
 /* ---------- Version D 1.7.5: Tagesplan ziehen mit Anheben ----------
    .dlift = die gezogene Karte im Tagesplan: hebt sich an (größer, Schatten, leicht schräg) und folgt dem Zeiger
    (--dx/--dy setzt dragDayCard). Die anderen Karten rücken sanft zur Seite (Animation in dragDayCard). */
-#daylist .card.dlift{position:relative;z-index:30;translate:var(--dx,0) var(--dy,0);scale:1.03;rotate:.6deg;
- box-shadow:0 18px 40px rgb(0 0 0/.24);transform:none;transition:scale .15s,rotate .15s,box-shadow .15s;cursor:grabbing}
+#daylist .card.dlift{position:relative;z-index:30}
 
 /* 1.7.6-d, Desktop: Sind in der Übersicht alle Bereiche zugeklappt, hat die oberste Leiste zur dunklen Kopfzeile
    denselben Abstand wie links und rechts zum Fensterrand (--edgegap = .wrap 8px + #acc-Rand = --rim).
@@ -1722,6 +1718,18 @@ body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink)
 .tc .titem.lkd>.trow::after{bottom:-1px}
 .tc .trow>.rl{top:-1px;bottom:-1px}
 .tc .trow>.rl.rcorner{top:calc(50% - 1px);background:none;border-color:var(--lnk);border-radius:7px 0 0 0}
+
+/* ---------- 1.8.7: Ziehen überall gleich (startDrag in js/app.js) ----------
+   .dlift = das gezogene Element hebt sich an (etwas größer, leicht schräg, Schatten) und folgt dem Zeiger
+   (--dx/--dy setzt startDrag). Dieselbe Optik hat das Schwebebild .dragghost (oben).
+   .dragx = Spalten, die beim Ziehen mitscrollen: solange nicht einrasten.
+   body.dragging-now = es wird gerade irgendetwas gezogen. */
+.dlift{position:relative;z-index:30;translate:var(--dx,0) var(--dy,0);scale:1.03;rotate:.6deg;
+ box-shadow:0 18px 40px rgb(0 0 0/.24);transform:none;transition:scale .15s,rotate .15s,box-shadow .15s;cursor:grabbing}
+@keyframes draglift{from{scale:1;rotate:0deg;box-shadow:0 0 0 rgb(0 0 0/0)}}
+.dragx{scroll-snap-type:none!important}
+body.dragging-now{user-select:none;-webkit-user-select:none;cursor:grabbing}
+
 /* 1.8.6: Popup „Kurzbefehle“: je Bereich eine Zeile mit Farbpunkt und „Link kopieren“ */
 .sclist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .scrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
