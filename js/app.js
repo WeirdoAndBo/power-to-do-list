@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.7.4-d';
+const APP_VERSION = '1.7.5-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -454,7 +454,7 @@ function ensureList(task) {
 }
 // Sortierung: höhere prio zuerst, sonst das ältere zuerst
 const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
-// 1.7.2: Hat eine Karte ein wichtiges offenes To-Do? 1.7.4: oder ist die ganze Karte wichtig (card.important)?
+// 1.7.2: Hat eine Karte ein wichtiges offenes To-Do? 1.7.5: oder ist die ganze Karte wichtig (card.important)?
 const hasImportant = card => !!(card && card.important && !card.done) || openTodosOf(card).some(t => t.important);
 const byImportantThenPrio = (a, b) => hasImportant(b) - hasImportant(a) || byPrio(a, b);
 
@@ -956,14 +956,14 @@ function kindChoiceHtml(preselected = 'hard') {
 // Runder Abhak-Knopf
 // 1.7.2: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
- // 1.7.4: Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
+ // 1.7.5: Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
  if (isList(task) && !isCard(task) && !task.done) return listRingHtml(task, color, (task.list || []).length, (task.list || []).filter(item => item.done).length);
  const imp = task.important && !task.done;
  return `<button class="check${imp ? ' imp' : ''}" role="checkbox" aria-checked="${!!task.done}"`
   + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${esc(task.t)}"`
   + ` data-act="check" data-id="${task.id}" style="--c:${color}">${ICON_TICK}</button>`;
 }
-/* 1.7.4: Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
+/* 1.7.5: Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
    Liste Punkte hat; abgehakte Punkte sind farbig gefüllt, im Uhrzeigersinn ab oben. In der Mitte steht leicht
    durchsichtig ein Listensymbol. Ab RING_MAX_DASHES Punkten wären die Striche zu kurz: dann ein durchgehender Ring,
    der sich füllt. Antippen hakt die ganze Liste ab wie bisher der Kreis (data-act="check").
@@ -1019,7 +1019,7 @@ function todaySwitchHtml(task, mini) {
 // Titel eines To-Dos. 1.0.47: Doppelt antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
 function titleHtml(task, noFold = false) {
- // 1.7.4: Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
+ // 1.7.5: Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
  // „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
  // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt. Einmal auf den Titel tippen klappt weiter auch.
  const chip = isList(task) && !noFold
@@ -1433,7 +1433,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
  const theme = isTheme(card);
- // 1.7.4: Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
+ // 1.7.5: Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
  // Abhaken lässt er sich erst, wenn nichts mehr offen ist (wie das Kästchen sonst).
  const listHead = theme && isList(card) && !card.done;
  const headCheck = listHead ? listRingHtml(card, color, all.length, doneCount, !open.length) : open.length ? '' : checkButtonHtml(card, color);
@@ -3611,7 +3611,7 @@ function dayColumnAt(x) {
 // blättert es nach kurzem Hinhalten (DAY_PAGE_MS) eine ganze Spalte weiter, sonst gleitet es stufenlos.
 const DAY_EDGE = 44;        // so nah am Rand (px) beginnt das Scrollen
 const DAY_PAGE_MS = 450;    // so lange am Rand hinhalten, bis am Handy der nächste Tag kommt
-// 1.7.4: Die Karte hebt sich beim Aufnehmen an (.dlift: größer, Schatten) und folgt dem Zeiger sichtbar (follow).
+// 1.7.5: Die Karte hebt sich beim Aufnehmen an (.dlift: größer, Schatten) und folgt dem Zeiger sichtbar (follow).
 // Die anderen Karten rücken sanft zur Seite (FLIP: alte Stelle merken, DOM ändern, von der alten Stelle hingleiten).
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
@@ -3712,7 +3712,7 @@ function dragDayCard(event, grip) {
   place();
  }, () => {
   running = false;
-  // 1.7.4: Beim Loslassen gleitet die Karte an ihren neuen Platz und senkt sich
+  // 1.7.5: Beim Loslassen gleitet die Karte an ihren neuen Platz und senkt sich
   const fromX = dx, fromY = dy;
   cardEl.classList.remove('dragging', 'dlift');
   cardEl.style.removeProperty('--dx');
@@ -4849,12 +4849,12 @@ function cardMenuItemsHtml(card) {
   : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
  // 1.6.0: feste Reihenfolge wie überall: Verschieben, Sonstiges, ganz unten rot Löschen
  const bl = `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>`;
- // 1.7.4: ganze Karte als wichtig markieren
+ // 1.7.5: ganze Karte als wichtig markieren
  const imp = `<button role="menuitem" data-act="cardimp" data-id="${card.id}">${card.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren'}</button>`;
  return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + bl + head + imp
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
-// 1.7.4: Ganze Karte wichtig an/aus (Rechtsklick-Menü der Karte; im Overlay ⋯ ist es ein Haken)
+// 1.7.5: Ganze Karte wichtig an/aus (Rechtsklick-Menü der Karte; im Overlay ⋯ ist es ein Haken)
 function toggleCardImportant(id) {
  const card = getTask(id);
  if (!isCard(card)) return;
@@ -5309,9 +5309,15 @@ async function liveModal(html, onChange) {
  const pending = modal(html);
  const modalEl = $('#modal');
  const apply = () => { onChange(readModalValues(modalEl)); save(); render(); };
- modalEl.addEventListener('input', event => { if (event.target.matches('input.field, textarea.field')) apply(); });
- modalEl.addEventListener('change', event => { if (!event.target.matches('input.field, textarea.field')) apply(); });
+ // 1.7.4: Die Zuhörer gelten nur für dieses Overlay. Vorher blieben sie am (immer gleichen) #modal hängen: Beim
+ // nächsten Overlay liefen die alten mit und schrieben Text und „Wichtig“ des neuen To-Dos auch in früher geöffnete
+ // To-Dos. So tauchte ein To-Do nach dem Markieren scheinbar zusätzlich in anderen Bereichen auf.
+ const listening = new AbortController();
+ const only = { signal: listening.signal };
+ modalEl.addEventListener('input', event => { if (event.target.matches('input.field, textarea.field')) apply(); }, only);
+ modalEl.addEventListener('change', event => { if (!event.target.matches('input.field, textarea.field')) apply(); }, only);
  const r = await pending;
+ listening.abort();
  if (snapshot() !== before) undoSnapshot = before;
  return r;
 }
@@ -5417,7 +5423,7 @@ async function cardActions(cardId) {
    ['del', 'Karte löschen', 'danger']
   ])}`, vals => {
    if (vals.head) { card.t = vals.head; card.theme = true; }
-   // 1.7.4: „Wichtig“ für die ganze Karte (optionales Feld, fehlt = nicht wichtig)
+   // 1.7.5: „Wichtig“ für die ganze Karte (optionales Feld, fehlt = nicht wichtig)
    if (vals.important) card.important = true;
    else delete card.important;
   });

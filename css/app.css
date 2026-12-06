@@ -1872,7 +1872,7 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
  .tc>.cprog{display:none}
 }
 
-/* ---------- Version D 1.7.4: Listen mit Fortschrittsring ----------
+/* ---------- Version D 1.7.5: Listen mit Fortschrittsring ----------
    .check.ring = Fortschrittsring (Progress Ring) statt Abhak-Kreis: gestrichelte Kreislinie, ein Strich pro Punkt,
    abgehakte Striche in der Bereichsfarbe. Innen leicht durchsichtig ein Listensymbol (.ricon).
    .lchip = kleiner Pfeil-Chip (Dropdown-Chip) hinter dem Titel, klappt die Punkte auf und zu. */
@@ -1900,11 +1900,11 @@ span.check.ring:hover{background:transparent}
 .lfold.lchip,.lfold.lchip.lopen{transform:none}
 .lchip.lopen svg{transform:rotate(90deg)}
 
-/* ---------- Version D 1.7.4: Ganze Themenkarte wichtig ----------
+/* ---------- Version D 1.7.5: Ganze Themenkarte wichtig ----------
    card.important: Die linke Außenkante der Karte ist eine signalrote Linie (folgt den runden Ecken). */
 .card.tc.cimp::before{content:'';position:absolute;inset:0;border-left:4px solid #e5261c;border-radius:inherit;pointer-events:none;z-index:4}
 
-/* ---------- Version D 1.7.4: Tagesplan ziehen mit Anheben ----------
+/* ---------- Version D 1.7.5: Tagesplan ziehen mit Anheben ----------
    .dlift = die gezogene Karte im Tagesplan: hebt sich an (größer, Schatten, leicht schräg) und folgt dem Zeiger
    (--dx/--dy setzt dragDayCard). Die anderen Karten rücken sanft zur Seite (Animation in dragDayCard). */
 #daylist .card.dlift{position:relative;z-index:30;translate:var(--dx,0) var(--dy,0);scale:1.03;rotate:.6deg;
