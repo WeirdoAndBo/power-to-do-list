@@ -1707,3 +1707,32 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 #daylist .dsec{margin:16px 4px 6px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 #daylist .dsec:first-child{margin-top:2px}
 @media (prefers-reduced-motion:reduce){.ctxmenu.daypick{animation:none}}
+
+/* ---------- Version D 1.6.0: Tagesplan in Spalten, eine pro Tag des Planungszeitraums ----------
+   Nur bei Mehrtagesplanung (.daywrap.multi, #daylist.daycols). Leere Tage zeigen „Nichts geplant“.
+   Am Handy füllt eine Spalte fast die Breite, die nächste schaut rechts heraus (wischen, rastet ein). */
+#daylist.daycols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;align-items:start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 2px 14px;scrollbar-width:thin}
+.dcol{scroll-snap-align:start;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:18px;padding:8px 8px 10px;min-width:0}
+.dcol.dnow{background:color-mix(in srgb,var(--line) 85%,transparent)}
+.dchd{display:flex;align-items:baseline;gap:8px;margin:4px 8px 10px;font-size:16px;font-weight:400}
+.dchd b{font-weight:700}
+.dchd small{color:var(--mute);font-size:13px}
+.dcount{margin-left:auto;align-self:center;min-width:24px;height:22px;padding:0 7px;border-radius:11px;background:var(--card);color:var(--mute);font-size:12px;font-weight:600;display:grid;place-items:center}
+.dcount:empty{display:none}
+.dcards{display:flex;flex-direction:column;gap:10px;min-height:64px}
+.dcards>.card{margin:0}
+#daylist.daycols .card :is(h3,.t,.ttext){overflow-wrap:break-word;word-break:normal;hyphens:auto}
+.dempty{margin:0;padding:18px 10px;border:2px dashed color-mix(in srgb,var(--mute) 35%,transparent);border-radius:14px;text-align:center;color:var(--mute);font-size:14px}
+.dcards:has(.card) .dempty{display:none}
+.dcol.dout .dchd{color:var(--mute)}
+.daywrap.multi{max-width:none}
+/* Einstellungen: Kasten „So wirkt es“ */
+.hset .hsum{background:var(--bg);border-radius:14px;padding:12px 14px;margin:14px 0 0;font-size:14px;line-height:1.45}
+@media(max-width:600px){
+ #daylist.daycols{grid-auto-columns:86%;margin:0 calc(-1 * max(4vw,16px));padding:2px max(4vw,16px) 14px;scroll-padding-inline:max(4vw,16px)}
+}
+@media(min-width:601px){
+ body.vheute .daywrap.multi{max-width:1500px}
+ body.vheute:has(.daywrap.multi) .dayview{max-width:1500px}
+ body.vheute:has(.daywrap.multi) .qbar{width:min(100% - 32px,720px)}
+}

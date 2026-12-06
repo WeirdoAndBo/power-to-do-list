@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.5.0-d';
+const APP_VERSION = '1.6.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -118,10 +118,19 @@ function dayStart() {
    state.planDays    = Planungszeitraum: 'today' (Standard), 'tomorrow', '3', '7' (Tage ab heute), 'week' (Mo–So),
                        'workweek' (Mo–Fr; am Wochenende die nächste).
    task.todayDay     = Tag, für den das To-Do geplant ist ('JJJJ-MM-TT'). Fehlt er (ältere Daten), zählt es als heute.
-   Geleert werden nur To-Dos, deren Tag vorbei ist. Was für später geplant ist (z. B. „Morgen“), bleibt stehen. */
+   Geleert werden nur To-Dos, deren Tag vorbei ist. Was für später geplant ist (z. B. „Morgen“), bleibt stehen.
+   1.6.0: „Heute“ heißt in der App „Tagesplan“ (im Code bleibt es bei heute/today).
+   state.planDays 'tomorrow' umfasst heute UND morgen; neu Eingeplantes landet standardmäßig auf morgen (planDefaultDay).
+   state.heuteCarry  = was bei Mehrtagesplanung mit Nicht-Erledigtem vergangener Tage passiert:
+                       'remove' (Standard): zum Leerungszeitpunkt fliegt der vergangene Tag heraus (wie bisher).
+                       'carry': es wandert zum Tageswechsel auf den nächsten Tag (todayDay = heute). „Liste leeren“
+                       gilt dann nur am Ende des Gesamtzeitraums (carryClearMoment), sonst höbe es den Übertrag auf. */
 const heuteClear = () => ['morning', 'midnight', 'weekly', 'never'].includes(state.heuteClear) ? state.heuteClear
  : (state.dailyReset === false ? 'never' : 'morning');
 const planDaysSetting = () => ['today', 'tomorrow', '3', '7', 'week', 'workweek'].includes(state.planDays) ? state.planDays : 'today';
+// 1.6.0: Mehrtagesplanung = jeder Planungszeitraum außer „Nur heute“ (auch am Sonntag in „Diese Woche“)
+const isMultiDay = () => planDaysSetting() !== 'today';
+const carryOver = () => isMultiDay() && state.heuteCarry === 'carry';
 // Ab wann ein Kalendertag als „heute“ gilt: um 0 Uhr, wenn um Mitternacht geleert wird, sonst um 4 Uhr
 const dayShiftHours = () => heuteClear() === 'midnight' ? 0 : DAY_STARTS_AT_HOUR;
 const dayKeyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -140,13 +149,18 @@ function planWindow(mode = planDaysSetting()) {
  const weekday = (today.getDay() + 6) % 7;  // 0 = Montag … 6 = Sonntag
  const range = (from, count) => Array.from({ length: count }, (_, i) => dayKeyOf(planDate(from + i)));
  switch (mode) {
-  case 'tomorrow': return range(1, 1);
+  case 'tomorrow': return range(0, 2);  // 1.6.0: heute bleibt planbar
   case '3': return range(0, 3);
   case '7': return range(0, 7);
   case 'week': return range(0, 7 - weekday);
   case 'workweek': return weekday >= 5 ? range(7 - weekday, 5) : range(0, 5 - weekday);
   default: return range(0, 1);
  }
+}
+// 1.6.0: Tag, auf den ein To-Do ohne Tageswahl kommt: bei „Morgen“ morgen, sonst der erste Tag des Zeitraums
+function planDefaultDay() {
+ const keys = planWindow();
+ return planDaysSetting() === 'tomorrow' ? keys[1] : keys[0];
 }
 // Für welchen Tag ein To-Do in „Heute“ steht. Vergangene (nicht geleerte) Tage zählen als heute.
 function shownDayOf(task) {
@@ -179,14 +193,44 @@ function lastClearMoment(now = Date.now()) {
  }
  return midnightOf(now - dayShiftHours() * ONE_HOUR) + dayShiftHours() * ONE_HOUR;
 }
+// 1.6.0: Beim Übertragen wird nur am Ende des Gesamtzeitraums geleert. „Einmal pro Woche“ und „Nie“ gelten wie gewählt.
+// Bei täglichem Leeren: „Diese Woche“ endet nach Sonntag (geleert Montag früh), „Arbeitswoche“ nach Freitag
+// (Samstag früh). Rollende Zeiträume (Morgen, 3 oder 7 Tage) haben kein Ende, dort wird nicht automatisch geleert.
+function carryClearMoment(now = Date.now()) {
+ const mode = heuteClear();
+ if (mode === 'never' || mode === 'weekly') return lastClearMoment(now);
+ const plan = planDaysSetting();
+ if (plan !== 'week' && plan !== 'workweek') return null;
+ const date = planDate(0, now);
+ const weekday = (date.getDay() + 6) % 7;  // 0 = Montag … 6 = Sonntag
+ const back = plan === 'week' ? weekday : (weekday + 2) % 7;  // Tage seit dem letzten Montag bzw. Samstag
+ date.setDate(date.getDate() - back);
+ date.setHours(dayShiftHours(), 0, 0, 0);
+ return date.getTime();
+}
 // Ist seit der letzten Prüfung ein Zeitpunkt zum Leeren vorbeigekommen? Dann kommen alle To-Dos aus „Heute“,
 // deren Tag vorbei ist. Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
 function startNewDayIfNeeded() {
  const now = Date.now();
  if (state.clearCheck === undefined) state.clearCheck = typeof state.day === 'number' ? state.day : now;
- const moment = lastClearMoment(now);
+ const moment = carryOver() ? carryClearMoment(now) : lastClearMoment(now);
  state.day = dayStart();
- if (!moment || moment <= state.clearCheck) { state.clearCheck = now; return false; }
+ if (!moment || moment <= state.clearCheck) {
+  // 1.6.0: Übertragen: Seit der letzten Prüfung hat ein neuer Tag begonnen → Offenes vergangener Tage auf heute,
+  // Erledigtes vergangener Tage aus dem Tagesplan
+  const dayChange = midnightOf(now - dayShiftHours() * ONE_HOUR) + dayShiftHours() * ONE_HOUR;
+  if (carryOver() && dayChange > state.clearCheck) {
+   const today = todayKey(now);
+   Object.values(state.tasks).filter(task => task.today && (task.todayDay || '') < today).forEach(task => {
+    if (task.done) { task.today = false; task.todayDay = null; } else task.todayDay = today;
+   });
+   state.clearCheck = now;
+   save();
+   return false;
+  }
+  state.clearCheck = now;
+  return false;
+ }
  // Stehen bleibt, was ab dem Tag nach dem Leeren geplant ist. Bei „Wochentag 23:59 Uhr“ ist das der Folgetag.
  const next = new Date(moment);
  if (heuteClear() === 'weekly') { next.setHours(12, 0, 0, 0); next.setDate(next.getDate() + 1); }
@@ -195,6 +239,11 @@ function startNewDayIfNeeded() {
  const hadOpenToday = allTasks().some(task => past(task) && !task.done);
  // 1.1.2: auch der Heute-Schalter am Kopf einer Karte
  Object.values(state.tasks).forEach(task => { if (past(task)) { task.today = false; task.todayDay = null; } });
+ // 1.6.0: Übertragen: Was danach noch von vergangenen Tagen übrig ist (in diesem Zeitraum), wandert auf heute
+ if (carryOver()) {
+  const today = todayKey(now);
+  Object.values(state.tasks).filter(task => task.today && !task.done && (task.todayDay || '') < today).forEach(task => { task.todayDay = today; });
+ }
  state.clearCheck = now;
  save();
  return hadOpenToday;
@@ -388,8 +437,8 @@ function createTask(title, extra = {}) {
   id: uid(), t: title, needs: [], soft: [], done: false, goal: false, cat: null, prio: 0,
   created: Date.now(), doneAt: null, ...extra
  };
- // 1.5.0: Neu in „Heute“ angelegt = für den ersten Tag des Planungszeitraums (bei „Morgen“ also für morgen)
- if (task.today && !task.todayDay) task.todayDay = planWindow()[0];
+ // 1.5.0: Neu in „Heute“ angelegt = für den Standardtag des Planungszeitraums (bei „Morgen“ also für morgen)
+ if (task.today && !task.todayDay) task.todayDay = planDefaultDay();
  state.tasks[task.id] = ensureList(task);
  return task;
 }
@@ -625,7 +674,7 @@ function adoptLoose() {
 const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0)) + 1;
 // 1.5.0: day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
 // geplant, wechselt es (mit allem, was es mitgenommen hat) auf den neuen Tag.
-function setToday(id, on, day = planWindow()[0]) {
+function setToday(id, on, day = planDefaultDay()) {
  const task = getTask(id);
  let count = 0;
  if (on && !task.today) task.todayOrder = nextTodayOrder();
@@ -1336,6 +1385,7 @@ function heuteViewHtml() {
  // 1.1.9: To-Dos derselben Karte stehen zusammen, in der Reihenfolge der Karte. Die Gruppe steht dort, wo ihr
  // vorderstes To-Do in „Heute“ stand (kleinste todayOrder).
  const freeRaw = today.filter(t => !openNeeds(t).length);
+ const multi = isMultiDay();
  const groupKey = new Map();
  freeRaw.forEach(t => {
   const key = t.in || t.id;
@@ -1352,7 +1402,8 @@ function heuteViewHtml() {
   let anchor = getTask(openNeeds(task)[0]);
   const seen = new Set();
   while (anchor && openNeeds(anchor).length && !seen.has(anchor.id)) { seen.add(anchor.id); anchor = getTask(openNeeds(anchor)[0]); }
-  if (anchor && followers.has(anchor.id)) followers.get(anchor.id).push(task);
+  // 1.6.0: In Tagesspalten hängt es nur unter seinem Anker, wenn beide für denselben Tag geplant sind
+  if (anchor && followers.has(anchor.id) && (!multi || shownDayOf(anchor) === shownDayOf(task))) followers.get(anchor.id).push(task);
   else orphans.push(task);
  });
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
@@ -1367,17 +1418,33 @@ function heuteViewHtml() {
    + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
- // 1.5.0: Mit mehreren geplanten Tagen steht „Heute“ in Abschnitten pro Tag (Heute, Morgen, Mo 7.12. …)
  const cards = [...free.map(t => [t, false]), ...orphans.map(t => [t, true])];
- const days = [...new Set(cards.map(([t]) => shownDayOf(t)))].sort();
- const sectioned = days.length > 1 || (days.length === 1 && days[0] !== todayKey());
+ // 1.6.0: Bei Mehrtagesplanung eine Spalte pro Tag des Zeitraums (auch leere Tage), dazu Tage außerhalb des
+ // Zeitraums, für die noch etwas geplant ist (z. B. nach dem Umstellen des Zeitraums). Karten lassen sich
+ // zwischen den Spalten ziehen (dragDayCard → saveDayOrder setzt den Tag).
+ const days = [...new Set([...(multi ? planWindow() : []), ...cards.map(([t]) => shownDayOf(t))])].sort();
+ const sectioned = !multi && (days.length > 1 || (days.length === 1 && days[0] !== todayKey()));
  const sectionTitle = key => {
   const date = dateOfKey(key);
   const label = dayLabel(key);
   const weekday = date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
   return label === 'Heute' || label === 'Morgen' ? `${label} · ${weekday} ${date.getDate()}.${date.getMonth() + 1}.` : label;
  };
- const freeHtml = !cards.length ? `<div class="empty">${emptyText}</div>`
+ const columnHtml = key => {
+  const date = dateOfKey(key);
+  const inDay = cards.filter(([t]) => shownDayOf(t) === key);
+  const label = dayLabel(key);
+  const long = date.toLocaleDateString('de-DE', { weekday: 'long' });
+  const title = label === 'Heute' || label === 'Morgen' ? label : long;
+  const outside = !planWindow().includes(key);
+  return `<section class="dcol${key === todayKey() ? ' dnow' : ''}${outside ? ' dout' : ''}" data-day="${key}" aria-label="${esc(title)}, ${date.getDate()}.${date.getMonth() + 1}.">`
+   + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
+   + `<span class="dcount" aria-label="${inDay.length} geplant">${inDay.length || ''}</span></h3>`
+   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting]) => dayCard(t, waiting)).join('')}`
+   + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p></div></section>`;
+ };
+ const freeHtml = multi ? days.map(columnHtml).join('')
+  : !cards.length ? `<div class="empty">${emptyText}</div>`
   : !sectioned ? cards.map(([t, waiting]) => dayCard(t, waiting)).join('')
   : days.map(key => `<p class="dsec">${esc(sectionTitle(key))}</p>`
    + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting]) => dayCard(t, waiting)).join('')).join('');
@@ -1388,12 +1455,12 @@ function heuteViewHtml() {
   : '';
  // 1.1.7: Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
  // 1.5.0: Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
- const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Heute: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
+ const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
  // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
  const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div></div>`;
- return `${dayview}<section class="col daywrap" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${dayMenu}</div>
- <div class="list" id="daylist">${freeHtml}</div>
+ return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${dayMenu}</div>
+ <div class="list${multi ? ' daycols' : ''}" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
 }
 // „3 zeitnah · 2 im Backlog“ für die Leiste eines Bereichs
@@ -1933,10 +2000,10 @@ function updateQuickBar() {
  const where = kategorie ? kategorie.name : placeName(bereichId, kategorieId);
  // 1.0.37: kurz halten, das Feld ist schmal. Für Vorlesehilfen steht es ausführlich im aria-label.
  const asks = quickAsksBereich();
- const hint = heute && !quickOpen ? 'für „Heute“' : asks ? 'Neues To-Do' : `in „${where}“${backlog ? ' · Backlog' : ''}`;
+ const hint = heute && !quickOpen ? `für ${dayLabel(planDefaultDay()).replace(/^(Heute|Morgen)$/, w => w.toLowerCase())}` : asks ? 'Neues To-Do' : `in „${where}“${backlog ? ' · Backlog' : ''}`;
  const input = $('#qin');
  input.placeholder = hint;
- input.setAttribute('aria-label', heute && !quickOpen ? 'Neues To-Do für Heute' : asks ? 'Neues To-Do (fragt nach dem Bereich)' : `Neues To-Do in ${where}${backlog ? ', Backlog' : ''}`);
+ input.setAttribute('aria-label', heute && !quickOpen ? `Neues To-Do im Tagesplan für ${dayLabel(planDefaultDay())}` : asks ? 'Neues To-Do (fragt nach dem Bereich)' : `Neues To-Do in ${where}${backlog ? ', Backlog' : ''}`);
  // 1.0.53: Ist kein Bereich aufgeklappt (und nichts ausdrücklich gewählt), bleibt das Plus neutral (Anthrazit).
  // 1.0.54: in „Heute“ ebenso.
  const neutral = asks;
@@ -3185,6 +3252,12 @@ document.addEventListener('pointerdown', event => {
 function saveDayOrder() {
  const list = $('#daylist');
  if (!list) return;
+ // 1.6.0: Liegt eine Karte jetzt in einer anderen Tagesspalte, wandert sie auf diesen Tag
+ list.querySelectorAll('.dcards .card').forEach(cardEl => {
+  const task = getTask(cardEl.dataset.id);
+  const day = cardEl.closest('.dcards').dataset.day;
+  if (task && task.today && shownDayOf(task) !== day) moveToDay(task, day);
+ });
  const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
  tasks.forEach((task, i) => { task.todayOrder = i + 1; });
  // 1.1.9: Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe heuteViewHtml)
@@ -3211,20 +3284,48 @@ function reorderCardByAnchors(card, anchors) {
  slots.forEach((slot, k) => { result[slot] = moving[k]; });
  renumber(result.flat());
 }
+// 1.6.0: Verschiebt ein To-Do im Tagesplan auf einen anderen Tag, mit allem, was es mitgenommen hat (todayBy)
+// und was am selben Tag in seiner Kette wartet
+function moveToDay(task, day) {
+ const from = shownDayOf(task);
+ task.todayDay = day;
+ allTasks().forEach(other => {
+  if (other === task || !other.today || other.done || shownDayOf(other) !== from) return;
+  if (other.todayBy === task.id || [...taskAndAllBefore(other.id)].includes(task.id)) other.todayDay = day;
+ });
+}
+// Tagesspalte unter dem Zeiger (nur bei Mehrtagesplanung), sonst null
+function dayColumnAt(x) {
+ return [...document.querySelectorAll('#daylist .dcards')].find(el => {
+  const box = el.closest('.dcol').getBoundingClientRect();
+  return x >= box.left && x <= box.right;
+ }) || null;
+}
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
- const list = cardEl.parentElement;
+ let list = cardEl.parentElement;
  cardEl.classList.add('dragging');
- const startY = event.clientY;
+ const startX = event.clientX, startY = event.clientY;
  let moved = false;
  trackPointer(moveEvent => {
-  if (!moved && Math.abs(moveEvent.clientY - startY) < 4) return;
+  if (!moved && Math.abs(moveEvent.clientY - startY) < 4 && Math.abs(moveEvent.clientX - startX) < 4) return;
   moved = true;
+  // 1.6.0: In Tagesspalten auch seitwärts in einen anderen Tag; am Rand scrollen die Spalten mit
+  const cols = $('#daylist.daycols');
+  if (cols) {
+   const box = cols.getBoundingClientRect();
+   if (moveEvent.clientX < box.left + 40) cols.scrollLeft -= 14;
+   else if (moveEvent.clientX > box.right - 40) cols.scrollLeft += 14;
+   const column = dayColumnAt(moveEvent.clientX);
+   if (column && column !== list) { list = column; list.prepend(cardEl); }
+  }
+  edgeScroll(moveEvent.clientX, moveEvent.clientY);
   const target = itemBelow(list.querySelectorAll('.card'), cardEl, moveEvent.clientY);
   if (target) {
    if (target.previousElementSibling !== cardEl) target.before(cardEl);
-  } else if (list.lastElementChild !== cardEl) {
-   list.append(cardEl);
+  } else if (![...list.querySelectorAll('.card')].pop()?.isSameNode(cardEl)) {
+   const empty = list.querySelector('.dempty');
+   if (empty) empty.before(cardEl); else list.append(cardEl);
   }
  }, () => {
   cardEl.classList.remove('dragging');
@@ -3236,11 +3337,15 @@ function dragDayCard(event, grip) {
 }
 document.addEventListener('keydown', event => {
  const grip = event.target.closest && event.target.closest('#daylist .cgrip');
- if (!grip || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+ if (!grip || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
  event.preventDefault();
  const cardEl = grip.closest('.card');
  if (event.key === 'ArrowUp' && cardEl.previousElementSibling) cardEl.previousElementSibling.before(cardEl);
- if (event.key === 'ArrowDown' && cardEl.nextElementSibling) cardEl.nextElementSibling.after(cardEl);
+ if (event.key === 'ArrowDown' && cardEl.nextElementSibling?.matches('.card')) cardEl.nextElementSibling.after(cardEl);
+ // 1.6.0: Pfeil links/rechts = in die Tagesspalte davor/danach
+ const column = cardEl.closest('.dcol');
+ const next = column && (event.key === 'ArrowLeft' ? column.previousElementSibling : event.key === 'ArrowRight' ? column.nextElementSibling : null);
+ if (next) next.querySelector('.dcards').prepend(cardEl);
  saveDayOrder();
  render();
  document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`)?.focus();
@@ -5081,7 +5186,7 @@ const HEUTE_CLEAR_CHOICES = [
  ['never', 'Nie', 'Du nimmst To-Dos selbst heraus']
 ];
 const PLAN_DAY_CHOICES = [
- ['today', 'Nur heute'], ['tomorrow', 'Morgen'], ['3', '3 Tage ab heute'], ['7', '7 Tage ab heute'],
+ ['today', 'Nur heute'], ['tomorrow', 'Morgen (heute geht auch)'], ['3', '3 Tage ab heute'], ['7', '7 Tage ab heute'],
  ['week', 'Diese Woche (Mo–So)'], ['workweek', 'Arbeitswoche (Mo–Fr)']
 ];
 // „Sa 5. – Mo 7.12.“ usw. unter jeder Wahl des Planungszeitraums
@@ -5091,7 +5196,42 @@ function planRangeText(mode) {
  const range = keys.length > 1 ? `${text(keys[0])} – ${text(keys[keys.length - 1])}` : text(keys[0]);
  if (mode === 'workweek' && keys[0] !== todayKey()) return `nächste: ${range}`;
  if (mode === 'week' && keys.length < 7) return `noch ${range}`;
+ if (mode === 'tomorrow') return `${text(keys[1])} · Heute ${text(keys[0])} lässt sich weiter planen`;
  return range;
+}
+// 1.6.0: „Nicht Erledigtes“ bei Mehrtagesplanung
+const HEUTE_CARRY_CHOICES = [
+ ['remove', 'Entfernen', 'Der vergangene Tag wird geleert'],
+ ['carry', 'Auf den nächsten Tag übertragen', 'Bis es erledigt ist']
+];
+// 1.6.0: Ein Satz unter den Einstellungen, was die gewählte Kombination bewirkt
+function heuteSummaryText() {
+ const clear = heuteClear();
+ const time = clear === 'midnight' ? '0 Uhr' : `${DAY_STARTS_AT_HOUR} Uhr`;
+ const weekday = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][Number.isInteger(state.heuteClearDay) ? state.heuteClearDay : 0];
+ const plan = planDaysSetting();
+ if (!isMultiDay()) {
+  return {
+   morning: `Jeden Morgen um ${time} wird der Tagesplan geleert.`,
+   midnight: 'Jeden Tag um 0 Uhr wird der Tagesplan geleert.',
+   weekly: `Am ${weekday} um 23:59 Uhr wird der Tagesplan geleert. Bis dahin bleibt Nicht Erledigtes stehen.`,
+   never: 'Der Tagesplan wird nie automatisch geleert. Du nimmst To-Dos selbst heraus.'
+  }[clear];
+ }
+ if (!carryOver()) {
+  return {
+   morning: `Jeden Morgen um ${time} wird der vergangene Tag geleert. Was für die nächsten Tage geplant ist, bleibt.`,
+   midnight: 'Jeden Tag um 0 Uhr wird der vergangene Tag geleert. Was für die nächsten Tage geplant ist, bleibt.',
+   weekly: `Vergangene Tage werden erst am ${weekday} um 23:59 Uhr geleert. Bis dahin rutscht Nicht Erledigtes in „Heute“.`,
+   never: 'Es wird nie geleert. Nicht Erledigtes vergangener Tage rutscht in „Heute“.'
+  }[clear];
+ }
+ const carry = `Nicht Erledigtes wandert jeden Tag um ${time} auf den nächsten Tag.`;
+ if (clear === 'weekly') return `${carry} Am ${weekday} um 23:59 Uhr wird alles Übrige geleert.`;
+ if (clear === 'never') return `${carry} Geleert wird nie automatisch.`;
+ if (plan === 'week') return `${carry} Geleert wird erst am Ende des Zeitraums: Montag um ${time}, nach dem Sonntag.`;
+ if (plan === 'workweek') return `${carry} Geleert wird erst am Ende des Zeitraums: Samstag um ${time}, nach dem Freitag.`;
+ return `${carry} Der Zeitraum rollt jeden Tag mit und hat kein Ende, darum wird nichts automatisch geleert. Es bleibt, bis du es erledigst oder herausnimmst.`;
 }
 async function heuteSettingsDialog() {
  const radio = (name, value, label, sub, checked) => `<label class="srow"><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}>`
@@ -5099,17 +5239,24 @@ async function heuteSettingsDialog() {
  const clearDay = Number.isInteger(state.heuteClearDay) ? state.heuteClearDay : 0;
  const weekdays = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="radio" name="clearday" value="${d}"${d === clearDay ? ' checked' : ''}>`
   + `<b>${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d]}</b></label>`).join('');
- const pending = modal(`<h2>Heute: Einstellungen</h2><div class="hset">`
-  + `<h3 class="shd">Liste leeren</h3><div class="sgrp">`
+ // 1.6.0: Reihenfolge Zeitraum → Nicht Erledigtes (nur bei Mehrtagesplanung) → Liste leeren, darunter in einem
+ // Kasten, was die Kombination bewirkt (heuteSummaryText)
+ const carry = state.heuteCarry === 'carry' ? 'carry' : 'remove';
+ const pending = modal(`<h2>Tagesplan: Einstellungen</h2><div class="hset">`
+  + `<h3 class="shd">Planungszeitraum</h3><div class="sgrp">`
+  + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
+  + `</div><div class="hcarry"${isMultiDay() ? '' : ' hidden'}><h3 class="shd">Nicht Erledigtes</h3><div class="sgrp">`
+  + HEUTE_CARRY_CHOICES.map(([value, label, sub]) => radio('carry', value, label, sub, carry === value)).join('')
+  + `</div></div><h3 class="shd">Liste leeren</h3><div class="sgrp">`
   + HEUTE_CLEAR_CHOICES.map(([value, label, sub]) => radio('clear', value, label, sub, heuteClear() === value)
    + (value === 'weekly' ? `<div class="wdays" role="radiogroup" aria-label="Wochentag">${weekdays}</div>` : '')).join('')
-  + `</div><h3 class="shd">Planungszeitraum</h3><div class="sgrp">`
-  + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
-  + `</div><p class="snote">Gilt sofort. Geleert wird nur, was für einen vergangenen Tag geplant war.</p></div>`
+  + `</div><p class="snote hsum" role="status"><b>So wirkt es:</b> <span>${esc(heuteSummaryText())}</span></p>`
+  + `<p class="snote">Gilt sofort. Geleert wird nur, was für einen vergangenen Tag geplant war.</p></div>`
   + `<div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
  const box = $('#modal .box');
  box.addEventListener('change', event => {
   const input = event.target;
+  if (input.name === 'carry') state.heuteCarry = input.value;
   if (input.name === 'clear') { state.heuteClear = input.value; delete state.dailyReset; }
   if (input.name === 'clearday') {
    state.heuteClearDay = +input.value;
@@ -5121,6 +5268,8 @@ async function heuteSettingsDialog() {
   state.clearCheck = Date.now();
   save();
   render();
+  box.querySelector('.hcarry').hidden = !isMultiDay();
+  box.querySelector('.hsum span').textContent = heuteSummaryText();
  });
  await pending;
 }
@@ -5299,9 +5448,9 @@ function toggleToday(id, button, day) {
  const on = day === undefined ? !task.today : !(task.today && shownDayOf(task) === day);
  const count = setToday(id, on, day);
  if (count > 0 && task.today) {
-  toast(`Mit ${count} To-Do${pluralS(count)} davor in „Heute“.` + (wasInBacklog ? ` Aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.` : ''));
+  toast(`Mit ${count} To-Do${pluralS(count)} davor im Tagesplan.` + (wasInBacklog ? ` Aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.` : ''));
  } else if (wasInBacklog && task.today) {
-  toast(`In „Heute“ und aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.`);
+  toast(`Im Tagesplan und aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.`);
  }
  save();
  // Im Tab „Heute“ gleitet die Karte erst sanft hinaus
@@ -5674,7 +5823,7 @@ function todoContextMenuHtml(task, inHeute) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${task.id}">${label}</button>`;
  return item('tedit', 'Bearbeiten')
   + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
-  + '<hr>' + item('ttoday', task.today ? 'Aus „Heute“ nehmen' : 'Für heute')
+  + '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute')
   + item('tmove', 'Verschieben …') + item('tdep', 'Abhängigkeit hinzufügen …') + item('tlinks', 'Alle Verbindungen …')
   + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
 }
@@ -5738,7 +5887,7 @@ const SHORTCUTS = [
  ['N', 'Neues To-Do (öffnet die Eingabe: Desktop-Übersicht rechts unten, sonst unten)'],
  ['P', '„Planungsmodus“ an oder aus'],
  ['S', 'Filter „Alles“ / „Nur Startklares“'],
- ['1 / 2', 'Übersicht / Heute'],
+ ['1 / 2', 'Übersicht / Tagesplan'],
  ['↑ ↓', 'Zum To-Do darüber / darunter'],
  ['Leertaste', 'Abhaken'],
  ['Enter oder F2', 'Bearbeiten'],
@@ -5925,12 +6074,12 @@ PowerSync.init({
  isBusy, modal, buttonHtml, esc, exportData,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
 });
-if (hadOpenToday) toast('Guten Morgen. „Heute“ ist wieder leer – Offenes steht weiter in der Übersicht.', false, true);
+if (hadOpenToday) toast('Guten Morgen. Der Tagesplan ist wieder leer – Offenes steht weiter in der Übersicht.', false, true);
 // Beim Zurückkehren zur App (z. B. am nächsten Morgen) prüfen, ob ein neuer Tag begonnen hat
 document.addEventListener('visibilitychange', () => {
  if (document.visibilityState === 'visible' && startNewDayIfNeeded()) {
   render();
-  toast('Neuer Tag. „Heute“ ist wieder leer.', false, true);
+  toast('Neuer Tag. Der Tagesplan ist wieder leer.', false, true);
  }
 });
 // Offline-Betrieb und Updates: Der Service Worker legt alle Dateien der App lokal ab. Er greift nur über http(s), nicht bei file://.
