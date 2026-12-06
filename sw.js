@@ -3,7 +3,7 @@
 // Bei jeder Änderung an den App-Dateien VERSION erhöhen (und APP_VERSION in js/app.js gleich setzen).
 // Die neue VERSION sorgt dafür, dass der Browser den neuen Service Worker installiert und die App
 // sich einmal neu lädt. Die Dateien selbst holt der Service Worker immer zuerst aus dem Netz.
-const VERSION = '1.8.5-d';
+const VERSION = '1.8.6-d';
 const CACHE = 'powerliste-' + VERSION;
 const FILES = [
   './',
@@ -52,8 +52,42 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  // 1.8.6: Das Manifest bekommt die Kurzbefehle aus den eigenen Bereichen (siehe manifestWithShortcuts)
+  if (new URL(request.url).pathname.endsWith('/manifest.webmanifest')) {
+    event.respondWith(manifestWithShortcuts(request, event));
+    return;
+  }
   event.respondWith(networkFirst(request, event));
 });
+
+// 1.8.6: Kurzbefehle am App-Symbol (Android: lange drücken). manifest.webmanifest ist eine feste Datei, die Bereiche
+// legt aber jeder selbst an. Deshalb legt die App (js/app.js, syncShortcuts) die Liste ihrer Bereiche als kleine
+// JSON-Datei in einen eigenen Cache, und der Service Worker baut daraus beim Ausliefern des Manifests die
+// Kurzbefehle: je Bereich einer, der die App mit ?neu=<Bereich-ID> öffnet (Schnelleingabe in die Sammlung).
+// Android prüft das Manifest höchstens einmal am Tag und übernimmt Änderungen, wenn die App zu und WLAN da ist.
+// Der Cache-Name beginnt absichtlich NICHT mit „powerliste-“, damit „activate“ ihn nicht wegräumt.
+const SHORTCUTS_CACHE = 'kurzbefehle-powerliste';
+const SHORTCUTS_FILE = './kurzbefehle.json';
+const MAX_SHORTCUTS = 4; // Android zeigt meist nur etwa vier
+async function manifestWithShortcuts(request, event) {
+  const response = await networkFirst(request, event);
+  try {
+    const manifest = await response.clone().json();
+    const stored = await caches.open(SHORTCUTS_CACHE).then(cache => cache.match(SHORTCUTS_FILE));
+    const bereiche = stored ? await stored.json() : null;
+    if (!Array.isArray(bereiche) || !bereiche.length) return response;
+    manifest.shortcuts = bereiche.slice(0, MAX_SHORTCUTS).map(bereich => ({
+      name: 'Neues To-Do in ' + bereich.name,
+      short_name: bereich.name,
+      description: 'Schnelleingabe in die Sammlung von ' + bereich.name,
+      url: './?neu=' + encodeURIComponent(bereich.id),
+      icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }]
+    }));
+    return new Response(JSON.stringify(manifest), { headers: { 'Content-Type': 'application/manifest+json' } });
+  } catch (e) {
+    return response;
+  }
+}
 
 function networkFirst(request, event) {
   const fromNetwork = fetch(request, { cache: 'no-cache' }).then(response => {

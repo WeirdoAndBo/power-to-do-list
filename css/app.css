@@ -1722,3 +1722,10 @@ body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink)
 .tc .titem.lkd>.trow::after{bottom:-1px}
 .tc .trow>.rl{top:-1px;bottom:-1px}
 .tc .trow>.rl.rcorner{top:calc(50% - 1px);background:none;border-color:var(--lnk);border-radius:7px 0 0 0}
+/* 1.8.6: Popup „Kurzbefehle“: je Bereich eine Zeile mit Farbpunkt und „Link kopieren“ */
+.sclist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.scrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.scrow>i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.scrow>span{flex:1;min-width:0}
+.scrow small{color:var(--mute)}
+.scrow .field{flex-basis:100%;min-height:40px;font-size:14px}
