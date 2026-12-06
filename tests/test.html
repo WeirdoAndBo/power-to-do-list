@@ -1778,41 +1778,62 @@ async function mirrorApp(change) {
  localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
 }
-const mirrorsOf = id => $$(`.titem[data-id="${id}"] > .mirrors > .mirror`).map(m => m.dataset.id);
-test('1.7.0: Abhängigkeit zeigt das Vorher-To-Do gespiegelt, mit den offenen To-Dos davor', async () => {
+// 1.7.1: Spiegel stehen als normale Kettenglieder direkt über dem wartenden To-Do (gleiche Karte im DOM)
+const mirrorsOf = id => {
+ const item = $(`.titem:not(.mirror)[data-id="${id}"]`);
+ const ids = [];
+ for (let el = item && item.previousElementSibling; el; el = el.previousElementSibling) {
+  if (!el.classList.contains('titem')) continue;
+  if (!el.classList.contains('mirror')) break;
+  ids.unshift(el.dataset.id);
+ }
+ return ids;
+};
+test('1.7.0: Abhängigkeit zeigt das Vorher-To-Do gespiegelt wie eine normale Kette', async () => {
  await mirrorApp();
- expect(!$('.titem .after'), 'Der alte Hinweis „erst nach“ steht noch da');
- // u2 wartet auf w2, w2 wartet in seiner Kette auf w1: beide gespiegelt, das Erste zuerst
- expect(mirrorsOf('u2').join(',') === 'w1,w2', 'Spiegel unter „Fotoalbum“ falsch: ' + mirrorsOf('u2').join(','));
- expect($('.mirror[data-id="w2"]').classList.contains('wait') && !$('.mirror[data-id="w1"]').classList.contains('wait'), 'Ausgegrautes Vorher-To-Do ist im Spiegel nicht grau');
- expect($('.mirror[data-id="w2"]').classList.contains('mku'), 'Kette zwischen den Spiegeln fehlt');
+ expect(!$('.titem .after') && !$('.mirrors'), 'Alter Hinweis oder eigener Spiegel-Kasten steht noch da');
+ // u2 wartet auf w2, w2 wartet in seiner Kette auf w1: beide gespiegelt, das Erste zuerst, direkt über u2
+ expect(mirrorsOf('u2').join(',') === 'w1,w2', 'Spiegel über „Fotoalbum“ falsch: ' + mirrorsOf('u2').join(','));
+ const m1 = $('.titem.mirror[data-id="w1"]'), m2 = $('.titem.mirror[data-id="w2"]'), u2 = $('.titem:not(.mirror)[data-id="u2"]');
+ expect(m2.classList.contains('wait') && !m1.classList.contains('wait'), 'Ausgegrautes Vorher-To-Do ist im Spiegel nicht grau');
+ expect(m1.classList.contains('lkd') && m2.classList.contains('lku') && m2.classList.contains('lkd') && u2.classList.contains('lku'), 'Kettenlinie über die Spiegel bis zum To-Do fehlt');
+ // Kein eigenes Aussehen: gleiche Einrückung wie die eigenen To-Dos der Karte
+ expect(Math.abs(m1.querySelector('.check').getBoundingClientRect().left - u2.querySelector('.check').getBoundingClientRect().left) < 1, 'Spiegel ist eingerückt');
  // Die eigene Kette (Linie auf der Karte) wird nicht gespiegelt
  expect(!mirrorsOf('w2').length && !mirrorsOf('w3').length, 'Die eigene Kette wird gespiegelt');
  // Kein neues To-Do gespeichert: Spiegel sind nur Anzeige
  expect(todos().length === 5, 'Der Spiegel hat ein To-Do angelegt');
- expect($$('.titem[data-id="w1"]').length === 1, 'Spiegel zählt als zweites To-Do (.titem)');
 });
 test('1.7.0: Spiegel abhaken hakt das Original ab (dieselbe ID), und umgekehrt', async () => {
  await mirrorApp();
- await click('.mirror[data-id="w1"] .check');
+ await click('.titem.mirror[data-id="w1"] .check');
  await sleep(100);
  expect(saved().tasks.w1.done, 'Original nicht abgehakt');
- expect(!$('.mirror[data-id="w1"]') && !$('.cat .tc .titem[data-id="w1"]'), 'Erledigtes steht noch auf der Karte oder im Spiegel');
- expect(mirrorsOf('u2').join(',') === 'w2' && !$('.mirror[data-id="w2"]').classList.contains('wait'), 'w2 im Spiegel nicht nachgerückt');
+ expect(!$('.cat .tc .titem[data-id="w1"]'), 'Erledigtes steht noch auf einer Karte oder im Spiegel');
+ expect(mirrorsOf('u2').join(',') === 'w2' && !$('.titem.mirror[data-id="w2"]').classList.contains('wait'), 'w2 im Spiegel nicht nachgerückt');
  // Am Original abhaken: der Spiegel verschwindet, „Fotoalbum“ ist startklar
- await click('.titem[data-id="w2"] > .trow .check');
+ await click('.titem:not(.mirror)[data-id="w2"] > .trow .check');
  await sleep(100);
  expect(saved().tasks.w2.done && !mirrorsOf('u2').length, 'Spiegel bleibt nach Abhaken am Original');
  expect(!$('.titem[data-id="u2"]').classList.contains('wait'), '„Fotoalbum“ ist noch ausgegraut');
- // Rückgängig über „Erledigt“ wieder öffnen: der Spiegel ist wieder da
  const reopen = $$('.done .check').find(b => b.dataset.id === 'w2');
  await click(reopen);
  expect(mirrorsOf('u2').join(',') === 'w2', 'Spiegel nach Wieder-Öffnen nicht zurück');
 });
+test('1.7.1: Spiegel an der einen oder anderen Stelle bearbeiten', async () => {
+ await mirrorApp();
+ await dblclick('.titem.mirror[data-id="w1"] .t');
+ const input = $('.titem.mirror[data-id="w1"] .tinput');
+ expect(input, 'Spiegel lässt sich nicht bearbeiten');
+ input.value = 'Texte schreiben und prüfen';
+ await pressKey(input, 'Enter');
+ expect(saved().tasks.w1.t === 'Texte schreiben und prüfen', 'Text am Spiegel nicht gespeichert');
+ expect($$('.titem[data-id="w1"] .t').every(t => t.textContent.includes('prüfen')), 'Original zeigt den neuen Text nicht');
+});
 test('1.7.0: Spiegel löschen, ziehen, Kreise und Synchronisation', async () => {
  await mirrorApp();
- // Ziehen und Rechtsklick gehen am Spiegel nicht (nur am Original)
- expect(win.dragTargetAt($('.mirror[data-id="w1"] .mtext')) === null && win.dragTargetAt($('.mirror[data-id="w1"]')) === null, 'Spiegel lässt sich ziehen');
+ // Ziehen geht am Spiegel nicht (nur am Original)
+ expect(win.dragTargetAt($('.titem.mirror[data-id="w1"] .ttext')) === null, 'Spiegel lässt sich ziehen');
  // Original löschen: der Spiegel verschwindet, nichts bleibt hängen
  win.deleteTask('w1'); win.save(); win.render();
  expect(mirrorsOf('u2').join(',') === 'w2', 'Gelöschtes To-Do steht noch im Spiegel');
@@ -1824,10 +1845,6 @@ test('1.7.0: Spiegel löschen, ziehen, Kreise und Synchronisation', async () => 
  await mirrorApp();
  const parts = win.PowerStore.split(saved());
  expect(Object.keys(parts).filter(k => k.startsWith('tasks:')).length === Object.keys(saved().tasks).length, 'Spiegel landen in der Synchronisation');
- // Tipp auf den Titel des Spiegels springt zum Original
- await click('.mirror[data-id="w2"] .mtext');
- await sleep(100);
- expect($('.titem[data-id="w2"].flash'), 'Sprung zum Original fehlt');
 });
 test('1.6.0: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Position, davor / danach / parallel', async () => {
  await freshApp();
