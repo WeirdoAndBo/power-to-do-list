@@ -1871,3 +1871,11 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 @media(max-width:600px){
  .tc>.cprog{display:none}
 }
+
+/* 1.7.6-d, Desktop: Sind in der Übersicht alle Bereiche zugeklappt, hat die oberste Leiste zur dunklen Kopfzeile
+   denselben Abstand wie links und rechts zum Fensterrand (--edgegap = .wrap 8px + #acc-Rand = --rim).
+   Ein offener Bereich bleibt unverändert: sein Kopf schließt wie bisher direkt unter der Kopfzeile an. */
+@media(min-width:601px){
+ :root{--edgegap:var(--rim)}
+ body:not(.vheute) #acc:not(:has(>.cat.open)){padding-top:var(--edgegap)}
+}

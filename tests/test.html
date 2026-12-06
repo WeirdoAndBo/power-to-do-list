@@ -2629,6 +2629,20 @@ test('Tagesplan: Einstellung „Reihenfolge“ zeigt Positionszahlen', async () 
  expect(nums.length >= 2 && nums[0] === '1' && nums[1] === '2', 'Positionszahlen 1, 2 … fehlen');
 });
 
+// 1.7.6: Desktop, alle Bereiche zu: oben so viel Abstand zur Kopfzeile wie links und rechts zum Rand
+test('Desktop: Alle Bereiche zu = Abstand oben wie links und rechts, offener Bereich unverändert', async () => {
+ await freshApp();
+ for (let n = 0; n < 6 && $('.cat.open>.cathead .cdot'); n++) { await click('.cat.open>.cathead .cdot'); await sleep(300); }
+ expect(!$('.cat.open'), 'Bereiche lassen sich nicht alle zuklappen');
+ const bar = $('.wrap>header').getBoundingClientRect(), first = $('#acc>.catbar').getBoundingClientRect();
+ const top = first.top - bar.bottom, left = first.left, right = win.innerWidth - first.right;
+ expect(Math.abs(top - left) < 1 && Math.abs(left - right) < 1, `Abstand oben ${top}px, links ${left}px, rechts ${right}px`);
+ await click('#acc>.catbar .cball');
+ await sleep(300);
+ const head = $('.cat.open>.cathead').getBoundingClientRect();
+ expect(Math.abs(head.top - $('.wrap>header').getBoundingClientRect().bottom) < 1, 'Offener Bereich hat jetzt oben einen Abstand');
+});
+
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';
