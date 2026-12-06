@@ -2831,6 +2831,20 @@ test('1.8.0: Menü ⋯ → Darstellung: Hell, Dunkel, Automatisch, gilt sofort u
  }
 });
 
+test('1.8.1: Leere Liste zeigt „Jetzt notieren, später sortieren!“, mit Punkten wieder „+ Punkt“', async () => {
+ await freshApp();
+ const d = saved(); d.tasks.g8.t = 'Liste: Mails'; d.tasks.g8.list = [];
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const field = () => $('.titem[data-id="g8"] .linput');
+ expect(field() && field().placeholder === 'Jetzt notieren, später sortieren!', 'Leere Liste zeigt den Hinweis nicht');
+ field().focus();
+ await type('.titem[data-id="g8"] .linput', 'Erster Punkt');
+ await pressKey(field(), 'Enter');
+ expect(saved().tasks.g8.list.length === 1, 'Punkt wurde nicht hinzugefügt');
+ await sleep(60);
+ expect(field() && field().placeholder === '+ Punkt', 'Mit Punkten steht nicht mehr „+ Punkt“ im Feld');
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';
