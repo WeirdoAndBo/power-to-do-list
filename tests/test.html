@@ -2560,6 +2560,29 @@ test('Wichtig: Schalter im To-Do-Overlay, roter Kreis, Karte ganz oben in der Sp
  const first = $$('.zone[data-area="akq"][data-bl="0"] .tc')[0];
  expect(first && first.querySelector('.titem[data-id="b"]'), 'Karte mit dem wichtigen To-Do steht nicht ganz oben');
 });
+test('Wichtig: Markieren ändert keine früher geöffneten To-Dos (keine Doppelten in anderen Spalten)', async () => {
+ await freshApp();
+ await zeige(false);
+ // Erst das Overlay eines To-Dos öffnen und schließen, dann das eines anderen To-Dos in einer anderen Kategorie
+ await todoActionsOf('b');
+ await closeModal();
+ await todoActionsOf('r1');
+ $('#modal [name="important"]').click();
+ await sleep(80);
+ let s = saved();
+ expect(s.tasks.r1.important === true, '„Wichtig“ wird nicht gespeichert');
+ expect(!s.tasks.b.important, 'Früher geöffnetes To-Do wurde mit markiert');
+ expect(s.tasks.b.t === 'Text überlegen', 'Früher geöffnetes To-Do hat den Text des neuen bekommen');
+ $('#modal [name="important"]').click();
+ await sleep(80);
+ await setField('#modal [name="text"]', 'Stunden zählen');
+ await closeModal();
+ s = saved();
+ expect(!s.tasks.r1.important, '„Wichtig“ lässt sich nicht wieder entfernen');
+ expect(s.tasks.b.t === 'Text überlegen', 'Umbenennen ändert auch das früher geöffnete To-Do');
+ expect(todos().filter(t => t.t === 'Stunden zählen').length === 1, 'Text steht danach bei mehreren To-Dos');
+ expect($$('.titem .t').filter(e => e.textContent === 'Stunden zählen').length === 1, 'To-Do wird doppelt angezeigt');
+});
 test('Listenpunkt-Feld ist mehrzeilig und wächst beim Tippen mit', async () => {
  await freshApp();
  const d = saved(); d.tasks.g8.t = 'Liste: Mails'; d.tasks.g8.list = [];

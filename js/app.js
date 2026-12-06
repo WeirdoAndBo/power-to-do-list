@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.7.3-d';
+const APP_VERSION = '1.7.4-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -5202,9 +5202,15 @@ async function liveModal(html, onChange) {
  const pending = modal(html);
  const modalEl = $('#modal');
  const apply = () => { onChange(readModalValues(modalEl)); save(); render(); };
- modalEl.addEventListener('input', event => { if (event.target.matches('input.field, textarea.field')) apply(); });
- modalEl.addEventListener('change', event => { if (!event.target.matches('input.field, textarea.field')) apply(); });
+ // 1.7.4: Die Zuhörer gelten nur für dieses Overlay. Vorher blieben sie am (immer gleichen) #modal hängen: Beim
+ // nächsten Overlay liefen die alten mit und schrieben Text und „Wichtig“ des neuen To-Dos auch in früher geöffnete
+ // To-Dos. So tauchte ein To-Do nach dem Markieren scheinbar zusätzlich in anderen Bereichen auf.
+ const listening = new AbortController();
+ const only = { signal: listening.signal };
+ modalEl.addEventListener('input', event => { if (event.target.matches('input.field, textarea.field')) apply(); }, only);
+ modalEl.addEventListener('change', event => { if (!event.target.matches('input.field, textarea.field')) apply(); }, only);
  const r = await pending;
+ listening.abort();
  if (snapshot() !== before) undoSnapshot = before;
  return r;
 }

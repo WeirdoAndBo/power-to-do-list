@@ -13,6 +13,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Fehler behoben, ab 1.7.4**: Wer ein To-Do als „Wichtig“ markierte oder umbenannte, änderte dabei unbemerkt auch To-Dos, deren Overlay vorher schon einmal offen war. Sie tauchten dann mit demselben Text in anderen Bereichen auf. Jetzt ändert jedes Overlay nur sein eigenes To-Do.
 - **Handy ohne Linie unter dem Kartenkopf, ab 1.7.3**: Wie am Desktop steht zwischen dem Kopf einer Themenkarte und ihren To-Dos keine Linie mehr.
 - **Feinschliff, ab 1.7.2**:
   - Text der To-Dos einen Schnitt schmaler.
