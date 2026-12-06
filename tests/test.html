@@ -3070,6 +3070,54 @@ test('1.8.3: Leere Sammlung zeigt „Jetzt notieren, später sortieren!“, leer
  const field = $('.titem[data-id="g8"] .linput');
  expect(field && field.placeholder === '+ Punkt', 'Leere Liste zeigt nicht mehr „+ Punkt“');
 });
+// 1.8.6: Kurzbefehl ?neu=<Bereich> öffnet die Schnelleingabe für die Sammlung des Bereichs
+async function loadAppWith(query) {
+ frame.src = '../index.html?test=' + Date.now() + '&' + query;
+ await new Promise(r => frame.onload = r);
+ win = frame.contentWindow;
+ doc = frame.contentDocument;
+ await sleep(400);
+}
+test('1.8.6: Kurzbefehl ?neu=<Bereich> öffnet die Schnelleingabe für dessen Sammlung (Handy und Desktop)', async () => {
+ // Privat bekommt eine Sammlung als letzte Spalte: Der Link muss bis dorthin springen
+ const data = testData();
+ data.cats.find(b => b.id === 'privat').subs.push({ id: 'psamm', name: 'Sammlung', icon: 'inbox', inbox: true });
+ localStorage.setItem(KEY, JSON.stringify(data));
+ frame.style.width = '360px';
+ await sleep(200);
+ try {
+  await loadAppWith('neu=privat');
+  const privat = saved().cats.find(b => b.id === 'privat');
+  const sammlung = privat.subs.find(k => k.inbox);
+  expect(saved().openCat === 'privat' && saved().view !== 'heute', 'Bereich „Privat“ ist nicht aufgeklappt');
+  expect(doc.activeElement && doc.activeElement.id === 'qin', 'Cursor steht nicht in der Schnelleingabe');
+  expect(!/[?&]neu=/.test(win.location.search), '?neu= bleibt in der Adresse stehen');
+  expect(sammlung && $('#qin').placeholder.includes(sammlung.name), 'Schnelleingabe zielt nicht auf die Sammlung: ' + $('#qin').placeholder);
+  $('#qin').value = 'Vom Kurzbefehl';
+  await pressKey($('#qin'), 'Enter');
+  const task = todos().find(t => t.t === 'Vom Kurzbefehl');
+  expect(task && where(task).cat === 'privat' && where(task).area === 'psamm', 'To-Do liegt nicht in der Sammlung von Privat');
+  // Name statt ID, aus „Heute“ heraus
+  const d = saved(); d.view = 'heute'; localStorage.setItem(KEY, JSON.stringify(d));
+  await loadAppWith('neu=ARBEIT');
+  expect(saved().openCat === 'arbeit' && saved().view !== 'heute' && doc.activeElement.id === 'qin', 'Name als Bereich (oder aus „Heute“) geht nicht');
+  // Unbekannter Bereich: Feld trotzdem offen, Hinweis
+  await loadAppWith('neu=gibtsnicht');
+  expect(doc.activeElement.id === 'qin' && /gibt es nicht/.test($('#toast').textContent), 'Unbekannter Bereich: kein Feld oder kein Hinweis');
+ } finally { frame.style.width = ''; await sleep(200); }
+ // Desktop: Eingabezeilen am runden „+“, die Zeile des Bereichs hat den Cursor
+ localStorage.setItem(KEY, JSON.stringify(testData()));
+ await loadAppWith('neu=privat');
+ const active = doc.activeElement;
+ expect($('#fab.open') && active && active.matches('.fabin') && active.dataset.cat === 'privat', 'Desktop: Eingabe für Privat hat keinen Cursor');
+ // Menü ⋯ → Kurzbefehle: je Bereich ein Link
+ await freshApp();
+ await click('[data-act="menu"]');
+ await click('.ctxmenu [data-act="kurzbefehle"]');
+ const links = $$('#modal [data-copy]').map(b => b.dataset.copy);
+ expect(links.length === saved().cats.length && links.every(l => /\?neu=/.test(l)), 'Popup „Kurzbefehle“ zeigt nicht je Bereich einen Link');
+ await closeModal();
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';

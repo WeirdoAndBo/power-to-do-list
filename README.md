@@ -149,6 +149,11 @@ Sobald die App über https erreichbar ist (siehe Hosting):
 
 Nach dem ersten Öffnen funktioniert die App ohne Internet.
 
+### Kurzbefehle: gleich etwas notieren (ab 1.8.6)
+Ein Link mit `?neu=<Bereich>` (z. B. `…/?neu=privat`) öffnet die App direkt mit dem Eingabefeld für die Sammlung dieses Bereichs. `<Bereich>` darf die ID, der Name oder die Nummer des Bereichs sein. Die Links stehen im Menü ⋯ → Kurzbefehle.
+- **Android (installierte App):** App-Symbol lange drücken, Bereich antippen. Dort stehen deine ersten vier Bereiche, so wie du sie angelegt hast. Einen Eintrag kann man gedrückt halten und auf den Startbildschirm ziehen. Neue oder umbenannte Bereiche übernimmt Android mit Verzögerung (es prüft höchstens einmal am Tag und aktualisiert, wenn die App zu ist und WLAN da ist).
+- **iPhone/iPad:** Kurzbefehle am App-Symbol gibt es für Web-Apps nicht. Die Links öffnen Safari, und Safari hat eine eigene Liste, getrennt von der installierten App (außer mit Synchronisation).
+
 ### Datensicherung und Gerätewechsel
 Die Daten liegen nur auf dem jeweiligen Gerät und in dem jeweiligen Browser. Über **Einstellungen (···) → „Sicherung speichern“** lädst du eine Datei `power-liste-JJJJ-MM-TT.json` herunter. Mit **„Sicherung laden“** holst du sie zurück, auch auf einem anderen Gerät. Das Laden ersetzt die aktuelle Liste und lässt sich direkt danach rückgängig machen.
 
