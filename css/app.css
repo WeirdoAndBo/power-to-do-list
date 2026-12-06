@@ -1790,7 +1790,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.vheute:has(.daywrap.multi) .qbar{width:min(100% - 32px,720px)}
 }
 
-/* =====================================================================   1.7.1 Feinschliff
+/* =====================================================================   1.7.2 Feinschliff
    - Text der To-Dos noch einen Schnitt schmaler (500 → 400). Themenköpfe bleiben fett.
    - „Wichtig“: Abhak-Kreis signalrot umrandet, innen leicht rot.
    - Langes Drücken auf den Haken der Eingabe: kein Browser-Menü, keine Textauswahl.
@@ -1826,15 +1826,13 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .improw small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .improw:has(input:checked){color:#c7221a;font-weight:600}
 .improw input{accent-color:#e5261c}
-/* 1.7.1: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
+/* 1.7.2: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
 .eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0}
 .eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed color-mix(in srgb,var(--c) 55%,transparent)}
 .eline em{position:relative;display:inline-flex;align-items:center;gap:6px;padding:0 8px 0 0;font-style:normal;background:var(--card)}
 .eline span{width:18px;height:18px;font-size:14px}
 .eline:hover,.eline:focus-visible{background:none}
 .eline:hover::before,.eline:focus-visible::before{border-top-color:var(--c)}
-=======
-/* ============================================================================
    1.7.0: Gespiegelte To-Dos (mirrorsHtml in app.js). Unter einem To-Do mit „Erst freischalten nach …“ stehen die
    To-Dos, die vorher dran sind, als echte To-Dos: eingerückt bis an den Text, links eine gestrichelte Linie in
    der Farbe des Bereichs (Zeichen für „gespiegelt, steht eigentlich woanders“). Der Abhak-Kreis ist etwas kleiner.
@@ -1859,3 +1857,7 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .mirror.mkd::after{top:calc(50% + 10px);bottom:0}
 /* Ein To-Do mit Spiegeln ist selbst ausgegraut, die Spiegel nicht: mit ihnen geht es los */
 .titem.wait>.mirrors>.mhead{opacity:.8}
+=======
+/* 1.7.0/1.7.1: Gespiegelte To-Dos sehen aus wie normale Kettenglieder (todoRowsHtml, Klasse .mirror). Nur das
+   Verschwinden beim Abhaken braucht eine eigene Regel, weil das Original woanders steht. */
+.titem.mirror.leaving{opacity:0}
