@@ -1917,3 +1917,25 @@ span.check.ring:hover{background:transparent}
  :root{--edgegap:var(--rim)}
  body:not(.vheute) #acc:not(:has(>.cat.open)){padding-top:var(--edgegap)}
 }
+
+/* ---------- Version D 1.8.0: Darstellung Hell / Dunkel / Automatisch ----------
+   Gewählt im Menü ⋯ → Darstellung (themeDialog in js/app.js). Hell/Dunkel setzt data-theme am <html>
+   (Regel ganz oben bei :root), Automatisch lässt es weg, dann gilt die Systemeinstellung.
+   Hier nur Feinheiten für lesbaren Kontrast; im hellen Modus bleibt alles fast wie vorher. */
+/* Fortschrittsring: auf dunklen Karten ist die volle Bereichsfarbe zu dunkel, offene Striche zu blass */
+.ringsvg .rdone{stroke:light-dark(var(--c),color-mix(in srgb,var(--c) 70%,#fff))}
+.ringsvg .rtrack{stroke:light-dark(color-mix(in srgb,var(--c) 40%,var(--mute)),color-mix(in srgb,var(--c) 30%,var(--mute)))}
+/* Tagesplan: Kopf der Themenkarte unter dem To-Do (vorher mit Deckkraft .8, dunkel nur 4,3:1) */
+.drow.dcard .hlabel{color:color-mix(in srgb,var(--c) 75%,var(--ink));opacity:1}
+/* Datum in den Tagesspalten (hell nur 4:1) */
+.dchd small{color:color-mix(in srgb,var(--mute) 75%,var(--ink))}
+/* „Noch nichts in …“ in farbigen Spalten: weiße Schrift auf leicht abgedunkelter statt aufgehellter Fläche
+   (vorher 3,5:1, jetzt über 5:1) */
+.cat .col .empty{background:rgb(0 0 0/.12)}
+/* Kopf der Themenkarte unter dem To-Do (Handy-Tagesplan): dunkel heller mischen (vorher 4,3:1) */
+.ttext .hlabel{color:light-dark(color-mix(in srgb,var(--c) 85%,var(--ink)),color-mix(in srgb,var(--c) 65%,var(--ink)))}
+.drow.dcard .ttext .hlabel{color:color-mix(in srgb,var(--c) 75%,var(--ink))}
+/* Filter „Alles / Nur Startklares“ am Handy: nicht gewählter Knopf hell nur 3,9:1 */
+.mfilter button{color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+/* Platzhalter „+ Neue Kategorie“: hell nur 3,6–4:1 */
+body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink))}
