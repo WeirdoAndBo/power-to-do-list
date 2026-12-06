@@ -2675,7 +2675,7 @@ test('1.7.7 Tagesplan: wartende Glieder derselben Kette sind eine Karte, Ziehen 
  await dragCardTo('u1', 'w2');
  expect(dayIds() === 'u1,w2' && numOf('u1') === '1' && numOf('w2') === '2', 'Ziehen: Zahlen stimmen nicht: ' + dayIds());
  // w2 abhaken (wartet noch auf w1): w3 체bernimmt die 2
- win.eval('toggleDone("w2")');
+ await click('#daylist .titem[data-id="w2"] .check');
  await sleep(500);
  expect(dayIds() === 'u1,w3' && numOf('w3') === '2', 'w3 r체ckt nicht auf die 2: ' + dayIds());
 });
@@ -2688,7 +2688,7 @@ test('1.7.7 Tagesplan: mehrere Tage z채hlen je Tag, Glieder auf anderen Tagen r�
  await loadApp();
  expect(colIds(0) === 'w1,u1' && colIds(1) === 'w2', 'Spalten stimmen nicht: ' + colIds(0) + ' | ' + colIds(1));
  expect(numOf('w1') === '1' && numOf('u1') === '2' && numOf('w2') === '1', 'Z채hlung je Tag stimmt nicht');
- win.eval('toggleDone("w1")');
+ await click('#daylist .titem[data-id="w1"] .check');
  await sleep(500);
  expect(colIds(0) === 'u1' && numOf('u1') === '1', 'Tag 1: u1 r체ckt nicht auf die 1: ' + colIds(0));
  expect(colIds(1) === 'w2' && numOf('w2') === '1' && saved().tasks.w2.todayOrder === 3, 'Tag 2 hat sich ver채ndert');
