@@ -1826,6 +1826,9 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .improw small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .improw:has(input:checked){color:#c7221a;font-weight:600}
 .improw input{accent-color:#e5261c}
+/* 1.7.7: „Direkt machbar“ sieht aus wie „Wichtig“, aber ohne Rot */
+.freerow:has(input:checked){color:inherit;font-weight:600}
+.freerow input{accent-color:var(--ink,#1c1f23)}
 /* 1.7.2: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
 .eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0}
 .eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed color-mix(in srgb,var(--c) 55%,transparent)}
@@ -1860,6 +1863,10 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 /* 1.7.0/1.7.1: Gespiegelte To-Dos sehen aus wie normale Kettenglieder (todoRowsHtml, Klasse .mirror). Nur das
    Verschwinden beim Abhaken braucht eine eigene Regel, weil das Original woanders steht. */
 .titem.mirror.leaving{opacity:0}
+/* 1.7.7: Die alte Regel .mirror (Spiegel-Kasten aus 1.7.0) gab auch dem Spiegel in der Kette Innenabstand. Dort lief
+   die Kettenlinie nicht hindurch (Lücke über und unter dem Spiegel). Ein Spiegel ist jetzt genau so hoch wie ein
+   normales Kettenglied, die Linie geht durch. */
+.titem.mirror{display:block;gap:0;min-height:0;padding:0}
 
 /* ---------- Version D 1.7.2: Tagesplan ziehen ----------
    Während eine Karte gezogen wird (dragDayCard), rasten die Tagesspalten nicht ein, damit das Scrollen am Rand

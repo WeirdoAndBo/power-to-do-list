@@ -171,6 +171,53 @@ function testData() {
  const shift = 4 * 60 * 60 * 1000; // Tag beginnt um 4 Uhr, wie in der App
  const midnight = new Date(now - shift); midnight.setHours(0, 0, 0, 0);
  const task = (id, title, extra = {}) => ({ id, t: title, needs: [], soft: [], done: false, goal: false, cat: null, prio: 0, created: now, doneAt: null, ...extra });
+ // 1.7.7: Gleich im Kartenformat (Version D) und nur mit Ketten und Parallelem. Früher alte Daten (Format 1), aus
+ // denen die App beim Laden Karten baute (format: 1 bleibt, damit die App sie beim Laden umstellt und speichert); dort wartete „a“ auf zwei parallele To-Dos (c und desk) und g1 auf a und b.
+ // Das gibt es seit 1.7.7 nicht mehr (siehe linearizeCard), die alte Form prüft der Test „Alte Karten werden umgestellt“.
+ const card = (id, extra) => ({ id, kind: 'card', t: '', needs: [], soft: [], done: false, doneAt: null, goal: false, cat: null, area: null, backlog: false, prio: 0, created: now, ...extra });
+ const on = (cardId, ord, extra = {}) => ({ in: cardId, ord, ...extra });
+ const list = [
+  task('g1', 'Stellen anschreiben für Kundenakquise', on('K1', 5, { needs: ['b'] })),
+  task('a', 'Liste an Stellen anlegen', on('K1', 2, { needs: ['desk'] })),
+  task('c', 'Ort festlegen, wo die Liste entsteht', on('K1', 0, { today: true })),
+  task('b', 'Text überlegen', on('K1', 4)),
+  task('ex', 'Zwei Beispiel-Anschreiben ansehen', on('K1', 3)),
+  task('g2', 'Newsletter starten', on('K2', 1, { needs: ['n1'], backlog: true })),
+  task('n1', 'Thema der ersten Ausgabe festlegen', on('K2', 0, { backlog: true })),
+  task('g5', 'Rechnungen für November schreiben', on('K5', 1, { needs: ['r1'] })),
+  task('r1', 'Stunden aus dem Kalender zusammenzählen', on('K5', 0)),
+  task('g8', 'Mails auf null bringen', on('K8', 0)),
+  task('desk', 'Schreibtisch freiräumen', on('K1', 1)),
+  task('g3', 'Keller entrümpeln', on('K3', 2, { needs: ['k1', 'k2'] })),
+  task('k1', 'Sperrmüll-Termin holen', on('K3', 0, { today: true })),
+  task('k2', 'Kisten besorgen', on('K3', 1, { done: true, doneAt: now - 864e5 })),
+  task('g4', 'Ein Bild malen', on('K4', 1, { needs: ['desk', 'f1'] })),
+  task('f1', 'Farben besorgen', on('K4', 0)),
+  card('K1', { cat: 'arbeit', area: 'akq', theme: true }),
+  card('K2', { cat: 'arbeit', area: 'akq', backlog: true, theme: true }),
+  card('K5', { cat: 'arbeit', area: 'fin', theme: true }),
+  card('K8', { cat: 'arbeit', area: 'orga' }),
+  card('K3', { cat: 'privat', area: 'haus', theme: true }),
+  card('K4', { cat: 'hobby', theme: true })
+ ];
+ const tasks = {};
+ list.forEach(t => { tasks[t.id] = t; });
+ return {
+  name: 'Testliste', tasks,
+  cats: [
+   { id: 'arbeit', name: 'Arbeit', color: '#5b8def', sammlung: true, subs: [{ id: 'akq', name: 'Akquise' }, { id: 'fin', name: 'Finanzen' }, { id: 'orga', name: 'Orga' }] },
+   { id: 'privat', name: 'Privat', color: '#e0a03a', sammlung: true, subs: [{ id: 'haus', name: 'Haushalt' }, { id: 'ges', name: 'Gesundheit' }] },
+   { id: 'hobby', name: 'Hobby', color: '#9b7fd1', sammlung: true, subs: [] }
+  ],
+  openCat: 'arbeit', view: 'jetzt', planen: true, inbox: [], anim: false, day: midnight.getTime() + shift, format: 1
+ };
+}
+// Die Testliste so, wie sie vor Version D (Format 1) gespeichert war: Ziele mit Vorher-To-Dos, ohne Karten.
+// „a“ wartet auf zwei parallele To-Dos (c und desk), g1 auf a und b, b „hilft nur“ mit ex, g4 auf desk (andere Karte).
+function oldTestData() {
+ const d = testData();
+ const now = Date.now();
+ const task = (id, title, extra = {}) => ({ id, t: title, needs: [], soft: [], done: false, goal: false, cat: null, prio: 0, created: now, doneAt: null, ...extra });
  const list = [
   task('g1', 'Stellen anschreiben für Kundenakquise', { goal: true, cat: 'arbeit', area: 'akq', needs: ['a', 'b'] }),
   task('a', 'Liste an Stellen anlegen', { needs: ['c', 'desk'] }),
@@ -189,17 +236,9 @@ function testData() {
   task('g4', 'Ein Bild malen', { goal: true, cat: 'hobby', needs: ['desk', 'f1'] }),
   task('f1', 'Farben besorgen')
  ];
- const tasks = {};
- list.forEach(t => { tasks[t.id] = t; });
- return {
-  name: 'Testliste', tasks,
-  cats: [
-   { id: 'arbeit', name: 'Arbeit', color: '#5b8def', sammlung: true, subs: [{ id: 'akq', name: 'Akquise' }, { id: 'fin', name: 'Finanzen' }, { id: 'orga', name: 'Orga' }] },
-   { id: 'privat', name: 'Privat', color: '#e0a03a', sammlung: true, subs: [{ id: 'haus', name: 'Haushalt' }, { id: 'ges', name: 'Gesundheit' }] },
-   { id: 'hobby', name: 'Hobby', color: '#9b7fd1', sammlung: true, subs: [] }
-  ],
-  openCat: 'arbeit', view: 'jetzt', planen: true, inbox: [], anim: false, day: midnight.getTime() + shift, format: 1
- };
+ d.tasks = {};
+ list.forEach(t => { d.tasks[t.id] = t; });
+ return d;
 }
 // Lädt die App mit den Testdaten
 async function freshApp() {
@@ -622,7 +661,11 @@ test('Popup „Neues To-Do“ wie eine Karte: Titel, Unter-To-Dos mit Enter und 
  expect(tasks.length === before + 4, 'Es wurden nicht genau 4 To-Dos angelegt');
  const goal = tasks.find(t => t.t === 'Test-Ziel');
  const b = tasks.find(t => t.t === 'Schritt B');
- expect(goal && goal.needs.length === 2 && b.needs.length === 1 && getTaskTitle(b.needs[0]) === 'Vor B', 'Aufbau stimmt nicht');
+ // 1.7.7: Nur noch Ketten: Schritt A → Vor B → Schritt B → Test-Ziel (das Ziel wartete auf A und B)
+ const a = tasks.find(t => t.t === 'Schritt A'), vorB = tasks.find(t => t.t === 'Vor B');
+ expect(goal && goal.needs.join() === b.id && b.needs.join() === vorB.id && vorB.needs.join() === a.id && !a.needs.length, 'Aufbau stimmt nicht');
+ // „Vor B“ wartete auf nichts: steht in der Kette, ist aber direkt machbar
+ expect(vorB.free && !b.free && !goal.free, '„Direkt machbar“ falsch gesetzt');
  expect(!$('#undo') || $('#toast').hidden, 'Beim Anlegen erscheint ein Rückgängig-Hinweis');
 });
 test('Anlegen lässt sich intern zurücknehmen', async () => {
@@ -661,10 +704,10 @@ test('Abhaken: kein Popup, das nächste To-Do der Kette ist danach nicht mehr au
 });
 test('Heute-Schalter nimmt offene To-Dos davor mit', async () => {
  await zeigeG1Offen();
- await click('.titem[data-id="g1"] [data-act="today"]');
+ await click('.titem[data-id="a"] [data-act="today"]');
  const s = saved();
- expect(s.tasks.g1.today, '„g1“ ist nicht in Heute');
- expect(s.tasks.a.today && s.tasks.a.todayBy === 'g1' && s.tasks.desk.today, 'To-Dos davor wurden nicht mitgenommen');
+ expect(s.tasks.a.today, '„a“ ist nicht in Heute');
+ expect(s.tasks.desk.today && s.tasks.desk.todayBy === 'a', 'To-Dos davor wurden nicht mitgenommen');
  await click('[data-view="heute"]');
  expect($('#daylist .card[data-id="desk"]'), 'Karte fehlt in Heute');
  // Was danach wartet, steht nicht als eigene Karte da, sondern eingeklappt unter dem To-Do davor
@@ -705,8 +748,8 @@ test('Text in „Heute“ direkt bearbeiten (auch mit der Maus angeklickt)', asy
 });
 test('Heute-Schalter aus nimmt Mitgenommene wieder raus', async () => {
  await zeigeG1Offen();
- await click('.titem[data-id="g1"] [data-act="today"]');
- expect(!saved().tasks.a.today, '„a“ ist noch in Heute');
+ await click('.titem[data-id="a"] [data-act="today"]');
+ expect(!saved().tasks.a.today && !saved().tasks.desk.today, '„a“ oder „desk“ ist noch in Heute');
  await zeige(true);
 });
 test('Ins Backlog verschieben (⋯ im Bearbeitungsmodus eines einzelnen To-Dos) und zurück', async () => {
@@ -1229,7 +1272,7 @@ function planToday(ids, extra = {}) {
  win.localStorage.setItem(KEY, JSON.stringify(d));
 }
 async function dragCardTo(id, targetId, below = false) {
- const el = $(`#daylist .card[data-id="${id}"] .ttext`);
+ const el = $(`#daylist .card[data-id="${id}"] .titem:not(.mirror) .ttext`);
  const box = $(`#daylist .card[data-id="${targetId}"]`).getBoundingClientRect();
  const y = below ? box.bottom - 4 : box.top + 4;
  await dragPath(el, [[box.left + 30, y], [box.left + 32, y]]);
@@ -1250,10 +1293,12 @@ test('1.7.2 Tagesplan: Reihenfolge frei ziehen, auch zwischen To-Dos derselben T
  // Gespeichert wird sie am To-Do selbst (todayOrder), damit sie mit synchronisiert wird
  const parts = win.PowerStore.split(saved());
  expect(parts['tasks:r1'].todayOrder < parts['tasks:c'].todayOrder && parts['tasks:k1'].todayOrder < parts['tasks:desk'].todayOrder, 'Reihenfolge steht nicht in den To-Do-Einträgen der Synchronisation');
- // Wartendes To-Do (a wartet auf c und desk, die nicht im Tagesplan stehen) lässt sich ebenfalls nach oben ziehen
+ // Wartendes To-Do (a wartet auf desk, das nicht im Tagesplan steht) lässt sich ebenfalls nach oben ziehen
  planToday(['k1', 'r1', 'a']);
  await loadApp();
  expect($('#daylist .card.hwait[data-id="a"]'), 'a sollte als wartend im Tagesplan stehen');
+ // 1.7.7: Das, worauf es wartet, steht gespiegelt darüber, mit Linie (desk ist nicht geplant, c davor ist frei)
+ expect($('#daylist .card[data-id="a"] .titem.mirror[data-id="desk"].lkd') && $('#daylist .card[data-id="a"] .titem:not(.mirror)[data-id="a"].lku'), 'desk steht im Tagesplan nicht gespiegelt mit Linie über a');
  await dragCardTo('a', 'k1');
  expect(dayIds() === 'a,k1,r1', 'Wartendes To-Do lässt sich nicht nach oben ziehen: ' + dayIds());
  // Auch bei mehreren Tagen: innerhalb eines Tages umsortieren
@@ -1499,7 +1544,7 @@ test('Bereiche per Ziehen umsortieren (Maus), bleibt nach Neuladen, Rückgängig
  expect(saved().cats.map(c => c.id).join(',') === 'hobby,privat,arbeit', 'Hobby ist nicht nach oben gezogen: ' + saved().cats.map(c => c.id));
  await undoLast();
  expect(saved().cats.map(c => c.id).join(',') === 'privat,hobby,arbeit', 'Rückgängig stellt die Reihenfolge nicht her');
- expect(todoCount() === Object.keys(testData().tasks).length, 'To-Dos sind verloren gegangen');
+ expect(todoCount() === Object.values(testData().tasks).filter(t => t.kind !== 'card').length, 'To-Dos sind verloren gegangen');
 });
 test('1.2.0, Desktop: Bereich ziehen, während einer aufgeklappt ist: die gespeicherte Reihenfolge gilt', async () => {
  await freshApp();   // Arbeit ist offen
@@ -1627,8 +1672,9 @@ test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für 
 // 1.0.55
 
 // Version D: Karten ohne festes Haupt-To-Do, Ketten mit davor/danach/parallel
-test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letztes, ohne Kopf', async () => {
- await freshApp();
+test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letztes, ohne Kopf, nur Ketten', async () => {
+ localStorage.setItem(KEY, JSON.stringify(oldTestData()));
+ await loadApp();
  const s = saved();
  const card = s.tasks[s.tasks.g1.in];
  expect(card && card.kind === 'card' && !card.t && card.cat === 'arbeit' && card.area === 'akq', 'g1 steht nicht auf einer Karte ohne Kopf in Akquise');
@@ -1636,10 +1682,18 @@ test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letz
  expect(order === 'c,desk,a,ex,b,g1', 'Reihenfolge auf der Karte: ' + order);
  expect(!todos().some(t => t.soft.length || t.goal), '„Hilft nur“ oder Ziele sind noch da');
  expect(s.format === 2, 'Datenformat ist nicht 2');
+ // 1.7.7: a wartete auf zwei parallele, g1 auf a und b: alles wird eine Kette, jedes Glied wartet nur auf das darüber
+ const chain = 'c,desk,a,ex,b,g1'.split(',');
+ expect(chain.every((id, i) => s.tasks[id].needs.join() === (chain[i - 1] || '')), 'Keine einfache Kette: ' + chain.map(id => id + '←' + s.tasks[id].needs.join('+')).join(' '));
+ // Was vorher parallel war (desk, ex, b), ist „direkt machbar“: nichts wird strenger
+ expect(['desk', 'ex', 'b'].every(id => s.tasks[id].free) && ['c', 'a', 'g1'].every(id => !s.tasks[id].free), '„Direkt machbar“ falsch: ' + chain.filter(id => s.tasks[id].free));
+ // g4 wartet auf desk (andere Karte) und f1 (darüber): bleibt so, desk wird gespiegelt
+ expect(s.tasks.g4.needs.includes('desk') && s.tasks.g4.needs.includes('f1'), 'Abhängigkeit zu einer anderen Karte ging verloren');
  await zeige(false);
- expect($('.titem[data-id="a"]').classList.contains('lku') && $('.titem[data-id="g1"]').classList.contains('lku'), 'Verbundene To-Dos haben keine Linie');
- expect(!$('.titem[data-id="ex"]').classList.contains('lku') && !$('.titem[data-id="ex"]').classList.contains('wait'), 'Paralleles To-Do hat eine Linie oder ist ausgegraut');
+ const rows = [...$(`.tc[data-id="${card.id}"]`).querySelectorAll('.titem')];
+ expect(rows.map(r => r.dataset.id).join() === chain.join() && rows.every((r, i) => r.classList.contains('lku') === (i > 0) && r.classList.contains('lkd') === (i < rows.length - 1)), 'Linie ist nicht durchgehend');
  expect($('.titem[data-id="g1"] .today'), 'Heute-Schalter fehlt');
+ await freshApp();
 });
 test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel, ein Tipp genügt', async () => {
  await zeige(false);
@@ -1763,12 +1817,18 @@ test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nac
  expect(!g1Order().startsWith('g1,'), 'Rückgängig hat nichts zurückgenommen');
 });
 test('1.4.1: Kette, die sich selbst blockieren würde, geht nicht', async () => {
- await freshApp();
+ // Karte „Ein Bild malen“ (f1 → g4, g4 wartet auch auf desk von der anderen Karte) in dieselbe Spalte
+ const d = testData();
+ d.tasks.K4.cat = 'arbeit';
+ d.tasks.K4.area = 'akq';
+ d.tasks.K4.prio = 10;  // ganz oben, damit sie beim Ziehen nicht verrutscht
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
  await zeige(false);
  const before = JSON.stringify(saved().tasks);
- // c in die Kette nach a: a braucht aber schon c
- const a = $('.titem[data-id="a"]').getBoundingClientRect();
- await dragPath($('.titem[data-id="c"] .ttext'), [[a.x + 60, a.bottom - 4], [a.x + 90, a.bottom - 4]]);
+ // desk in die Kette nach g4: g4 braucht aber schon desk
+ const a = $('.titem:not(.mirror)[data-id="g4"]').getBoundingClientRect();
+ await dragPath($('.titem:not(.mirror)[data-id="desk"] .ttext'), [[a.x + 60, a.bottom - 4], [a.x + 90, a.bottom - 4]]);
  expect(JSON.stringify(saved().tasks) === before, 'Die Liste hat sich verändert');
  expect(toastText().includes('Geht nicht'), 'Kein Hinweis „Geht nicht“');
 });
@@ -2397,19 +2457,22 @@ test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Sp
 });
 
 test('1.2.1: Ausgegrautes To-Do abhaken nimmt nur dieses aus der Kette, der Rest bleibt gesperrt', async () => {
- await freshApp();
+ // Kette Ort festlegen (c) → Schreibtisch (desk) → Liste anlegen (a)
+ const d = testData();
+ d.tasks.desk.needs = ['c'];
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
  await zeige(false);
- // a („Liste an Stellen anlegen“) wartet auf c und desk, g1 wartet auf a und b
- expect($('.titem.wait[data-id="a"]'), '„Liste an Stellen anlegen“ ist nicht ausgegraut');
- await click('.titem[data-id="a"] .check');
+ expect($('.titem.wait[data-id="desk"]'), '„Schreibtisch freiräumen“ ist nicht ausgegraut');
+ await click('.titem[data-id="desk"] .check');
  await sleep(400);
  const s = saved();
- expect(s.tasks.a.done, 'Das abgehakte To-Do ist nicht erledigt');
- expect(['c', 'desk', 'b'].every(id => s.tasks.g1.needs.includes(id)) && !s.tasks.g1.needs.includes('a'), 'Die Kette ist nicht zusammengewachsen (g1 braucht nicht mehr c und desk)');
- expect(!s.tasks.c.done && !s.tasks.desk.done, 'Die To-Dos davor wurden mit abgehakt');
- expect($('.titem.wait[data-id="g1"]'), 'Das To-Do danach ist nicht mehr gesperrt');
+ expect(s.tasks.desk.done, 'Das abgehakte To-Do ist nicht erledigt');
+ expect(s.tasks.a.needs.join() === 'c', 'Die Kette ist nicht zusammengewachsen (a braucht nicht c)');
+ expect(!s.tasks.c.done, 'Das To-Do davor wurde mit abgehakt');
+ expect($('.titem.wait[data-id="a"].lku'), 'Das To-Do danach ist nicht mehr gesperrt oder hängt nicht an c');
  await undoLast();
- expect(!saved().tasks.a.done && saved().tasks.g1.needs.includes('a'), 'Rückgängig stellt die Kette nicht wieder her');
+ expect(!saved().tasks.desk.done && saved().tasks.a.needs.includes('desk'), 'Rückgängig stellt die Kette nicht wieder her');
 });
 test('1.2.1: Einzelne Karte ist so hoch wie ihr Inhalt', async () => {
  await freshApp();
@@ -2783,6 +2846,104 @@ test('1.7.5: Tagesplan ziehen: Karte hebt sich an und folgt dem Zeiger', async (
  expect($$('#daylist .card').at(-1).dataset.id === id || $$('#daylist .card')[0].dataset.id !== id, 'Reihenfolge hat sich durch Ziehen nicht geändert');
 });
 
+// 1.8.2 (Bo): Nur noch Ketten (1 → 2 → 3) oder parallel. Jede Kette hat eine durchgehende Linie.
+const rowsOf = cardId => [...$(`.tc[data-id="${cardId}"]`).querySelectorAll('.titem')]
+ .map(r => r.dataset.id + (r.classList.contains('mirror') ? '*' : '') + (r.classList.contains('lku') ? '^' : '')).join(' ');
+test('1.8.2: Wartet ein To-Do auf das darüber und auf eines einer anderen Karte, hängt der Spiegel mit Linie dazwischen', async () => {
+ const d = testData();
+ d.tasks.K4.cat = 'arbeit'; d.tasks.K4.area = 'akq';
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ // Farben besorgen → Schreibtisch (Spiegel) → Ein Bild malen
+ expect(rowsOf('K4') === 'f1 desk*^ g4^', 'Kette mit Spiegel nicht durchgehend: ' + rowsOf('K4'));
+ // Der Spiegel ist in der Kette grau (darüber ist f1 offen), auf seiner Karte nicht, und lässt sich abhaken
+ expect($('.titem.mirror[data-id="desk"]').classList.contains('wait') && !$('.titem:not(.mirror)[data-id="desk"]').classList.contains('wait'), 'Spiegel nicht grau oder Original grau');
+ await click('.titem.mirror[data-id="desk"] .check');
+ await sleep(400);
+ expect(saved().tasks.desk.done && rowsOf('K4') === 'f1 g4^', 'Abhaken am Spiegel: ' + rowsOf('K4'));
+ // Zwei Spiegel untereinander (g4 wartet nur auf desk und r1, beide auf anderen Karten): auch mit Linie
+ d.tasks.g4.needs = ['desk', 'r1'];
+ d.tasks.f1.in = 'K1'; d.tasks.f1.ord = 9;
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ expect(rowsOf('K4') === 'desk* r1*^ g4^', 'Zwei Spiegel ohne Linie: ' + rowsOf('K4'));
+});
+test('1.8.2: Abzweig wird zur Kette: wartet ein paralleles To-Do auf eines weiter oben, kommt es ans Ende von dessen Kette', async () => {
+ // Karte: c, desk → a, ex, b → g1. ex wartet (wie aus alten Daten) auf c, das nicht direkt darüber steht.
+ const d = testData();
+ d.tasks.ex.needs = ['c'];
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const s = saved();
+ const order = todos().filter(t => t.in === 'K1').sort((a, b) => a.ord - b.ord).map(t => t.id).join();
+ expect(order === 'c,ex,desk,a,b,g1' && s.tasks.ex.needs.join() === 'c', 'ex steht nicht in der Kette nach c: ' + order);
+ expect(s.tasks.desk.needs.length === 0 && s.tasks.b.needs.length === 0, 'Andere parallele To-Dos wurden mit angehängt');
+ await zeige(false);
+ expect(rowsOf('K1') === 'c ex^ desk a^ b g1^', 'Anzeige stimmt nicht: ' + rowsOf('K1'));
+});
+test('1.8.2: Wartet ein To-Do auf zwei Ketten derselben Karte, wird daraus eine Kette (nichts geht verloren)', async () => {
+ const d = testData();
+ d.tasks.g1.needs = ['b', 'a'];   // g1 wartet auf b (darüber) und a (andere Kette)
+ d.tasks.b.soft = ['ex'];          // alter „hilft nur“-Rest
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const s = saved();
+ expect(s.tasks.ex.needs.join() === 'a' && s.tasks.b.needs.join() === 'ex' && s.tasks.g1.needs.join() === 'b', 'Keine Kette a → ex → b → g1');
+ expect(s.tasks.ex.free && s.tasks.b.free && !s.tasks.g1.free, 'ex und b sind nicht „direkt machbar“');
+ expect(s.tasks.desk.needs.length === 0 && s.tasks.a.needs.join() === 'desk', 'Teil davor hat sich verändert');
+ expect(!s.tasks.b.soft.length, '„Hilft nur“ ist noch da');
+ await zeige(false);
+ expect(rowsOf('K1') === 'c desk a^ ex^ b^ g1^', 'Anzeige stimmt nicht: ' + rowsOf('K1'));
+ const grey = id => $(`.titem:not(.mirror)[data-id="${id}"]`).classList.contains('wait');
+ expect(!grey('ex') && !grey('b') && grey('g1') && grey('a'), 'Direkt machbare sind grau oder g1 nicht');
+ // b abhaken: g1 wartet weiter auf a (und ex), erst danach frei
+ await click('.titem[data-id="b"] .check');
+ expect(grey('g1'), 'g1 ist frei, obwohl a und ex noch offen sind');
+ await click('.titem[data-id="ex"] .check');
+ expect(grey('g1'), 'g1 ist frei, obwohl a noch offen ist');
+ await click('.titem[data-id="desk"] .check');
+ await click('.titem[data-id="a"] .check');
+ expect(!grey('g1'), 'g1 bleibt grau, obwohl alles davor erledigt ist');
+});
+test('1.8.2: Menü ⋯: „Direkt machbar“ an einem Kettenglied, steht dann in „Nur Startklares“', async () => {
+ await freshApp();
+ await zeige(false);
+ // a hängt an desk (Kette). Am obersten Glied desk gibt es den Schalter nicht.
+ await dblclick(titleOf('desk'));
+ await click('.titem[data-id="desk"] .editdots');
+ expect(!$('#modal [name=free]'), 'Schalter am Anfang der Kette');
+ await click('#modal .mclose');
+ await dblclick(titleOf('a'));
+ await click('.titem[data-id="a"] .editdots');
+ const box = $('#modal [name=free]');
+ box.click();
+ box.dispatchEvent(new Event('change', { bubbles: true }));
+ await sleep(60);
+ await click('#modal .mclose');
+ await sleep(60);
+ expect(saved().tasks.a.free && saved().tasks.a.needs.includes('desk'), '„Direkt machbar“ nicht gespeichert');
+ expect($('.titem[data-id="a"].lku') && !$('.titem[data-id="a"]').classList.contains('wait'), 'a hat keine Linie oder ist grau');
+ await zeige(true);
+ expect($('.titem[data-id="a"]') && $('.titem[data-id="desk"]'), 'a oder desk fehlt in „Nur Startklares“');
+});
+test('1.8.2: „Erst freischalten nach …“ auf ein To-Do weiter oben macht keinen Abzweig', async () => {
+ await freshApp();
+ await zeige(false);
+ // b (parallel) soll erst nach c: kommt direkt unter c, mit Linie
+ await dblclick(titleOf('b'));
+ await click('.titem[data-id="b"] .editpen');
+ await click('#modal [data-v="dep"]');
+ await click('#modal [data-v="addk"]');
+ $('#modal [name=o]').value = 'c';
+ await click('#modal [data-v="ok"]');
+ await sleep(60);
+ if (modalOpen()) await click('#modal .mclose');
+ await sleep(60);
+ expect(rowsOf('K1') === 'c b^ g1^ desk a^ ex', 'Anzeige stimmt nicht: ' + rowsOf('K1'));
+});
+
 // 1.7.6: Desktop, alle Bereiche zu: oben so viel Abstand zur Kopfzeile wie links und rechts zum Rand
 test('Desktop: Alle Bereiche zu = Abstand oben wie links und rechts, offener Bereich unverändert', async () => {
  await freshApp();
@@ -2831,7 +2992,7 @@ test('1.8.0: Menü ⋯ → Darstellung: Hell, Dunkel, Automatisch, gilt sofort u
  }
 });
 
-test('1.8.1: Leere Liste zeigt „Jetzt notieren, später sortieren!“, mit Punkten wieder „+ Punkt“', async () => {
+test('1.8.2: Leere Liste zeigt „Jetzt notieren, später sortieren!“, mit Punkten wieder „+ Punkt“', async () => {
  await freshApp();
  const d = saved(); d.tasks.g8.t = 'Liste: Mails'; d.tasks.g8.list = [];
  win.localStorage.setItem(KEY, JSON.stringify(d));
