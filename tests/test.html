@@ -1866,7 +1866,7 @@ test('1.1.2: zweimal „davor“ hintereinander kommt jeweils vor das eben angel
  expect(v2.ord < v1.ord && v1.ord < s.tasks.b.ord, 'Reihenfolge ist nicht Davor 2, Davor 1, b');
  expect(s.tasks.b.needs.includes(v1.id) && v1.needs.includes(v2.id), 'Kette Davor 2 → Davor 1 → b stimmt nicht');
 });
-test('1.1.2/1.2.0: Kette über den Pfeil mit Anzahl auf- und zuklappen (Maus: sofort, Klick auf den Text tut nichts)', async () => {
+test('1.1.2/1.6.4: Kette über den Pfeil mit Anzahl auf- und zuklappen (Pfeil sofort, Klick auf den Text kurz danach)', async () => {
  await freshApp();
  await zeige(true);
  const count = $('.titem .ttext h3 .fcount');
@@ -1874,9 +1874,13 @@ test('1.1.2/1.2.0: Kette über den Pfeil mit Anzahl auf- und zuklappen (Maus: so
  expect(!$('.trow>.fold'), 'Alter Pfeil-Knopf rechts ist noch da');
  const id = count.dataset.id;
  const before = $$('.titem').length;
+ // 1.6.4: Ein Klick auf den Text klappt die Kette jetzt auch mit der Maus auf und zu (nach kurzer Wartezeit)
  await click(titleOf(id));
  await sleep(550);
- expect($$('.titem').length === before, 'Mit der Maus klappt ein Klick auf den Text die Kette auf');
+ expect($$('.titem').length > before, 'Mit der Maus klappt ein Klick auf den Text die Kette nicht auf');
+ await click(titleOf(id));
+ await sleep(550);
+ expect($$('.titem').length === before, 'Zweiter Klick auf den Text klappt die Kette nicht zu');
  await click(`.fcount[data-id="${id}"]`);
  expect($$('.titem').length > before, 'Pfeil klappt die Kette nicht sofort auf');
  await click(`.fcount[data-id="${id}"]`);
@@ -2313,6 +2317,99 @@ test('Synchronisation: verschlüsseln, entschlüsseln, falsches Passwort', async
  try { await T.unseal(text, wrong); } catch (e) { error = e; }
  expect(error && error.code === 'passwort', 'Falsches Passwort wurde nicht erkannt');
  expect(!win.PowerSync.status.connected && !$('#syncSlot button'), 'Im Test darf die Synchronisation nicht aktiv sein');
+});
+
+// 1.6.4
+test('Themenkarte direkt: Haken lange drücken → „Als Themenkarte erstellen“, Text wird Kartenkopf', async () => {
+ await freshApp();
+ const input = $('.colnewin[data-area="fin"]');
+ input.value = 'Steuer 2026';
+ input.dispatchEvent(new Event('input', { bubbles: true }));
+ const tick = input.parentElement.querySelector('.cnok');
+ const r = tick.getBoundingClientRect();
+ pointer(tick, 'pointerdown', r.x + 5, r.y + 5, 'touch');
+ await sleep(600);
+ pointer(tick, 'pointerup', r.x + 5, r.y + 5, 'touch');
+ tick.click();  // der Klick beim Loslassen darf kein To-Do anlegen
+ await sleep(60);
+ expect($('.thmenu [data-act="astheme"]'), 'Nach langem Drücken erscheint „Als Themenkarte erstellen“ nicht');
+ expect(!todos().some(t => t.t === 'Steuer 2026'), 'Loslassen hat schon ein To-Do angelegt');
+ await click('.thmenu [data-act="astheme"]');
+ const card = Object.values(saved().tasks).find(t => t.kind === 'card' && t.t === 'Steuer 2026');
+ expect(card && card.theme && card.area === 'fin', 'Keine Themenkarte mit dem Text als Kopf in der Spalte angelegt');
+ expect(!todos().some(t => t.t === 'Steuer 2026'), 'Der Text wurde zusätzlich als To-Do angelegt');
+ const field = doc.activeElement;
+ expect(field && field.matches('.tinput') && field.closest(`.tc[data-id="${card.id}"]`), 'Feld für das erste To-Do in der neuen Karte ist nicht offen');
+ field.value = 'Belege sammeln';
+ await pressKey(field, 'Enter');
+ expect(todos().some(t => t.t === 'Belege sammeln' && t.in === card.id), 'Erstes To-Do landet nicht auf der neuen Karte');
+ // Umschalt+Enter macht dasselbe direkt
+ await pressKey(doc.activeElement, 'Escape');
+ const again = $('.colnewin[data-area="fin"]');
+ again.value = 'Umzug';
+ again.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }));
+ await sleep(80);
+ expect(Object.values(saved().tasks).some(t => t.kind === 'card' && t.t === 'Umzug'), 'Umschalt+Enter legt keine Themenkarte an');
+});
+test('Wichtig: Schalter im To-Do-Overlay, roter Kreis, Karte ganz oben in der Spalte', async () => {
+ await freshApp();
+ await zeige(false);
+ await todoActionsOf('b');
+ const box = $('#modal [name="important"]');
+ expect(box && !box.checked, 'Schalter „Wichtig“ fehlt im Overlay');
+ box.click();
+ await sleep(80);
+ expect(saved().tasks.b.important === true, '„Wichtig“ wird nicht gespeichert');
+ await loadApp();
+ await zeige(false);
+ expect($('.titem[data-id="b"] .check.imp'), 'Abhak-Kreis ist nicht rot markiert');
+ const first = $$('.zone[data-area="akq"][data-bl="0"] .tc')[0];
+ expect(first && first.querySelector('.titem[data-id="b"]'), 'Karte mit dem wichtigen To-Do steht nicht ganz oben');
+});
+test('Listenpunkt-Feld ist mehrzeilig und wächst beim Tippen mit', async () => {
+ await freshApp();
+ const d = saved(); d.tasks.g8.t = 'Liste: Mails'; d.tasks.g8.list = [];
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const field = $('.titem[data-id="g8"] .linput');
+ expect(field && field.tagName === 'TEXTAREA', '„+ Punkt“ ist kein mehrzeiliges Feld');
+ field.focus();
+ const h1 = field.offsetHeight;
+ await type('.titem[data-id="g8"] .linput', 'Ein sehr langer Punkt '.repeat(8) + String.fromCharCode(10) + 'mit Umbruch');
+ expect(field.offsetHeight > h1 + 10, 'Feld wächst bei langem Text nicht mit');
+ expect(!field.value.includes(String.fromCharCode(10)), 'Zeilenumbruch bleibt im Text');
+ await pressKey(field, 'Enter');
+ expect(saved().tasks.g8.list.length === 1, 'Enter fügt den Punkt nicht hinzu');
+});
+test('Liste in einer Kette: nur ein Pfeil, er klappt Punkte und Kette zusammen', async () => {
+ await freshApp();
+ await zeige(true);
+ // In den Testdaten hängt „a“ in der Kette an „desk“ (in „Nur Startklares“ eingeklappt)
+ const d = saved();
+ d.tasks.desk.t = 'Liste: Schreibtisch'; d.tasks.desk.list = [{ id: 'p1', t: 'Papiere', done: false }];
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(true);
+ const row = () => $('.titem[data-id="desk"]');
+ expect(row().querySelector(':scope>.trow .fcount'), 'Liste hat keinen Pfeil für die Kette');
+ expect(!row().querySelector('.lfold'), 'Liste in der Kette hat noch zwei Pfeile');
+ await click(row().querySelector('.fcount'));
+ expect(!row().querySelector('.litem'), 'Pfeil klappt die Listenpunkte nicht mit zu');
+ await click(row().querySelector('.fcount'));
+ expect(row().querySelector('.litem') && row().querySelector('.fcount.fopen'), 'Pfeil klappt Punkte und Kette nicht zusammen auf');
+});
+test('Tagesplan: Einstellung „Reihenfolge“ zeigt Positionszahlen', async () => {
+ await freshApp();
+ await click('[data-view="heute"]');
+ expect(!$('.hnum'), 'Ohne Einstellung stehen schon Zahlen da');
+ await click('.dayhead [data-act="daymenu"]');
+ const on = $('#modal input[name="numbers"][value="on"]');
+ expect(on, 'Einstellung „Reihenfolge“ fehlt');
+ on.click();
+ await sleep(80);
+ expect(saved().heuteNumbers === true, 'Einstellung wird nicht gespeichert');
+ const nums = $$('#daylist .hnum').map(n => n.textContent);
+ expect(nums.length >= 2 && nums[0] === '1' && nums[1] === '2', 'Positionszahlen 1, 2 … fehlen');
 });
 
 document.getElementById('run').onclick = async () => {

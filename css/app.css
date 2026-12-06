@@ -1789,3 +1789,48 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.vheute:has(.daywrap.multi) .dayview{max-width:none}
  body.vheute:has(.daywrap.multi) .qbar{width:min(100% - 32px,720px)}
 }
+
+/* ============================================================================
+   1.6.4 Feinschliff
+   - Text der To-Dos noch einen Schnitt schmaler (500 → 400). Themenköpfe bleiben fett.
+   - „Wichtig“: Abhak-Kreis signalrot umrandet, innen leicht rot.
+   - Langes Drücken auf den Haken der Eingabe: kein Browser-Menü, keine Textauswahl.
+   - Listenpunkt-Feld „+ Punkt“ ist mehrzeilig (textarea), lange Punkte brechen beim Tippen um.
+   - Tagesplan: Positionszahlen vor den Karten (Einstellung „Reihenfolge“).
+   - Desktop: zugeklappte Bereiche in voller Farbe wie am Handy; Listen und Ketten per Klick auf den Namen auf/zu.
+   - Handy: offener Bereichskopf eckig über die ganze Breite, zugeklappte Bereiche bleiben rund.
+   ============================================================================ */
+.ttext h3{font-weight:400}
+.check.imp{box-shadow:inset 0 0 0 2px #e5261c;background:rgb(229 38 28/.14)}
+.check.imp:hover{background:rgb(229 38 28/.24)}
+.qok,.fabok,.cnok{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35;min-height:0}
+.hnum{flex:none;align-self:center;min-width:22px;height:22px;margin:0 -2px 0 -6px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-size:12.5px;font-weight:700;line-height:1;color:#fff;background:color-mix(in srgb,var(--c) 85%,var(--ink))}
+@media(min-width:601px){
+ .catbar:not(.new){background:var(--c)}
+ .catbar:not(.new) b{color:#fff}
+ .catbar:not(.new) .cball svg{color:#fff}
+ .catbar:not(.new):hover{background:color-mix(in srgb,var(--c) 88%,#000)}
+ .tc:not(.hc) .titem:not(.editing) .lfold{cursor:pointer}
+}
+@media(max-width:600px){
+ body.areaopen .cat.open{margin-top:0}
+ body.areaopen .cat.open>.cathead{margin-left:-8px;margin-right:-8px;border-radius:0}
+ /* Der Kopf des Tagesplans ist wie ein offener Bereich: eckig, volle Breite */
+ body .dayview,body.areaopen .dayview{margin:0 calc(-1 * max(4vw,16px)) 12px}
+ body .dayhd,body.areaopen .dayhd{border-radius:0}
+}
+.thmenu>button{gap:10px;font-weight:600}
+.thmenu>button svg{flex:none;color:color-mix(in srgb,var(--c,var(--ink)) 80%,var(--ink))}
+.improw{gap:10px}
+.improw span{flex:1;min-width:0}
+.improw small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.improw:has(input:checked){color:#c7221a;font-weight:600}
+.improw input{accent-color:#e5261c}
+/* 1.6.4: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
+.eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0}
+.eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed color-mix(in srgb,var(--c) 55%,transparent)}
+.eline em{position:relative;display:inline-flex;align-items:center;gap:6px;padding:0 8px 0 0;font-style:normal;background:var(--card)}
+.eline span{width:18px;height:18px;font-size:14px}
+.eline:hover,.eline:focus-visible{background:none}
+.eline:hover::before,.eline:focus-visible::before{border-top-color:var(--c)}

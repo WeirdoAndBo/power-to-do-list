@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.6.3-d';
+const APP_VERSION = '1.6.4-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -59,6 +59,7 @@ const ICON_PEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 const ICON_GRIP = '<svg width="12" height="20" viewBox="0 0 12 20" fill="currentColor"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
 const ICON_GRIP_WIDE = '<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>';
 const ICON_CHEVRON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
+const ICON_CARD_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M7.5 13.5h6M7.5 16.5h4"/></svg>';
 const ICON_CLOSE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 /* ---------- Hilfen ---------- */
@@ -453,6 +454,9 @@ function ensureList(task) {
 }
 // Sortierung: höhere prio zuerst, sonst das ältere zuerst
 const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
+// 1.6.4: Hat eine Karte ein wichtiges offenes To-Do?
+const hasImportant = card => openTodosOf(card).some(t => t.important);
+const byImportantThenPrio = (a, b) => hasImportant(b) - hasImportant(a) || byPrio(a, b);
 
 /* ---------- Version D: Karten und Ketten ----------
    Eine Karte (kind: 'card') liegt wie ein To-Do in state.tasks, damit Speichern, Sicherung und Abgleich sie wie
@@ -950,9 +954,11 @@ function kindChoiceHtml(preselected = 'hard') {
    die Farbe des Bereichs; sie landet als CSS-Variable --c im HTML. */
 
 // Runder Abhak-Knopf
+// 1.6.4: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
- return `<button class="check" role="checkbox" aria-checked="${!!task.done}"`
-  + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${esc(task.t)}"`
+ const imp = task.important && !task.done;
+ return `<button class="check${imp ? ' imp' : ''}" role="checkbox" aria-checked="${!!task.done}"`
+  + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${esc(task.t)}"`
   + ` data-act="check" data-id="${task.id}" style="--c:${color}">${ICON_TICK}</button>`;
 }
 // Schalter „Heute“ auf Karten und (klein, mini = true) in der Übersicht.
@@ -972,12 +978,12 @@ function todaySwitchHtml(task, mini) {
 }
 // Titel eines To-Dos. 1.0.47: Doppelt antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
-function titleHtml(task) {
+function titleHtml(task, noFold = false) {
  // 1.0.45: Das Listensymbol ist ein Knopf: antippen kopiert Überschrift und Punkte (copyList).
  // 1.0.48: Im Schild steht auch der Stand, z. B. „Liste 1/4“ (vorher eigener Zähler im Kartenkopf).
  const listMark = isList(task) ? `<button type="button" class="lmark" data-act="lcopy" data-id="${task.id}" title="Ganze Liste kopieren" aria-label="${esc(shownTitle(task))}: ganze Liste kopieren">Liste${listCountHtml(task)}</button>` : '';
  return `${listMark}<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>`
-  + (isList(task) ? `<span class="lfold${task.listClosed ? '' : ' lopen'}" aria-hidden="true">${ICON_CHEVRON}</span>` : '');
+  + (isList(task) && !noFold ? `<span class="lfold${task.listClosed ? '' : ' lopen'}" aria-hidden="true">${ICON_CHEVRON}</span>` : '');
 }
 // Liste ein- oder ausklappen. Erst nach kurzer Wartezeit, denn ein zweites Antippen bearbeitet den Text.
 let listFoldTimer = null;
@@ -986,11 +992,25 @@ function toggleListFold(id, wait = DOUBLE_TAP_MS) {
  listFoldTimer = setTimeout(() => {
   const task = getTask(id);
   if (!task || !isList(task) || document.querySelector('.titem.editing, .tinput:focus')) return;
+  if (listHasChainFold(id)) { toggleListAndChain(id); return; }
   task.listClosed = !task.listClosed;
   if (!task.listClosed) delete task.listClosed;
   save();
   render();
  }, wait);
+}
+// 1.6.4: Eine Liste, an der in „Nur Startklares“ eingeklappte To-Dos hängen, hatte zwei Pfeile (Liste und Kette).
+// Jetzt steht nur noch der Pfeil der Kette (mit Anzahl) da; er klappt Listenpunkte und Kette zusammen auf und zu.
+// Offen = Punkte oder Kette sichtbar; Zuklappen schließt beides, Aufklappen öffnet beides.
+const listHasChainFold = id => !!document.querySelector(`.titem[data-id="${CSS.escape(id)}"]>.trow .fcount`);
+const listChainOpen = task => foldOpen.has(task.id) || !task.listClosed;
+function toggleListAndChain(id) {
+ const task = getTask(id);
+ if (!task) return;
+ if (listChainOpen(task)) { foldOpen.delete(id); task.listClosed = true; }
+ else { foldOpen.add(id); delete task.listClosed; }
+ save();
+ render();
 }
 // Abhak-Liste unter einem Listen-To-Do: offene Punkte oben, erledigte blass darunter, ganz unten ein Feld für
 // den nächsten Punkt (Enter = hinzufügen und gleich weiter). Punkt doppelt antippen = Text bearbeiten (leer = löschen).
@@ -1003,7 +1023,7 @@ function listHtml(task, color) {
   + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? 'wieder öffnen' : 'abhaken'}">${ICON_TICK}</button>`
   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>`
   + `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`).join('');
- const add = task.done ? '' : `<input class="tinput linput" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off">`;
+ const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off"></textarea>`;
  return `<div class="llist" data-act="none" style="--c:${color}">${itemsHtml}${add}</div>`;
 }
 // „ 3/7“ im Listen-Schild (titleHtml)
@@ -1158,12 +1178,24 @@ function startItemEdit(el) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
+// 1.6.4: Feld „+ Punkt“ ist ein mehrzeiliges Textfeld (textarea), das mit dem Text wächst. So bleibt ein langer
+// Punkt beim Tippen ganz lesbar. Zeilenumbrüche gibt es nicht (Enter fügt hinzu, eingefügte Umbrüche = Leerzeichen).
+document.addEventListener('input', event => {
+ const field = event.target;
+ if (!field.matches || !field.matches('textarea.linput')) return;
+ if (/[\r\n]/.test(field.value)) {
+  const at = field.selectionStart;
+  field.value = field.value.replace(/\r?\n/g, ' ');
+  field.setSelectionRange(at, at);
+ }
+ fitEditField(field);
+});
 // Feld „+ Punkt“: Enter fügt hinzu und bleibt im Feld, Escape oder Enter im leeren Feld beendet
 document.addEventListener('keydown', event => {
  const input = event.target;
  if (!input.classList || !input.classList.contains('linput')) return;
  event.stopPropagation();
- if (event.key === 'Escape') { input.value = ''; input.blur(); return; }
+ if (event.key === 'Escape') { input.value = ''; fitEditField(input); input.blur(); return; }
  if (event.key !== 'Enter') return;
  event.preventDefault();
  const text = input.value.trim();
@@ -1255,8 +1287,8 @@ function todoItemHtml(task, color, o = {}) {
  const hint = extra.length && !task.done
   ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
  const cls = `${blockers.length && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
- return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
+ return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${o.num || ''}${checkButtonHtml(task, color)}`
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
 }
 // 1.4.0, Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
@@ -1266,7 +1298,7 @@ const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-i
 // der Anzahl der eingeklappten Glieder. Einmal auf das To-Do tippen klappt die Kette auf und zu (toggleFoldSoon),
 // wie bei einer Liste; doppelt tippen bearbeitet weiter den Text.
 const foldButtonHtml = (task, count) => {
- const open = foldOpen.has(task.id);
+ const open = isList(task) ? listChainOpen(task) : foldOpen.has(task.id);
  return ` <span class="fcount${open ? ' fopen' : ''}" data-act="fold" data-id="${task.id}" role="button" tabindex="0" aria-expanded="${open}"`
   + ` aria-label="${open ? 'Folgende To-Dos einklappen' : `${count} folgende${count > 1 ? '' : 's'} To-Do${pluralS(count)} zeigen`}"`
   + ` title="${open ? 'Einklappen' : 'Was danach kommt'}">${ICON_CHEVRON}<small>${count}</small></span>`;
@@ -1292,7 +1324,8 @@ function visibleTodos(todos, collapse) {
 }
 // Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
 // withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
-function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false) {
+// firstNum (1.6.4, Tagesplan): Positionszahl vor dem ersten To-Do
+function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false, firstNum = '') {
  return shown.map((task, i) => {
   const above = shown[i - 1];
   const below = shown[i + 1];
@@ -1303,6 +1336,7 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
    aboveId: above && task.needs.includes(above.id) ? above.id : null,
    fold: count ? foldButtonHtml(task, count) : '',
    menu: i === 0 ? firstMenu : '',
+   num: i === 0 ? firstNum : '',
    headLabel: withHead ? headLabelHtml(task, above) : ''
   });
  }).join('') + (between && shown.length ? between(shown.at(-1)) : '');
@@ -1342,7 +1376,8 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
 function cardColumnHtml(bereich, kategorie) {
  const collapse = state.view === 'jetzt';
  const here = card => isIn(card, bereich.id, kategorie.id);
- const shownCards = allCards().filter(c => here(c) && !c.done && (isTheme(c) || openTodosOf(c).length)).sort(byPrio);
+ // 1.6.4: Karten mit einem wichtigen offenen To-Do stehen ganz oben (in Zeitnah, Backlog und Sammlung)
+ const shownCards = allCards().filter(c => here(c) && !c.done && (isTheme(c) || openTodosOf(c).length)).sort(byImportantThenPrio);
  const doneItems = [
   ...allTasks().filter(t => t.done && cardOf(t) && here(cardOf(t))),
   ...allCards().filter(c => here(c) && c.done)
@@ -1406,14 +1441,17 @@ function heuteViewHtml() {
  });
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
- const dayCard = (task, waiting) => {
+ // 1.6.4: Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
+ const numbers = state.heuteNumbers === true;
+ const dayCard = (task, waiting, n) => {
   const color = colorOf(task);
   const after = waiting ? [] : followers.get(task.id).sort(byOrd);
   const shown = [task, ...(foldOpen.has(task.id) ? after : [])];
   const fol = new Map([[task.id, after]]);
-  return `<article class="card tc hc${waiting ? ' hwait' : ''}" data-id="${task.id}" style="--c:${color}">`
+  const num = numbers && n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
+  return `<article class="card tc hc${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}" data-id="${task.id}" style="--c:${color}">`
    + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true)}</div></article>`;
+   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true, num)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
  const cards = [...free.map(t => [t, false]), ...orphans.map(t => [t, true])];
@@ -1438,14 +1476,14 @@ function heuteViewHtml() {
   return `<section class="dcol${key === todayKey() ? ' dnow' : ''}${outside ? ' dout' : ''}" data-day="${key}" aria-label="${esc(title)}, ${date.getDate()}.${date.getMonth() + 1}.">`
    + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
    + `<span class="dcount" aria-label="${inDay.length} geplant">${inDay.length || ''}</span></h3>`
-   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting]) => dayCard(t, waiting)).join('')}`
+   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}`
    + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p></div></section>`;
  };
  const freeHtml = multi ? days.map(columnHtml).join('')
   : !cards.length ? `<div class="empty">${emptyText}</div>`
-  : !sectioned ? cards.map(([t, waiting]) => dayCard(t, waiting)).join('')
+  : !sectioned ? cards.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')
   : days.map(key => `<p class="dsec">${esc(sectionTitle(key))}</p>`
-   + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting]) => dayCard(t, waiting)).join('')).join('');
+   + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')).join('');
  const doneHtml = doneToday.length
   ? `<details class="done"><summary>Heute geschafft · ${doneToday.length}</summary>`
    + doneToday.map(t => doneRowHtml(t, colorOf(t))).join('')
@@ -2098,7 +2136,7 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 }));
 // Haken in der Eingabezeile: Tippen soll die Tastatur nicht schließen
 document.addEventListener('pointerdown', event => {
- if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu')) event.preventDefault();
+ if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu')) event.preventDefault();
 });
 // 1.0.57: Solange man in der Leiste tippt (oder Text im Feld steht), weicht das „+“ links einem Haken rechts.
 // Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: das „+“ ist zurück.
@@ -2147,11 +2185,11 @@ function closeQuickOptions() {
 // 1.0.43: In „Heute“ fragt das „+“ (oder Enter), zu welchem Bereich das To-Do gehört.
 // Es landet in der Sammlung dieses Bereichs und steht für heute. Bei nur einem Bereich ohne Frage.
 // 1.0.54: Genauso, wenn in der Übersicht kein Bereich aufgeklappt ist (dann nicht für heute).
-function quickAddHeute(anchor) {
+function quickAddHeute(anchor, asTheme = false) {
  const input = $('#qin');
  const bereiche = state.cats;
- if (bereiche.length < 2) { quickAdd(bereiche[0] ? bereiche[0].id : ''); return; }
- const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}" style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
+ if (bereiche.length < 2) { quickAdd(bereiche[0] ? bereiche[0].id : '', asTheme); return; }
+ const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}"${asTheme ? ' data-theme="1"' : ''} style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
  openPopMenu(anchor || quickButton(), items, 'Bereich wählen');
  const menu = document.querySelector('.ctxmenu');
  menu.classList.add('qhmenu');
@@ -2161,13 +2199,13 @@ function quickAddHeute(anchor) {
  menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
  if (document.activeElement !== input && input.value) input.focus({ preventScroll: true });
 }
-function quickAdd(heuteBereichId) {
+function quickAdd(heuteBereichId, asTheme = false) {
  const input = $('#qin');
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return; }
  const heuteMode = state.view === 'heute' && !quickOpen;
  const asks = quickAsksBereich();
- if (asks && heuteBereichId === undefined) { quickAddHeute(); return; }
+ if (asks && heuteBereichId === undefined) { quickAddHeute(undefined, asTheme); return; }
  closeKatMenu();
  let [cat, area] = quickTargetPlace().split('|');
  if (asks) {
@@ -2182,13 +2220,16 @@ function quickAdd(heuteBereichId) {
  // Reihenfolge in der Spalte: höhere prio zuerst, bei gleicher prio das ältere zuerst
  const prios = allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)).map(c => c.prio);
  const prio = top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
- const task = createTask(text, { goal: true, cat: cat || null, area: area || null, backlog, today, prio });
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog, today, prio }, asTheme);
  input.value = '';
  save();
  render();
- const kategorie = getBereich(cat)?.subs.find(k => k.id === area);
  // Kein Bereich offen: kurz sagen, wo es gelandet ist (man sieht es sonst nicht)
  if (asks && !heuteMode) toast(`„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`);
+ if (asTheme) {
+  if (openTodoInsertIfShown(task)) return;
+  if (!asks || heuteMode) toast(`Themenkarte „${esc(task.t)}“ liegt in ${placeName(cat, area)}.`);
+ }
  input.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', event => {
@@ -2246,7 +2287,7 @@ function syncFabTyping() {
  });
 }
 ['focusin', 'focusout', 'input'].forEach(type => document.addEventListener(type, () => setTimeout(syncFabTyping, 0)));
-function fabAdd(input) {
+function fabAdd(input, asTheme = false) {
  if (!input) return;
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return; }
@@ -2254,11 +2295,12 @@ function fabAdd(input) {
  undoSnapshot = snapshot();
  // Wie die Schnelleingabe: unten in der Spalte (höhere prio steht weiter oben)
  const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
- const task = createTask(text, { goal: true, cat: cat || null, area: area || null, backlog: false, prio: Math.min(0, ...prios) });
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, prio: Math.min(0, ...prios) }, asTheme);
  input.value = '';
  save();
  render();
- toast(`„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true);
+ toast(`${asTheme ? 'Themenkarte ' : ''}„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true);
+ if (asTheme && openTodoInsertIfShown(task)) { syncFabTyping(); return; }
  input.focus({ preventScroll: true });
  syncFabTyping();
 }
@@ -2625,18 +2667,114 @@ document.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.cnok')) event.preventDefault();
 });
-function colNewAdd(input) {
+/* ---------- 1.6.4: Themenkarte direkt anlegen ----------
+   Langes Drücken (oder Rechtsklick) auf den Haken einer Eingabe (Schnelleingabe unten, Desktop-„+“, „+ Neues To-Do“
+   am Spaltenende) zeigt „Als Themenkarte erstellen“. Der getippte Text wird dann nicht zum To-Do, sondern zum Kopf
+   einer neuen, leeren Themenkarte; darin öffnet sich gleich das Feld für das erste To-Do.
+   Am Desktop geht dasselbe mit Umschalt+Enter im Feld. */
+function createEntry(text, extra, asTheme) {
+ if (!asTheme) return createTask(text, extra);
+ const card = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
+ if (extra.today) { card.today = true; card.todayDay = planDefaultDay(); }
+ return card;
+}
+// Feld für das erste To-Do in der neuen Karte, wenn sie gerade zu sehen ist
+function openTodoInsertIfShown(card) {
+ if (!isCard(card) || !document.querySelector(`#acc .tc[data-id="${CSS.escape(card.id)}"]`)) return false;
+ openTodoInsert(card.id, 'at', '');
+ return true;
+}
+const SUBMIT_TICKS = '.qok, .fabok, .cnok';
+const tickInputOf = tick => tick.matches('.qok') ? $('#qin') : tick.parentElement.querySelector('.fabin, .colnewin');
+let themeSource = null;   // Feld, aus dem „Als Themenkarte erstellen“ eintragen soll
+let tickPress = null;     // { timer, x, y } solange ein Haken gedrückt gehalten wird
+function openThemeMenu(tick) {
+ const input = tickInputOf(tick);
+ if (!input) return;
+ if (!input.value.trim()) { toast('Erst das Thema eintippen, dann den Haken lange drücken.'); input.focus({ preventScroll: true }); return; }
+ themeSource = input;
+ openPopMenu(tick, `<button role="menuitem" data-act="astheme">${ICON_CARD_SMALL}Als Themenkarte erstellen</button>`, 'Eintragen als');
+ const menu = document.querySelector('.ctxmenu');
+ if (!menu) return;
+ menu.classList.add('thmenu');
+ const color = tick.closest('[style*="--c"]')?.style.getPropertyValue('--c');
+ if (color) menu.style.setProperty('--c', color);
+ // Über dem Haken, rechtsbündig (wie die Bereichswahl der Schnelleingabe), auch wenn die Tastatur offen ist
+ const r = tick.getBoundingClientRect();
+ menu.style.top = Math.max(8, r.top - menu.offsetHeight - 8) + 'px';
+ menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
+ // Das Feld behält den Fokus (die Tastatur bleibt offen)
+ input.focus({ preventScroll: true });
+}
+function addAsTheme() {
+ const input = themeSource;
+ themeSource = null;
+ if (!input || !input.isConnected) return;
+ if (input.id === 'qin') quickAdd(undefined, true);
+ else if (input.matches('.fabin')) fabAdd(input, true);
+ else colNewAdd(input, true);
+}
+// Der Klick, der beim Loslassen nach dem langen Drücken auf den Haken noch kommt, trägt nichts ein
+let tickHeld = null;
+document.addEventListener('click', event => {
+ if (!tickHeld) return;
+ const held = tickHeld;
+ tickHeld = null;
+ if (held.contains(event.target)) { event.stopPropagation(); event.preventDefault(); }
+}, true);
+document.addEventListener('pointerdown', event => {
+ clearTimeout(tickPress?.timer);
+ tickPress = null;
+ tickHeld = null;
+ const tick = event.target.closest && event.target.closest(SUBMIT_TICKS);
+ if (!tick || event.button > 0) return;
+ tickPress = {
+  x: event.clientX, y: event.clientY,
+  timer: setTimeout(() => {
+   tickPress = null;
+   tickHeld = tick;
+   noSelectUntil = Date.now() + 1000;
+   if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+   openThemeMenu(tick);
+  }, LONG_PRESS_MS)
+ };
+}, true);
+document.addEventListener('pointermove', event => {
+ if (tickPress && Math.hypot(event.clientX - tickPress.x, event.clientY - tickPress.y) > 10) { clearTimeout(tickPress.timer); tickPress = null; }
+}, true);
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => {
+ if (tickPress) { clearTimeout(tickPress.timer); tickPress = null; }
+}, true));
+document.addEventListener('contextmenu', event => {
+ const tick = event.target.closest && event.target.closest(SUBMIT_TICKS);
+ if (!tick) return;
+ event.preventDefault();
+ if (!tickPress && !document.querySelector('.thmenu')) openThemeMenu(tick);
+});
+// Umschalt+Enter in einem der Felder = gleich als Themenkarte eintragen (am window, damit es vor den Enter-Regeln
+// der einzelnen Felder drankommt)
+window.addEventListener('keydown', event => {
+ const input = event.target;
+ if (event.key !== 'Enter' || !event.shiftKey || !input.matches || !input.matches('#qin, .fabin, .colnewin')) return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ if (!input.value.trim()) return;
+ themeSource = input;
+ addAsTheme();
+}, true);
+function colNewAdd(input, asTheme = false) {
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return; }
  const { cat, area } = input.dataset;
  const zone = input.closest('.col')?.querySelector('.list.zone[data-bl="0"]');
  const order = zone ? dropItems(zone, null).map(el => el.dataset.id) : [];
  undoSnapshot = snapshot();
- const task = createTask(text, { goal: true, cat: cat || null, area: area || null, backlog: false });
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false }, asTheme);
  order.push(task.id);
  order.forEach((id, i) => { if (getTask(id)) getTask(id).prio = order.length - i; });
  save();
  render();
+ if (asTheme && openTodoInsertIfShown(task)) return;
  if (isList(task) && focusListInput(task.id)) return;
  const again = document.querySelector(`#acc .colnewin[data-cat="${CSS.escape(cat)}"][data-area="${CSS.escape(area)}"]`);
  if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
@@ -4122,7 +4260,8 @@ function startRename(titleEl) {
    b.type = 'button';
    b.className = 'eline e' + kind;
    b.style.setProperty('--c', item.style.getPropertyValue('--c'));
-   b.innerHTML = `<span aria-hidden="true">+</span>${label}`;
+   // 1.6.4: gestrichelte Linie mit „+ …“ darauf statt Kasten (CSS .eline)
+   b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
    b.addEventListener('mousedown', event => event.preventDefault());
    b.addEventListener('pointerdown', event => event.stopPropagation());
    b.addEventListener('click', event => {
@@ -5006,12 +5145,18 @@ async function todoActions(id) {
  // die Abhängigkeiten stellt man unter „Abhängigkeiten …“ ein (hinzufügen und lösen).
  const r = await liveModal(`<h2>To-Do</h2>
   <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
+  <label class="opt improw"><input type="checkbox" name="important"${task.important ? ' checked' : ''}><span>Wichtig<small>Roter Kreis, steht ganz oben in der Spalte</small></span></label>
   ${actionListHtml([
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
    ['dep', 'Abhängigkeiten …'],
    ['del', 'Löschen', 'danger']
-  ])}`, vals => { if (vals.text) { task.t = vals.text; ensureList(task); } });
+  ])}`, vals => {
+   if (vals.text) { task.t = vals.text; ensureList(task); }
+   // 1.6.4: „Wichtig“ (optionales Feld, fehlt = nicht wichtig)
+   if (vals.important) task.important = true;
+   else delete task.important;
+  });
  if (!getTask(id)) return;
  switch (r.v) {
   case 'move': moveDialog({ task: id }); break;
@@ -5461,7 +5606,11 @@ async function heuteSettingsDialog() {
  // Kasten, was die Kombination bewirkt (heuteSummaryText)
  const carry = state.heuteCarry === 'carry' ? 'carry' : 'remove';
  const pending = modal(`<h2>Tagesplan: Einstellungen</h2><div class="hset">`
-  + `<h3 class="shd">Planungszeitraum</h3><div class="sgrp">`
+  // 1.6.4: Positionszahlen zeigen, in welcher Reihenfolge man die To-Dos machen will (Reihenfolge = Ziehen am Griff)
+  + `<h3 class="shd">Reihenfolge</h3><div class="sgrp">`
+  + radio('numbers', 'off', 'Ohne Zahlen', '', state.heuteNumbers !== true)
+  + radio('numbers', 'on', 'Mit Positionszahlen', '1, 2, 3 … vor den To-Dos, in der Reihenfolge des Tagesplans', state.heuteNumbers === true)
+  + `</div><h3 class="shd">Planungszeitraum</h3><div class="sgrp">`
   + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
   + `</div><div class="hcarry"${isMultiDay() ? '' : ' hidden'}><h3 class="shd">Nicht Erledigtes</h3><div class="sgrp">`
   + HEUTE_CARRY_CHOICES.map(([value, label, sub]) => radio('carry', value, label, sub, carry === value)).join('')
@@ -5474,6 +5623,7 @@ async function heuteSettingsDialog() {
  box.addEventListener('change', event => {
   const input = event.target;
   if (input.name === 'carry') state.heuteCarry = input.value;
+  if (input.name === 'numbers') { if (input.value === 'on') state.heuteNumbers = true; else delete state.heuteNumbers; }
   if (input.name === 'clear') { state.heuteClear = input.value; delete state.dailyReset; }
   if (input.name === 'clearday') {
    state.heuteClearDay = +input.value;
@@ -5741,6 +5891,7 @@ function toggleBereich(bereichId) {
  if (!isNarrow()) {
   // Desktop: Aufklappen schließt keinen anderen Bereich, Zuklappen nur diesen einen
   deskTarget = null;
+  $('#acc').style.minHeight = '';
   if (openBereichIds().includes(bereichId)) {
    const more = (state.openMore || []).filter(id => id !== bereichId && id !== state.openCat);
    if (state.openCat === bereichId) { state.openCat = more.length ? more.shift() : null; currentColumn = 0; }
@@ -5752,7 +5903,7 @@ function toggleBereich(bereichId) {
   save();
   render();
   // 1.3.0: Der geöffnete Bereich rastet oben an der Kopfleiste ein
-  if (state.openCat === bereichId) document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"]`)?.scrollIntoView({ block: 'start', behavior: state.anim ? 'smooth' : 'auto' });
+  if (state.openCat === bereichId) deskScrollBereichToTop(bereichId);
   return;
  }
  state.openCat = state.openCat === bereichId ? null : bereichId;
@@ -5760,6 +5911,20 @@ function toggleBereich(bereichId) {
  save();
  render();
  if (state.openCat !== null) document.querySelector('.cat.open')?.scrollIntoView({ block: 'nearest', behavior: state.anim ? 'smooth' : 'auto' });
+}
+// 1.6.4, Desktop: Der Kopf des eben geöffneten Bereichs steht wie am Handy direkt unter der App-Kopfzeile (8px Abstand).
+// Vorher rutschte er unter die feste Kopfzeile. Reicht die Seite nach unten nicht, kommt unten Platz dazu.
+function deskScrollBereichToTop(bereichId) {
+ const el = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"]`);
+ if (!el) return;
+ const bar = document.querySelector('.wrap>.switch');
+ const barBottom = bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().bottom : 0;
+ const y = Math.max(0, el.getBoundingClientRect().top + scrollY - barBottom - 8);
+ const acc = $('#acc');
+ acc.style.minHeight = '';
+ const missing = y + innerHeight - document.documentElement.scrollHeight;
+ if (missing > 0) acc.style.minHeight = (acc.offsetHeight + missing) + 'px';
+ scrollTo({ top: y, behavior: state.anim ? 'smooth' : 'auto' });
 }
 // Ast in der Übersicht auf-/zuklappen. Bei einem Ziel (level 0) gilt es für alle Äste darunter.
 function toggleTreeBranch(key, level) {
@@ -5879,8 +6044,9 @@ document.addEventListener('click', event => {
   case 'edit': editTask(id); break;
   case 'rename':
    if (secondTap(button)) { clearTimeout(listFoldTimer); clearTimeout(foldTimer); startRename(button.matches('.t') ? button : button.querySelector('.t')); }
-   // 1.2.0, Maus: Ein Klick auf den Text klappt nichts; Listen und Ketten nur über ihren Pfeil, dafür sofort
-   else if (!isTouch()) { if (event.target.closest('.lfold') && isList(getTask(id))) toggleListFold(id, 0); }
+   // 1.6.4: Auch mit der Maus klappt ein Klick auf den Namen Listen und Ketten auf und zu (wie am Handy, nach
+   // kurzer Wartezeit, denn ein zweiter Klick bearbeitet den Text). Der Pfeil daneben klappt sofort.
+   else if (event.target.closest('.lfold') && isList(getTask(id))) toggleListFold(id, 0);
    else if (button.closest('.titem') && isList(getTask(id))) toggleListFold(id);
    else if (button.closest('.titem')?.querySelector(':scope>.trow .fcount')) toggleFoldSoon(id);
    break;
@@ -5895,7 +6061,8 @@ document.addEventListener('click', event => {
   case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
-  case 'qheute': quickAdd(button.dataset.id); break;
+  case 'qheute': quickAdd(button.dataset.id, button.dataset.theme === '1'); break;
+  case 'astheme': addAsTheme(); break;
   case 'planen': setPlanen(!state.planen); break;
   case 'daymenu': heuteSettingsDialog(); break;
   case 'gocol': {
@@ -5949,7 +6116,7 @@ document.addEventListener('click', event => {
   case 'tozeit': moveTo(id, { bl: false }); break;
   case 'tog': toggleTreeBranch(button.dataset.k, +button.dataset.l); break;
   case 'cmenu': openCardMenu(button, id); break;
-  case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleFold(id); break;
+  case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); if (isList(getTask(id))) toggleListAndChain(id); else toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
   // 1.2.0: „+ To-Do davor / danach / parallel“ beim Drüberfahren (Desktop) und im Rechtsklick-Menü
   case 'rowroot': { const root = button.rootButton; setHot(null); if (root) root.click(); break; }
