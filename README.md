@@ -13,6 +13,11 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Tagesplan, ab 1.6.1**:
+  - Der Tab „Heute“ heißt „Tagesplan“.
+  - Planungszeitraum „Morgen“: heute bleibt planbar (Tagesschalter Heute und Morgen), neu Eingeplantes landet standardmäßig auf morgen.
+  - Bei Mehrtagesplanung steht der Tagesplan in Spalten, eine pro Tag des Zeitraums, auch leere Tage („Nichts geplant“). Am Handy wischt man zwischen den Tagen, am Desktop stehen sie nebeneinander. Karten lassen sich in einen anderen Tag ziehen (Tastatur: Pfeil links/rechts am Griff).
+  - Neue Einstellung „Nicht Erledigtes“ (nur bei Mehrtagesplanung): „Entfernen“ leert den vergangenen Tag zum Leerungszeitpunkt. „Auf den nächsten Tag übertragen“ schiebt Offenes zum Tageswechsel auf heute; „Liste leeren“ greift dann erst am Ende des Zeitraums (Diese Woche: Montag früh, Arbeitswoche: Samstag früh, rollende Zeiträume: nie, Einmal pro Woche und Nie wie gewählt). Ein Kasten „So wirkt es“ erklärt die gewählte Kombination.
 - **Desktop ruhiger, ab 1.4.0**:
   - Die gestrichelten „+“-Linien verschieben nichts mehr. Sie liegen im Zwischenraum, mit einer kleinen Pille „+ davor“, „+ danach“ oder „+ parallel“ mittig darauf. Sie erscheinen nur, wenn die Maus im Zwischenraum ist, nicht auf dem To-Do selbst. „davor“ und „danach“ beginnen am Text, „parallel“ (unter dem letzten To-Do einer Kette, wenn die Maus links beim Abhak-Kreis ist) beginnt am Abhak-Kreis. Zwischen Karten: „+ Neues To-Do“.
   - Gleicher Abstand (ab 1.4.2: 10 px) zwischen Karten, zwischen letzter Karte und Feld „+ Neues To-Do“ und zwischen Platzhaltertext und Feld. Ein Klick auch auf das „+“ im Feld setzt den Cursor; beim Tippen steht rechts ein Haken (wie Enter).

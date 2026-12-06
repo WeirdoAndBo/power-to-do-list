@@ -1158,7 +1158,100 @@ test('Heute: Mehrere Planungstage, Schalter klappt zu Tagesschaltern auf', async
  await click(sw());
  await click($$('.ctxmenu.daypick [data-act="todayday"]')[1]);
  await click('[data-view="heute"]');
- expect($$('#daylist .dsec').some(e => e.textContent.startsWith('Morgen')), 'Abschnitt „Morgen“ fehlt in Heute: ' + $$('#daylist .dsec').map(e => e.textContent).join(' | ') + ' view=' + saved().view);
+ // 1.6.0: Tagesplan zeigt eine Spalte pro Tag; das To-Do steht in der Spalte „Morgen“
+ const cols = $$('#daylist .dcol');
+ expect(cols.length === 3, 'Es sollten 3 Tagesspalten da sein, sind ' + cols.length);
+ expect(cols[1].querySelector('.dchd b').textContent === 'Morgen' && cols[1].querySelector('.card[data-id="g8"]'), 'To-Do steht nicht in der Spalte „Morgen“');
+});
+
+// 1.6.0
+test('Tagesplan: Kopfleiste heißt „Tagesplan“, Einstellungen heißen so', async () => {
+ await freshApp();
+ expect($('[data-view="heute"]').textContent.trim() === 'Tagesplan', 'Oben steht nicht „Tagesplan“');
+ await click('[data-view="heute"]');
+ await click('.dayhead [data-act="daymenu"]');
+ expect($('#modal h2').textContent === 'Tagesplan: Einstellungen', 'Popup heißt nicht „Tagesplan: Einstellungen“');
+ await closeModal();
+});
+
+test('Tagesplan: Spalten pro Tag, auch leere Tage, Ziehen in einen anderen Tag', async () => {
+ await freshApp();
+ let d = saved(); d.planDays = '3'; d.view = 'heute';
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const cols = $$('#daylist .dcol');
+ expect(cols.length === 3, 'Bei 3 Tagen sollten 3 Spalten da sein, sind ' + cols.length);
+ const empty = cols[2].querySelector('.dempty');
+ expect(empty && empty.offsetParent !== null && /Nichts geplant/.test(empty.textContent), 'Leerer Tag zeigt nicht „Nichts geplant“');
+ expect(cols[0].querySelector('.card[data-id="c"]') && cols[0].querySelector('.card[data-id="k1"]'), 'Heute geplante To-Dos stehen nicht in der ersten Spalte');
+ expect(cols[0].querySelector('.dcount').textContent === '2', 'Zähler in der Spalte stimmt nicht: ' + cols[0].querySelector('.dcount').textContent);
+ // Karte am Griff in die zweite Spalte ziehen
+ $('#daylist').scrollLeft = 0;
+ const target = cols[1].getBoundingClientRect();
+ const day = cols[1].dataset.day;
+ await dragPath($('#daylist .card[data-id="k1"] .ttext'), [[target.left + 30, target.top + 40], [target.left + 40, target.top + 50]]);
+ expect(saved().tasks.k1.todayDay === day, 'Ziehen in eine andere Spalte setzt den Tag nicht: ' + saved().tasks.k1.todayDay);
+ expect($(`#daylist .dcol[data-day="${day}"] .card[data-id="k1"]`), 'Karte steht nach dem Ziehen nicht in der neuen Spalte');
+ // Nur heute: keine Spalten
+ d = saved(); d.planDays = 'today';
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(!$('#daylist .dcol'), 'Bei „Nur heute“ stehen trotzdem Spalten da');
+});
+
+test('Tagesplan: Bei „Morgen“ lässt sich auch heute planen, Standard bleibt morgen', async () => {
+ await freshApp();
+ let d = saved(); d.planDays = 'tomorrow'; d.planen = true;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await click('[data-act="today"][data-id="g8"]');
+ const pills = $$('.ctxmenu.daypick [data-act="todayday"]');
+ expect(pills.length === 2 && /Heute/.test(pills[0].textContent), 'Bei „Morgen“ fehlt der Tagesschalter für heute');
+ const todayKey = pills[0].dataset.day;
+ await click(pills[0]);
+ expect(saved().tasks.g8.today && saved().tasks.g8.todayDay === todayKey, 'Für heute planen geht bei „Morgen“ nicht');
+ await click('[data-view="heute"]');
+ expect($$('#daylist .dcol').length === 2, 'Bei „Morgen“ sollten 2 Spalten (heute, morgen) da sein');
+ expect(/morgen/.test($('#qin').placeholder), 'Hinweistext nennt nicht „morgen“: ' + $('#qin').placeholder);
+});
+
+test('Tagesplan: Nicht Erledigtes übertragen oder entfernen', async () => {
+ await freshApp();
+ const yesterday = (() => { const x = new Date(Date.now() - 4 * 36e5); x.setHours(12); x.setDate(x.getDate() - 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); })();
+ const before = Date.now() - 30 * 36e5;
+ // Einstellungen: „Nicht Erledigtes“ nur bei Mehrtagesplanung, mit Erklärung der Kombination
+ await click('[data-view="heute"]');
+ await click('.dayhead [data-act="daymenu"]');
+ expect($('#modal .hcarry').hidden, '„Nicht Erledigtes“ steht schon bei „Nur heute“ da');
+ await click('#modal .hset input[name=plan][value="3"]');
+ expect(!$('#modal .hcarry').hidden && $('#modal .hset input[name=carry][value=remove]').checked, '„Nicht Erledigtes“ fehlt oder Standard ist nicht „Entfernen“');
+ await click('#modal .hset input[name=carry][value=carry]');
+ expect(saved().heuteCarry === 'carry', '„Übertragen“ wird nicht gespeichert');
+ expect(/wandert/.test($('#modal .hsum').textContent) && /nichts automatisch geleert/.test($('#modal .hsum').textContent), 'Erklärung passt nicht: ' + $('#modal .hsum').textContent);
+ await click('#modal .hset input[name=plan][value=week]');
+ expect(/Ende des Zeitraums: Montag/.test($('#modal .hsum').textContent), 'Erklärung nennt das Ende der Woche nicht: ' + $('#modal .hsum').textContent);
+ await closeModal();
+ // Übertragen (rollender Zeitraum): Offenes von gestern steht heute, Erledigtes von gestern fliegt raus
+ let d = saved(); d.planDays = '3'; d.heuteCarry = 'carry'; d.clearCheck = before;
+ d.tasks.g8.today = true; d.tasks.g8.todayDay = yesterday;
+ d.tasks.ex.today = true; d.tasks.ex.todayDay = yesterday; d.tasks.ex.done = true; d.tasks.ex.doneAt = before;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const today = $$('#daylist .dcol')[0].dataset.day;
+ expect(saved().tasks.g8.today && saved().tasks.g8.todayDay === today, 'Nicht Erledigtes wurde nicht auf heute übertragen: ' + saved().tasks.g8.todayDay);
+ expect(!saved().tasks.ex.today, 'Erledigtes von gestern steht noch im Tagesplan');
+ // Übertragen, Diese Woche: am Ende des Zeitraums (lange nicht geöffnet) wird geleert
+ const lastWeek = (() => { const x = new Date(Date.now() - 4 * 36e5); x.setHours(12); x.setDate(x.getDate() - 8); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); })();
+ d = saved(); d.planDays = 'week'; d.clearCheck = 0; d.tasks.g8.todayDay = lastWeek;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(!saved().tasks.g8.today, 'Am Ende der Woche wurde nicht geleert');
+ // Entfernen: der vergangene Tag wird geleert
+ d = saved(); d.planDays = '3'; d.heuteCarry = 'remove'; d.clearCheck = before;
+ d.tasks.g8.today = true; d.tasks.g8.todayDay = yesterday;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(!saved().tasks.g8.today, 'Mit „Entfernen“ blieb der vergangene Tag stehen');
 });
 
 // 1.0.48
