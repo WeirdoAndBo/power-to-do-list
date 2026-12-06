@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.7.8-d';
+const APP_VERSION = '1.8.1-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -5897,10 +5897,46 @@ function openAppMenu(anchor) {
  openPopMenu(anchor, `<button role="menuitem" data-act="about">Über diese App</button>`
   + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
+  + `<button role="menuitem" data-act="theme">Darstellung …</button>`
   + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`
   // 1.2.0: Übersicht der Tastenkürzel, nur mit Maus und Tastatur
   + (isTouch() ? '' : `<button role="menuitem" data-act="keys">Tastenkürzel</button>`), 'Menü');
  document.querySelector('.ctxmenu')?.classList.add('appmenu');
+}
+// 1.8.0: Darstellung Hell / Dunkel / Automatisch (folgt dem System). Pro Gerät gespeichert, nicht synchronisiert:
+// Jedes Gerät hat eigenes Licht und eigene Systemeinstellung. Eigener Schlüssel statt state, damit das Inline-Skript
+// im <head> von index.html das Design vor dem ersten Zeichnen setzen kann. Die Farben selbst: light-dark() in app.css.
+const THEME_KEY = 'powerliste-theme';
+const THEME_CHOICES = [
+ ['auto', 'Automatisch', 'Wie am Gerät eingestellt, wechselt mit'],
+ ['light', 'Hell', ''],
+ ['dark', 'Dunkel', '']
+];
+const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function themeSetting() {
+ try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; }
+}
+function applyTheme() {
+ const theme = themeSetting();
+ if (theme === 'auto') delete document.documentElement.dataset.theme;
+ else document.documentElement.dataset.theme = theme;
+ // Statusleiste am Handy / Fensterleiste der installierten App in der Hintergrundfarbe
+ const dark = theme === 'dark' || (theme === 'auto' && !!darkQuery?.matches);
+ document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#141618' : '#f4f5f7');
+}
+function setTheme(theme) {
+ try { if (theme === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, theme); } catch (e) { /* privater Modus */ }
+ applyTheme();
+}
+darkQuery?.addEventListener?.('change', applyTheme);
+async function themeDialog() {
+ const current = themeSetting();
+ const pending = modal(`<h2>Darstellung</h2><div class="hset"><div class="sgrp" role="radiogroup" aria-label="Darstellung">`
+  + THEME_CHOICES.map(([value, label, sub]) => `<label class="srow"><input type="radio" name="theme" value="${value}"${current === value ? ' checked' : ''}>`
+   + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`).join('')
+  + `</div><p class="snote">Gilt sofort, nur auf diesem Gerät.</p></div>`);
+ $('#modal .box').addEventListener('change', event => { if (event.target.name === 'theme') setTheme(event.target.value); });
+ await pending;
 }
 function toggleAnim(button) {
  state.anim = !state.anim;
@@ -6427,6 +6463,7 @@ document.addEventListener('click', event => {
   case 'inbox': sortInbox(); break;
   case 'menu': openAppMenu(button); break;
   case 'about': closeKatMenu(); aboutDialog(); break;
+  case 'theme': closeKatMenu(); themeDialog(); break;
   case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
@@ -6797,6 +6834,7 @@ function setDoneKeys(root) {
 setDoneKeys(document.body);
 new MutationObserver(changes => changes.forEach(change => change.addedNodes.forEach(setDoneKeys)))
  .observe(document.body, { childList: true, subtree: true });
+applyTheme();
 state = load();
 // 1.0.41: Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
 if (isNarrow()) {
