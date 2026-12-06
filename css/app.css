@@ -1789,3 +1789,28 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.vheute:has(.daywrap.multi) .dayview{max-width:none}
  body.vheute:has(.daywrap.multi) .qbar{width:min(100% - 32px,720px)}
 }
+/* ============================================================================
+   1.7.0: Gespiegelte To-Dos (mirrorsHtml in app.js). Unter einem To-Do mit „Erst freischalten nach …“ stehen die
+   To-Dos, die vorher dran sind, als echte To-Dos: eingerückt bis an den Text, links eine gestrichelte Linie in
+   der Farbe des Bereichs (Zeichen für „gespiegelt, steht eigentlich woanders“). Der Abhak-Kreis ist etwas kleiner.
+   Hängt das To-Do in einer Kette, läuft deren Linie links an den Spiegeln vorbei (wie bei Listen).
+   ============================================================================ */
+.mirrors{position:relative;margin:-4px 8px 6px 46px;padding:2px 0 2px 10px;border-left:2px dashed color-mix(in srgb,var(--c) 45%,transparent)}
+.titem.lkd>.mirrors::before{content:'';position:absolute;left:-25px;top:-4px;bottom:-8px;width:2px;background:color-mix(in srgb,var(--c) 60%,transparent)}
+.mhead{display:flex;align-items:center;gap:4px;margin:0 0 1px;font-size:11.5px;line-height:1.3;color:var(--mute)}
+.mhead svg{flex:none}
+.mirror{position:relative;display:flex;align-items:center;gap:8px;min-height:34px;padding:3px 0;transition:opacity .25s}
+.mirror>.check{width:20px;height:20px}
+.mirror>.check svg{width:11px;height:11px}
+.mtext{flex:1 1 auto;min-width:0;text-align:left;line-height:1.3;border-radius:6px}
+.mtext:hover .mt{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--c) 50%,transparent);text-underline-offset:3px}
+.mt{display:block;font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.mfrom{display:block;font-size:11.5px;color:color-mix(in srgb,var(--c) 70%,var(--mute));overflow-wrap:anywhere}
+.mirror.wait>.check,.mirror.wait>.mtext{opacity:.42}
+.mirror.leaving{opacity:0}
+/* Kette unter den Spiegeln: Linie zwischen den kleinen Kreisen (Mitte 10px) */
+.mirror.mku::before,.mirror.mkd::after{content:'';position:absolute;left:9px;width:2px;border-radius:1px;background:color-mix(in srgb,var(--c) 60%,transparent)}
+.mirror.mku::before{top:0;bottom:calc(50% + 10px)}
+.mirror.mkd::after{top:calc(50% + 10px);bottom:0}
+/* Ein To-Do mit Spiegeln ist selbst ausgegraut, die Spiegel nicht: mit ihnen geht es los */
+.titem.wait>.mirrors>.mhead{opacity:.8}
