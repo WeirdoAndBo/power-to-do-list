@@ -1668,3 +1668,42 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .rowins.onbg b{display:none}
  .rowins.onbg:hover i{background:color-mix(in srgb,#fff 32%,var(--c))}
 }
+
+/* ---------- Version D 1.5.0: Einstellungen von „Heute“, Tagesschalter, Abschnitte pro Tag ---------- */
+/* Popup „Heute: Einstellungen“ (heuteSettingsDialog): Gruppen mit runden Auswahlzeilen */
+.hset .shd{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:18px 6px 8px;font-weight:600}
+.hset .shd:first-child{margin-top:4px}
+.hset .sgrp{background:var(--bg);border-radius:16px;padding:4px;display:grid;gap:2px}
+.hset .srow{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 12px;border-radius:12px;font-size:16px;cursor:pointer}
+.hset .srow input,.hset .wdays input{position:absolute;opacity:0;pointer-events:none}
+.hset .srow .tx{flex:1}
+.hset .srow small{display:block;color:var(--mute);font-size:13px;margin-top:1px;font-weight:400}
+.hset .srow i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--card);transition:border-width .12s}
+.hset .srow:has(input:checked){background:var(--card);box-shadow:var(--shadow);font-weight:600}
+.hset .srow:has(input:checked) i{border:7px solid var(--acc)}
+.hset .srow:has(input:focus-visible){outline:3px solid #5b8def}
+.hset .wdays{display:flex;gap:4px;padding:2px 12px 10px}
+.hset .sgrp:not(:has(input[value=weekly]:checked)) .wdays{display:none}
+.hset .wdays label{flex:1;cursor:pointer}
+.hset .wdays b{height:34px;border-radius:10px;display:grid;place-items:center;font-size:13px;background:var(--card);color:var(--mute);font-weight:500;box-shadow:0 0 0 1px var(--line) inset}
+.hset .wdays label:has(input:checked) b{background:var(--acc);color:var(--accInk);box-shadow:none;font-weight:600}
+.hset .wdays label:has(input:focus-visible) b{outline:3px solid #5b8def}
+.hset .snote{font-size:13px;margin:12px 6px 0}
+/* Heute-Schalter mit Tag („Mo“) bei mehreren Planungstagen */
+.today.hasday span,.trow>.today.hasday span,.today.tmini.hasday span{display:inline;font-size:10px;font-weight:600;color:var(--ink);line-height:1;white-space:nowrap}
+.trow>.today.hasday{gap:3px}
+/* Tagesschalter: klappt aus dem Heute-Schalter nach links auf (openDayPicker) */
+.ctxmenu.daypick{display:flex;gap:3px;min-width:0;max-width:calc(100vw - 16px);overflow-x:auto;padding:5px;border-radius:18px;animation:dayin .16s ease-out}
+@keyframes dayin{from{opacity:0;transform:scaleX(.3)}to{opacity:1;transform:none}}
+.ctxmenu.daypick>.dpick{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;width:46px;min-width:0;min-height:0;padding:6px 0 7px;border-radius:13px;font-size:12px;color:var(--ink);background:transparent;justify-content:center}
+.daypick .dpick b{font-weight:600;line-height:1}
+.daypick .dpick small{margin:0;padding:0;font-size:10px;color:var(--mute);line-height:1}
+.daypick .dpick i{width:26px;height:16px;border-radius:8px;background:color-mix(in srgb,var(--mute) 45%,transparent);position:relative;margin-top:2px}
+.daypick .dpick i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+.daypick .dpick[aria-checked=true]{background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent)}
+.daypick .dpick[aria-checked=true] i{background:var(--c,var(--acc))}
+.daypick .dpick[aria-checked=true] i::after{transform:translateX(10px)}
+/* „Heute“ in Abschnitten pro Tag */
+#daylist .dsec{margin:16px 4px 6px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+#daylist .dsec:first-child{margin-top:2px}
+@media (prefers-reduced-motion:reduce){.ctxmenu.daypick{animation:none}}

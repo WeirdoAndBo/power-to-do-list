@@ -1068,30 +1068,70 @@ test('Listenpunkte per Ziehen umsortieren', async () => {
  expect(saved().tasks.g8.list.map(i => i.t).join(',') === 'Milch,Äpfel,Brot', 'Reihenfolge stimmt nicht: ' + saved().tasks.g8.list.map(i => i.t).join(','));
  expect(saved().tasks.g8.t === 'Liste: Einkauf' && Object.keys(saved().tasks).length === Object.keys(d.tasks).length, 'Ziehen hat die Karte verändert');
 });
-test('Heute: ⋯ mit „Morgens leeren“ (Standard an)', async () => {
+test('Heute: ⋯ öffnet Einstellungen, Leeren nur vergangener Tage', async () => {
  await freshApp();
  await click('[data-view="heute"]');
- // 1.1.7: Punkt im kleinen Menü ⋯ statt Schalter
- const sw = () => { $('.dayhead [data-act="daymenu"]').click(); return $('.ctxmenu [data-act="dailyreset"]'); };
- expect(sw() && $('.ctxmenu [data-act="dailyreset"]').getAttribute('aria-checked') === 'true', 'Menüpunkt fehlt oder ist nicht an');
- win.eval('document.querySelector(".ctxmenu")?.remove()');
- // Neuer Tag mit Schalter an: Heute wird geleert
- let d = saved(); d.tasks.g8.today = true; d.day = 0;
+ // 1.5.0: ⋯ öffnet das Popup „Heute: Einstellungen“, Standard: jeden Morgen leeren, nur heute planen
+ await click('.dayhead [data-act="daymenu"]');
+ expect($('#modal .hset input[name=clear][value=morning]')?.checked, 'Einstellungen fehlen oder Standard ist nicht „jeden Morgen“');
+ expect($('#modal .hset input[name=plan][value=today]')?.checked, 'Standard-Planungszeitraum ist nicht „Nur heute“');
+ await click('#modal .btn.pri');
+ // Neuer Tag: Heute wird geleert
+ let d = saved(); d.tasks.g8.today = true; d.tasks.g8.todayDay = '2000-01-01'; d.clearCheck = 0;
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
- expect(!saved().tasks.g8.today, 'Mit Schalter an wurde „Heute“ nicht geleert');
- // Schalter aus: bleibt stehen
- await click('[data-view="heute"]');
- await click(sw());
- expect(saved().dailyReset === false && sw().getAttribute('aria-checked') === 'false', 'Schalter geht nicht aus');
- win.eval('document.querySelector(".ctxmenu")?.remove()');
- d = saved(); d.tasks.g8.today = true; d.day = 0;
+ expect(!saved().tasks.g8.today, '„Heute“ wurde nicht geleert');
+ // Für einen späteren Tag geplant: bleibt stehen
+ d = saved(); d.tasks.g8.today = true; d.tasks.g8.todayDay = '2999-01-01'; d.clearCheck = 0;
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
- expect(saved().tasks.g8.today && saved().day > 0, 'Mit Schalter aus wurde „Heute“ trotzdem geleert');
+ expect(saved().tasks.g8.today, 'Für später Geplantes wurde mit geleert');
+ // „Nie“: bleibt stehen
  await click('[data-view="heute"]');
+ await click('.dayhead [data-act="daymenu"]');
+ await click('#modal .hset input[name=clear][value=never]');
+ expect(saved().heuteClear === 'never', '„Nie“ wird nicht gespeichert');
+ await click('#modal .btn.pri');
+ d = saved(); d.tasks.g8.today = true; d.tasks.g8.todayDay = '2000-01-01'; d.clearCheck = 0;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(saved().tasks.g8.today, 'Mit „Nie“ wurde „Heute“ trotzdem geleert');
+ // Ältere Daten mit ausgeschaltetem „Morgens leeren“ gelten als „Nie“
+ d = saved(); delete d.heuteClear; d.dailyReset = false; d.clearCheck = 0;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(saved().tasks.g8.today, 'Alter Schalter „aus“ wird nicht übernommen');
+});
+
+test('Heute: Mehrere Planungstage, Schalter klappt zu Tagesschaltern auf', async () => {
+ await freshApp();
+ let d = saved(); d.planDays = '3'; d.planen = true;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const sw = () => $('[data-act="today"][data-id="g8"]');
  await click(sw());
- expect(saved().dailyReset === true, 'Schalter geht nicht wieder an');
+ const pills = $$('.ctxmenu.daypick [data-act="todayday"]');
+ expect(pills.length === 3, 'Es sollten 3 Tagesschalter aufklappen, sind ' + pills.length);
+ expect(!saved().tasks.g8.today, 'Aufklappen allein plant schon ein');
+ const day = pills[1].dataset.day;
+ await click(pills[1]);
+ expect(saved().tasks.g8.today && saved().tasks.g8.todayDay === day, 'Tag wurde nicht gespeichert');
+ expect(!$('.ctxmenu.daypick') && sw().getAttribute('aria-checked') === 'true' && sw().querySelector('span'), 'Schalter ist nicht wieder zu einem zusammengeklappt');
+ // Anderen Tag wählen
+ await click(sw());
+ const other = $('.ctxmenu.daypick [data-act="todayday"]:not([aria-checked=true])');
+ const otherDay = other.dataset.day;
+ await click(other);
+ expect(saved().tasks.g8.todayDay === otherDay, 'Tag lässt sich nicht ändern');
+ // Gewählten Tag nochmal = heraus
+ await click(sw());
+ await click('.ctxmenu.daypick [aria-checked=true]');
+ expect(!saved().tasks.g8.today, 'Nochmal tippen nimmt nicht heraus');
+ // Heute zeigt Abschnitte pro Tag
+ await click(sw());
+ await click($$('.ctxmenu.daypick [data-act="todayday"]')[1]);
+ await click('[data-view="heute"]');
+ expect($$('#daylist .dsec').some(e => e.textContent.startsWith('Morgen')), 'Abschnitt „Morgen“ fehlt in Heute: ' + $$('#daylist .dsec').map(e => e.textContent).join(' | ') + ' view=' + saved().view);
 });
 
 // 1.0.48
