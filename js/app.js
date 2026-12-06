@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.7.1-d';
+const APP_VERSION = '1.7.2-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1412,24 +1412,36 @@ function colNewHtml(bereich, kategorie) {
   + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
+// 1.7.2: Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …]. Sortiert nach todayOrder (gleiche
+// Zahl, z. B. über den Schalter am Themenkopf: in Kartenreihenfolge). Danach bekommen die To-Dos einer Themenkarte
+// an einem Tag ihre Plätze in Kartenreihenfolge, damit Umsortieren auf der Karte auch im Tagesplan gilt.
+function dayPlanOrder(entries) {
+ const sorted = entries.slice().sort(([a], [b]) => (a.todayOrder ?? 1e12) - (b.todayOrder ?? 1e12)
+  || (a.in && a.in === b.in ? byOrd(a, b) : byPrio(a, b)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+ const groups = new Map();
+ sorted.forEach((entry, i) => {
+  const [task] = entry;
+  if (!task.in) return;
+  const key = shownDayOf(task) + '|' + task.in;
+  if (!groups.has(key)) groups.set(key, []);
+  groups.get(key).push(i);
+ });
+ const result = sorted.slice();
+ groups.forEach(slots => {
+  if (slots.length < 2) return;
+  const inCardOrder = slots.map(i => sorted[i]).sort(([a], [b]) => byOrd(a, b));
+  slots.forEach((slot, k) => { result[slot] = inCardOrder[k]; });
+ });
+ return result;
+}
 // Tab „Heute“: To-Dos, mit denen man anfangen kann, als Karten (ziehbar). Was in derselben Kette danach wartet
 // (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Heute-Schalter klappt es auf.
 function heuteViewHtml() {
- const byTodayOrder = (a, b) => (a.todayOrder ?? 1e12) - (b.todayOrder ?? 1e12) || byPrio(a, b);
  const today = allTasks().filter(t => t.today && !t.done);
- // 1.1.9: To-Dos derselben Karte stehen zusammen, in der Reihenfolge der Karte. Die Gruppe steht dort, wo ihr
- // vorderstes To-Do in „Heute“ stand (kleinste todayOrder).
- const freeRaw = today.filter(t => !openNeeds(t).length);
+ // 1.1.9: To-Dos derselben Karte stehen in der Reihenfolge der Karte (seit 1.7.2 über dayPlanOrder, ohne Zwang,
+ // direkt beieinander zu stehen)
+ const free = today.filter(t => !openNeeds(t).length);
  const multi = isMultiDay();
- const groupKey = new Map();
- freeRaw.forEach(t => {
-  const key = t.in || t.id;
-  const order = t.todayOrder ?? 1e12;
-  if (!groupKey.has(key) || order < groupKey.get(key)) groupKey.set(key, order);
- });
- const keyOf = t => groupKey.get(t.in || t.id);
- const free = freeRaw.sort((a, b) => keyOf(a) - keyOf(b) || ((a.in || a.id) < (b.in || b.id) ? -1 : (a.in || a.id) > (b.in || b.id) ? 1 : 0)
-  || (a.in && a.in === b.in ? byOrd(a, b) : byTodayOrder(a, b)));
  const followers = new Map(free.map(t => [t.id, []]));
  const orphans = [];
  today.filter(t => openNeeds(t).length).sort((a, b) => byOrd(a, b)).forEach(task => {
@@ -1453,7 +1465,11 @@ function heuteViewHtml() {
    + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
- const cards = [...free.map(t => [t, false]), ...orphans.map(t => [t, true])];
+ // 1.7.2: Innerhalb eines Tages gilt die eigene Reihenfolge des Tagesplans (todayOrder), auch für Wartende (hwait).
+ // So bleibt eine Karte genau dort, wo man sie hingezogen hat, auch zwischen To-Dos anderer Themenkarten.
+ // To-Dos derselben Themenkarte am selben Tag behalten dabei die Reihenfolge der Karte: Sie tauschen nur
+ // untereinander die Plätze, die sie im Tagesplan belegen (umgekehrte Kopplung zu saveDayOrder, siehe 1.1.9).
+ const cards = dayPlanOrder([...free.map(t => [t, false]), ...orphans.map(t => [t, true])]);
  // 1.6.0: Bei Mehrtagesplanung eine Spalte pro Tag des Zeitraums (auch leere Tage), dazu Tage außerhalb des
  // Zeitraums, für die noch etwas geplant ist (z. B. nach dem Umstellen des Zeitraums). Karten lassen sich
  // zwischen den Spalten ziehen (dragDayCard → saveDayOrder setzt den Tag).
@@ -1634,7 +1650,11 @@ function render() {
   ? `<button class="inbox" data-act="inbox">Später einsortieren · <b>${state.inbox.length}</b></button>`
   : '';
  if (state.view === 'heute') {
+  // 1.7.2: Tagesspalten bleiben seitlich, wo sie waren (z. B. nach dem Ziehen auf den dritten Tag am Handy)
+  const dayScroll = $('#daylist.daycols')?.scrollLeft || 0;
   $('#acc').innerHTML = heuteViewHtml();
+  const dayCols = $('#daylist.daycols');
+  if (dayCols && dayScroll) dayCols.scrollLeft = dayScroll;
   lastRenderedBereich = undefined;
   markLongTitles();
   updateQuickBar();
@@ -3354,10 +3374,15 @@ function saveDayOrder() {
  });
  const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
  tasks.forEach((task, i) => { task.todayOrder = i + 1; });
- // 1.1.9: Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe heuteViewHtml)
+ // 1.1.9: Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
+ // 1.7.2: nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
  const byCard = new Map();
- tasks.forEach(task => { if (task.in) byCard.set(task.in, [...(byCard.get(task.in) || []), task]); });
- byCard.forEach((anchors, cardId) => { if (anchors.length > 1) reorderCardByAnchors(getTask(cardId), anchors); });
+ tasks.forEach(task => {
+  if (!task.in) return;
+  const key = task.in + '|' + shownDayOf(task);
+  byCard.set(key, [...(byCard.get(key) || []), task]);
+ });
+ byCard.forEach((anchors, key) => { if (anchors.length > 1) reorderCardByAnchors(getTask(key.split('|')[0]), anchors); });
  save();
 }
 // 1.1.9: Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
@@ -3395,34 +3420,75 @@ function dayColumnAt(x) {
   return x >= box.left && x <= box.right;
  }) || null;
 }
+// 1.7.2: Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
+// Steht der Zeiger am Rand, scrollt es weiter, auch wenn er stillhält (Schleife mit requestAnimationFrame):
+// oben/unten die Seite, links/rechts die Tagesspalten. Zeigt das Fenster nur eine Spalte (Handy, Einrasten),
+// blättert es nach kurzem Hinhalten (DAY_PAGE_MS) eine ganze Spalte weiter, sonst gleitet es stufenlos.
+const DAY_EDGE = 44;        // so nah am Rand (px) beginnt das Scrollen
+const DAY_PAGE_MS = 450;    // so lange am Rand hinhalten, bis am Handy der nächste Tag kommt
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
  let list = cardEl.parentElement;
  cardEl.classList.add('dragging');
  const startX = event.clientX, startY = event.clientY;
- let moved = false;
- trackPointer(moveEvent => {
-  if (!moved && Math.abs(moveEvent.clientY - startY) < 4 && Math.abs(moveEvent.clientX - startX) < 4) return;
-  moved = true;
-  // 1.6.0: In Tagesspalten auch seitwärts in einen anderen Tag; am Rand scrollen die Spalten mit
-  const cols = $('#daylist.daycols');
+ let x = startX, y = startY;
+ let moved = false, running = true, edgeSince = 0, edgeSide = 0, paging = false;
+ const cols = $('#daylist.daycols');
+ // Während des Ziehens rastet nichts ein, sonst springen die Spalten beim Scrollen zurück
+ if (cols) cols.classList.add('dragx');
+ const place = () => {
   if (cols) {
-   const box = cols.getBoundingClientRect();
-   if (moveEvent.clientX < box.left + 40) cols.scrollLeft -= 14;
-   else if (moveEvent.clientX > box.right - 40) cols.scrollLeft += 14;
-   const column = dayColumnAt(moveEvent.clientX);
+   const column = dayColumnAt(x);
    if (column && column !== list) { list = column; list.prepend(cardEl); }
   }
-  edgeScroll(moveEvent.clientX, moveEvent.clientY);
-  const target = itemBelow(list.querySelectorAll('.card'), cardEl, moveEvent.clientY);
+  const target = itemBelow(list.querySelectorAll('.card'), cardEl, y);
   if (target) {
    if (target.previousElementSibling !== cardEl) target.before(cardEl);
   } else if (![...list.querySelectorAll('.card')].pop()?.isSameNode(cardEl)) {
    const empty = list.querySelector('.dempty');
    if (empty) empty.before(cardEl); else list.append(cardEl);
   }
+ };
+ const tick = now => {
+  if (!running) return;
+  if (moved) {
+   if (cols) {
+    const box = cols.getBoundingClientRect();
+    const side = x < box.left + DAY_EDGE ? -1 : x > box.right - DAY_EDGE ? 1 : 0;
+    const single = cols.firstElementChild && cols.firstElementChild.getBoundingClientRect().width > box.width * 0.8;
+    if (side !== edgeSide) { edgeSide = side; edgeSince = now; }
+    if (side && single) {
+     // Handy: eine Spalte pro Bildschirm → nach kurzem Hinhalten genau einen Tag weiter
+     if (!paging && now - edgeSince > DAY_PAGE_MS) {
+      const width = cols.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(cols).columnGap || 0);
+      const left = Math.round(cols.scrollLeft / width + side) * width;
+      if (left >= 0 && left <= cols.scrollWidth - cols.clientWidth + 2) {
+       paging = true;
+       cols.scrollTo({ left, behavior: state.anim ? 'smooth' : 'auto' });
+       setTimeout(() => { paging = false; edgeSince = performance.now(); place(); }, state.anim ? 380 : 30);
+      }
+     }
+    } else if (side) {
+     // Desktop: stufenlos, schneller je näher am Rand
+     const depth = side < 0 ? box.left + DAY_EDGE - x : x - (box.right - DAY_EDGE);
+     cols.scrollLeft += side * Math.min(22, 4 + depth / 2);
+    }
+   }
+   edgeScroll(x, y, 10);
+   if (!paging) place();
+  }
+  requestAnimationFrame(tick);
+ };
+ requestAnimationFrame(tick);
+ trackPointer(moveEvent => {
+  x = moveEvent.clientX; y = moveEvent.clientY;
+  if (!moved && Math.abs(y - startY) < 4 && Math.abs(x - startX) < 4) return;
+  moved = true;
+  place();
  }, () => {
+  running = false;
   cardEl.classList.remove('dragging');
+  if (cols) cols.classList.remove('dragx');
   // Nur neu aufbauen, wenn wirklich gezogen wurde. Sonst ginge der Klick (z. B. Text bearbeiten) verloren.
   if (!moved) return;
   saveDayOrder();

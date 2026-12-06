@@ -1792,3 +1792,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 /* 1.7.0/1.7.1: Gespiegelte To-Dos sehen aus wie normale Kettenglieder (todoRowsHtml, Klasse .mirror). Nur das
    Verschwinden beim Abhaken braucht eine eigene Regel, weil das Original woanders steht. */
 .titem.mirror.leaving{opacity:0}
+
+/* ---------- Version D 1.7.2: Tagesplan ziehen ----------
+   Während eine Karte gezogen wird (dragDayCard), rasten die Tagesspalten nicht ein, damit das Scrollen am Rand
+   nicht zurückspringt. Nach dem Loslassen rastet es wieder ein. */
+#daylist.daycols.dragx{scroll-snap-type:none}
