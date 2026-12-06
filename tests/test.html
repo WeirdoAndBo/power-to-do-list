@@ -783,7 +783,7 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
  await pressKey($('.titem[data-id="g8"] .tinput'), 'Enter');
  const field = () => $('.titem[data-id="g8"] .linput');
  expect(field() && doc.activeElement === field(), 'Feld für den ersten Punkt ist nicht gleich offen');
- expect($('.titem[data-id="g8"] h3 .t').textContent === 'Baumarkt' && $('.titem[data-id="g8"] .lmark'), 'Titel ohne „Liste:“ und mit Listen-Kennzeichen fehlt');
+ expect($('.titem[data-id="g8"] h3 .t').textContent === 'Baumarkt' && $('.titem[data-id="g8"] .check.ring') && $('.titem[data-id="g8"] .lchip'), 'Titel ohne „Liste:“, Fortschrittsring oder Pfeil-Chip fehlt');
  const before = todoCount();
  field().value = 'Öl';
  await pressKey(field(), 'Enter');
@@ -794,21 +794,30 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
  let list = saved().tasks.g8.list;
  expect(list.length === 2 && list[0].t === 'Öl', 'Punkte wurden nicht gespeichert');
  expect(todoCount() === before, 'Punkte sind eigene To-Dos geworden');
- expect($('.titem[data-id="g8"] .lmark').textContent === 'Liste 0/2' && !$('.titem[data-id="g8"] .chead .lcount'), 'Schild „Liste 0/2“ fehlt');
+ // 1.7.4: Fortschrittsring mit einem Strich pro Punkt statt Schild „Liste 0/2“
+ const dashes = () => [$$('.titem[data-id="g8"] .ringsvg .rtrack').length, $$('.titem[data-id="g8"] .ringsvg .rdone').length];
+ expect(!$('.titem[data-id="g8"] .lmark') && dashes().join() === '2,0', 'Ring hat nicht 2 offene Striche: ' + dashes());
  await click(`.titem[data-id="g8"] .lcheck[data-i="${list[0].id}"]`);
- expect(saved().tasks.g8.list[0].done && $('.titem[data-id="g8"] .lmark').textContent === 'Liste 1/2', 'Abhaken klappt nicht');
- // 1.0.45: Listensymbol antippen kopiert Überschrift und Punkte (offene zuerst, erledigte mit ✓)
+ expect(saved().tasks.g8.list[0].done && dashes().join() === '1,1', 'Abhaken klappt nicht oder Ring füllt sich nicht: ' + dashes());
+ // Pfeil-Chip klappt sofort zu und wieder auf
+ await click('.titem[data-id="g8"] .lchip');
+ expect(saved().tasks.g8.listClosed && !$('.titem[data-id="g8"] .litem'), 'Pfeil-Chip klappt nicht zu');
+ await click('.titem[data-id="g8"] .lchip');
+ expect(!saved().tasks.g8.listClosed && $('.titem[data-id="g8"] .litem'), 'Pfeil-Chip klappt nicht auf');
+ // 1.0.45/1.7.4: „Liste kopieren“ (jetzt im Overlay ⋯) kopiert Überschrift und Punkte (offene zuerst, erledigte mit ✓)
  let copied = null;
  Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async text => { copied = text; } } });
- await click('.titem[data-id="g8"] .lmark');
+ await todoActionsOf('g8');
+ await click('#modal [data-v="lcopy"]');
+ await sleep(60);
  expect(copied === 'Baumarkt\n- Magnete\n✓ Öl', 'Liste wurde nicht richtig kopiert: ' + JSON.stringify(copied));
  expect(toastText().includes('Liste kopiert'), 'Meldung „Liste kopiert“ fehlt');
- expect(!$('.titem[data-id="g8"] h3 .tinput'), 'Listensymbol soll den Titel nicht zum Bearbeiten öffnen');
- // 1.0.46: Geht kein Kopierweg (z. B. manches Handy), zeigt ein Popup den Text zum Selbst-Kopieren
+  // 1.0.46: Geht kein Kopierweg (z. B. manches Handy), zeigt ein Popup den Text zum Selbst-Kopieren
  Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('nein'); } } });
  const realExec = doc.execCommand;
  doc.execCommand = () => false;
- await click('.titem[data-id="g8"] .lmark');
+ await todoActionsOf('g8');
+ await click('#modal [data-v="lcopy"]');
  await sleep(60);
  doc.execCommand = realExec;
  expect(modalOpen() && $('#modal .copyarea') && $('#modal .copyarea').value === 'Baumarkt\n- Magnete\n✓ Öl', 'Popup mit dem Listentext fehlt');
@@ -2587,6 +2596,7 @@ test('Liste in einer Kette: nur ein Pfeil, er klappt Punkte und Kette zusammen',
  const row = () => $('.titem[data-id="desk"]');
  expect(row().querySelector(':scope>.trow .fcount'), 'Liste hat keinen Pfeil für die Kette');
  expect(!row().querySelector('.lfold'), 'Liste in der Kette hat noch zwei Pfeile');
+ expect(row().querySelector('.check.ring'), 'Liste in der Kette hat keinen Fortschrittsring');
  await click(row().querySelector('.fcount'));
  expect(!row().querySelector('.litem'), 'Pfeil klappt die Listenpunkte nicht mit zu');
  await click(row().querySelector('.fcount'));
@@ -2604,6 +2614,95 @@ test('Tagesplan: Einstellung „Reihenfolge“ zeigt Positionszahlen', async () 
  expect(saved().heuteNumbers === true, 'Einstellung wird nicht gespeichert');
  const nums = $$('#daylist .hnum').map(n => n.textContent);
  expect(nums.length >= 2 && nums[0] === '1' && nums[1] === '2', 'Positionszahlen 1, 2 … fehlen');
+});
+test('1.7.4: Fortschrittsring: ein Strich pro Punkt, Abhaken der ganzen Liste, Themenkarte „Liste:“', async () => {
+ await freshApp();
+ const d = saved();
+ d.tasks.g8.t = 'Liste: Packen';
+ d.tasks.g8.list = [1, 2, 3, 4, 5].map(i => ({ id: 'p' + i, t: 'Punkt ' + i, done: i <= 2 }));
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const ring = () => $('.titem[data-id="g8"] .check.ring');
+ expect(ring() && ring().querySelectorAll('.rtrack').length === 3 && ring().querySelectorAll('.rdone').length === 2, 'Ring hat nicht 5 Striche, 2 davon gefüllt');
+ expect(ring().querySelector('.ricon'), 'Listensymbol im Ring fehlt');
+ // Viele Punkte: durchgehender Ring statt winziger Striche
+ const many = saved();
+ many.tasks.g8.list = Array.from({ length: 30 }, (_, i) => ({ id: 'q' + i, t: 'P' + i, done: i < 15 }));
+ win.localStorage.setItem(KEY, JSON.stringify(many));
+ await loadApp();
+ expect(ring().querySelectorAll('path.rtrack').length === 1 && ring().querySelectorAll('path.rdone').length === 1, 'Bei 30 Punkten kein durchgehender Ring');
+ // Antippen hakt die ganze Liste ab (wie bisher der Kreis)
+ await click(ring());
+ await sleep(400);
+ expect(saved().tasks.g8.done, 'Ring hakt die Liste nicht ab');
+ // Themenkarte mit Kopf „Liste: …“: Ring im Kopf, ein Strich pro To-Do der Karte
+ const t = saved();
+ const card = Object.values(t.tasks).find(x => x.kind === 'card' && Object.values(t.tasks).filter(y => y.in === x.id).length >= 2);
+ expect(card, 'Testdaten: keine Karte mit zwei To-Dos');
+ card.t = 'Liste: Einkauf'; card.theme = true;
+ const count = Object.values(t.tasks).filter(y => y.in === card.id).length;
+ win.localStorage.setItem(KEY, JSON.stringify(t));
+ await loadApp();
+ await zeige(false);
+ const head = $(`.tc[data-id="${card.id}"] .chd`);
+ expect(head && head.querySelector('.check.ring'), 'Kopf der Listen-Themenkarte hat keinen Ring');
+ expect(head.querySelectorAll('.ringsvg > path').length === count, 'Ring im Kopf hat nicht einen Strich pro To-Do');
+ expect(head.querySelector('.t').textContent === 'Einkauf', 'Kopf zeigt noch „Liste:“');
+});
+test('1.7.4: Ganze Themenkarte wichtig: rote linke Kante, oben in der Spalte', async () => {
+ await freshApp();
+ // Zweite Karte (die von „g8“) als Themenkarte nach Akquise, damit dort zwei Karten stehen
+ const d = saved();
+ const id = d.tasks.g8.in;
+ Object.assign(d.tasks[id], { t: 'Thema', theme: true, cat: 'arbeit', area: 'akq', created: Date.now() });
+ Object.assign(d.tasks.g8, { cat: 'arbeit', area: 'akq' });
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ const zone = () => $$('.zone[data-area="akq"][data-bl="0"] > .tc');
+ expect(zone().length > 1 && zone()[0].dataset.id !== id, 'Testdaten: Karte steht schon oben oder fehlt');
+ await dblclick(`.tc[data-id="${id}"] .chd .t`);
+ await click(`.tc[data-id="${id}"] .chd .editdots`);
+ const box = $('#modal [name="important"]');
+ expect(box && !box.checked, 'Schalter „Wichtig“ fehlt im Karten-Overlay');
+ box.click();
+ await sleep(80);
+ expect(saved().tasks[id].important === true, '„Wichtig“ der Karte wird nicht gespeichert');
+ await closeModal();
+ await loadApp();
+ await zeige(false);
+ const el = $(`.tc[data-id="${id}"]`);
+ expect(el && el.classList.contains('cimp'), 'Karte hat keine rote Kante (.cimp)');
+ expect(win.getComputedStyle(el, '::before').borderLeftColor === 'rgb(229, 38, 28)', 'Linke Kante ist nicht rot');
+ expect(zone()[0].dataset.id === id, 'Wichtige Karte steht nicht ganz oben');
+ // Rechtsklick-Menü der Karte schaltet es wieder aus
+ $(`.tc[data-id="${id}"]`).dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
+ await sleep(60);
+ await click('.ctxmenu [data-act="cardimp"]');
+ expect(!saved().tasks[id].important && !$(`.tc[data-id="${id}"]`).classList.contains('cimp'), 'Wichtig lässt sich nicht ausschalten');
+});
+test('1.7.4: Tagesplan ziehen: Karte hebt sich an und folgt dem Zeiger', async () => {
+ await freshApp();
+ await click('[data-view="heute"]');
+ const cards = $$('#daylist .card');
+ expect(cards.length >= 2, 'Testdaten: zu wenig Karten im Tagesplan');
+ const first = cards[0], id = first.dataset.id;
+ const box = first.getBoundingClientRect();
+ const title = first.querySelector('h3') || first;
+ const tb = title.getBoundingClientRect();
+ title.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, clientX: tb.left + 20, clientY: tb.top + 5, button: 0, pointerType: 'mouse', isPrimary: true }));
+ expect(first.classList.contains('dlift'), 'Karte hebt sich beim Aufnehmen nicht an');
+ const lastBox = cards.at(-1).getBoundingClientRect();
+ const y = lastBox.bottom + 4;
+ win.dispatchEvent(new win.PointerEvent('pointermove', { clientX: tb.left + 20, clientY: tb.top + 30 }));
+ win.dispatchEvent(new win.PointerEvent('pointermove', { clientX: tb.left + 20, clientY: y }));
+ await sleep(50);
+ const now = first.getBoundingClientRect();
+ expect(Math.abs(now.top + now.height / 2 - (y - (tb.top + 5 - (box.top + box.height / 2)))) < 30, 'Karte folgt dem Zeiger nicht');
+ win.dispatchEvent(new win.PointerEvent('pointerup', { clientX: tb.left + 20, clientY: y }));
+ await sleep(300);
+ expect(!$('#daylist .dlift'), 'Karte bleibt angehoben');
+ expect($$('#daylist .card').at(-1).dataset.id === id || $$('#daylist .card')[0].dataset.id !== id, 'Reihenfolge hat sich durch Ziehen nicht geändert');
 });
 
 document.getElementById('run').onclick = async () => {

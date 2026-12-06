@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.7.3-d';
+const APP_VERSION = '1.7.4-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -454,8 +454,8 @@ function ensureList(task) {
 }
 // Sortierung: höhere prio zuerst, sonst das ältere zuerst
 const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
-// 1.7.2: Hat eine Karte ein wichtiges offenes To-Do?
-const hasImportant = card => openTodosOf(card).some(t => t.important);
+// 1.7.2: Hat eine Karte ein wichtiges offenes To-Do? 1.7.4: oder ist die ganze Karte wichtig (card.important)?
+const hasImportant = card => !!(card && card.important && !card.done) || openTodosOf(card).some(t => t.important);
 const byImportantThenPrio = (a, b) => hasImportant(b) - hasImportant(a) || byPrio(a, b);
 
 /* ---------- Version D: Karten und Ketten ----------
@@ -956,10 +956,50 @@ function kindChoiceHtml(preselected = 'hard') {
 // Runder Abhak-Knopf
 // 1.7.2: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
+ // 1.7.4: Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
+ if (isList(task) && !isCard(task) && !task.done) return listRingHtml(task, color, (task.list || []).length, (task.list || []).filter(item => item.done).length);
  const imp = task.important && !task.done;
  return `<button class="check${imp ? ' imp' : ''}" role="checkbox" aria-checked="${!!task.done}"`
   + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${esc(task.t)}"`
   + ` data-act="check" data-id="${task.id}" style="--c:${color}">${ICON_TICK}</button>`;
+}
+/* 1.7.4: Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
+   Liste Punkte hat; abgehakte Punkte sind farbig gefüllt, im Uhrzeigersinn ab oben. In der Mitte steht leicht
+   durchsichtig ein Listensymbol. Ab RING_MAX_DASHES Punkten wären die Striche zu kurz: dann ein durchgehender Ring,
+   der sich füllt. Antippen hakt die ganze Liste ab wie bisher der Kreis (data-act="check").
+   Auch der Kopf einer Themenkarte „Liste: …“ zeigt ihn (Striche = To-Dos der Karte); solange dort noch etwas offen
+   ist, ist er nur Anzeige (asButton = false). Wichtig = roter Ring wie beim Kreis. */
+const RING_MAX_DASHES = 24;
+const ICON_LIST_SMALL = '<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>';
+function ringArc(from, to, r = 10) {
+ const point = deg => { const a = (deg - 90) * Math.PI / 180; return `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`; };
+ if (to - from >= 359.9) return `M12 ${12 - r}a${r} ${r} 0 1 1 0 ${2 * r}a${r} ${r} 0 1 1 0 ${-2 * r}`;
+ return `M${point(from)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${point(to)}`;
+}
+function listRingSvg(total, done) {
+ let track = '', fill = '';
+ if (!total) track = `<path class="rtrack" d="${ringArc(0, 360)}"/>`;
+ else if (total > RING_MAX_DASHES) {
+  track = `<path class="rtrack" d="${ringArc(0, 360)}"/>`;
+  if (done) fill = `<path class="rdone" d="${ringArc(0, 360 * done / total)}"/>`;
+ } else {
+  const step = 360 / total;
+  const gap = total === 1 ? 0 : Math.min(18, step * 0.32);
+  for (let i = 0; i < total; i++) {
+   const d = ringArc(i * step + gap / 2, (i + 1) * step - gap / 2);
+   if (i < done) fill += `<path class="rdone" d="${d}"/>`; else track += `<path class="rtrack" d="${d}"/>`;
+  }
+ }
+ return `<svg class="ringsvg" viewBox="0 0 24 24" aria-hidden="true">${track}${fill}<g class="ricon">${ICON_LIST_SMALL}</g></svg>`;
+}
+function listRingHtml(task, color, total, done, asButton = true) {
+ const imp = task.important && !task.done;
+ const tag = asButton ? 'button' : 'span';
+ const state = total ? `${done} von ${total} erledigt` : 'noch leer';
+ const attrs = asButton
+  ? ` role="checkbox" aria-checked="false" aria-label="Ganze Liste abhaken: ${imp ? 'Wichtig: ' : ''}${esc(shownTitle(task))} (${state})" data-act="check" data-id="${task.id}" title="Liste: ${state}"`
+  : ` role="img" aria-label="Liste: ${state}" title="Liste: ${state}"`;
+ return `<${tag} class="check ring${imp ? ' imp' : ''}"${attrs} style="--c:${color}">${listRingSvg(total, done)}${asButton ? ICON_TICK : ''}</${tag}>`;
 }
 // Schalter „Heute“ auf Karten und (klein, mini = true) in der Übersicht.
 // 1.1.4: Nur zu sehen, wenn der Schalter „Planen“ an ist (state.planen), und ohne das Wort „Heute“.
@@ -979,11 +1019,14 @@ function todaySwitchHtml(task, mini) {
 // Titel eines To-Dos. 1.0.47: Doppelt antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
 function titleHtml(task, noFold = false) {
- // 1.0.45: Das Listensymbol ist ein Knopf: antippen kopiert Überschrift und Punkte (copyList).
- // 1.0.48: Im Schild steht auch der Stand, z. B. „Liste 1/4“ (vorher eigener Zähler im Kartenkopf).
- const listMark = isList(task) ? `<button type="button" class="lmark" data-act="lcopy" data-id="${task.id}" title="Ganze Liste kopieren" aria-label="${esc(shownTitle(task))}: ganze Liste kopieren">Liste${listCountHtml(task)}</button>` : '';
- return `${listMark}<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>`
-  + (isList(task) && !noFold ? `<span class="lfold${task.listClosed ? '' : ' lopen'}" aria-hidden="true">${ICON_CHEVRON}</span>` : '');
+ // 1.7.4: Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
+ // „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
+ // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt. Einmal auf den Titel tippen klappt weiter auch.
+ const chip = isList(task) && !noFold
+  ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
+   + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${ICON_CHEVRON}</button>`
+  : '';
+ return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>${chip}`;
 }
 // Liste ein- oder ausklappen. Erst nach kurzer Wartezeit, denn ein zweites Antippen bearbeitet den Text.
 let listFoldTimer = null;
@@ -1390,21 +1433,25 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
  const theme = isTheme(card);
+ // 1.7.4: Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
+ // Abhaken lässt er sich erst, wenn nichts mehr offen ist (wie das Kästchen sonst).
+ const listHead = theme && isList(card) && !card.done;
+ const headCheck = listHead ? listRingHtml(card, color, all.length, doneCount, !open.length) : open.length ? '' : checkButtonHtml(card, color);
  // 1.1.12: Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
-  ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(card.t)}</span>`
+  ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(shownTitle(card))}</span>`
   : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
   // 1.4.3, Desktop: Ein leerer Kopf ist gleich ein offenes Textfeld (ein Klick, tippen, Enter = Kartentitel)
   + `<input class="hin" data-id="${card.id}" placeholder="Kartenthema" autocomplete="off" enterkeyhint="done" aria-label="Kartenthema eingeben">`;
  const head = theme
-  ? `<div class="chd">${open.length ? '' : checkButtonHtml(card, color)}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}</div>`
+  ? `<div class="chd">${headCheck}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}</div>`
   : '';
  const { shown, followers } = visibleTodos(open, collapse);
  // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
- return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}" data-id="${card.id}" style="--c:${color}">`
+ return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">`
   // 1.1.7: Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
   + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
 }
@@ -3564,28 +3611,68 @@ function dayColumnAt(x) {
 // blättert es nach kurzem Hinhalten (DAY_PAGE_MS) eine ganze Spalte weiter, sonst gleitet es stufenlos.
 const DAY_EDGE = 44;        // so nah am Rand (px) beginnt das Scrollen
 const DAY_PAGE_MS = 450;    // so lange am Rand hinhalten, bis am Handy der nächste Tag kommt
+// 1.7.4: Die Karte hebt sich beim Aufnehmen an (.dlift: größer, Schatten) und folgt dem Zeiger sichtbar (follow).
+// Die anderen Karten rücken sanft zur Seite (FLIP: alte Stelle merken, DOM ändern, von der alten Stelle hingleiten).
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
  let list = cardEl.parentElement;
- cardEl.classList.add('dragging');
+ cardEl.classList.add('dragging', 'dlift');
  const startX = event.clientX, startY = event.clientY;
  let x = startX, y = startY;
  let moved = false, running = true, edgeSince = 0, edgeSide = 0, paging = false;
+ // Wo der Zeiger die Karte gepackt hat (Abstand zur Kartenmitte), damit sie nicht zum Zeiger springt
+ const box0 = cardEl.getBoundingClientRect();
+ const grabX = startX - (box0.left + box0.width / 2), grabY = startY - (box0.top + box0.height / 2);
+ let dx = 0, dy = 0;
+ const follow = () => {
+  const box = cardEl.getBoundingClientRect();
+  // Mitte ohne die aktuelle Verschiebung (scale und rotate verschieben die Mitte nicht)
+  const cx = box.left + box.width / 2 - dx, cy = box.top + box.height / 2 - dy;
+  dx = x - grabX - cx;
+  dy = y - grabY - cy;
+  cardEl.style.setProperty('--dx', dx + 'px');
+  cardEl.style.setProperty('--dy', dy + 'px');
+ };
+ // Natürliche Lage einer anderen Karte (ohne laufende Gleit-Animation), damit nichts hin- und herspringt
+ const naturalBox = el => {
+  const box = el.getBoundingClientRect();
+  const m = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+  return { top: box.top - m.m42, height: box.height };
+ };
+ const below = (items, yy) => {
+  for (const item of items) {
+   if (item === cardEl) continue;
+   const box = naturalBox(item);
+   if (yy < box.top + box.height / 2) return item;
+  }
+  return null;
+ };
+ const others = () => [...document.querySelectorAll('#daylist .card')].filter(el => el !== cardEl);
+ const slide = fn => {
+  if (!state.anim) { fn(); return; }
+  const before = new Map(others().map(el => [el, naturalBox(el).top]));
+  fn();
+  before.forEach((top, el) => {
+   const shift = top - naturalBox(el).top;
+   if (Math.abs(shift) > 1) el.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+  });
+ };
  const cols = $('#daylist.daycols');
  // Während des Ziehens rastet nichts ein, sonst springen die Spalten beim Scrollen zurück
  if (cols) cols.classList.add('dragx');
  const place = () => {
   if (cols) {
    const column = dayColumnAt(x);
-   if (column && column !== list) { list = column; list.prepend(cardEl); }
+   if (column && column !== list) { list = column; slide(() => list.prepend(cardEl)); }
   }
-  const target = itemBelow(list.querySelectorAll('.card'), cardEl, y);
+  const target = below(list.querySelectorAll('.card'), y);
   if (target) {
-   if (target.previousElementSibling !== cardEl) target.before(cardEl);
+   if (target.previousElementSibling !== cardEl) slide(() => target.before(cardEl));
   } else if (![...list.querySelectorAll('.card')].pop()?.isSameNode(cardEl)) {
    const empty = list.querySelector('.dempty');
-   if (empty) empty.before(cardEl); else list.append(cardEl);
+   slide(() => { if (empty) empty.before(cardEl); else list.append(cardEl); });
   }
+  follow();
  };
  const tick = now => {
   if (!running) return;
@@ -3625,12 +3712,20 @@ function dragDayCard(event, grip) {
   place();
  }, () => {
   running = false;
-  cardEl.classList.remove('dragging');
+  // 1.7.4: Beim Loslassen gleitet die Karte an ihren neuen Platz und senkt sich
+  const fromX = dx, fromY = dy;
+  cardEl.classList.remove('dragging', 'dlift');
+  cardEl.style.removeProperty('--dx');
+  cardEl.style.removeProperty('--dy');
+  if (moved && state.anim && (fromX || fromY)) {
+   cardEl.animate([{ transform: `translate(${fromX}px,${fromY}px) scale(1.03)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+  }
   if (cols) cols.classList.remove('dragx');
   // Nur neu aufbauen, wenn wirklich gezogen wurde. Sonst ginge der Klick (z. B. Text bearbeiten) verloren.
   if (!moved) return;
   saveDayOrder();
-  render();
+  // Erst nach dem Hingleiten neu aufbauen (sonst bricht die Animation ab)
+  if (state.anim && (fromX || fromY)) setTimeout(render, 170); else render();
  });
 }
 document.addEventListener('keydown', event => {
@@ -4754,8 +4849,20 @@ function cardMenuItemsHtml(card) {
   : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
  // 1.6.0: feste Reihenfolge wie überall: Verschieben, Sonstiges, ganz unten rot Löschen
  const bl = `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>`;
- return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + bl + head
+ // 1.7.4: ganze Karte als wichtig markieren
+ const imp = `<button role="menuitem" data-act="cardimp" data-id="${card.id}">${card.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren'}</button>`;
+ return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + bl + head + imp
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
+}
+// 1.7.4: Ganze Karte wichtig an/aus (Rechtsklick-Menü der Karte; im Overlay ⋯ ist es ein Haken)
+function toggleCardImportant(id) {
+ const card = getTask(id);
+ if (!isCard(card)) return;
+ undoSnapshot = snapshot();
+ if (card.important) delete card.important;
+ else card.important = true;
+ save();
+ render();
 }
 // 1.1.2: Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
 let foldTimer = null;
@@ -5258,6 +5365,7 @@ async function todoActions(id) {
   ${actionListHtml([
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
+   isList(task) && ['lcopy', 'Liste kopieren'],
    ['dep', 'Abhängigkeiten …'],
    ['del', 'Löschen', 'danger']
   ])}`, vals => {
@@ -5271,6 +5379,7 @@ async function todoActions(id) {
   case 'move': moveDialog({ task: id }); break;
   case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
   case 'dep': dependencyDialog(id); break;
+  case 'lcopy': copyList(id); break;
   case 'del': deleteWithUndo(id); break;
  }
 }
@@ -5300,12 +5409,18 @@ async function cardActions(cardId) {
  if (!isCard(card)) return;
  const r = await liveModal(`<h2>Karte</h2>
   <label class="lbl" for="a-head">Thema</label><input class="field" id="a-head" name="head" value="${esc(card.t || '')}" placeholder="Kartenthema" autocomplete="off" aria-label="Thema der Karte">
+  <label class="opt improw"><input type="checkbox" name="important"${card.important ? ' checked' : ''}><span>Wichtig<small>Rote Linie am linken Rand, Karte steht ganz oben in der Spalte</small></span></label>
   ${actionListHtml([
    ['move', 'Verschieben …'],
    ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
    hasHead(card) && ['headdel', 'Themenkopf entfernen'],
    ['del', 'Karte löschen', 'danger']
-  ])}`, vals => { if (vals.head) { card.t = vals.head; card.theme = true; } });
+  ])}`, vals => {
+   if (vals.head) { card.t = vals.head; card.theme = true; }
+   // 1.7.4: „Wichtig“ für die ganze Karte (optionales Feld, fehlt = nicht wichtig)
+   if (vals.important) card.important = true;
+   else delete card.important;
+  });
  if (!getTask(cardId)) return;
  switch (r.v) {
   case 'move': moveDialog({ task: cardId }); break;
@@ -6160,6 +6275,7 @@ document.addEventListener('click', event => {
    else if (button.closest('.titem')?.querySelector(':scope>.trow .fcount')) toggleFoldSoon(id);
    break;
   case 'lcopy': copyList(id); break;
+  case 'lfold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleListFold(id, 0); break;
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;
   case 'lren': if (secondTap(button)) startItemEdit(button); break;
@@ -6248,6 +6364,7 @@ document.addEventListener('click', event => {
   case 'headdel': removeHead(id); break;
   case 'carddel': deleteWithUndo(id); break;
   case 'cmove': moveDialog({ task: id }); break;
+  case 'cardimp': toggleCardImportant(id); break;
   case 'cardbl': { const card = getTask(id); if (isCard(card)) moveTo(id, { bl: !card.backlog }); break; }
   case 'tmove': moveDialog({ task: id }); break;
   case 'tdep': {
@@ -6321,6 +6438,7 @@ function todoContextMenuHtml(task, inHeute) {
   + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
   + '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute')
   + item('tmove', 'Verschieben …') + item('tdep', 'Abhängigkeit hinzufügen …') + item('tlinks', 'Alle Verbindungen …')
+  + (isList(task) ? item('lcopy', 'Liste kopieren') : '')
   + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
 }
 const bereichContextMenuHtml = bereich => bereichMenuItemsHtml(bereich, true);
