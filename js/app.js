@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.5.0-d';
+const APP_VERSION = '1.6.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -98,7 +98,6 @@ let ignoreClicksUntil = 0;      // Zeitpunkt, bis zu dem Klicks ignoriert werden
 const treeOpen = new Map();     // auf-/zugeklappte Äste in der Übersicht
 const openBacklogs = new Set(); // aufgeklappte Backlog-Abschnitte (Version C: sonst zu)
 const openChains = new Set();   // aufgeklappte Ziel-Ketten auf Karten
-let editingBereichName = null;  // Handy: ID des Bereichs, dessen Name gerade im Kopf bearbeitet wird
 
 /* ---------- Tag ---------- */
 // Mitternacht des Tages, in dem der Zeitpunkt liegt
@@ -1014,8 +1013,7 @@ async function copyList(taskId) {
  // Notlösung: Text markiert zeigen, dann geht „Kopieren“ über das Menü des Handys
  const shown = modal(`<h2>Liste kopieren</h2>
   <p>Automatisch ging es hier nicht. Der Text ist markiert: gedrückt halten und „Kopieren“ wählen.</p>
-  <textarea class="field copyarea" readonly rows="${Math.min(10, count + 2)}" aria-label="Liste als Text">${esc(text)}</textarea>
-  <div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
+  <textarea class="field copyarea" readonly rows="${Math.min(10, count + 2)}" aria-label="Liste als Text">${esc(text)}</textarea>`);
  const area = $('#modal .copyarea');
  if (area) { area.focus({ preventScroll: true }); area.select(); area.setSelectionRange(0, text.length); }
  await shown;
@@ -1429,15 +1427,14 @@ function modesHtml() {
 function bereichOpenHtml(bereich, primary = true) {
  const name = esc(bereich.name);
  const editButton = bereich.id
-  ? `<button class="iconbtn" data-act="editcat" data-id="${bereich.id}" aria-label="Bereich ${name} bearbeiten">${ICON_PEN}</button>`
-  : '';
+  // 1.6.0: Kein Stift mehr. Doppeltipp auf den Namen = Bearbeitungsmodus mit ⋯ (Overlay) und Mülleimer.
+  ? '' : '';
  // Handy (Version C 1.0.40): Der farbige Kreis links trägt den Pfeil und klappt den Bereich zu.
- // Daneben nur Name und „Planen“ (1.1.4; vorher „Nur Startklares“). Farbe, Name und „Bereich löschen“: Kopf lange drücken → Popup
- // (bereichDialog, wie am Desktop über den Stift). Am Desktop bleibt alles wie vorher.
+ // Daneben Name und „Planen“. 1.6.0: Doppeltipp auf den Namen = Bearbeitungsmodus (Textfeld, ⋯, Mülleimer).
  const editing = false;
  const mobileTitle = !bereich.id ? ''
-  : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen (lange drücken: bearbeiten)"><i>${ICON_CHEVRON}</i></button>`
-   + `<span class="cname" title="Lange drücken: bearbeiten">${name}</span></div>`;
+  : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen"><i>${ICON_CHEVRON}</i></button>`
+   + `<span class="cname" title="Doppelt tippen: umbenennen">${name}</span></div>`;
  const head = `<div class="cathead${editing ? ' editing' : ''}"><button class="ct${bereich.id ? '' : ' keep'}" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" title="Zuklappen">`
   + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : planenSwitchHtml(bereich.color) + editButton}`
   // Version C: Pfeil zum Auf- und Zuklappen ganz rechts außen
@@ -1469,8 +1466,7 @@ function bereichOpenHtml(bereich, primary = true) {
   // 1.0.41: Das Auge oben in der Sammlung (1.0.38) ist wieder weg. Am Handy ist die Sammlung immer zu sehen.
   const hideEye = '';
   const columnHead = bereich.subs.length
-   ? `<div class="colhead">${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2>${hideEye}<button class="iconbtn" data-act="editsub" data-id="${bereich.id}" data-s="${kategorie.id}"`
-    + ` aria-label="Kategorie ${esc(kategorie.name)} bearbeiten">${ICON_PEN}</button></div>`
+   ? `<div class="colhead">${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2>${hideEye}</div>`
    : '';
   const content = cardColumnHtml(bereich, kategorie);
   return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
@@ -2188,43 +2184,74 @@ document.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.fabok')) event.preventDefault();
 });
-/* ---------- Handy: Name des Bereichs direkt im Kopf bearbeiten (Version C 1.0.34) ---------- */
-let nameCommitTimer;
-function startBereichRename(id) {
- editingBereichName = id;
- render();
- const field = document.querySelector('.cnamein');
- if (field) { field.focus(); field.select(); }
-}
-// Übernimmt den Namen aus dem Feld (leer = alter Name bleibt) und beendet das Bearbeiten
-function commitBereichRename(keep = true) {
- clearTimeout(nameCommitTimer);
- const field = document.querySelector('.cnamein');
- const bereich = getBereich(editingBereichName);
- editingBereichName = null;
- if (keep && field && bereich) {
-  const value = field.value.trim();
-  if (value && value !== bereich.name) {
+/* ---------- 1.6.0: Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
+   Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen. Wie beim To-Do-Text:
+   Enter oder woanders hintippen speichert, Escape bricht ab, leer = alter Name bleibt. */
+function renameInPlace(el, value, label, commit, { onMenu, onDelete } = {}) {
+ if (!el || el.querySelector('.renin')) return;
+ const input = document.createElement('input');
+ input.className = 'renin';
+ input.value = value;
+ input.setAttribute('aria-label', label);
+ input.setAttribute('autocomplete', 'off');
+ input.setAttribute('enterkeyhint', 'done');
+ el.textContent = '';
+ el.append(input);
+ // 1.6.0: Bearbeitungsmodus wie beim To-Do: ⋯ (Overlay mit allen Aktionen) und Mülleimer neben dem Feld
+ const extra = (cls, icon, title, run) => {
+  if (!run) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = title; b.setAttribute('aria-label', title);
+  b.addEventListener('mousedown', event => event.preventDefault());
+  b.addEventListener('pointerdown', event => event.stopPropagation());
+  b.addEventListener('click', event => { event.stopPropagation(); finish(true); run(); });
+  el.append(b);
+ };
+ extra('mini linkbtn editdots', ICON_DOTS, 'Alle Aktionen', onMenu);
+ extra('mini del editdel', ICON_TRASH, 'Löschen', onDelete);
+ el.classList.add('renaming');
+ input.focus();
+ input.select();
+ let finished = false;
+ const finish = keep => {
+  if (finished) return;
+  finished = true;
+  const text = input.value.trim();
+  if (keep && text && text !== value) {
    undoSnapshot = snapshot();
-   bereich.name = value;
+   commit(text);
    save();
   }
- }
- render();
+  render();
+ };
+ input.addEventListener('keydown', event => {
+  event.stopPropagation();
+  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+ });
+ input.addEventListener('blur', () => finish(true));
+ // Tippen ins Feld klappt nichts auf oder zu und startet kein Ziehen
+ ['click', 'pointerdown', 'dblclick'].forEach(type => input.addEventListener(type, event => event.stopPropagation()));
 }
-document.addEventListener('keydown', event => {
- if (!event.target.matches || !event.target.matches('.cnamein')) return;
- if (event.key === 'Enter') { event.preventDefault(); commitBereichRename(true); }
- if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); commitBereichRename(false); }
-}, true);
-// Verlässt man das Feld, wird der Name kurz danach übernommen. Kurz danach, damit ein Tipp auf
-// „Bereich löschen“ noch ankommt, bevor die Seite neu aufgebaut wird.
-document.addEventListener('focusout', event => {
- if (!event.target.matches || !event.target.matches('.cnamein')) return;
- clearTimeout(nameCommitTimer);
- nameCommitTimer = setTimeout(() => { if (editingBereichName && !deletingBereich) commitBereichRename(true); }, 250);
-});
-let deletingBereich = false;
+// Name eines Bereichs: im offenen Kopf (sichtbarer Name) oder in der Leiste des zugeklappten Bereichs
+function startBereichRename(id) {
+ const bereich = getBereich(id);
+ if (!bereich || !id) return;
+ const visible = el => el && el.offsetParent !== null;
+ const sel = CSS.escape(id);
+ const el = [...document.querySelectorAll(`#acc .cat.open[data-cat="${sel}"] > .cathead .cname, #acc .cat.open[data-cat="${sel}"] > .cathead .ct .bname`)].find(visible)
+  || document.querySelector(`#acc .catbar[data-cat="${sel}"] b`);
+ renameInPlace(el, bereich.name, 'Name des Bereichs', text => { bereich.name = text; },
+  { onMenu: () => bereichActions(id), onDelete: () => deleteBereich(id) });
+}
+function startKategorieRename(bereichId, kategorieId) {
+ const bereich = getBereich(bereichId);
+ const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
+ if (!kategorie) return;
+ const head = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"] .col[data-area="${CSS.escape(kategorieId)}"] > .colhead h2`);
+ renameInPlace(head, kategorie.name, 'Name der Kategorie', text => { kategorie.name = text; },
+  { onMenu: () => kategorieActions(bereichId, kategorieId), onDelete: () => deleteKategorie(bereichId, kategorieId) });
+}
 // Beim Wischen durch die Spalten den passenden Knopf in der Kategorie-Navigation markieren
 // (14 = Abstand zwischen Spalten in px, siehe .cat .cols in app.css)
 document.addEventListener('scroll', event => {
@@ -2623,7 +2650,7 @@ function backAtHome() {
 }
 async function askLeave() {
  const r = await modal(`<h2>App verlassen?</h2><p>Deine Liste ist gespeichert.</p>`
-  + `<div class="btns">${buttonHtml('', 'Nein', 'ghost')}${buttonHtml('yes', 'Ja', 'pri')}</div>`);
+  + `<div class="btns">${buttonHtml('', 'Nein', 'ghost')}${buttonHtml('yes', 'Ja', 'pri')}</div>`, { ask: true });
  if (r.v !== 'yes') return;
  // Erst den Eintrag des Popups wegnehmen lassen (syncBackGuard), dann über „home“ und „base“ zurück
  setTimeout(() => {
@@ -2645,19 +2672,24 @@ async function askLeave() {
 //   v = data-v des gedrückten Knopfs (null bei Escape/Klick daneben)
 //   vals = Werte aller Felder mit name="…" im Popup, _pre = Einträge der Vorher-Liste
 // Benutzung: const r = await modal(`<h2>…</h2> … ${buttonHtml('ok', 'Fertig', 'pri')}`); if (r.v === 'ok') …
-function modal(html) {
+// 1.6.0: Zwei Arten, auf Handy und Desktop gleich:
+//   Overlay (Standard): fast ganzer Bildschirm, kleiner Rand rundum, X rechts oben. Einstellungen gelten sofort,
+//     das X schließt. Nur beim Neu anlegen bzw. Verschieben gibt es zusätzlich einen Hauptknopf (X = verwerfen).
+//   Frage ({ ask: true }): kleines Kästchen in der Mitte für Ja/Nein-Fragen wie „Löschen?“, ohne X.
+// Die Tastatur geht nie von selbst auf: Der Cursor kommt erst, wenn man ins Feld tippt (Handy und Desktop).
+function modal(html, { ask = false } = {}) {
  return new Promise(resolve => {
   const modalEl = $('#modal');
   const previousFocus = document.activeElement;
   $('#toast').hidden = true;
-  // 1.2.1: Jedes Popup hat rechts oben ein X (am Handy sichtbar, dort sind alle Popups gleich: fast ganzer Bildschirm)
-  modalEl.innerHTML = `<div class="box" role="dialog" aria-modal="true" tabindex="-1"><button type="button" class="mclose" aria-label="Schließen">${ICON_CLOSE}</button>${html}</div>`;
+  modalEl.classList.toggle('ask', ask);
+  modalEl.innerHTML = `<div class="box${ask ? ' askbox' : ''}" role="${ask ? 'alertdialog' : 'dialog'}" aria-modal="true" tabindex="-1">`
+   + `${ask ? '' : `<button type="button" class="mclose" aria-label="Schließen" title="Schließen">${ICON_CLOSE}</button>`}${html}</div>`;
   modalEl.hidden = false;
   modalEl.querySelector('.box').scrollTop = 0;
-  // 1.2.1: Am Handy springt die Tastatur nicht von selbst an: Erst wer ins Feld tippt, schreibt. So bleibt das
-  // ganze Popup sichtbar und lässt sich scrollen.
-  if (isTouch()) modalEl.querySelector('.box').focus({ preventScroll: true });
-  else (modalEl.querySelector('input.field') || modalEl.querySelector('.btn.pri') || modalEl.querySelector('button:not(.mclose)'))?.focus();
+  // Fokus aufs Popup selbst (nicht in ein Feld). Bei einer Frage auf den Hauptknopf, damit Enter antwortet.
+  if (ask && !isTouch()) (modalEl.querySelector('.btn.pri') || modalEl.querySelector('button'))?.focus();
+  else modalEl.querySelector('.box').focus({ preventScroll: true });
 
   const close = value => {
    if (closeOpenModal === close) closeOpenModal = null;
@@ -2687,6 +2719,7 @@ function modal(html) {
    }
    const mainButton = modalEl.querySelector('.btn.pri');
    if (mainButton) close(mainButton.dataset.v);
+   else event.target.blur();  // 1.6.0: Einstellungen gelten sofort, Enter schließt nur die Tastatur
   };
   document.addEventListener('keydown', onKeyDown);
   modalEl.onclick = event => {
@@ -2982,7 +3015,7 @@ async function newTasksDialogMobile(text = '', place = currentPlace()) {
   <label class="opt"><input type="checkbox" name="bl"> Erst mal ins Backlog</label>
   <div class="mcards" style="--c:${bereich ? bereich.color : GRAY}">${mCardHtml()}</div>
   <p class="prehint">Enter: nächstes To-Do · „+ davor“ / „+ danach“ unter der Zeile: was vorher oder danach passiert · Enter in leerer Zeile: fertig</p>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
+  <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
  const modalEl = $('#modal');
  const box = modalEl.querySelector('.mcards');
  const first = box.querySelector('.mrow');
@@ -3054,7 +3087,7 @@ async function newTaskDialog(text = '', place = currentPlace()) {
    <div class="nlist"></div>
   </div>
   <p class="prehint">Enter: nächstes Unter-To-Do · Tab: kommt davor (eine Ebene tiefer) · Umschalt+Tab: zurück · Enter in leerer Zeile: fertig</p>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
+  <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
  const modalEl = $('#modal');
  const list = modalEl.querySelector('.nlist');
  refreshNewRows(list);
@@ -3994,7 +4027,7 @@ function startRename(titleEl) {
   const before = snapshot();
   if (text && text !== task.t) { undoSnapshot = before; task.t = text; ensureList(task); save(); }
   render();
-  todoEditMenu(task.id);
+  todoActions(task.id);  // 1.6.0: Overlay statt kleinem Menü
  });
  const finish = keep => {
   if (finished) return;
@@ -4095,7 +4128,7 @@ function startHeadEdit(cardId) {
   head.append(b);
   return b;
  };
- const dots = mk('mini linkbtn editpen editdots', ICON_DOTS, 'Menü: Karte verschieben');
+ const dots = mk('mini linkbtn editpen editdots', ICON_DOTS, 'Menü der Karte');
  dots.setAttribute('aria-haspopup', 'menu');
  const trash = mk('mini del editdel', ICON_TRASH, 'Ganze Karte löschen');
  head.classList.add('editing');
@@ -4123,11 +4156,7 @@ function startHeadEdit(cardId) {
  dots.addEventListener('click', event => {
   event.stopPropagation();
   finish(true);
-  const anchor = document.querySelector(`#acc .tc[data-id="${cardId}"] .chd .t`) || document.querySelector(`#acc .tc[data-id="${cardId}"]`);
-  if (!anchor) return;
-  openPopMenu(anchor, `<button role="menuitem" data-act="cmove" data-id="${cardId}">Karte verschieben …</button>`, 'Karte');
-  const menu = document.querySelector('.ctxmenu');
-  if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
+  cardActions(cardId);  // 1.6.0: Overlay mit allem zur Karte (vorher nur „Karte verschieben …“)
  });
  input.addEventListener('keydown', event => {
   event.stopPropagation();
@@ -4182,68 +4211,160 @@ function todoEditMenu(id) {
   ? `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>` : '';
  openPopMenu(anchor, `<button role="menuitem" data-act="tmove" data-id="${id}">Verschieben …</button>` + bl
   + `<button role="menuitem" data-act="tdep" data-id="${id}">Abhängigkeit hinzufügen …</button>`
-  + `<button role="menuitem" data-act="tlinks" data-id="${id}">Alle Verbindungen …</button>`, 'To-Do');
+  + `<button role="menuitem" data-act="tlinks" data-id="${id}">Alle Verbindungen …</button>`
+  // 1.6.0: Löschen immer als letzter Eintrag, rot (der Mülleimer im Bearbeitungsmodus bleibt als Abkürzung)
+  + `<hr><button role="menuitem" class="danger" data-act="del" data-id="${id}">Löschen</button>`, 'To-Do');
  const menu = document.querySelector('.ctxmenu');
  if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
 }
-// 1.1.7: To-Do verschieben, wie bei den Kategorien: Bereich, Kategorie, Position („nach: To-Do x“)
-async function moveTodoDialog(id) {
- const task = getTask(id);
- if (!task) return;
- const [ownBereich, ownKategorie] = placeOf(task).split('|');
- const option = (value, text, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${esc(text)}</option>`;
- const pending = modal(`<h2>Verschieben</h2><p>${esc(shownTitle(task))}</p>
-  <label class="lbl" for="mt-cat">Bereich</label><select class="field" id="mt-cat" name="mb"></select>
-  <div class="mkat"><label class="lbl" for="mt-kat">Kategorie</label><select class="field" id="mt-kat" name="mk"></select></div>
-  <label class="lbl" for="mt-pos">Position</label><select class="field" id="mt-pos" name="mp"></select>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
+/* ---------- 1.6.0: Ein Verschieben-Overlay für To-Do, Karte und Kategorie ----------
+   Überall dieselben Felder von oben nach unten, je nach Ding mehr oder weniger:
+     Kategorie: Bereich → Position (zwischen den Kategorien). Mit dup: duplizieren statt verschieben.
+     Karte:     Bereich → Kategorie → Zeitnah/Backlog → Position (zwischen den Karten)
+     To-Do:     wie Karte; Position = eigene Karte (ganz oben/unten) oder neben einem To-Do, und dann eine Ebene
+                mehr: davor / danach (in der Kette, mit Linie) oder parallel (ohne Linie).
+   what = { task: id } (To-Do oder Karte) oder { bereich, kategorie, dup }. X = nichts ändern. */
+async function moveDialog(what) {
+ const task = what.task ? getTask(what.task) : null;
+ const fromBereich = what.bereich ? getBereich(what.bereich) : null;
+ const kategorie = fromBereich ? fromBereich.subs.find(k => k.id === what.kategorie) : null;
+ if (!task && !kategorie) return;
+ const kind = kategorie ? 'kategorie' : isCard(task) ? 'card' : 'todo';
+ const dup = kind === 'kategorie' && !!what.dup;
+ const option = (value, text, selected) => `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(text)}</option>`;
+ const label = kind === 'kategorie' ? katName(kategorie) : kind === 'card' ? cardLabel(task) : shownTitle(task);
+ const card = kind === 'todo' ? cardOf(task) : kind === 'card' ? task : null;
+ const pending = modal(`<h2>${dup ? 'Duplizieren' : 'Verschieben'}</h2><p>${esc(label)}</p>
+  <label class="lbl" for="mv-b">Bereich</label><select class="field" id="mv-b" name="mb"></select>
+  ${kind === 'kategorie' ? '' : `<div class="mkat"><label class="lbl" for="mv-k">Kategorie</label><select class="field" id="mv-k" name="mk"></select></div>
+  <div class="mbl"><div class="seg" role="radiogroup" aria-label="Zeitnah oder Backlog"><label><input type="radio" name="bl" value="0"${card && card.backlog ? '' : ' checked'}>${wideNarrow('Zeitnah', 'Aktuell')}</label><label><input type="radio" name="bl" value="1"${card && card.backlog ? ' checked' : ''}>Backlog</label></div></div>`}
+  <label class="lbl" for="mv-p">Position</label><select class="field" id="mv-p" name="mp"></select>
+  ${kind === 'todo' ? `<div class="mhow"><div class="seg" role="radiogroup" aria-label="Wie">`
+   + [['before', 'Davor'], ['after', 'Danach'], ['parallel', 'Parallel']].map(([v, t]) => `<label><input type="radio" name="how" value="${v}">${t}</label>`).join('')
+   + `</div><p class="prehint">Davor und danach: in der Kette, mit Linie. Parallel: ohne Linie.</p></div>` : ''}
+  <div class="btns">${buttonHtml('ok', dup ? 'Hierhin duplizieren' : 'Hierhin verschieben', 'pri')}</div>`);
  const m = $('#modal');
- const bSel = m.querySelector('[name=mb]'), kSel = m.querySelector('[name=mk]'), pSel = m.querySelector('[name=mp]');
+ const field = name => m.querySelector(`[name=${name}]`);
+ const bSel = field('mb'), kSel = field('mk'), pSel = field('mp');
+ const blValue = () => (m.querySelector('[name=bl]:checked') || {}).value === '1';
+ const setHow = value => { const r = m.querySelector(`[name=how][value=${value}]`); if (r) r.checked = true; };
+ const [ownBereich, ownKategorie] = kind === 'kategorie' ? [fromBereich.id, kategorie.id] : placeOf(task).split('|');
+ // Wo steht es gerade? (Vorauswahl der Position)
+ let currentPos = 'top', currentHow = 'after';
+ if (kind === 'card') {
+  const others = allCards().filter(c => !c.done && c.id !== task.id && isIn(c, ownBereich, ownKategorie) && !!c.backlog === !!task.backlog && (isTheme(c) || openTodosOf(c).length)).sort(byPrio);
+  const above = others.filter(c => byPrio(c, task) < 0).at(-1);
+  if (above) currentPos = above.id;
+ } else if (kind === 'todo' && card) {
+  const open = todosOf(card).filter(t => !t.done);
+  const i = open.indexOf(task);
+  if (open[i - 1]) { currentPos = open[i - 1].id; currentHow = task.needs.includes(open[i - 1].id) ? 'after' : 'parallel'; }
+  else if (open[i + 1]) { currentPos = open[i + 1].id; currentHow = open[i + 1].needs.includes(task.id) ? 'before' : 'parallel'; }
+ }
  const fillPos = () => {
   const bereich = getBereich(bSel.value);
+  if (kind === 'kategorie') {
+   const same = bSel.value === fromBereich.id;
+   const index = fromBereich.subs.indexOf(kategorie);
+   pSel.innerHTML = kategoriePositionOptions(bSel.value, dup ? '' : kategorie.id, same ? (dup ? index + 1 : index) : null);
+   return;
+  }
   const katId = bereich && bereich.subs.length ? kSel.value : '';
-  const cards = allCards().filter(c => !c.done && isIn(c, bSel.value, katId)).sort(byPrio);
-  const rows = [option('top', 'Ganz oben (eigene Karte)', true)];
-  cards.forEach(c => {
-   const label = hasHead(c) ? `${c.t}: ` : '';
-   todosOf(c).filter(t => !t.done && t.id !== id).forEach(t => rows.push(option(t.id, `nach: ${label}${shownTitle(t)}${c.backlog ? ' (Backlog)' : ''}`, false)));
-  });
-  rows.push(option('bottom', 'Ganz unten (eigene Karte)', false));
+  const kat = bereich && bereich.subs.find(k => k.id === katId);
+  m.querySelector('.mbl').hidden = !kat || !!kat.inbox;
+  const bl = kat && !kat.inbox ? blValue() : false;
+  const here = bSel.value === ownBereich && katId === ownKategorie;
+  const cards = allCards().filter(c => !c.done && isIn(c, bSel.value, katId) && (kat && kat.inbox || !!c.backlog === bl) && (isTheme(c) || openTodosOf(c).length)).sort(byPrio);
+  const rows = [];
+  if (kind === 'card') {
+   rows.push(option('top', 'Ganz oben', here && currentPos === 'top'));
+   cards.filter(c => c.id !== task.id).forEach(c => rows.push(option(c.id, `nach: ${cardLabel(c)}`, here && currentPos === c.id)));
+  } else {
+   rows.push(option('top', 'Ganz oben (eigene Karte)', false));
+   cards.forEach(c => {
+    const head = hasHead(c) ? `${c.t}: ` : '';
+    todosOf(c).filter(t => !t.done && t.id !== task.id).forEach(t => rows.push(option(t.id, `${head}${shownTitle(t)}`, here && currentPos === t.id)));
+   });
+   rows.push(option('bottom', 'Ganz unten (eigene Karte)', false));
+  }
   pSel.innerHTML = rows.join('');
+  fillHow();
+ };
+ const fillHow = () => {
+  const how = m.querySelector('.mhow');
+  if (how) how.hidden = !getTask(pSel.value);
  };
  const fillKat = preferred => {
   const bereich = getBereich(bSel.value);
   const kats = bereich ? bereich.subs : [];
   const chosen = kats.find(k => k.id === preferred) || kats.find(k => !k.inbox) || kats[0];
-  kSel.innerHTML = kats.map(k => option(k.id, k.name, k === chosen)).join('');
+  kSel.innerHTML = kats.map(k => option(k.id, katName(k), k === chosen)).join('');
   m.querySelector('.mkat').hidden = !kats.length;
   fillPos();
  };
- bSel.innerHTML = visibleBereiche().filter(b => b.id).map(b => option(b.id, b.name, b.id === ownBereich)).join('');
- fillKat(ownKategorie);
- bSel.addEventListener('change', () => fillKat(''));
- kSel.addEventListener('change', fillPos);
+ const bereiche = kind === 'kategorie' ? state.cats.filter(b => b.id) : visibleBereiche().filter(b => b.id);
+ bSel.innerHTML = bereiche.map(b => option(b.id, b.name, b.id === ownBereich)).join('');
+ setHow(currentHow);
+ if (kind === 'kategorie') fillPos();
+ else {
+  fillKat(ownKategorie);
+  kSel.addEventListener('change', fillPos);
+  m.querySelectorAll('[name=bl]').forEach(r => r.addEventListener('change', fillPos));
+ }
+ bSel.addEventListener('change', () => kind === 'kategorie' ? fillPos() : fillKat(''));
+ pSel.addEventListener('change', fillHow);
+ const start = JSON.stringify(readModalValues(m));
  const r = await pending;
  if (r.v !== 'ok' || !getBereich(r.vals.mb)) return;
- const bereich = getBereich(r.vals.mb);
- const area = bereich.subs.length ? r.vals.mk : '';
+ const v = r.vals;
+ if (JSON.stringify(v) === start && !dup) return;  // nichts geändert
+ const bereich = getBereich(v.mb);
+
+ if (kind === 'kategorie') {
+  if (dup) duplicateKategorie(fromBereich.id, kategorie.id, bereich.id, +v.mp || 0);
+  else moveKategorieTo(fromBereich.id, kategorie.id, bereich.id, +v.mp || 0);
+  return;
+ }
+ const area = bereich.subs.length ? v.mk : '';
+ const kat = bereich.subs.find(k => k.id === area);
+ const bl = kat && !kat.inbox ? v.bl === '1' : false;
+ const zoneCards = () => allCards().filter(c => !c.done && isIn(c, bereich.id, area) && !!c.backlog === bl && (isTheme(c) || openTodosOf(c).length)).sort(byPrio).map(c => c.id);
+ const showPlace = () => {
+  state.openCat = bereich.id;
+  if (kat) currentColumn = Math.max(0, columnsOf(bereich).indexOf(kat));
+ };
+ if (kind === 'card') {
+  const order = zoneCards().filter(x => x !== task.id);
+  const at = v.mp === 'top' ? 0 : order.indexOf(v.mp) + 1;
+  order.splice(at, 0, task.id);
+  await dropCard(task.id, { cat: bereich.id, area, bl }, order);
+  showPlace();
+  save();
+  render();
+  if (kat) goToColumn(currentColumn);
+  return;
+ }
+ // To-Do
  const before = snapshot();
- const pos = r.vals.mp;
- const ref = getTask(pos);
+ const ref = getTask(v.mp);
  if (ref && cardOf(ref)) {
-  moveTodo(id, cardOf(ref).id, ref.id);
+  const result = placeTodo(task.id, cardOf(ref).id, ref.id, v.how === 'before' ? 'before' : 'after', v.how !== 'parallel');
+  if (result !== true) {
+   state = JSON.parse(before);
+   render();
+   toast('Das geht nicht: Es würde auf sich selbst warten.', false, true);
+   return;
+  }
  } else {
-  const others = allCards().filter(c => !c.done && isIn(c, bereich.id, area) && !c.backlog).sort(byPrio).map(c => c.id);
-  todoToNewCard(id, { cat: bereich.id, area, bl: false }, pos === 'bottom' ? [...others, id] : [id, ...others]);
+  const others = zoneCards().filter(x => !card || x !== card.id || todosOf(card).length > 1);
+  todoToNewCard(task.id, { cat: bereich.id, area, bl }, v.mp === 'bottom' ? [...others, task.id] : [task.id, ...others]);
  }
  undoSnapshot = before;
- state.openCat = bereich.id;
- const kategorie = bereich.subs.find(k => k.id === area);
- if (kategorie) currentColumn = Math.max(0, columnsOf(bereich).indexOf(kategorie));
+ showPlace();
  save();
  render();
- if (kategorie) goToColumn(currentColumn);
- toast(`Verschoben nach ${esc(bereich.name)}${kategorie ? ' · ' + esc(kategorie.name) : ''}.`, true);
+ if (kat) goToColumn(currentColumn);
+ toast(`Verschoben nach ${esc(bereich.name)}${kat ? ' · ' + esc(katName(kat)) : ''}.`, true);
 }
 // Menü ⋯ einer Karte
 function openCardMenu(anchor, cardId) {
@@ -4259,8 +4380,10 @@ function cardMenuItemsHtml(card) {
  const head = hasHead(card)
   ? `<button role="menuitem" data-act="headdel" data-id="${card.id}">Themenkopf entfernen</button>`
   : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
- return head + `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>`
-  + `<hr><button role="menuitem" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
+ // 1.6.0: feste Reihenfolge wie überall: Verschieben, Sonstiges, ganz unten rot Löschen
+ const bl = `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>`;
+ return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + bl + head
+  + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
 // 1.1.2: Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
 let foldTimer = null;
@@ -4384,7 +4507,7 @@ async function addTask({ text = '', parent = null, mode = null, place = currentP
   <div class="only-sub"><label class="lbl">Kommt vor</label><select class="field" name="parent">${taskOptionsHtml(candidates, preselected)}</select>
   ${betweenOption}</div>
   ${preListHtml()}
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Hinzufügen', 'pri')}</div>`);
+  <div class="btns">${buttonHtml('ok', 'Hinzufügen', 'pri')}</div>`);
  if (r.v !== 'ok' || !r.vals.text) return false;
  undoSnapshot = snapshot();
  // Im Tab „Heute“ angelegte To-Dos kommen gleich nach „Heute“
@@ -4420,7 +4543,7 @@ async function sortInbox() {
    + `<button class="mini" data-v="rm:${item.id}" aria-label="Löschen">×</button></div>`).join('');
   const r = await modal(`<h2>Später einsortieren</h2><p>Was dir zwischendurch eingefallen ist.</p>
    ${rows}
-   <div class="btns">${buttonHtml('', 'Fertig', 'pri')}</div>`);
+`);
   if (!r.v) return;
   const [action, itemId] = r.v.split(':');
   const item = state.inbox.find(i => i.id === itemId);
@@ -4461,10 +4584,10 @@ async function editTask(id) {
   } else if (action === 'addk' || action === 'addp') {
    await linkExisting(task, action === 'addk');
   } else if (action === 'move') {
-   await moveMenu(id);
+   await moveDialog({ task: id });
   } else if (action === 'del') {
    const q = await modal(`<h2>„${esc(task.t)}“ löschen?</h2><p>Unter-To-Dos, die nur dazu gehören, verschwinden mit.</p>`
-    + `<div class="btns">${buttonHtml('', 'Behalten', 'ghost')}${buttonHtml('ok', 'Löschen', 'pri')}</div>`);
+    + `<div class="btns">${buttonHtml('', 'Behalten', 'ghost')}${buttonHtml('ok', 'Löschen', 'pri danger')}</div>`, { ask: true });
    if (q.v === 'ok') {
     deleteTask(id);
     save();
@@ -4508,11 +4631,10 @@ function editDialogHtml(task) {
    <button class="link" data-v="addk">+ Ein To-Do, das schon da ist, kommt vorher</button>
    ${parentRows}
    <div><button class="link" data-v="addp">+ Zahlt auch auf ein anderes To-Do ein</button></div>
-   <div class="btns">${buttonHtml('del', 'Löschen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`;
+   <div class="btns">${buttonHtml('del', 'Löschen', 'ghost danger')}</div>`;
 }
 function connectionsHtml(task) {
- return `<h2>🔗 „${esc(shownTitle(task))}“</h2>${connectionsBodyHtml(task)}
-  <div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div>`;
+ return `<h2>🔗 „${esc(shownTitle(task))}“</h2>${connectionsBodyHtml(task)}`;
 }
 // Version D: Nur noch „Erst freischalten nach …“ (needs). „Hilft nur“ und „Gehört auch zu“ sind raus.
 // Die Kette auf der Karte steht hier mit: Löst man die Verbindung zum To-Do darüber, ist es parallel.
@@ -4551,7 +4673,7 @@ function arrangeHtml(task) {
    + (kategorieChips ? `<div class="achips" style="--c:${bereich.color}">${kategorieChips}</div>` : '') + seg;
  }
  return `<div class="arrange"><h2>${esc(shownTitle(task))}</h2>${where}${connectionsBodyHtml(task)}
-  <div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div></div>`;
+</div>`;
 }
 async function arrangeDialog(id, before = snapshot()) {
  for (;;) {
@@ -4608,7 +4730,7 @@ async function linkExisting(task, asBefore) {
   + (choices.length ? `<label class="lbl">Bereich</label><select class="field" name="lb" aria-label="Bereich"></select>`
    + `<div class="lkat"><label class="lbl">Kategorie</label><select class="field" name="lk" aria-label="Kategorie"></select></div>`
    + `<label class="lbl">To-Do</label><select class="field" name="o" aria-label="To-Do"></select>` : '<p>Gerade passt nichts.</p>')
-  + `<div class="btns">${buttonHtml('', 'Zurück', 'ghost')}${choices.length ? buttonHtml('ok', 'Verknüpfen', 'pri') : ''}</div>`);
+  + `${choices.length ? `<div class="btns">${buttonHtml('ok', 'Verknüpfen', 'pri')}</div>` : ''}`);
  // Version C: Schritt für Schritt wählen – erst Bereich, dann Kategorie, dann das To-Do.
  // Es stehen nur Bereiche und Kategorien zur Wahl, in denen auch etwas Passendes liegt.
  const bereichSelect = $('#modal [name=lb]');
@@ -4698,56 +4820,155 @@ async function deleteBereich(id) {
  toast('Bereich gelöscht. Die To-Dos sind noch da.', true);
  return true;
 }
-// Handy: „Bereich löschen“ im Kopf, während der Name bearbeitet wird
-async function deleteBereichFromHead(id) {
- deletingBereich = true;
- clearTimeout(nameCommitTimer);
- const field = document.querySelector('.cnamein');
- const typed = field ? field.value : null;
- try {
-  const deleted = await deleteBereich(id);
-  if (!deleted) {
-   // Abgebrochen: weiter im Bearbeiten, mit dem bisher Getippten
-   editingBereichName = id;
-   render();
-   const again = document.querySelector('.cnamein');
-   if (again) { if (typed !== null) again.value = typed; again.focus(); }
-  } else editingBereichName = null;
- } finally { deletingBereich = false; }
-}
-// Bereich anlegen (ohne id) oder bearbeiten/löschen (mit id)
-// fromHold = über langes Drücken geöffnet: kein Fokus ins Namensfeld (keine Tastatur, nichts markiert)
-async function bereichDialog(id, fromHold = false) {
- const bereich = id ? getBereich(id) : null;
- const currentColor = bereich ? bereich.color : COLORS[state.cats.length % COLORS.length];
- const colorChoices = COLORS.map((color, i) => `<label style="--c:${color}" aria-label="Farbe ${i + 1}">`
-  + `<input type="radio" name="color" value="${color}"${currentColor === color ? ' checked' : ''}></label>`).join('');
- const pending = modal(`<h2>${bereich ? 'Bereich bearbeiten' : 'Neuer Bereich'}</h2>
-  <input class="field" name="name" value="${esc(bereich ? bereich.name : '')}" placeholder="z. B. Freund*innen" aria-label="Name" autocomplete="off">
-  <label class="lbl">Farbe</label><div class="swatches">${colorChoices}</div>
-  <div class="btns">${bereich ? buttonHtml('del', 'Bereich löschen', 'ghost danger') : buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', bereich ? 'Fertig' : 'Anlegen', 'pri')}</div>`);
- if (fromHold) { document.activeElement?.blur?.(); getSelection()?.removeAllRanges(); }
+// 1.6.0: Overlay, dessen Änderungen sofort gelten (Einstellungen). onChange(vals) läuft bei jeder Eingabe;
+// vor der ersten Änderung wird der Stand für „Rückgängig“ gemerkt. Das X schließt.
+async function liveModal(html, onChange) {
+ const before = snapshot();
+ const pending = modal(html);
+ const modalEl = $('#modal');
+ const apply = () => { onChange(readModalValues(modalEl)); save(); render(); };
+ modalEl.addEventListener('input', event => { if (event.target.matches('input.field, textarea.field')) apply(); });
+ modalEl.addEventListener('change', event => { if (!event.target.matches('input.field, textarea.field')) apply(); });
  const r = await pending;
- if (r.v === 'del') { await deleteBereich(id); return; }
+ if (snapshot() !== before) undoSnapshot = before;
+ return r;
+}
+const colorChoicesHtml = currentColor => COLORS.map((color, i) => `<label style="--c:${color}" aria-label="Farbe ${i + 1}">`
+ + `<input type="radio" name="color" value="${color}"${currentColor === color ? ' checked' : ''}></label>`).join('');
+// Bereich anlegen (ohne id) oder seine Einstellungen (mit id): Name und Farbe.
+// 1.6.0: Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
+async function bereichDialog(id) {
+ const bereich = id ? getBereich(id) : null;
+ if (id && !bereich) return;
+ if (bereich) {
+  await liveModal(`<h2>Bereich</h2>
+   <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" value="${esc(bereich.name)}" aria-label="Name" autocomplete="off">
+   <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(bereich.color)}</div>
+   <p class="live">Änderungen gelten sofort.</p>`, vals => {
+   if (vals.name) bereich.name = vals.name;
+   if (vals.color) bereich.color = vals.color;
+  });
+  return;
+ }
+ const r = await modal(`<h2>Neuer Bereich</h2>
+  <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" placeholder="z. B. Freund*innen" aria-label="Name" autocomplete="off">
+  <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(COLORS[state.cats.length % COLORS.length])}</div>
+  <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
  if (r.v !== 'ok' || !r.vals.name) return;
  undoSnapshot = snapshot();
- if (bereich) {
-  bereich.name = r.vals.name;
-  bereich.color = r.vals.color;
- } else {
-  const created = { id: uid(), name: r.vals.name, color: r.vals.color, subs: [] };
-  addSammlung(created);
-  state.cats.push(created);
-  state.openCat = created.id;
-  currentColumn = 0;
- }
+ const created = { id: uid(), name: r.vals.name, color: r.vals.color, subs: [] };
+ addSammlung(created);
+ state.cats.push(created);
+ state.openCat = created.id;
+ currentColumn = 0;
  save();
  render();
+}
+/* ---------- 1.6.0: Aktions-Overlay eines Elements ----------
+   Doppeltipp auf einen Namen (To-Do, Kartenkopf, Kategorie, Bereich) = Bearbeitungsmodus an Ort und Stelle: Textfeld,
+   daneben ⋯ und Mülleimer. Das ⋯ öffnet dieses Overlay mit allem, was man mit dem Element tun kann. Immer dieselbe
+   Reihenfolge: oben der Name (und Einstellungen wie Farbe oder Symbol; gelten sofort), darunter die Aktionen,
+   ganz unten rot „Löschen“. Der Mülleimer ist die Abkürzung zum Löschen. */
+const actionListHtml = actions => `<div class="setacts">${actions.filter(Boolean).map(([v, label, cls]) => buttonHtml(v, label, cls || '')).join('')}</div>`;
+async function todoActions(id) {
+ const task = getTask(id);
+ if (!task || isCard(task)) return;
+ const card = cardOf(task);
+ const inHeute = state.view === 'heute';
+ const r = await liveModal(`<h2>To-Do</h2>
+  <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
+  ${actionListHtml([
+   !task.done && ['today', task.today ? 'Aus „Heute“ nehmen' : 'Für heute'],
+   card && !inHeute && ['before', '+ To-Do davor'],
+   card && !inHeute && ['after', '+ To-Do danach'],
+   card && !inHeute && ['parallel', '+ To-Do parallel'],
+   ['move', 'Verschieben …'],
+   card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
+   ['dep', 'Abhängigkeit hinzufügen …'],
+   ['links', 'Alle Verbindungen …'],
+   ['del', 'Löschen', 'danger']
+  ])}`, vals => { if (vals.text) { task.t = vals.text; ensureList(task); } });
+ if (!getTask(id)) return;
+ switch (r.v) {
+  case 'today': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
+  case 'before': case 'after': case 'parallel': openTodoInsert(card.id, r.v, id); break;
+  case 'move': moveDialog({ task: id }); break;
+  case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
+  case 'dep': {
+   const before = snapshot();
+   await linkExisting(task, true);
+   save(); render();
+   if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
+   break;
+  }
+  case 'links': arrangeDialog(id); break;
+  case 'del': deleteWithUndo(id); break;
+ }
+}
+async function cardActions(cardId) {
+ const card = getTask(cardId);
+ if (!isCard(card)) return;
+ const r = await liveModal(`<h2>Karte</h2>
+  <label class="lbl" for="a-head">Thema</label><input class="field" id="a-head" name="head" value="${esc(card.t || '')}" placeholder="Kartenthema" autocomplete="off" aria-label="Thema der Karte">
+  ${actionListHtml([
+   ['move', 'Verschieben …'],
+   ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
+   hasHead(card) && ['headdel', 'Themenkopf entfernen'],
+   ['del', 'Karte löschen', 'danger']
+  ])}`, vals => { if (vals.head) { card.t = vals.head; card.theme = true; } });
+ if (!getTask(cardId)) return;
+ switch (r.v) {
+  case 'move': moveDialog({ task: cardId }); break;
+  case 'bl': moveTo(cardId, { bl: !card.backlog }); break;
+  case 'headdel': removeHead(cardId); break;
+  case 'del': deleteWithUndo(cardId); break;
+ }
+}
+async function kategorieActions(bereichId, kategorieId) {
+ const bereich = getBereich(bereichId);
+ const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
+ if (!kategorie) return;
+ const r = await liveModal(`<h2>Kategorie</h2><p>in ${esc(bereich.name)}</p>
+  <label class="lbl" for="k-name">Name</label><input class="field" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off" aria-label="Name">
+  <label class="lbl">Symbol</label>${iconPickerHtml(kategorie.icon, bereich.color)}
+  ${actionListHtml([
+   ['move', 'Verschieben …'],
+   ['dup', 'Duplizieren …'],
+   ['new', 'Neue Kategorie …'],
+   ['del', 'Kategorie löschen', 'danger']
+  ])}`, vals => { if (vals.name) kategorie.name = vals.name; setIcon(kategorie, vals.icon); });
+ switch (r.v) {
+  case 'move': moveDialog({ kategorie: kategorieId, bereich: bereichId }); break;
+  case 'dup': moveDialog({ kategorie: kategorieId, bereich: bereichId, dup: true }); break;
+  case 'new': kategorieDialog(bereichId, null, kategorieId); break;
+  case 'del': deleteKategorie(bereichId, kategorieId); break;
+ }
+}
+async function bereichActions(id) {
+ const bereich = getBereich(id);
+ if (!bereich || !id) return;
+ const r = await liveModal(`<h2>Bereich</h2>
+  <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" value="${esc(bereich.name)}" aria-label="Name" autocomplete="off">
+  <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(bereich.color)}</div>
+  ${actionListHtml([
+   ['newsub', 'Neue Kategorie …'],
+   ['del', 'Bereich löschen', 'danger']
+  ])}`, vals => { if (vals.name) bereich.name = vals.name; if (vals.color) bereich.color = vals.color; });
+ if (r.v === 'newsub') kategorieDialog(id);
+ if (r.v === 'del') deleteBereich(id);
+}
+// 1.6.0: Menü ⋯ eines Bereichs (rechts oben im Kopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
+function bereichMenuItemsHtml(bereich, withToggle = false) {
+ const open = openBereichIds().includes(bereich.id);
+ return `<button role="menuitem" data-act="editcat" data-id="${bereich.id}">Einstellungen …</button>`
+  + `<button role="menuitem" data-act="bren" data-id="${bereich.id}">Umbenennen</button>`
+  + (withToggle ? `<button role="menuitem" data-act="opencat" data-cat="${bereich.id}">${open ? 'Zuklappen' : 'Aufklappen'}</button>` : '')
+  + `<hr><button role="menuitem" class="danger" data-act="bdel" data-id="${bereich.id}">Bereich löschen</button>`;
 }
 // Version C: Sicherheitsfrage vor dem Löschen eines Bereichs oder einer Kategorie. Nur „Löschen“ und „Abbrechen“.
 async function confirmDelete(question, detail) {
  const r = await modal(`<h2>${question}</h2><p>${detail}</p>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('yes', 'Löschen', 'pri danger')}</div>`);
+  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('yes', 'Löschen', 'pri danger')}</div>`, { ask: true });
  return r.v === 'yes';
 }
 // Auswahl „Bereich“ und „Position“ für Verschieben und Duplizieren einer Kategorie.
@@ -4758,21 +4979,6 @@ function kategoriePositionOptions(bereichId, skipId, selectedIndex) {
   .concat(others.map((k, i) => `<option value="${i + 1}">nach „${esc(katName(k))}“</option>`));
  const chosen = selectedIndex == null ? others.length : Math.min(selectedIndex, others.length);
  return options.map((o, i) => i === chosen ? o.replace('<option', '<option selected') : o).join('');
-}
-async function askKategorieTarget(title, bereichId, kategorie, keepIndex) {
- const bereichOptions = state.cats.map(b => `<option value="${b.id}"${b.id === bereichId ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
- const pending = modal(`<h2>${title}</h2>
-  <label class="lbl" for="kt-cat">Bereich</label><select class="field" id="kt-cat" name="tcat">${bereichOptions}</select>
-  <label class="lbl" for="kt-pos">Position</label><select class="field" id="kt-pos" name="tpos">${kategoriePositionOptions(bereichId, kategorie.id, keepIndex)}</select>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
- const modalEl = $('#modal');
- modalEl.querySelector('[name=tcat]').addEventListener('change', event => {
-  const same = event.target.value === bereichId;
-  modalEl.querySelector('[name=tpos]').innerHTML = kategoriePositionOptions(event.target.value, kategorie.id, same ? keepIndex : null);
- });
- const r = await pending;
- if (r.v !== 'ok' || !getBereich(r.vals.tcat)) return null;
- return { bereichId: r.vals.tcat, index: +r.vals.tpos || 0 };
 }
 // Kategorie in einen (anderen) Bereich und an eine Stelle verschieben. Ihre To-Dos kommen mit.
 function moveKategorieTo(fromBereichId, kategorieId, toBereichId, index) {
@@ -4848,73 +5054,68 @@ function setIcon(kategorie, icon) {
  else delete kategorie.icon;
  return kategorie;
 }
-// Kategorie anlegen (ohne kategorieId) oder bearbeiten: Name, Emoji, Verschieben, Duplizieren, Löschen
+// Kategorie anlegen (ohne kategorieId) oder ihre Einstellungen (mit kategorieId): Name und Symbol.
+// 1.6.0: Einstellungen gelten sofort (X schließt). Verschieben, Duplizieren und Löschen stehen im ⋯ der Kategorie.
 // afterId (1.3.0, Desktop): neue Kategorie direkt hinter dieser Kategorie einfügen (Plus zwischen den Spalten)
 async function kategorieDialog(bereichId, kategorieId, afterId) {
  const bereich = getBereich(bereichId);
  if (!bereich) return;
  const kategorie = kategorieId ? bereich.subs.find(k => k.id === kategorieId) : null;
- const firstHint = !kategorie && !bereich.subs.length && allTasks().some(t => isIn(t, bereichId))
+ if (kategorieId && !kategorie) return;
+ if (kategorie) {
+  await liveModal(`<h2>Kategorie</h2><p>in ${esc(bereich.name)}</p>
+   <label class="lbl" for="k-name">Name</label><input class="field" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off" aria-label="Name">
+   <label class="lbl">Symbol</label>${iconPickerHtml(kategorie.icon, bereich.color)}
+   <p class="live">Änderungen gelten sofort.</p>`, vals => {
+   if (vals.name) kategorie.name = vals.name;
+   setIcon(kategorie, vals.icon);
+  });
+  return;
+ }
+ const firstHint = !bereich.subs.length && allTasks().some(t => isIn(t, bereichId))
   ? `<p class="prehint">Was schon in ${esc(bereich.name)} liegt, kommt erst mal in diese erste Kategorie.</p>`
   : '';
- const actions = kategorie
-  ? `<div class="subpos">${buttonHtml('move', 'Verschieben …')}${buttonHtml('dup', 'Duplizieren …')}</div>`
-  : '';
- const r = await modal(`<h2>${kategorie ? 'Kategorie bearbeiten' : 'Neue Kategorie'}</h2><p>in ${esc(bereich.name)}</p>
-  <input class="field" name="name" value="${esc(kategorie ? kategorie.name : '')}" placeholder="z. B. Akquise" autocomplete="off" aria-label="Name">
-  <label class="lbl">Symbol</label>${iconPickerHtml(kategorie && kategorie.icon, bereich.color)}
+ const r = await modal(`<h2>Neue Kategorie</h2><p>in ${esc(bereich.name)}</p>
+  <label class="lbl" for="k-name">Name</label><input class="field" id="k-name" name="name" placeholder="z. B. Akquise" autocomplete="off" aria-label="Name">
+  <label class="lbl">Symbol</label>${iconPickerHtml('', bereich.color)}
   ${firstHint}
-  ${actions}
-  <div class="btns">${kategorie ? buttonHtml('del', 'Löschen', 'ghost') : buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', kategorie ? 'Fertig' : 'Anlegen', 'pri')}</div>`);
- // Ein geänderter Name gilt auch beim Verschieben und Duplizieren
- const renameFirst = () => {
-  if (kategorie && r.vals.name) { kategorie.name = r.vals.name; setIcon(kategorie, r.vals.icon); save(); }
- };
- if (r.v === 'move' || r.v === 'dup') {
-  const moving = r.v === 'move';
-  const index = bereich.subs.indexOf(kategorie);
-  const target = await askKategorieTarget(moving ? `„${esc(r.vals.name || kategorie.name)}“ verschieben` : `„${esc(r.vals.name || kategorie.name)}“ duplizieren`,
-   bereichId, kategorie, moving ? index : index + 1);
-  if (!target) return;
-  const before = snapshot();
-  renameFirst();
-  if (moving) moveKategorieTo(bereichId, kategorieId, target.bereichId, target.index);
-  else duplicateKategorie(bereichId, kategorieId, target.bereichId, target.index);
-  undoSnapshot = before;
-  return;
- }
- if (r.v === 'del') {
-  const count = allTasks().filter(t => !t.done && isIn(t, bereichId, kategorieId)).length;
-  const rest = bereich.subs.find(k => k !== kategorie && !k.inbox) || bereich.subs.find(k => k !== kategorie);
-  if (!await confirmDelete(`Kategorie „${esc(kategorie.name)}“ löschen?`,
-   count === 1 ? `Das offene To-Do darin bleibt und liegt danach in ${esc(rest ? rest.name : bereich.name)}.` : count ? `Die ${count} offenen To-Dos darin bleiben und liegen danach in ${esc(rest ? rest.name : bereich.name)}.` : 'Sie ist leer.')) return;
-  undoSnapshot = snapshot();
-  const index = bereich.subs.indexOf(kategorie);
-  bereich.subs.splice(index, 1);
-  Object.values(state.tasks).forEach(t => { if (t.area === kategorieId) t.area = null; });
-  currentColumn = 0;
-  save();
-  render();
-  toast(`Kategorie gelöscht. Die To-Dos liegen jetzt in ${esc(rest ? rest.name : bereich.name)}.`, true);
-  return;
- }
+  <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
  if (r.v !== 'ok' || !r.vals.name) return;
  undoSnapshot = snapshot();
- if (kategorie) {
-  kategorie.name = r.vals.name;
-  setIcon(kategorie, r.vals.icon);
- } else {
-  const neu = setIcon({ id: uid(), name: r.vals.name }, r.vals.icon);
-  const after = afterId ? bereich.subs.findIndex(k => k.id === afterId) : -1;
-  if (after >= 0) bereich.subs.splice(after + 1, 0, neu);
-  else bereich.subs.push(neu);
-  currentColumn = Math.max(0, columnsOf(bereich).indexOf(neu));
-  if (isNarrow()) state.openCat = bereichId;
-  else makePrimaryBereich(bereichId);
- }
+ const neu = setIcon({ id: uid(), name: r.vals.name }, r.vals.icon);
+ const after = afterId ? bereich.subs.findIndex(k => k.id === afterId) : -1;
+ if (after >= 0) bereich.subs.splice(after + 1, 0, neu);
+ else bereich.subs.push(neu);
+ currentColumn = Math.max(0, columnsOf(bereich).indexOf(neu));
+ if (isNarrow()) state.openCat = bereichId;
+ else makePrimaryBereich(bereichId);
  save();
  render();
- if (!kategorie) goToColumn(currentColumn);
+ goToColumn(currentColumn);
+}
+// Kategorie löschen, nach Sicherheitsfrage. Ihre To-Dos bleiben und liegen danach in der nächsten Kategorie.
+async function deleteKategorie(bereichId, kategorieId) {
+ const bereich = getBereich(bereichId);
+ const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
+ if (!kategorie) return;
+ const count = allTasks().filter(t => !t.done && isIn(t, bereichId, kategorieId)).length;
+ const rest = bereich.subs.find(k => k !== kategorie && !k.inbox) || bereich.subs.find(k => k !== kategorie);
+ if (!await confirmDelete(`Kategorie „${esc(kategorie.name)}“ löschen?`,
+  count === 1 ? `Das offene To-Do darin bleibt und liegt danach in ${esc(rest ? rest.name : bereich.name)}.` : count ? `Die ${count} offenen To-Dos darin bleiben und liegen danach in ${esc(rest ? rest.name : bereich.name)}.` : 'Sie ist leer.')) return;
+ undoSnapshot = snapshot();
+ bereich.subs.splice(bereich.subs.indexOf(kategorie), 1);
+ Object.values(state.tasks).forEach(t => { if (t.area === kategorieId) t.area = null; });
+ currentColumn = 0;
+ save();
+ render();
+ toast(`Kategorie gelöscht. Die To-Dos liegen jetzt in ${esc(rest ? rest.name : bereich.name)}.`, true);
+}
+// 1.6.0: Menü ⋯ einer Kategorie (rechts im Spaltenkopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
+function kategorieMenuItemsHtml(bereich, kategorie, withNew = false) {
+ const item = (act, label, cls = '') => `<button role="menuitem"${cls ? ` class="${cls}"` : ''} data-act="${act}" data-id="${bereich.id}" data-s="${kategorie.id}">${label}</button>`;
+ return item('editsub', 'Einstellungen …') + item('kren', 'Umbenennen') + item('kmove', 'Verschieben …') + item('kdup', 'Duplizieren …')
+  + (withNew ? `<button role="menuitem" data-act="newsub" data-id="${bereich.id}">Neue Kategorie …</button>` : '')
+  + '<hr>' + item('kdel', 'Kategorie löschen', 'danger');
 }
 // Setzt eine Kategorie an Stelle `to` (0 = ganz links). Die Reihenfolge der Spalten ist einfach die
 // Reihenfolge in bereich.subs und wird damit gespeichert und in der Sicherung mitgenommen.
@@ -5030,25 +5231,11 @@ async function askWhatGoesToBacklog(task) {
   ? ` gehört zum Ziel „${esc(goal.t)}“.`
   : ` hat ${n} offene${n > 1 ? '' : 's'} Vorher-To-Do${pluralS(n)}.`;
  const q = await modal(`<h2>Kommt die ganze Kette mit ins Backlog?</h2><p>„${esc(task.t)}“${question}</p>
-     <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('one', 'Nur dieses To-Do')}${goal ? buttonHtml('goal', 'Das ganze Ziel', 'pri') : buttonHtml('chain', 'Ja, alles', 'pri')}</div>`);
+     <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('one', 'Nur dieses To-Do')}${goal ? buttonHtml('goal', 'Das ganze Ziel', 'pri') : buttonHtml('chain', 'Ja, alles', 'pri')}</div>`, { ask: true });
  if (!q.v) return null;
  if (q.v === 'goal') return wholeGoal;
  if (q.v === 'chain') return [id, ...openBefore];
  return [id];
-}
-// Popup „Verschieben“ (Zeitnah/Backlog, Bereich, Kategorie)
-async function moveMenu(id) {
- const task = getTask(id);
- if (!task) return;
- const r = await modal(`<h2>Verschieben</h2><p>${esc(isCard(task) ? cardLabel(task) : task.t)}</p>
-  <div class="seg" role="radiogroup" aria-label="Zeitnah oder Backlog"><label><input type="radio" name="bl" value="0"${task.backlog ? '' : ' checked'}>${wideNarrow('Zeitnah', 'Aktuell')}</label><label><input type="radio" name="bl" value="1"${task.backlog ? ' checked' : ''}>Backlog</label></div>
-  ${placePickerHtml(placeOf(task))}
-  <p><button class="link" data-v="more">Details und Verbindungen …</button></p>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
- if (r.v === 'more') { await editTask(id); return; }
- if (r.v !== 'ok') return;
- const [cat, area] = r.vals.place.split('|');
- await moveTo(id, { cat, area, bl: r.vals.bl === '1' });
 }
 // Einstellungen (Knopf ··· oben rechts)
 // Version C 1.0.43: Die drei Punkte neben dem Namen der Liste öffnen ein kleines Menü.
@@ -5105,8 +5292,7 @@ async function heuteSettingsDialog() {
    + (value === 'weekly' ? `<div class="wdays" role="radiogroup" aria-label="Wochentag">${weekdays}</div>` : '')).join('')
   + `</div><h3 class="shd">Planungszeitraum</h3><div class="sgrp">`
   + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
-  + `</div><p class="snote">Gilt sofort. Geleert wird nur, was für einen vergangenen Tag geplant war.</p></div>`
-  + `<div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
+  + `</div><p class="snote">Gilt sofort. Geleert wird nur, was für einen vergangenen Tag geplant war.</p></div>`);  // 1.6.0: kein „Fertig“, das X schließt
  const box = $('#modal .box');
  box.addEventListener('change', event => {
   const input = event.target;
@@ -5129,14 +5315,13 @@ function aboutDialog() {
   <p><b>Alles bleibt auf diesem Gerät.</b> Kein Konto, kein Tracking, keine Werbung. Deine Liste liegt im Speicher dieses Browsers und wird nirgendwohin geschickt.</p>
   <p><b>Synchronisation (freiwillig):</b> Wenn du sie einrichtest (Menü ⋯ → Synchronisation), wird deine Liste auf dem Gerät mit deinem Passwort verschlüsselt und in einem privaten GitHub-Repository abgelegt, damit deine anderen Geräte sie abgleichen können. Lesen kann sie nur, wer das Passwort kennt.</p>
   <p><b>Datensicherung:</b> Weil nichts in einer Cloud liegt, speichere ab und zu eine Sicherung als Datei (Menü ⋯ → Datensicherung). Damit holst du deine Liste auch auf ein anderes Gerät. Löschst du die Website-Daten des Browsers, ist die Liste sonst weg.</p>
-  <p><b>Funktioniert offline:</b> Einmal geöffnet, läuft die App auch ohne Internet.</p>
-  <div class="btns">${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
+  <p><b>Funktioniert offline:</b> Einmal geöffnet, läuft die App auch ohne Internet.</p>`);
 }
 async function settingsDialog() {
  const r = await modal(`<h2>Datensicherung</h2>
   <p>Speichere ab und zu eine Sicherung als Datei. Damit holst du deine Liste auch auf ein anderes Gerät.</p>
   <div class="btns" style="justify-content:flex-start;margin-top:10px">${buttonHtml('export', 'Sicherung speichern')}${buttonHtml('import', 'Sicherung laden')}</div>
-  <div class="btns">${buttonHtml('reset', 'Beispiel wiederherstellen', 'ghost')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
+  <div class="btns">${buttonHtml('reset', 'Beispiel wiederherstellen', 'ghost')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}</div>`);
  if (!r.v) return;
  if (r.v === 'import') {
   save();
@@ -5237,7 +5422,7 @@ async function importFile(file) {
  const dateText = date && !isNaN(date) ? ` · vom ${date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
  const q = await modal(`<h2>Sicherung laden?</h2><p>${esc(file.name)}${dateText}</p>`
   + `<p>Darin: ${openCount} offene To-Do${openCount === 1 ? '' : 's'}. Deine jetzige Liste wird dadurch ersetzt. Gleich danach kannst du es noch rückgängig machen.</p>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Laden', 'pri')}</div>`);
+  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Laden', 'pri')}</div>`, { ask: true });
  if (q.v !== 'ok') return;
  undoSnapshot = snapshot();
  state = result.data;
@@ -5425,7 +5610,7 @@ function headTap(bereichId) {
  if (headTapTimer && headTapKey === key) {
   clearTimeout(headTapTimer);
   headTapTimer = null;
-  if (getBereich(bereichId)) bereichDialog(bereichId, true);
+  if (getBereich(bereichId)) startBereichRename(bereichId);
   else toggleBereich(bereichId);
   return;
  }
@@ -5434,13 +5619,12 @@ function headTap(bereichId) {
  const wasOpen = openBereichIds().includes(bereichId);
  headTapTimer = setTimeout(() => {
   headTapTimer = null;
-  if (openBereichIds().includes(bereichId) === wasOpen) { editingBereichName = null; toggleBereich(bereichId); }
+  if (openBereichIds().includes(bereichId) === wasOpen) { toggleBereich(bereichId); }
  }, HEAD_TAP_MS);
 }
 function arrowTap(bereichId) {
  clearTimeout(headTapTimer);
  headTapTimer = null;
- editingBereichName = null;
  toggleBereich(bereichId);
 }
 const HEAD_TAP_MS = 320;
@@ -5493,11 +5677,12 @@ document.addEventListener('click', event => {
   else headTap(bar.dataset.cat);
   return;
  }
- // 1.1.6: Doppeltipp auf den Kopf einer Kategorie-Spalte = „Kategorie bearbeiten“
+ // 1.6.0: Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle (vorher Popup)
  const colHead = event.target.closest('.cat .col > .colhead');
  if (colHead && !button) {
-  const pen = colHead.querySelector('[data-act="editsub"]');
-  if (pen && secondTap(colHead.querySelector('h2'))) kategorieDialog(pen.dataset.id, pen.dataset.s);
+  const h2 = colHead.querySelector('h2');
+  const section = colHead.closest('.cat');
+  if (h2 && section && !h2.querySelector('.renin') && secondTap(h2) && getBereich(section.dataset.cat)?.subs.length) startKategorieRename(section.dataset.cat, colHead.closest('.col').dataset.area);
   return;
  }
  if (!button) return;
@@ -5568,15 +5753,19 @@ document.addEventListener('click', event => {
   }
   case 'catcolor': openColorMenu(button); break;
   case 'setcolor': setBereichColor(id, button.dataset.color); break;
-  case 'catname': startBereichRename(id); break;
-  case 'catdel': deleteBereichFromHead(id); break;
+  case 'bren': startBereichRename(id); break;
+  case 'bdel': deleteBereich(id); break;
   case 'eye': toggleKategorieHidden(id, button.dataset.s); break;
   case 'newcat': bereichDialog(); break;
   case 'editcat': bereichDialog(id); break;
-  case 'opencat': editingBereichName = null; toggleBereich(button.dataset.cat); break;
+  case 'opencat': toggleBereich(button.dataset.cat); break;
   case 'newsub': kategorieDialog(id); break;
   case 'editsub': kategorieDialog(id, button.dataset.s); break;
-  case 'move': case 'mgrip': moveMenu(id); break;
+  case 'kren': startKategorieRename(id, button.dataset.s); break;
+  case 'kmove': moveDialog({ kategorie: button.dataset.s, bereich: id }); break;
+  case 'kdup': moveDialog({ kategorie: button.dataset.s, bereich: id, dup: true }); break;
+  case 'kdel': deleteKategorie(id, button.dataset.s); break;
+  case 'move': case 'mgrip': moveDialog({ task: id }); break;
   case 'tozeit': moveTo(id, { bl: false }); break;
   case 'tog': toggleTreeBranch(button.dataset.k, +button.dataset.l); break;
   case 'cmenu': openCardMenu(button, id); break;
@@ -5602,9 +5791,9 @@ document.addEventListener('click', event => {
   case 'headadd': case 'headren': startHeadEdit(id); break;
   case 'headdel': removeHead(id); break;
   case 'carddel': deleteWithUndo(id); break;
-  case 'cmove': moveMenu(id); break;
+  case 'cmove': moveDialog({ task: id }); break;
   case 'cardbl': { const card = getTask(id); if (isCard(card)) moveTo(id, { bl: !card.backlog }); break; }
-  case 'tmove': moveTodoDialog(id); break;
+  case 'tmove': moveDialog({ task: id }); break;
   case 'tdep': {
    const task = getTask(id);
    if (!task) break;
@@ -5678,15 +5867,8 @@ function todoContextMenuHtml(task, inHeute) {
   + item('tmove', 'Verschieben …') + item('tdep', 'Abhängigkeit hinzufügen …') + item('tlinks', 'Alle Verbindungen …')
   + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
 }
-function bereichContextMenuHtml(bereich) {
- const open = openBereichIds().includes(bereich.id);
- return `<button role="menuitem" data-act="editcat" data-id="${bereich.id}">Bereich bearbeiten …</button>`
-  + `<button role="menuitem" data-act="opencat" data-cat="${bereich.id}">${open ? 'Zuklappen' : 'Aufklappen'}</button>`;
-}
-function kategorieContextMenuHtml(bereich, kategorie) {
- return `<button role="menuitem" data-act="editsub" data-id="${bereich.id}" data-s="${kategorie.id}">Kategorie bearbeiten …</button>`
-  + `<button role="menuitem" data-act="newsub" data-id="${bereich.id}">Neue Kategorie …</button>`;
-}
+const bereichContextMenuHtml = bereich => bereichMenuItemsHtml(bereich, true);
+const kategorieContextMenuHtml = (bereich, kategorie) => kategorieMenuItemsHtml(bereich, kategorie, true);
 document.addEventListener('contextmenu', event => {
  if (isTouch() || event.defaultPrevented || !$('#modal').hidden) return;
  const target = event.target;
@@ -5725,13 +5907,14 @@ document.addEventListener('contextmenu', event => {
   openContextMenu(bereichContextMenuHtml(bereich), 'Bereich', head, at);
  }
 });
-// Doppelklick auf den Namen im Bereichskopf = „Bereich bearbeiten“ (am Handy: Doppeltipp auf den Kopf)
+// Doppelklick auf den Namen im Bereichskopf = umbenennen (1.6.0, wie Doppeltipp am Handy). Spaltenkopf: secondTap im Klick-Listener
 document.addEventListener('dblclick', event => {
  if (isNarrow() || isTouch() || !$('#modal').hidden || !event.target.closest) return;
  const name = event.target.closest('#acc .cat.open > .cathead .cname');
- if (!name) return;
- const id = bereichIdOf(name.closest('.cathead'));
- if (getBereich(id) && id) bereichDialog(id, true);
+ if (name) {
+  const id = bereichIdOf(name.closest('.cathead'));
+  if (getBereich(id) && id) startBereichRename(id);
+ }
 });
 // Tastenkürzel. Einzelne Buchstaben wirken nur, wenn gerade kein Textfeld aktiv ist.
 const SHORTCUTS = [
@@ -5756,7 +5939,7 @@ const SHORTCUTS = [
 ];
 async function shortcutsDialog() {
  await modal(`<h2>Tastenkürzel</h2><dl class="keys">${SHORTCUTS.map(([keys, what]) => `<dt>${keys}</dt><dd>${what}</dd>`).join('')}</dl>
-  <div class="btns">${buttonHtml('', 'Schließen', 'pri')}</div>`);
+`);
 }
 // Fokus nach dem Neuaufbau wieder auf das To-Do (oder, wenn es weg ist, auf das daneben) setzen
 function focusTodoTitle(...ids) {

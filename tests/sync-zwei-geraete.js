@@ -83,7 +83,7 @@ async function addTask(page, text) {
  await page.evaluate(() => document.activeElement && document.activeElement.blur());
 }
 async function openSync(page) {
- await page.click('[data-act="menu"]');
+ await page.click('[data-act="menu"] >> visible=true');
  await page.click('.ctxmenu [data-act="sync"]');
  await sleep(100);
 }
@@ -120,7 +120,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  console.log('2. Erstes Gerät verbinden (Passwort wiederholen falsch, dann richtig)');
  let r = await connect(A.page, { repeat: 'anders' });
  check(r.error && /nicht gleich/.test(r.error), 'falsche Wiederholung wird gemeldet');
- await A.page.click('#modal [data-v=""]'); // Abbrechen
+ await A.page.click('#modal .mclose'); // schließen (1.5.0: X statt Abbrechen)
  check(!(await A.page.evaluate(() => PowerSync.status.connected)), 'nach Fehler nicht verbunden');
  r = await connect(A.page);
  check(r.ok, 'verbunden');
@@ -143,7 +143,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  await addTask(B.page, 'Altes von B');
  r = await connect(B.page, { pass: 'falsches Passwort!' });
  check(r.error && /passt nicht/.test(r.error), 'falsches Passwort wird erkannt');
- await B.page.click('#modal [data-v=""]');
+ await B.page.click('#modal .mclose');
  r = await connect(B.page, { choice: 'take' });
  check(r.ok, 'B verbunden');
  check(JSON.stringify(await titles(B.page)) === JSON.stringify(await titles(A.page)), 'B zeigt genau die Liste von A');
