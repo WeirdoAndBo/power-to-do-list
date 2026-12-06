@@ -1789,3 +1789,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.vheute:has(.daywrap.multi) .dayview{max-width:none}
  body.vheute:has(.daywrap.multi) .qbar{width:min(100% - 32px,720px)}
 }
+
+/* ---------- Version D 1.6.4: Tagesplan ziehen ----------
+   Während eine Karte gezogen wird (dragDayCard), rasten die Tagesspalten nicht ein, damit das Scrollen am Rand
+   nicht zurückspringt. Nach dem Loslassen rastet es wieder ein. */
+#daylist.daycols.dragx{scroll-snap-type:none}
