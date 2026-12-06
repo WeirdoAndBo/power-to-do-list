@@ -5001,35 +5001,44 @@ async function todoActions(id) {
  const task = getTask(id);
  if (!task || isCard(task)) return;
  const card = cardOf(task);
- const inHeute = state.view === 'heute';
+ // 1.6.2: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
+ // „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder Modus „Heute“). „Alle Verbindungen“ ist raus,
+ // die Abhängigkeiten stellt man unter „Abhängigkeiten …“ ein (hinzufügen und lösen).
  const r = await liveModal(`<h2>To-Do</h2>
   <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
   ${actionListHtml([
-   !task.done && ['today', task.today ? 'Aus „Heute“ nehmen' : 'Für heute'],
-   card && !inHeute && ['before', '+ To-Do davor'],
-   card && !inHeute && ['after', '+ To-Do danach'],
-   card && !inHeute && ['parallel', '+ To-Do parallel'],
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
-   ['dep', 'Abhängigkeit hinzufügen …'],
-   ['links', 'Alle Verbindungen …'],
+   ['dep', 'Abhängigkeiten …'],
    ['del', 'Löschen', 'danger']
   ])}`, vals => { if (vals.text) { task.t = vals.text; ensureList(task); } });
  if (!getTask(id)) return;
  switch (r.v) {
-  case 'today': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
-  case 'before': case 'after': case 'parallel': openTodoInsert(card.id, r.v, id); break;
   case 'move': moveDialog({ task: id }); break;
   case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
-  case 'dep': {
-   const before = snapshot();
-   await linkExisting(task, true);
-   save(); render();
-   if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
-   break;
-  }
-  case 'links': arrangeDialog(id); break;
+  case 'dep': dependencyDialog(id); break;
   case 'del': deleteWithUndo(id); break;
+ }
+}
+// 1.6.2: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
+// Jede Änderung gilt sofort; „Rückgängig“ nimmt danach alles aus diesem Overlay auf einmal zurück.
+async function dependencyDialog(id) {
+ const before = snapshot();
+ for (;;) {
+  const task = getTask(id);
+  if (!task) return;
+  const r = await modal(`<h2>Abhängigkeiten</h2><p>${esc(shownTitle(task))}</p>${connectionsBodyHtml(task)}`);
+  const [action, otherId] = (r.v || '').split(':');
+  if (action === 'rmk') unlinkBefore(task, otherId);
+  else if (action === 'addk') await linkExisting(task, true);
+  else {
+   save();
+   render();
+   if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
+   return;
+  }
+  save();
+  render();
  }
 }
 async function cardActions(cardId) {

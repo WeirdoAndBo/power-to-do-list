@@ -825,9 +825,11 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  const link = $('.titem[data-id="g8"] .linkbtn');
  expect(link, 'Drei Punkte im Bearbeitungsfeld fehlen');
  await click(link);
- // 1.1.7: erst ein kleines Menü, dann „Abhängigkeit hinzufügen“
- expect($('#modal [data-v="move"]') && $('#modal [data-v="dep"]'), 'Menü mit Verschieben und Abhängigkeit fehlt');
+ // 1.6.2: Overlay → „Abhängigkeiten …“ → „+ Erst freischalten, wenn …“
+ expect($('#modal [data-v="move"]') && $('#modal [data-v="dep"]'), 'Menü mit Verschieben und Abhängigkeiten fehlt');
  await click('#modal [data-v="dep"]');
+ expect(modalOpen() && $('#modal [data-v="addk"]'), 'Overlay „Abhängigkeiten“ fehlt');
+ await click('#modal [data-v="addk"]');
  expect(modalOpen() && /Was muss vorher erledigt sein/.test($('#modal').textContent), 'Popup „Was muss vorher erledigt sein?“ fehlt');
  const bereichSelect = $('#modal [name=lb]');
  expect(bereichSelect && $('#modal [name=lk]') && $('#modal [name=o]'), 'Auswahl Bereich → Kategorie → To-Do fehlt');
@@ -844,7 +846,8 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  await click('#modal [data-v="ok"]');
  await sleep(60);
  expect(saved().tasks.g8.needs.includes(target.id), 'Verbindung wurde nicht angelegt');
- expect(!modalOpen(), 'Popup schließt nicht');
+ expect(modalOpen() && $(`#modal [data-v="rmk:${target.id}"]`), 'Overlay „Abhängigkeiten“ zeigt die neue Verbindung nicht');
+ await closeModal();
  await click('#undo');
  expect(!saved().tasks.g8.needs.includes(target.id) && !saved().tasks.g8.soft.includes(target.id), 'Rückgängig löst die Verbindung nicht');
 });
@@ -1464,24 +1467,25 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
  }
 });
 
-// 1.0.54
-test('⋯ im Bearbeitungsfeld → „Alle Verbindungen“: „Ordnen“ verschiebt in eine andere Kategorie (mit Rückgängig)', async () => {
+// 1.6.2
+test('1.6.2: To-Do-Overlay schlank: Verschieben, Backlog, Abhängigkeiten, Löschen; Abhängigkeit lösen mit ×', async () => {
  await freshApp();
- const area = where('g8').area;
  await dblclick('.titem[data-id="g8"] h3 .t');
  await click('.titem[data-id="g8"] h3 .t.editing .editpen');
- await click('#modal [data-v="links"]');
- expect(modalOpen() && $('#modal .arrange'), 'Popup „Ordnen“ fehlt');
- expect($('#modal [data-v="bl:0"]') && $('#modal [data-v="addk"]'), 'Zeitnah/Backlog oder Abhängigkeiten fehlen im Popup');
- const chip = $('#modal .achip[data-v^="pk:"]:not(.on)');
- expect(chip, 'keine andere Kategorie zur Wahl');
- const target = chip.dataset.v.slice(3);
- await click(chip);
- expect(where('g8').area === target, 'Kategorie wurde nicht gewechselt');
- expect(modalOpen() && $(`#modal .achip.on[data-v="pk:${target}"]`), 'Popup ist nicht mehr offen oder zeigt die neue Kategorie nicht');
+ const acts = $$('#modal .setacts button').map(b => b.dataset.v);
+ expect(acts.join() === 'move,bl,dep,del', 'Aktionen im Overlay sind nicht Verschieben, Backlog, Abhängigkeiten, Löschen: ' + acts.join());
+ expect(!$('#modal [data-v="today"], #modal [data-v="before"], #modal [data-v="after"], #modal [data-v="parallel"], #modal [data-v="links"]'),
+  'Heute, + To-Do oder „Alle Verbindungen“ stehen noch im Overlay');
+ await click('#modal [data-v="dep"]');
+ await click('#modal [data-v="addk"]');
+ const target = $('#modal [name=o]').value;
+ await click('#modal [data-v="ok"]');
+ await sleep(60);
+ expect(saved().tasks.g8.needs.includes(target), 'Verbindung wurde nicht angelegt');
+ await click(`#modal [data-v="rmk:${target}"]`);
+ expect(!saved().tasks.g8.needs.includes(target), '× löst die Verbindung nicht');
+ expect(modalOpen() && !$(`#modal [data-v="rmk:${target}"]`), 'Overlay „Abhängigkeiten“ zeigt die gelöste Verbindung noch');
  await closeModal();
- await click('#undo');
- expect(where('g8').area === area, 'Rückgängig hat die Kategorie nicht zurückgesetzt');
 });
 
 test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für heute)', async () => {
@@ -1740,6 +1744,7 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  await dblclick(titleOf('ex'));
  await click('.titem[data-id="ex"] .editpen');
  await click('#modal [data-v="dep"]');
+ await click('#modal [data-v="addk"]');
  const pick = $('#modal [name=o]');
  expect([...pick.options].some(o => o.value === 'g1'), 'g1 steht nicht zur Wahl');
  pick.value = 'g1';

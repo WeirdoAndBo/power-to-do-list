@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 - **Tagesplan: Zeitraum im Kopf und Spaltenbreite, ab 1.6.3**: Bei mehreren Tagen steht im Kopf des Tagesplans der Zeitraum, am Desktop „Sonntag, 6. bis Dienstag, 8. Dezember“, am Handy kurz „So 6. – Di 8.12.“. Die Tagesspalten sind mindestens so breit wie die Kategoriespalten (300px) und füllen bei mehr Platz die ganze Fensterbreite. Am Handy ist jede Tagesspalte so breit wie eine Kategoriespalte und rastet beim Wischen genauso ein.
+- **To-Do-Overlay schlanker, ab 1.6.2**: Das ⋯ im Bearbeitungsmodus eines To-Dos zeigt nur noch Text, „Verschieben …“ (mit davor / danach / parallel), „Ins Backlog“ (bei Karten ohne Themenkopf; sonst im ⋯ der Karte), „Abhängigkeiten …“ und ganz unten „Löschen“. „Abhängigkeiten …“ zeigt „Erst freischalten nach …“ mit × zum Lösen und „+“ zum Hinzufügen. Neue To-Dos davor / danach / parallel legt man über die „+“-Linien an, „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder im Tagesplan).
 - **Tagesplan, ab 1.6.1**:
   - Der Tab „Heute“ heißt „Tagesplan“.
   - Planungszeitraum „Morgen“: heute bleibt planbar (Tagesschalter Heute und Morgen), neu Eingeplantes landet standardmäßig auf morgen.
