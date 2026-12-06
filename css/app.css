@@ -1789,6 +1789,75 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.vheute:has(.daywrap.multi) .dayview{max-width:none}
  body.vheute:has(.daywrap.multi) .qbar{width:min(100% - 32px,720px)}
 }
+
+/* =====================================================================   1.7.2 Feinschliff
+   - Text der To-Dos noch einen Schnitt schmaler (500 → 400). Themenköpfe bleiben fett.
+   - „Wichtig“: Abhak-Kreis signalrot umrandet, innen leicht rot.
+   - Langes Drücken auf den Haken der Eingabe: kein Browser-Menü, keine Textauswahl.
+   - Listenpunkt-Feld „+ Punkt“ ist mehrzeilig (textarea), lange Punkte brechen beim Tippen um.
+   - Tagesplan: Positionszahlen vor den Karten (Einstellung „Reihenfolge“).
+   - Desktop: zugeklappte Bereiche in voller Farbe wie am Handy; Listen und Ketten per Klick auf den Namen auf/zu.
+   - Handy: offener Bereichskopf eckig über die ganze Breite, zugeklappte Bereiche bleiben rund.
+   ============================================================================ */
+.ttext h3{font-weight:400}
+.check.imp{box-shadow:inset 0 0 0 2px #e5261c;background:rgb(229 38 28/.14)}
+.check.imp:hover{background:rgb(229 38 28/.24)}
+.qok,.fabok,.cnok{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35;min-height:0}
+.hnum{flex:none;align-self:center;min-width:22px;height:22px;margin:0 -2px 0 -6px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-size:12.5px;font-weight:700;line-height:1;color:#fff;background:color-mix(in srgb,var(--c) 85%,var(--ink))}
+@media(min-width:601px){
+ .catbar:not(.new){background:var(--c)}
+ .catbar:not(.new) b{color:#fff}
+ .catbar:not(.new) .cball svg{color:#fff}
+ .catbar:not(.new):hover{background:color-mix(in srgb,var(--c) 88%,#000)}
+ .tc:not(.hc) .titem:not(.editing) .lfold{cursor:pointer}
+}
+@media(max-width:600px){
+ body.areaopen .cat.open{margin-top:0}
+ body.areaopen .cat.open>.cathead{margin-left:-8px;margin-right:-8px;border-radius:0}
+ /* Der Kopf des Tagesplans ist wie ein offener Bereich: eckig, volle Breite */
+ body .dayview,body.areaopen .dayview{margin:0 calc(-1 * max(4vw,16px)) 12px}
+ body .dayhd,body.areaopen .dayhd{border-radius:0}
+}
+.thmenu>button{gap:10px;font-weight:600}
+.thmenu>button svg{flex:none;color:color-mix(in srgb,var(--c,var(--ink)) 80%,var(--ink))}
+.improw{gap:10px}
+.improw span{flex:1;min-width:0}
+.improw small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.improw:has(input:checked){color:#c7221a;font-weight:600}
+.improw input{accent-color:#e5261c}
+/* 1.7.2: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
+.eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0}
+.eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed color-mix(in srgb,var(--c) 55%,transparent)}
+.eline em{position:relative;display:inline-flex;align-items:center;gap:6px;padding:0 8px 0 0;font-style:normal;background:var(--card)}
+.eline span{width:18px;height:18px;font-size:14px}
+.eline:hover,.eline:focus-visible{background:none}
+.eline:hover::before,.eline:focus-visible::before{border-top-color:var(--c)}
+   1.7.0: Gespiegelte To-Dos (mirrorsHtml in app.js). Unter einem To-Do mit „Erst freischalten nach …“ stehen die
+   To-Dos, die vorher dran sind, als echte To-Dos: eingerückt bis an den Text, links eine gestrichelte Linie in
+   der Farbe des Bereichs (Zeichen für „gespiegelt, steht eigentlich woanders“). Der Abhak-Kreis ist etwas kleiner.
+   Hängt das To-Do in einer Kette, läuft deren Linie links an den Spiegeln vorbei (wie bei Listen).
+   ============================================================================ */
+.mirrors{position:relative;margin:-4px 8px 6px 46px;padding:2px 0 2px 10px;border-left:2px dashed color-mix(in srgb,var(--c) 45%,transparent)}
+.titem.lkd>.mirrors::before{content:'';position:absolute;left:-25px;top:-4px;bottom:-8px;width:2px;background:color-mix(in srgb,var(--c) 60%,transparent)}
+.mhead{display:flex;align-items:center;gap:4px;margin:0 0 1px;font-size:11.5px;line-height:1.3;color:var(--mute)}
+.mhead svg{flex:none}
+.mirror{position:relative;display:flex;align-items:center;gap:8px;min-height:34px;padding:3px 0;transition:opacity .25s}
+.mirror>.check{width:20px;height:20px}
+.mirror>.check svg{width:11px;height:11px}
+.mtext{flex:1 1 auto;min-width:0;text-align:left;line-height:1.3;border-radius:6px}
+.mtext:hover .mt{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--c) 50%,transparent);text-underline-offset:3px}
+.mt{display:block;font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.mfrom{display:block;font-size:11.5px;color:color-mix(in srgb,var(--c) 70%,var(--mute));overflow-wrap:anywhere}
+.mirror.wait>.check,.mirror.wait>.mtext{opacity:.42}
+.mirror.leaving{opacity:0}
+/* Kette unter den Spiegeln: Linie zwischen den kleinen Kreisen (Mitte 10px) */
+.mirror.mku::before,.mirror.mkd::after{content:'';position:absolute;left:9px;width:2px;border-radius:1px;background:color-mix(in srgb,var(--c) 60%,transparent)}
+.mirror.mku::before{top:0;bottom:calc(50% + 10px)}
+.mirror.mkd::after{top:calc(50% + 10px);bottom:0}
+/* Ein To-Do mit Spiegeln ist selbst ausgegraut, die Spiegel nicht: mit ihnen geht es los */
+.titem.wait>.mirrors>.mhead{opacity:.8}
+=======
 /* 1.7.0/1.7.1: Gespiegelte To-Dos sehen aus wie normale Kettenglieder (todoRowsHtml, Klasse .mirror). Nur das
    Verschwinden beim Abhaken braucht eine eigene Regel, weil das Original woanders steht. */
 .titem.mirror.leaving{opacity:0}

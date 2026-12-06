@@ -13,6 +13,18 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Feinschliff, ab 1.7.2**:
+  - Text der To-Dos einen Schnitt schmaler.
+  - Themenkarte direkt anlegen: den Haken einer Eingabe lange drücken (Desktop: auch Rechtsklick oder Umschalt+Enter) → „Als Themenkarte erstellen“. Der Text wird der Kartenkopf, darunter öffnet sich gleich das Feld für das erste To-Do.
+  - „Wichtig“ im To-Do-Overlay: roter Abhak-Kreis, die Karte steht ganz oben in ihrer Spalte.
+  - Tagesplan: Einstellung „Reihenfolge“ zeigt Positionszahlen 1, 2, 3 … vor den Karten.
+  - „+ Punkt“ in Listen ist mehrzeilig, lange Punkte brechen beim Tippen um.
+  - Liste in einer Kette: nur noch ein Pfeil, er klappt Punkte und Kette zusammen auf und zu.
+  - Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linien statt Kästen.
+  - Desktop: Ein geöffneter Bereich steht direkt unter der Kopfzeile; ein Klick auf den Namen einer Liste oder Kette klappt sie auf und zu; zugeklappte Bereiche in voller Farbe.
+  - Handy: Kopf des offenen Bereichs (und des Tagesplans) eckig über die ganze Breite; zugeklappte Bereiche bleiben rund.
+- **Tagesplan: Zeitraum im Kopf und Spaltenbreite, ab 1.6.3**: Bei mehreren Tagen steht im Kopf des Tagesplans der Zeitraum, am Desktop „Sonntag, 6. bis Dienstag, 8. Dezember“, am Handy kurz „So 6. – Di 8.12.“. Die Tagesspalten sind mindestens so breit wie die Kategoriespalten (300px) und füllen bei mehr Platz die ganze Fensterbreite. Am Handy ist jede Tagesspalte so breit wie eine Kategoriespalte und rastet beim Wischen genauso ein.
+- **To-Do-Overlay schlanker, ab 1.6.2**: Das ⋯ im Bearbeitungsmodus eines To-Dos zeigt nur noch Text, „Verschieben …“ (mit davor / danach / parallel), „Ins Backlog“ (bei Karten ohne Themenkopf; sonst im ⋯ der Karte), „Abhängigkeiten …“ und ganz unten „Löschen“. „Abhängigkeiten …“ zeigt „Erst freischalten nach …“ mit × zum Lösen und „+“ zum Hinzufügen. Neue To-Dos davor / danach / parallel legt man über die „+“-Linien an, „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder im Tagesplan).
 - **To-Do-Overlay schlanker, ab 1.6.4**: Das ⋯ im Bearbeitungsmodus eines To-Dos zeigt nur noch Text, „Verschieben …“ (mit davor / danach / parallel), „Ins Backlog“ (bei Karten ohne Themenkopf; sonst im ⋯ der Karte), „Abhängigkeiten …“ und ganz unten „Löschen“. „Abhängigkeiten …“ zeigt „Erst freischalten nach …“ mit × zum Lösen und „+“ zum Hinzufügen. Neue To-Dos davor / danach / parallel legt man über die „+“-Linien an, „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder im Tagesplan).
 - **Tagesplan: Zeitraum im Kopf und Spaltenbreite, ab 1.6.3**: Bei mehreren Tagen steht im Kopf des Tagesplans der Zeitraum, am Desktop „Sonntag, 6. bis Dienstag, 8. Dezember“, am Handy kurz „So 6. – Di 8.12.“. Die Tagesspalten sind mindestens so breit wie die Kategoriespalten (300px) und füllen bei mehr Platz die ganze Fensterbreite. Am Handy ist jede Tagesspalte so breit wie eine Kategoriespalte und rastet beim Wischen genauso ein.
 - **Tagesplan, ab 1.6.1**:
