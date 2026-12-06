@@ -355,10 +355,26 @@ const isCard = task => !!task && task.kind === 'card';
 const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
 const allCards = () => Object.values(state.tasks).filter(isCard);
 // Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
-const openNeeds = task => task.needs.filter(id => getTask(id) && !getTask(id).done);
+// 1.7.7: Kettenglied „direkt machbar“ (task.free, optional): hängt mit Linie am To-Do darüber, wartet aber nicht
+// darauf. Wer darunter hängt, wartet dafür auch auf alles, worauf das freie Glied nicht wartet (bis zum nächsten
+// normalen Glied darüber). Belege → Login (direkt machbar) → abschicken: abschicken wartet auf Login und Belege.
+const isOpen = id => getTask(id) && !getTask(id).done;
+function openNeeds(task) {
+ const prev = isCard(task) ? null : chainPrev(task);
+ const ids = task.needs.filter(id => isOpen(id) && !(task.free && prev && id === prev.id));
+ if (!task.free) {
+  const seen = new Set([task.id]);
+  for (let p = prev; p && p.free && !seen.has(p.id); p = chainPrev(p)) {
+   seen.add(p.id);
+   const above = chainPrev(p);
+   if (above && isOpen(above.id) && !ids.includes(above.id)) ids.push(above.id);
+  }
+ }
+ return ids;
+}
 // 1.0.47: Alle noch offenen Unter-To-Dos (needs und soft). Für „Nur Startklares“ und das Ausgrauen in der
 // Übersicht: Ein To-Do ist erst startklar, wenn keines seiner Unter-To-Dos mehr offen ist.
-const openBefore = task => [...task.needs, ...task.soft].filter(id => getTask(id) && !getTask(id).done);
+const openBefore = task => openNeeds(task);
 // 1.0.51: Startklar = offen und nichts davor ist mehr offen. Die eine Regel für alles, was „Nur Startklares“
 // zeigt (Zeitnah, Backlog und Sammlung). Ein Haupt-To-Do mit offenem Unter-To-Do steht dort nie, sondern
 // das Unter-To-Do, mit dem man anfangen kann (auf jeder Ebene).
@@ -546,6 +562,7 @@ function hookTodo(task, card, kind, refId) {
  }
  if (index < 0) index = list.length;
  task.needs = [...new Set(task.needs)].filter(x => x !== task.id);
+ delete task.free;   // 1.7.7: neu eingehängt = normales Glied
  task.in = card.id;
  task.goal = false;
  task.cat = null;
@@ -616,7 +633,11 @@ function normalizeCards() {
   card.soft = [];
   renumber(todos);
   linearizeCard(card);
-  todos.forEach(t => { t.backlog = !!card.backlog; });
+  todos.forEach(t => {
+   t.backlog = !!card.backlog;
+   // „Direkt machbar“ gibt es nur mitten in einer Kette
+   if (t.free && !chainPrev(t)) delete t.free;
+  });
  });
  // 1.7.7: „Würde nur helfen“ gibt es nicht mehr (wurde seit Version D nirgends mehr angezeigt). Reste aus alten Daten weg.
  allTasks().forEach(t => { if (t.soft && t.soft.length) t.soft = []; });
@@ -684,9 +705,13 @@ function linearizeCard(card) {
     if (m < start) { start = m; changed = true; }
    }
   }
+  // 1.7.7 (Bo): Wer vorher auf nichts davor wartete, wird „direkt machbar“ (Linie, aber weiß und startklar).
+  // So wird nichts strenger, und bad wartet trotzdem auf alles (openNeeds geht über freie Glieder hinweg).
   for (let k = start + 1; k <= i; k++) {
    const t = open[k];
+   const waited = sameNeeds(t).some(x => pos.get(x) < k);
    t.needs = [...t.needs.filter(x => !pos.has(x) || pos.get(x) > k), open[k - 1].id];
+   if (t !== bad && !waited) t.free = true;
   }
  }
 }
@@ -1395,7 +1420,7 @@ const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
 function todoItemHtml(task, color, o = {}) {
  const blockers = openNeeds(task);
- const cls = `${blockers.length && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}`;
+ const cls = `${(blockers.length || o.grey) && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}`;
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${o.num || ''}${checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
@@ -1481,7 +1506,9 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
   // Hängt das To-Do (oder einer seiner Spiegel) an etwas, das in der laufenden Kette schon steht: weiter in ihr
   const linked = !!aboveId || [task.id, ...mirrors].some(id => openNeeds(getTask(id)).some(x => chain.has(x)));
   if (!linked) chain = new Set();
-  mirrors.forEach((id, k) => { rows.push({ task: getTask(id), mirror: true, up: k > 0 || (linked && chain.size > 0) }); chain.add(id); });
+  // 1.7.7 (Bo): Ein Spiegel mit Linie nach oben ist in der Kette grau (darüber ist noch etwas offen), lässt sich
+  // aber abhaken. Auf seiner eigenen Karte bleibt er, wie er ist.
+  mirrors.forEach((id, k) => { const up = k > 0 || (linked && chain.size > 0); rows.push({ task: getTask(id), mirror: true, up, grey: up }); chain.add(id); });
   rows.push({ task, i, up: mirrors.length > 0 || linked });
   chain.add(task.id);
  });
@@ -1496,6 +1523,7 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
    up: !!prev && row.up,
    down: !!rows[j + 1] && rows[j + 1].up,
    mirror: row.mirror,
+   grey: !!row.grey,
    fold: count ? foldButtonHtml(task, count) : '',
    menu: row.i === 0 ? firstMenu : '',
    num: j === 0 ? firstNum : '',
@@ -5451,6 +5479,7 @@ async function todoActions(id) {
  const r = await liveModal(`<h2>To-Do</h2>
   <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
   <label class="opt improw"><input type="checkbox" name="important"${task.important ? ' checked' : ''}><span>Wichtig<small>Roter Kreis, steht ganz oben in der Spalte</small></span></label>
+  ${chainPrev(task) ? `<label class="opt improw freerow"><input type="checkbox" name="free"${task.free ? ' checked' : ''}><span>Direkt machbar<small>Bleibt in der Kette, wartet aber nicht auf das To-Do darüber</small></span></label>` : ''}
   ${actionListHtml([
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
@@ -5462,6 +5491,9 @@ async function todoActions(id) {
    // 1.7.2: „Wichtig“ (optionales Feld, fehlt = nicht wichtig)
    if (vals.important) task.important = true;
    else delete task.important;
+   // 1.7.7: „Direkt machbar“ (nur mitten in einer Kette)
+   if (vals.free && chainPrev(task)) task.free = true;
+   else delete task.free;
   });
  if (!getTask(id)) return;
  switch (r.v) {

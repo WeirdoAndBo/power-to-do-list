@@ -664,6 +664,8 @@ test('Popup „Neues To-Do“ wie eine Karte: Titel, Unter-To-Dos mit Enter und 
  // 1.7.7: Nur noch Ketten: Schritt A → Vor B → Schritt B → Test-Ziel (das Ziel wartete auf A und B)
  const a = tasks.find(t => t.t === 'Schritt A'), vorB = tasks.find(t => t.t === 'Vor B');
  expect(goal && goal.needs.join() === b.id && b.needs.join() === vorB.id && vorB.needs.join() === a.id && !a.needs.length, 'Aufbau stimmt nicht');
+ // „Vor B“ wartete auf nichts: steht in der Kette, ist aber direkt machbar
+ expect(vorB.free && !b.free && !goal.free, '„Direkt machbar“ falsch gesetzt');
  expect(!$('#undo') || $('#toast').hidden, 'Beim Anlegen erscheint ein Rückgängig-Hinweis');
 });
 test('Anlegen lässt sich intern zurücknehmen', async () => {
@@ -1683,6 +1685,8 @@ test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letz
  // 1.7.7: a wartete auf zwei parallele, g1 auf a und b: alles wird eine Kette, jedes Glied wartet nur auf das darüber
  const chain = 'c,desk,a,ex,b,g1'.split(',');
  expect(chain.every((id, i) => s.tasks[id].needs.join() === (chain[i - 1] || '')), 'Keine einfache Kette: ' + chain.map(id => id + '←' + s.tasks[id].needs.join('+')).join(' '));
+ // Was vorher parallel war (desk, ex, b), ist „direkt machbar“: nichts wird strenger
+ expect(['desk', 'ex', 'b'].every(id => s.tasks[id].free) && ['c', 'a', 'g1'].every(id => !s.tasks[id].free), '„Direkt machbar“ falsch: ' + chain.filter(id => s.tasks[id].free));
  // g4 wartet auf desk (andere Karte) und f1 (darüber): bleibt so, desk wird gespiegelt
  expect(s.tasks.g4.needs.includes('desk') && s.tasks.g4.needs.includes('f1'), 'Abhängigkeit zu einer anderen Karte ging verloren');
  await zeige(false);
@@ -2798,6 +2802,11 @@ test('1.7.7: Wartet ein To-Do auf das darüber und auf eines einer anderen Karte
  await zeige(false);
  // Farben besorgen → Schreibtisch (Spiegel) → Ein Bild malen
  expect(rowsOf('K4') === 'f1 desk*^ g4^', 'Kette mit Spiegel nicht durchgehend: ' + rowsOf('K4'));
+ // Der Spiegel ist in der Kette grau (darüber ist f1 offen), auf seiner Karte nicht, und lässt sich abhaken
+ expect($('.titem.mirror[data-id="desk"]').classList.contains('wait') && !$('.titem:not(.mirror)[data-id="desk"]').classList.contains('wait'), 'Spiegel nicht grau oder Original grau');
+ await click('.titem.mirror[data-id="desk"] .check');
+ await sleep(400);
+ expect(saved().tasks.desk.done && rowsOf('K4') === 'f1 g4^', 'Abhaken am Spiegel: ' + rowsOf('K4'));
  // Zwei Spiegel untereinander (g4 wartet nur auf desk und r1, beide auf anderen Karten): auch mit Linie
  d.tasks.g4.needs = ['desk', 'r1'];
  d.tasks.f1.in = 'K1'; d.tasks.f1.ord = 9;
@@ -2827,10 +2836,42 @@ test('1.7.7: Wartet ein To-Do auf zwei Ketten derselben Karte, wird daraus eine 
  await loadApp();
  const s = saved();
  expect(s.tasks.ex.needs.join() === 'a' && s.tasks.b.needs.join() === 'ex' && s.tasks.g1.needs.join() === 'b', 'Keine Kette a → ex → b → g1');
+ expect(s.tasks.ex.free && s.tasks.b.free && !s.tasks.g1.free, 'ex und b sind nicht „direkt machbar“');
  expect(s.tasks.desk.needs.length === 0 && s.tasks.a.needs.join() === 'desk', 'Teil davor hat sich verändert');
  expect(!s.tasks.b.soft.length, '„Hilft nur“ ist noch da');
  await zeige(false);
  expect(rowsOf('K1') === 'c desk a^ ex^ b^ g1^', 'Anzeige stimmt nicht: ' + rowsOf('K1'));
+ const grey = id => $(`.titem:not(.mirror)[data-id="${id}"]`).classList.contains('wait');
+ expect(!grey('ex') && !grey('b') && grey('g1') && grey('a'), 'Direkt machbare sind grau oder g1 nicht');
+ // b abhaken: g1 wartet weiter auf a (und ex), erst danach frei
+ await click('.titem[data-id="b"] .check');
+ expect(grey('g1'), 'g1 ist frei, obwohl a und ex noch offen sind');
+ await click('.titem[data-id="ex"] .check');
+ expect(grey('g1'), 'g1 ist frei, obwohl a noch offen ist');
+ await click('.titem[data-id="desk"] .check');
+ await click('.titem[data-id="a"] .check');
+ expect(!grey('g1'), 'g1 bleibt grau, obwohl alles davor erledigt ist');
+});
+test('1.7.7: Menü ⋯: „Direkt machbar“ an einem Kettenglied, steht dann in „Nur Startklares“', async () => {
+ await freshApp();
+ await zeige(false);
+ // a hängt an desk (Kette). Am obersten Glied desk gibt es den Schalter nicht.
+ await dblclick(titleOf('desk'));
+ await click('.titem[data-id="desk"] .editdots');
+ expect(!$('#modal [name=free]'), 'Schalter am Anfang der Kette');
+ await click('#modal .mclose');
+ await dblclick(titleOf('a'));
+ await click('.titem[data-id="a"] .editdots');
+ const box = $('#modal [name=free]');
+ box.click();
+ box.dispatchEvent(new Event('change', { bubbles: true }));
+ await sleep(60);
+ await click('#modal .mclose');
+ await sleep(60);
+ expect(saved().tasks.a.free && saved().tasks.a.needs.includes('desk'), '„Direkt machbar“ nicht gespeichert');
+ expect($('.titem[data-id="a"].lku') && !$('.titem[data-id="a"]').classList.contains('wait'), 'a hat keine Linie oder ist grau');
+ await zeige(true);
+ expect($('.titem[data-id="a"]') && $('.titem[data-id="desk"]'), 'a oder desk fehlt in „Nur Startklares“');
 });
 test('1.7.7: „Erst freischalten nach …“ auf ein To-Do weiter oben macht keinen Abzweig', async () => {
  await freshApp();
