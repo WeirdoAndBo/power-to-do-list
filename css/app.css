@@ -136,25 +136,14 @@ details.done[open] summary::before,details.bl[open] summary::before{transform:ro
 .drow{display:flex;gap:10px;align-items:center;padding:8px 6px}
 .drow span{color:var(--mute);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mute) 50%,transparent)}
 .drow .mini.del{margin-left:auto}
-/* Zeile im Backlog-Kasten */
-.brow{display:flex;align-items:center;gap:2px;padding:2px 6px 2px 4px;border-top:1px solid var(--line);background:var(--card)}
-.brow:last-child{border-radius:0 0 16px 16px}
-.brow .t{flex:1;text-align:left;padding:8px 4px;font-size:14.5px;line-height:1.3;border-radius:8px}
-.brow .t:hover{background:var(--soft)}
-.brow small{display:block;color:var(--mute);font-size:13px}
-.brow .grip{width:20px}.brow .grip svg{width:9px}
-.bempty{margin:0;padding:4px 16px 14px;font-size:14px;color:var(--mute)}
 
-/* ---------- Karte (Tabs „Machbar“ und „Heute“) ----------
-   Aufbau: .chead (Kopfleiste) / .cbody (Häkchen + .ctext mit Titel) / .ask (Knopf „+ Vorher-To-Do“) */
+/* ---------- Karte (Tabs „Machbar“ und „Heute“) ---------- */
 .card{display:block;background:var(--card);border-radius:16px;padding:0 12px 12px;box-shadow:var(--shadow);cursor:pointer;position:relative;overflow:hidden;transition:transform .25s,opacity .25s}
 /* farbiger Streifen links */
 .card::after{content:'';position:absolute;left:0;top:52px;bottom:18px;width:4px;border-radius:0 4px 4px 0;background:var(--c);opacity:.8}
 .card:hover{transform:translateY(-1px)}
 .card.leaving{opacity:0;transform:translateY(8px)}
 .card.dragging{box-shadow:0 12px 30px rgb(0 0 0/.18);transform:scale(1.01);z-index:2}.card.dragging .cgrip{cursor:grabbing}
-.chead{display:flex;align-items:center;gap:2px;margin:0 -12px 10px;padding:4px 8px 4px 6px;min-height:36px;background:color-mix(in srgb,var(--c) 10%,var(--card));border-bottom:1px solid color-mix(in srgb,var(--c) 14%,transparent)}
-.chead .sp{flex:1}
 /* Griff zum Ziehen */
 .cgrip{width:22px;height:34px;display:grid;place-items:center;color:var(--mute);opacity:.35;cursor:grab;touch-action:none;border-radius:6px;flex:none}
 .cgrip svg{width:8px;height:14px}
@@ -164,10 +153,6 @@ details.done[open] summary::before,details.bl[open] summary::before{transform:ro
    position:relative hält diese Fläche beim Griff (sonst lag sie über der ganzen Karte). */
 @media(hover:none){.cgrip{position:relative}.cgrip::before{content:'';position:absolute;inset:-4px -6px}}
 /* Knöpfe Bearbeiten / Verschieben / Löschen */
-.hbtn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--mute);opacity:.6;flex:none}
-.hbtn svg{width:16px;height:16px}.hbtn:hover,.hbtn:focus-visible{opacity:1;background:var(--soft)}
-.cbody{display:flex;gap:10px;align-items:flex-start}
-.ctext{flex:1}
 .card h3{margin:0 0 1px;font-size:16px;font-weight:600;line-height:1.3}
 .card .goal{margin:0;font-size:12.5px;color:var(--mute)}
 .card .wait{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
@@ -184,7 +169,6 @@ details.done[open] summary::before,details.bl[open] summary::before{transform:ro
 .chain li{position:relative;padding:2px 0 2px 18px;color:var(--ink)}
 .chain li::before{content:'';position:absolute;left:4px;top:10px;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--c)}
 .chain li:not(:last-child)::after{content:'';position:absolute;left:7px;top:19px;bottom:-9px;width:1.5px;background:color-mix(in srgb,var(--c) 40%,transparent)}
-.chain li.me{font-weight:600}.chain li.g::before{background:var(--c)}
 
 /* ---------- Runder Abhak-Knopf ---------- */
 .check{flex:none;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 70%,var(--mute));display:grid;place-items:center;margin-top:0;transition:background .2s}
@@ -199,81 +183,31 @@ details.done[open] summary::before,details.bl[open] summary::before{transform:ro
 .today i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .2s}
 .today[aria-checked=true]{background:color-mix(in srgb,var(--c) 14%,var(--soft));color:var(--ink)}
 .today[aria-checked=true] i{background:var(--c)}.today[aria-checked=true] i::after{transform:translateX(12px)}
-.chead .today{background:color-mix(in srgb,var(--card) 70%,transparent)}
-.chead .today[aria-checked=true]{background:var(--card)}
 .today.tmini{min-height:28px;padding:0 7px;flex:none;opacity:.55;background:transparent}
 .today.tmini span{display:none}
 .today.tmini i{width:26px;height:16px}.today.tmini i::after{width:12px;height:12px}.today.tmini[aria-checked=true] i::after{transform:translateX(10px)}
-.today.tmini[aria-checked=true]{opacity:1}.tree .row:hover .today.tmini{opacity:1}
+.today.tmini[aria-checked=true]{opacity:1}
 
 /* ---------- Kleine runde Knöpfe (+, Papierkorb, Pfeile) ---------- */
 .mini{width:32px;height:32px;border-radius:50%;color:var(--mute);display:grid;place-items:center;font-size:18px;flex:none}
 .mini:hover{background:var(--soft);color:var(--ink)}
 .mini.del svg{width:16px;height:16px}.mini.del{opacity:.55}.mini.del:hover{opacity:1}
-.chev svg{transition:transform .2s}.chev[aria-expanded=true] svg{transform:rotate(90deg)}
 
-/* ---------- Tab „Übersicht“: Baum aus Zielen und Vorher-To-Dos ---------- */
-.tree,.tree ul{list-style:none;margin:0;padding:0}
-.tree>li:not(.card){background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:8px 8px 8px 10px;margin-bottom:10px}
-/* Version C: Ziele in der Übersicht sind dieselben Karten (.card) wie mit Schalter „Machbar“ an */
-.tree>li.card{margin-bottom:10px}
-.tree>li.card:hover{transform:none}
-/* Vorher-To-Dos auf der Ziel-Karte: nur wenig eingerückt (10 + 8 px je Ebene), dünne Linie in Bereichsfarbe */
-.tree .tcard>ul{margin:6px -4px 0;padding:0;border:0}
-.tree .tcard ul ul{margin-left:10px;padding-left:8px;border-left:2px solid color-mix(in srgb,var(--c) 30%,transparent)}
-.tcard .pbar{margin:10px -12px 2px;border-radius:0} /* 1.0.39: über die ganze Breite der Karte */
-/* Knopf „3 Vorher-To-Dos“ auf einer Ziel-Karte: klappt die Vorher-To-Dos auf und zu */
-.ttog{display:flex;align-items:center;gap:4px;min-height:32px;margin:6px 0 0 30px;padding:2px 10px 2px 4px;border-radius:12px;font-size:13px;color:var(--mute)}
-.ttog:hover{background:var(--soft);color:var(--ink)}
-.ttog svg{width:16px;height:16px;transition:transform .2s}.ttog[aria-expanded=true] svg{transform:rotate(90deg)}
-/* Ablageflächen in der Übersicht. Ein leerer Backlog erscheint nur beim Ziehen. */
-.tzone{border-radius:18px}
-.tzone.list{display:block}
-.tzempty{display:none}body.dnd .tzempty{display:block;padding:0 0 4px}
-.tree ul{margin-left:22px;padding-left:12px;border-left:1.5px solid var(--line)}
-.row{display:flex;align-items:center;gap:4px;min-height:46px}
-.row .t{flex:1;min-width:0;text-align:left;padding:6px 4px;border-radius:8px;line-height:1.35;font-size:15px;overflow-wrap:break-word;hyphens:auto}
-.row .t:hover{background:var(--soft)}
-.tree>li:not(.card)>.row .t{font-weight:600;font-size:16px}
-.row.isdone .t{color:var(--mute);text-decoration:line-through}
-.row.inbl>.t{color:color-mix(in srgb,var(--ink) 72%,transparent)}
-/* Schildchen „hilft“ und „Backlog“ */
-.row .tag{flex:none;font-size:12px;color:var(--mute);background:var(--soft);border-radius:10px;padding:1px 8px}
-.tag.bl{background:color-mix(in srgb,var(--c) 14%,var(--soft))}
-.row .t .tag.bl{display:inline-block;vertical-align:2px;margin-left:4px;font-weight:500;font-size:11px;padding:0 7px}
-/* Knöpfe im Baum erst beim Drüberfahren deutlich. Im Baum etwas schmaler, damit der Titel Platz behält.
-   Unter-To-Dos haben keinen Papierkorb: Löschen über Tippen auf den Titel → „Bearbeiten“ → „Löschen“. */
-.tree .mini{width:28px;opacity:.4;transition:opacity .15s}.tree .row:hover .mini,.tree .mini:focus-visible,.tree .chev{opacity:1}
-@media(hover:none){.tree .mini{opacity:.6}}
-.tree .row{gap:2px}
-/* Griff an Unter-To-Dos: ziehen zum Umsortieren */
-.tree .tgrip{width:18px;margin-left:-4px}
-.tree .row:hover>.tgrip{opacity:.8}
-@media(hover:none){.tree .tgrip{opacity:.6}}
-/* Beim Ziehen: gezogenes To-Do blass, farbige Linie zeigt Stelle und Ebene */
+/* ---------- Ziehen: farbige Linie zeigt, wo das Gezogene landet ---------- */
 body.treedrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
-.tree li.tdrag{opacity:.35}
 .treeline{position:fixed;z-index:59;height:3px;border-radius:2px;background:var(--c);pointer-events:none;box-shadow:0 0 0 2px var(--card)}
 .treeline::before{content:'';position:absolute;left:-5px;top:-3.5px;width:10px;height:10px;border-radius:50%;background:var(--c)}
-/* Fortschrittsbalken unter einem Ziel */
-.pbar{height:4px;border-radius:2px;background:var(--soft);margin:2px 8px 6px 40px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--c);border-radius:2px;transition:width .5s}
-/* Ziele im Backlog: blasser, mit gestrichelter Linie darüber */
-.blhead{margin-top:22px;padding-top:14px;border-top:1.5px dashed color-mix(in srgb,var(--c) 30%,var(--line))}
-.bltree>li{opacity:.62;box-shadow:none;background:color-mix(in srgb,var(--card) 70%,transparent)}.bltree>li:hover{opacity:.9}.bltree .row .t .tag.bl{display:none}
 
 /* ---------- Tab „Heute“ ---------- */
 .daywrap{max-width:620px;padding-bottom:120px}
 .dayhead{margin:4px 0 14px;color:var(--mute);font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dayhead p{margin:0}
 .dayhead .mswitch{font-size:13px;min-height:32px}
-/* „Danach dran“: noch gesperrte To-Dos */
-.wrow span{text-decoration:none;color:var(--ink);padding-left:42px}.wrow small{display:block;color:var(--mute);font-size:13px}
 
 /* ---------- Knopf „+ Neues To-Do“ unten ---------- */
 .dock{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:14px 0 calc(18px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(transparent,var(--bg) 60%)}
 .plus{pointer-events:auto;height:56px;padding:0 24px 0 18px;border-radius:28px;background:var(--acc);color:var(--accInk);display:flex;gap:8px;align-items:center;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgb(0 0 0/.18)}
 .plus span{font-size:26px;line-height:1;font-weight:400}
-
 
 /* ---------- Popup (auf dem Handy als Blatt von unten) ---------- */
 #modal{position:fixed;inset:0;z-index:40;background:rgb(15 18 22/.32);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -322,13 +256,7 @@ body.treedrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 
 /* ---------- Popup „Cool, geschafft! Next!“ ---------- */
 .next{text-align:center;padding:6px 0 0}
-.next .yay{margin:0 0 6px;font-size:14px;color:var(--mute);opacity:.85;letter-spacing:.01em}
 .next h2{margin:0 0 22px;font-size:clamp(26px,7vw,34px);line-height:1.15;text-wrap:balance;color:color-mix(in srgb,var(--c) 78%,var(--ink))}
-.nbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.nbtns .btn{padding:6px 8px;font-size:15px;line-height:1.2;min-height:52px}
-.nbtns .btn.pri{background:color-mix(in srgb,var(--c) 72%,#000);color:#fff}
-.nbtns .btn.ghost{background:var(--soft)}
-@media(max-width:380px){.nbtns .btn{font-size:14px}}
 
 /* ---------- Hinweis unten (mit „Rückgängig“) ---------- */
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:8px 8px 8px 18px;border-radius:16px;display:flex;gap:10px;align-items:center;font-size:15px;width:max-content;max-width:calc(100% - 24px)}
@@ -357,42 +285,25 @@ body.catdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .cat .col.dropl{box-shadow:inset 4px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
 .cat .col.dropr{box-shadow:inset -4px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
 .colghost{padding:10px 16px;background:var(--card);font-weight:700;font-size:15px;border-left:4px solid var(--c);max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* „Reihenfolge: ← Nach links / Nach rechts →“ im Popup „Kategorie bearbeiten“ */
-.subpos{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px}
-.subpos .lbl{margin:0 auto 0 0}
 
 /* ---------- Version C: direkt bedienen ----------
    Ziehen geht überall, wo man anfasst (app.js, Abschnitt „Ziehen“ Nr. 6). Die Griffe gibt es nur noch für die
    Tastatur: unsichtbar, bis man sie mit Tab ansteuert. Am Handy: kurz halten (.held), dann ziehen. */
 .cgrip,.colhead .colgrip{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;margin:0}
 .cgrip:focus-visible,.colhead .colgrip:focus-visible{position:static;width:22px;height:34px;opacity:1;overflow:visible}
-.card,.brow,.tcard li>.row,.colhead{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.card,.colhead{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .colhead{cursor:grab}
 .held{transform:scale(1.02);box-shadow:0 14px 34px rgb(0 0 0/.18);transition:transform .15s,box-shadow .15s}
 /* Titel: antippen = direkt bearbeiten */
 .t[data-act=rename]{cursor:text;border-radius:6px}
 .t[data-act=rename]:hover{background:var(--soft)}
 .card h3 .t{display:inline;padding:1px 3px;margin:-1px -3px}
-.row .tw{flex:1;min-width:0;padding:6px 4px;line-height:1.35;font-size:15px;overflow-wrap:break-word;hyphens:auto}
-.row .tw .t{flex:none;padding:1px 3px;margin:-1px -3px;font-size:inherit}
-.row.isdone .tw .t{color:var(--mute);text-decoration:line-through}
-.btext{flex:1;min-width:0;padding:8px 4px;font-size:14.5px;line-height:1.3}
 .tinput{font:inherit;color:var(--ink);width:100%;min-width:8em;border:0;border-radius:6px;padding:2px 4px;margin:-2px -4px;background:var(--card);box-shadow:inset 0 0 0 2px var(--c,var(--ink));outline:none}
 .t.editing{display:block;background:none}
 /* + und Mülleimer hinter dem Titel einer Karte */
-.ctext{min-width:0}
-.cacts{display:flex;flex:none;margin:-4px -6px 0 0}
 .mini.add{font-weight:500;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
-.tree .row .mini.del{opacity:.4}.tree .row:hover .mini.del{opacity:.8}
-.tree .cacts .mini{opacity:1}.tree .cacts .mini.del{opacity:.55}
-/* Version C: ein Pfeil im Kartenkopf klappt alle Vorher-To-Dos auf oder zu; daneben die Anzahl */
-.cardtog{width:auto;padding:0 6px 0 8px;border-radius:17px;gap:2px;display:flex;align-items:center;opacity:.8}
-.cardtog small{font-size:12px;font-weight:600}
-.cardtog svg{transform:rotate(90deg);transition:transform .2s}.cardtog[aria-expanded=true] svg{transform:rotate(-90deg)}
-/* „+“ zwischen den To-Dos: unsichtbarer Streifen, mit der Maus darüber erscheinen Linie und „+“.
-   .deeper = direkt unter einem To-Do: das neue kommt davor (eine Ebene tiefer, deshalb eingerückt). */
+/* „+“ zwischen den Karten: unsichtbarer Streifen, mit der Maus darüber erscheinen Linie und „+“. */
 .ins{display:block;position:relative;width:100%;height:12px;margin:-3px 0;z-index:1;cursor:pointer;opacity:0;transition:opacity .12s}
-.ins.deeper{width:calc(100% - 20px);margin-left:20px}
 .ins::before{content:'';position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:var(--c)}
 .ins span{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--c);color:#fff;font-size:16px;line-height:20px;text-align:center;font-weight:600}
 .ins:hover,.ins:focus-visible{opacity:1}
@@ -401,28 +312,9 @@ body.dnd .ins,body.treedrag .ins{visibility:hidden}
 .insrow .tinput{margin:0;padding:6px 8px}
 /* Ohne Maus (Handy): Streifen etwas höher und ganz leicht sichtbar */
 @media(hover:none){.ins{height:20px;margin:-2px 0;opacity:.35}.ins::before{opacity:.4}.ins span{width:18px;height:18px;margin:-9px 0 0 -9px;line-height:18px;font-size:14px}}
-/* Version C: Ketten. Hat ein To-Do genau ein Vorher-To-Do, steht das direkt darunter (nicht eingerückt)
-   und ist mit einem Strich zwischen den Häkchen verbunden. .down = hat ein Glied darunter (leicht ausgegraut),
-   .up = hängt am Glied darüber. Das letzte Glied (ohne .down) ist kräftig: damit fängt man an.
-   „hilft nur“ = gestrichelter Strich. Parallele To-Dos: eingerückt mit senkrechter Linie, ohne Strich. */
-.tree .tcard ul.chainul{margin-left:0;padding-left:0;border-left:0}
-.tcard .row{position:relative}
-.tcard .row.down::after,.tcard .row.up::before{content:'';position:absolute;left:11px;width:2px;background:color-mix(in srgb,var(--c) 55%,transparent);border-radius:1px}
-.tcard .row.down::after{top:calc(50% + 14px);bottom:-9px}
-.tcard .row.up::before{top:-9px;bottom:calc(50% + 14px)}
-.tcard .row.upsoft::before{background:none;border-left:2px dashed color-mix(in srgb,var(--c) 55%,transparent);width:0}
-.tcard .row.down>.check,.tcard .row.down>.tw,.tcard .row.down>.tag{opacity:.5;transition:opacity .15s}
-.tcard .row.down:hover>.check,.tcard .row.down:hover>.tw{opacity:.85}
-/* 1.0.47: Noch offene Unter-To-Dos (auch parallele) = ausgegraut, auch das Ziel oben in der Karte */
-.tcard .row.haspre>.check,.tcard .row.haspre>.tw,.tcard .row.haspre>.tag{opacity:.5;transition:opacity .15s}
-.tcard .row.haspre:hover>.check,.tcard .row.haspre:hover>.tw{opacity:.85}
-.card.haspre>.cbody>.check,.card.haspre>.cbody>.ctext{opacity:.5;transition:opacity .15s}
-.card.haspre:hover>.cbody>.check,.card.haspre:hover>.cbody>.ctext{opacity:.85}
-.ins.inchain{width:calc(100% - 30px);margin-left:30px}
 /* Version C: „+“ zwischen den Karten einer Spalte (neues To-Do ganz oben an dieser Stelle).
    Der Streifen nimmt kaum Platz weg: negative Ränder gleichen den Abstand zwischen den Karten aus. */
 .insroot{list-style:none;margin:-11px 0;position:relative;z-index:1}
-.tree>li.insroot{margin:-6px 0 4px;background:none;box-shadow:none;padding:0}
 .insroot .ins{height:14px;margin:0}
 .insroot:first-child{margin-top:-4px}
 .insrowroot{padding:4px 0;margin:0}
@@ -433,7 +325,6 @@ details.blsec>summary{list-style:none;cursor:pointer;display:flex;align-items:ce
 details.blsec>summary::-webkit-details-marker{display:none}
 details.blsec>summary::after{content:'›';font-size:16px;line-height:1;letter-spacing:0;transition:transform .2s;display:inline-block}
 details.blsec[open]>summary::after{transform:rotate(90deg)}
-details.blsec .bempty{padding:6px 8px 12px}
 /* Popup „Neues To-Do“ als Karte */
 .ncard{margin:14px 0 6px;padding:10px 12px 12px;border-radius:16px;background:var(--card);box-shadow:var(--shadow),inset 4px 0 0 var(--c)}
 .nhead{display:flex;align-items:center;gap:10px}
@@ -449,10 +340,7 @@ details.blsec .bempty{padding:6px 8px 12px}
 .ncard .ins span{background:var(--c)}
 
 /* Version C: Listen („Liste: …“) – einfache Abhak-Punkte unter dem Titel, keine eigenen To-Dos */
-.lmark{display:inline-block;vertical-align:2px;margin-right:6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 14%,var(--card));border-radius:6px;padding:1px 6px}
-.lcount{font-weight:700}
 .llist{margin:4px 0 2px 34px;display:flex;flex-direction:column;cursor:default}
-.tree li>.llist{margin:-6px 0 6px 30px}
 .litem{display:flex;align-items:center;gap:8px;min-height:30px}
 .lcheck{flex:none;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1.6px color-mix(in srgb,var(--c) 60%,var(--mute));display:grid;place-items:center}
 .lcheck svg{width:10px;height:10px;opacity:0;color:#fff}
@@ -494,7 +382,7 @@ details.blsec .bempty{padding:6px 8px 12px}
 
 /* Version C: Die Linie unter dem Hinweis einer leeren Liste (Zeitnah, Sammlung) ist immer zu sehen,
    etwas zurückhaltender; die Frage daneben erscheint erst beim Drüberfahren */
-.insroot.last,.tree>li.insroot.last{margin:8px 0 2px}
+.insroot.last{margin:8px 0 2px}
 .insroot.last .ins{opacity:.6}
 .insroot.last .ins::before{opacity:.5}
 .insroot.last .ins em{opacity:0;transition:opacity .12s}
@@ -502,16 +390,12 @@ details.blsec .bempty{padding:6px 8px 12px}
 .insroot.last .ins:hover em,.insroot.last .ins:focus-visible em{opacity:1}
 body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 
-/* Version C: Mehrere Ketten unter einem To-Do. Von der senkrechten Linie führt zu jedem parallelen
-   Vorher-To-Do (dem letzten Schritt seiner Kette) ein kleiner waagerechter Strich. */
-.tree .tcard ul ul:not(.chainul)>li>.row::before{content:'';position:absolute;left:-8px;top:calc(50% - 1px);width:7px;height:2px;border-radius:1px;background:color-mix(in srgb,var(--c) 30%,transparent)}
-
 /* Version C: 🔗 rechts im Bearbeitungsfeld */
 .t.editing{display:inline-flex;align-items:center;gap:4px;width:100%}
 .linkbtn{flex:none;width:30px;height:30px;border-radius:8px;font-size:15px;display:grid;place-items:center;background:var(--soft)}
 .linkbtn:hover{background:color-mix(in srgb,var(--c,var(--acc)) 18%,var(--card))}
 #modal select[size]{height:auto;padding:4px}
-.card h3 .t.editing,.row .tw .t.editing{display:flex;align-items:center;gap:4px;width:100%}
+.card h3 .t.editing{display:flex;align-items:center;gap:4px;width:100%}
 
 /* Version C: Pfeil des Bereichs ganz rechts; Schalter heißt „Nur startklare To-Dos anzeigen“ */
 .cathead .cattog svg{transform:rotate(90deg);color:var(--mute)}
@@ -522,7 +406,6 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 @media(hover:none){
  .ins{display:none}
  .ins.tvis,.insroot.tvis .ins,.insroot.last .ins,.nins{display:block}
- li.tsel>.row{background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:8px}
 }
 
 /* Version C, Handy: angetippte Zeile bekommt EINE Linie mit bis zu drei „+“ (davor / parallel / danach) */
@@ -530,12 +413,6 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 .mbar::before{content:'';position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:color-mix(in srgb,var(--c) 45%,transparent)}
 .mbar button{position:relative;display:inline-flex;align-items:center;gap:4px;padding:3px 10px 3px 4px;border-radius:14px;font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 12%,var(--card))}
 .mbar button span{width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1}
-
-/* Version C: Übersicht und „Nur startklare“ mit gleichen Abständen (Karten-Liste wie .list: Raster, 10px Abstand) */
-.col ul.tree:has(>li.card){display:grid;gap:10px;margin:0;padding:0}
-.col ul.tree:has(>li.card)>li.card{margin:0}
-.col ul.tree:has(>li.card)>li.insroot{margin:-11px 0}
-.col ul.tree:has(>li.card)>li.insroot:first-child{margin-top:-4px}
 
 /* Version C: Linien-Symbole der Kategorien in der Farbe des Bereichs */
 .kico{width:16px;height:16px;flex:none;fill:none;stroke:var(--c,currentColor);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
@@ -548,12 +425,9 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 .switch button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:0 2px 8px rgb(20 25 30/.18)}
 
 /* ---------- Handy: Kopf des Bereichs kompakter ---------- */
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.mswitch .sm{display:none}
 @media(max-width:600px){
  /* keine Anzahl „zeitnah“ im Bereichskopf */
  .cathead .ct small,.catbar small{display:none}
- .mswitch .lg{display:none}.mswitch .sm{display:inline}
  /* Kategorie-Knöpfe aus, stattdessen Pfeile neben den Spalten (siehe unten, Version C 1.0.34) */
  .subtabs{display:none}
 }
@@ -562,8 +436,6 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 @media(max-width:380px){.cathead{flex-wrap:wrap}.cathead .mswitch{order:10;margin:0 0 6px 6px}}
 @media(max-width:600px){header .name{flex-basis:0}}
 @media(max-width:380px){header .name{font-size:25px}}
-/* Streifen für „+ danach“ in der Kette: nie von selbst sichtbar, nur über die Leiste am Handy */
-.ins.chainafter{display:none}
 
 /* ============================================================================
    Version C 1.0.34 – Handy schlanker
@@ -573,7 +445,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 @media(max-width:600px){.wide{display:none}.narrow{display:inline}}
 
 /* Kopf des Bereichs am Handy: Punkt (Farbe) und Name (bearbeiten) statt Zuklapp-Knopf und Stift */
-.ctm,.csep,.cdel{display:none}
+.ctm{display:none}
 .colarrow{display:none}
 .colwrap{position:relative}
 
@@ -587,9 +459,6 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 .ctxmenu>button small{margin-left:auto;padding-left:10px;font-size:12.5px;color:var(--mute)}
 .ctxmenu>button.new{color:var(--mute)}
 .ctxmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
-.cmswatch{display:grid;grid-template-columns:repeat(4,40px);gap:8px;padding:6px}
-.cmswatch button{width:40px;height:40px;border-radius:50%;background:var(--c)}
-.cmswatch button[aria-checked=true]{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--c)}
 
 @media(max-width:600px){
  /* „+ Neues To-Do“ unten: etwa so hoch wie der Umschalter Übersicht/Heute */
@@ -620,12 +489,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  .cathead .mswitch{background:color-mix(in srgb,var(--card) 70%,transparent);box-shadow:none}
  .cathead .mswitch[aria-checked=true]{background:var(--card)}
  /* Name bearbeiten: Feld, dann abgesetzt „Bereich löschen“ (betrifft den ganzen Bereich, nicht nur den Text) */
- .cnamein{flex:1;min-width:0;min-height:40px;padding:0 10px;border:0;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent);font-size:17px;font-weight:700}
- .cnamein:focus{outline:none;box-shadow:inset 0 0 0 2px var(--c)}
  .cathead.editing{padding-right:10px}
- .csep{display:block;flex:none;width:1px;align-self:stretch;margin:12px 6px;background:color-mix(in srgb,var(--ink) 18%,transparent)}
- .cdel{display:inline-flex;align-items:center;gap:5px;flex:none;min-height:38px;padding:0 10px;border-radius:19px;font-size:13px;font-weight:600;color:#b8392e;background:color-mix(in srgb,#c8463b 12%,var(--card))}
- .cdel svg{width:16px;height:16px}
 
  /* Spalten mit dezenten Pfeilen links und rechts */
  .colwrap:not(.noarrows){display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:start}
@@ -637,15 +501,12 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  /* Wort „zeitnah“ weg: Überschrift über der Liste entfällt */
  .zlabel.zsoon{display:none}
 }
-@media(max-width:380px){.cathead{flex-wrap:nowrap}.cathead .mswitch{order:0;margin:0}.cdel span{display:none}.cdel{padding:0 10px}}
+@media(max-width:380px){.cathead{flex-wrap:nowrap}.cathead .mswitch{order:0;margin:0}}
 
 /* ============================================================================
    Version C 1.0.35 – Handy: Schnelleingabe, neue Kategorie, Bereichsname
    ============================================================================ */
 :root{--orange:light-dark(#e8892f,#f0a050);--orangeInk:#fff}
-/* Karte kurz aufleuchten lassen (showCard in app.js) */
-.flash{animation:flash 1.3s ease-out}
-@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--c)}100%{box-shadow:var(--shadow)}}
 /* Schnelleingabe und leere Spalte „+ Neue Kategorie“ gibt es nur am Handy */
 .qbar,.coladd{display:none}
 /* Popup „Neues To-Do“ am Handy: mehrere Karten, Leiste „+ davor / + danach“ unter der aktuellen Zeile */
@@ -705,7 +566,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  .colarrow{display:none}
  .colwrap:not(.noarrows){display:block;padding:0 max(4vw,16px)}
  /* „+“-Linien nur noch innerhalb der Karten. Neue Karten kommen über die Schnelleingabe unten. */
- .insroot,.tree>li.insroot,.insroot.last{display:none}
+ .insroot,.insroot.last{display:none}
 
  /* Leere Spalte am Ende: „+ Neue Kategorie“ */
  .cat .col.coladd{display:grid;place-items:center;min-height:180px;background:transparent;box-shadow:none;border:2px dashed color-mix(in srgb,var(--c) 35%,transparent)}
@@ -719,30 +580,14 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 @media(max-width:380px){.cathead{flex-wrap:nowrap}.cathead .mswitch{order:0;margin:0}}
 
 /* ============================================================================
-   Version C 1.0.38 – Handy: Kartenkopf und Haupt-To-Do in einer Zeile
-   Kopfleiste (.chead) und Körper (.cbody) lösen sich auf (display:contents), ihre Teile stehen in
-   einer Zeile: Häkchen · Titel · Listenstand · Heute · Pfeil mit Anzahl · Mülleimer. Die drei Punkte
-   entfallen, ihr Menü öffnet sich mit langem Drücken auf die Karte (app.js, Abschnitt Ziehen Nr. 6).
+   Version C 1.0.38 – Handy: Karte als Flex-Zeile (ihre Teile stehen nebeneinander und brechen um)
    ============================================================================ */
-.ceye{width:38px;height:38px}
 @media(max-width:600px){
  .card{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:4px;padding:10px 8px 10px 12px}
- .card>.chead,.card>.cbody{display:contents}
  .card>:not(.chead):not(.cbody){order:10;flex:1 0 100%;min-width:0}
- .card .cbody>.check{order:1;flex:none;margin-right:6px}
- .card .cbody>.ctext{order:2;flex:1 1 0;min-width:0;align-self:center}
- .card .chead>.lcount{order:3;align-self:center}
- .card .chead>.today{order:4;margin:0;align-self:center;min-height:30px;padding:0 4px;gap:4px;background:transparent;font-size:12px}
- .card .chead>.today span{font-size:11px}
- .card .chead>.today[aria-checked=true]{background:transparent}
- .card .chead>.cardtog{order:5;align-self:center}
- .card .cbody>.cacts{order:6;margin:0;align-self:center}
- .card .chead>.sp,.card .chead>.cgrip,.card .chead>.hbtn[data-act=move]{display:none}
  /* Leiste unten ausblenden, solange die Tastatur für ein anderes Feld offen ist */
  .dock.kbhide{visibility:hidden}
 }
-
-@media(max-width:600px){.card .tcard .pbar,.card.tcard>.pbar{margin:8px -8px 2px -12px}}
 
 /* ============================================================================
    Version C 1.0.40 – Handy: Bereichskopf schlanker
@@ -766,7 +611,6 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  .cathead.pressing,.catbar.pressing{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
 }
 .btn.ghost.danger{color:#b8392e}
-
 
 /* Version C 1.0.42 – Handy: statt farbigem Kreis ein etwas dickerer Pfeil in der Farbe des Bereichs;
    Name, Pfeil und „Nur Startklares“ stehen auf einer Höhe (Name ohne feste Mindesthöhe, mittig). */
@@ -798,8 +642,6 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  .qadd{margin:0 4px 0 0}
  /* „Heute“: keine Pfeile, Feld so breit wie die ganze Zeile */
  .qbar.qheute .qarrow{display:none}
- /* Häkchen des Haupt-To-Dos mittig zum Titel */
- .card .cbody>.check{align-self:center}
  /* „+ Bereich“ wie die Bereichsköpfe: eckig, volle Breite */
  .catbar.new{margin:0 calc(-1 * max(4vw,16px));width:auto;border-radius:0;min-height:54px;padding:0 14px 0 max(4vw,16px)}
 }
@@ -811,13 +653,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  .qadd{margin:0 0 0 4px}
  .catbar.new{justify-content:center;text-align:center;padding:0 14px}
 }
-/* Version C 1.0.45 – Listensymbol „Liste“ ist ein Knopf: antippen kopiert die ganze Liste */
-button.lmark{border:0;font-family:inherit;line-height:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-button.lmark:hover{background:color-mix(in srgb,var(--c) 24%,var(--card))}
-button.lmark:active{transform:scale(.95)}
 /* Version C 1.0.46 – Handy: größere Tippfläche fürs Listensymbol, Popup zum Selbst-Kopieren */
-button.lmark{position:relative;touch-action:manipulation}
-button.lmark::after{content:'';position:absolute;inset:-10px -4px}
 .copyarea{width:100%;resize:vertical;font:inherit;line-height:1.45;white-space:pre;-webkit-user-select:text;user-select:text}
 
 /* ============================================================================
@@ -842,18 +678,7 @@ button.lmark::after{content:'';position:absolute;inset:-10px -4px}
      Am Handy entfallen dafür die Mülleimer in der Zeile (Karten und Unter-To-Dos).
    - Pfeil mit Anzahl der Unter-To-Dos mittig auf der Trennlinie (Fortschritt), die dort unterbrochen ist.
    ============================================================================ */
-.card h3 .lmark{display:table;margin:0 0 4px}
 .editdel{flex:none;width:30px;height:30px;margin-left:auto;opacity:.75}
-.pdiv .divtog{display:none}
-@media(max-width:600px){
- .card .cbody>.cacts,.tcard .row>.mini.del{display:none}
- .card .chead>.cardtog{display:none}
- .card>.pdiv{order:10;flex:1 0 100%;position:relative;display:flex;justify-content:center;min-height:14px;margin:8px -8px 8px -12px}
- /* Beim Bearbeiten hat das Feld die ganze Breite: Heute-Schalter kurz weg, Mülleimer ganz am rechten Rand */
- .card:has(.t.editing) .chead>.today{display:none}
- .card>.pdiv>.pbar{position:absolute;left:0;right:0;top:50%;margin:-2px 0 0 !important}
- .pdiv .divtog{display:flex;position:relative;height:28px;margin:-7px 0;background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent);border-radius:14px;opacity:1;padding:0 8px 0 10px}
-}
 
 /* ============================================================================
    Version C 1.0.49 – „+ Neue Kategorie“ oben in der leeren Spalte
@@ -877,16 +702,13 @@ button.lmark::after{content:'';position:absolute;inset:-10px -4px}
       Kreise mehr, sondern nur Pfeile in der Farbe des offenen Bereichs. Ausgefahren gehören die Optionen zur selben Fläche.
    ============================================================================ */
 textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;min-height:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.card h3 .t.editing>.tinput,.row .tw .t.editing>.tinput{flex:1 1 auto}
+.card h3 .t.editing>.tinput{flex:1 1 auto}
 .litem .lt>.tinput{margin:-3px -4px}
 @media(max-width:600px){
  /* 3. Liste: Abstand zwischen Titel und erstem Punkt */
  .card>.llist:not(.chead):not(.cbody){margin-top:12px}
- .tree li>.llist{margin-top:4px}
  /* 4. Linien nur noch als Kette */
  .card::after{display:none}
- .tree .tcard ul ul{border-left:0}
- .tree .tcard ul ul:not(.chainul)>li>.row::before{display:none}
  /* 5. Schnelleingabe als feste Einheit */
  .dock{padding:0;background:none}
  .qbar{width:100%;max-width:none;padding:8px 6px calc(2px + env(safe-area-inset-bottom));background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgb(0 0 0/.10),0 -1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
@@ -904,15 +726,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 }
 
 /* ============================================================================
-   Version C 1.0.52 – Handy: „Heute“ über dem Schalter, wenn der Titel länger als eine Zeile ist
-   app.js markLongTitles setzt dann .tlong an die Karte. Gilt in der Übersicht (beide Modi) und in „Heute“.
-   ============================================================================ */
-@media(max-width:600px){
- .card.tlong .chead>.today{flex-direction:column-reverse;flex-wrap:nowrap;justify-content:center;gap:2px;padding:0 2px}
- .card.tlong .chead>.today span{font-size:10px;line-height:1}
-}
-
-/* ============================================================================
    Version C 1.0.54 – Ziehen ohne Menü, Bearbeiten mit Stift
    - Langes Drücken hebt nur noch an (Ziehen). Verschieben und Abhängigkeiten: Doppeltipp → Stift → „Ordnen“.
    - Bearbeitungsfeld ruhiger: dünner, dezenter Rahmen, leicht getönter Hintergrund, Cursor in Bereichsfarbe.
@@ -922,7 +735,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .t.editing>.tinput{padding:4px 6px;margin:-4px -2px}
 .linkbtn.editpen{width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);color:var(--c,var(--acc));font-size:inherit}
 .linkbtn.editpen svg{width:17px;height:17px}
-.card h3 .t.editing>.editpen+.editdel,.row .tw .t.editing>.editpen+.editdel{margin-left:0}
+.card h3 .t.editing>.editpen+.editdel{margin-left:0}
 /* Popup „Ordnen“ */
 .arrange h2{font-size:18px;line-height:1.3;margin-bottom:2px}
 .achips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
@@ -934,34 +747,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .aseg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
 .arrange .link{display:block;width:100%;text-align:left;text-decoration:none;color:var(--acc);font-size:14px;padding:6px 0;margin:0}
 .arrange .prehint{color:var(--mute)}
-
-/* ============================================================================
-   Version C 1.0.55 – Handy: Karten der Übersicht klappen nach oben auf („Drop-up“)
-   Haupt-To-Do unten, darüber Fortschritt mit Pfeil (zugeklappt am oberen Kartenrand), darüber die Unter-To-Dos:
-   ganz oben das, womit man anfängt. Die „+“-Linie steht oben. Nur die Anzeige dreht sich (order), siehe isDropUp.
-   ============================================================================ */
-@media(max-width:600px){
- .tree>li.tcard.card>.ins{order:-4}
- .tree>li.tcard.card>ul{order:-3}
- .tree>li.tcard.card>.pdiv{order:-2;margin:2px -8px 10px -12px}
- .tree>li.tcard.card:not(:has(>ul))>.pdiv{margin-top:-6px}
- /* Pfeil: zu = nach oben (klappt nach oben auf), offen = nach unten */
- .tree>li.tcard.card>.pdiv .cardtog svg{transform:rotate(-90deg)}
- .tree>li.tcard.card>.pdiv .cardtog[aria-expanded=true] svg{transform:rotate(90deg)}
- /* In der Karte: Unter-To-Dos über dem To-Do, zu dem sie gehören */
- .tree .tcard li{display:flex;flex-direction:column}
- .tree .tcard li>.ins.parallel{order:0}
- .tree .tcard li>ul{order:1}
- .tree .tcard li>.ins.deeper,.tree .tcard li>.ins.inchain{order:2}
- .tree .tcard li>.row{order:4}
- .tree .tcard li>.mbar{order:5}
- .tree .tcard li>.llist{order:6}
- .tree .tcard li>.ins.chainafter{order:7}
- .tree .tcard li>.ins:not(.parallel):not(.deeper):not(.inchain):not(.chainafter){order:8}
- /* Ketten-Linie zeigt jetzt nach oben zum nächsten Glied */
- .tcard .row.down::after{top:-9px;bottom:calc(50% + 14px)}
- .tcard .row.up::before{top:calc(50% + 14px);bottom:-9px}
-}
 
 /* ============================================================================
    Version D: Karte mit To-Dos (todoCardHtml in app.js). Kein festes Haupt-To-Do mehr: eine Karte hat einen
@@ -1001,12 +786,11 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .trow>.fold{width:auto;height:32px;padding:0 4px;border-radius:16px;display:flex;align-items:center;gap:1px;opacity:.75}
 .trow>.fold small{font-size:11.5px;font-weight:700}
 .trow>.fold svg{transform:rotate(90deg);transition:transform .2s}.trow>.fold[aria-expanded=true] svg{transform:rotate(-90deg)}
-.trow>.cmenu,.chd>.cmenu{width:32px;height:32px}
 .titem.tdrag{opacity:.35}
 .titem.leaving{opacity:0}
 /* Kleiner Bearbeitungsmodus (Doppeltipp): Text, Stift, Mülleimer; darüber/darunter die „+“-Linien */
 .titem.editing>.trow{background:color-mix(in srgb,var(--c) 8%,var(--card))}
-.titem.editing>.trow>.today,.titem.editing>.trow>.fold,.titem.editing>.trow>.cmenu{display:none}
+.titem.editing>.trow>.today,.titem.editing>.trow>.fold{display:none}
 .titem.editing .t.editing{display:flex;align-items:center;gap:4px;width:100%}
 .titem.editing .t.editing>.tinput{flex:1 1 auto}
 .eline{display:flex;align-items:center;gap:8px;width:calc(100% - 58px);margin:3px 12px 3px 46px;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600;text-align:left;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 9%,var(--card))}
@@ -1172,15 +956,11 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 
 /* ============================================================================
    Version D 1.1.5 – Handy: oberer Teil bei offenem Bereich
-   Bereichskopf ganz oben angeheftet, darunter mit etwas Abstand die drei Modi (Kopie im Bereich, .inswitch),
-   darunter mit etwas Abstand die Spalten. Kopfzeile mit Menü ⋯ und Umschalter oben nur, solange alle Bereiche zu sind.
+   Bereichskopf ganz oben angeheftet, darunter mit etwas Abstand die Spalten. Kopfzeile mit Menü ⋯ und Umschalter oben nur, solange alle Bereiche zu sind.
    ============================================================================ */
-.inswitch{display:none}
 @media(max-width:600px){
  body.areaopen header,body.areaopen .wrap>.switch{display:none}
  body.areaopen .cat.open>.cathead{position:sticky;top:0;z-index:3;padding-top:env(safe-area-inset-top)}
- body.areaopen .inswitch{display:flex;margin:10px auto 12px}
- body.areaopen .inswitch button{min-height:34px}
 }
 
 /* ============================================================================
@@ -1202,8 +982,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body.areaopen .cat.open>.cathead .mswitch[aria-checked=true],body.areaopen .dayhd .mswitch[aria-checked=true]{background:#fff;color:var(--ink)}
  body.areaopen .cat.open>.cathead .mswitch i,body.areaopen .dayhd .mswitch i{background:color-mix(in srgb,#fff 45%,transparent)}
  body.areaopen .cat.open>.cathead .mswitch[aria-checked=true] i,body.areaopen .dayhd .mswitch[aria-checked=true] i{background:var(--c)}
- body.areaopen .inswitch{padding:3px;margin:10px auto 12px}
- body.areaopen .inswitch button{min-height:28px;font-size:14px;padding:0 13px}
  .cat .col>.colhead{padding-top:13px;padding-bottom:11px}
  .cat .col>.colhead h2{font-size:12.5px}
  .tc .chd{min-height:34px;padding-top:4px;padding-bottom:4px}
@@ -1244,11 +1022,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel{color:#fff}
  .cat .col.coladd .addcol{color:#fff}
 }
-.appmenu .animitem,.daymenu-pop .animitem{display:flex;align-items:center;gap:12px;justify-content:space-between}
-.daymenu-pop .animitem i{flex:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;transition:background .15s}
-.daymenu-pop .animitem i::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
-.daymenu-pop .animitem[aria-checked=true] i{background:var(--acc)}
-.daymenu-pop .animitem[aria-checked=true] i::after{transform:translateX(14px)}
+.appmenu .animitem{display:flex;align-items:center;gap:12px;justify-content:space-between}
 @media(max-width:600px){body.areaopen .dayhead{display:none}}
 
 /* ============================================================================
@@ -1256,7 +1030,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
    - Oben nur zwei Knöpfe. Am Handy eine dunkle Leiste über die ganze Breite, immer ganz oben.
    - Unter dem Bereichskopf der Filter „Alles / Nur Startklares“ (.mfilter).
    ============================================================================ */
-.inswitch{display:none}
 .mfilter{display:flex;gap:8px;justify-content:center;margin:10px 0 12px}
 .mfilter button{min-height:32px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--mute)}
 .mfilter button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -1386,9 +1159,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 }
 /* Maus: ⋯ einer Karte erst beim Drüberfahren; „+ To-Do davor / danach / parallel“ beim Drüberfahren über einem To-Do */
 @media(hover:hover){
- .tc .cmenu{opacity:0;transition:opacity .12s}
- .tc:hover .cmenu,.tc .cmenu:focus-visible,.tc .cmenu[aria-expanded=true]{opacity:.6}
- .tc .cmenu:hover{opacity:1}
  .lfold{cursor:pointer}
  .card.tc:not(.hc){overflow:visible}
  .card.tc:not(.hc)>.chd{border-radius:16px 16px 0 0}
@@ -1490,8 +1260,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body{padding-top:var(--topbar)}
  .wrap{max-width:none;padding:0 8px}
  #acc{gap:8px;padding-bottom:96px}
- /* Bereichsleisten (zu) und Kopf (offen) haben ihre volle Farbe */
-
  /* Offener Bereich: Kopf, darunter die Spalten bis unten */
  .cat.open{display:flex;flex-direction:column;align-items:stretch;position:relative;height:calc(100dvh - var(--topbar) - 8px - var(--teaser));min-height:340px;padding:0 8px 8px;border-radius:18px}
  .cat.open>.cathead{flex:none;margin:0 -8px 8px;min-height:50px}
@@ -1836,30 +1604,11 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .eline span{width:18px;height:18px;font-size:14px}
 .eline:hover,.eline:focus-visible{background:none}
 .eline:hover::before,.eline:focus-visible::before{border-top-color:var(--c)}
-   1.7.0: Gespiegelte To-Dos (mirrorsHtml in app.js). Unter einem To-Do mit „Erst freischalten nach …“ stehen die
-   To-Dos, die vorher dran sind, als echte To-Dos: eingerückt bis an den Text, links eine gestrichelte Linie in
-   der Farbe des Bereichs (Zeichen für „gespiegelt, steht eigentlich woanders“). Der Abhak-Kreis ist etwas kleiner.
-   Hängt das To-Do in einer Kette, läuft deren Linie links an den Spiegeln vorbei (wie bei Listen).
-   ============================================================================ */
-.mirrors{position:relative;margin:-4px 8px 6px 46px;padding:2px 0 2px 10px;border-left:2px dashed color-mix(in srgb,var(--c) 45%,transparent)}
-.titem.lkd>.mirrors::before{content:'';position:absolute;left:-25px;top:-4px;bottom:-8px;width:2px;background:color-mix(in srgb,var(--c) 60%,transparent)}
-.mhead{display:flex;align-items:center;gap:4px;margin:0 0 1px;font-size:11.5px;line-height:1.3;color:var(--mute)}
-.mhead svg{flex:none}
 .mirror{position:relative;display:flex;align-items:center;gap:8px;min-height:34px;padding:3px 0;transition:opacity .25s}
 .mirror>.check{width:20px;height:20px}
 .mirror>.check svg{width:11px;height:11px}
-.mtext{flex:1 1 auto;min-width:0;text-align:left;line-height:1.3;border-radius:6px}
-.mtext:hover .mt{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--c) 50%,transparent);text-underline-offset:3px}
-.mt{display:block;font-size:14px;font-weight:500;overflow-wrap:anywhere}
-.mfrom{display:block;font-size:11.5px;color:color-mix(in srgb,var(--c) 70%,var(--mute));overflow-wrap:anywhere}
-.mirror.wait>.check,.mirror.wait>.mtext{opacity:.42}
+.mirror.wait>.check{opacity:.42}
 .mirror.leaving{opacity:0}
-/* Kette unter den Spiegeln: Linie zwischen den kleinen Kreisen (Mitte 10px) */
-.mirror.mku::before,.mirror.mkd::after{content:'';position:absolute;left:9px;width:2px;border-radius:1px;background:color-mix(in srgb,var(--c) 60%,transparent)}
-.mirror.mku::before{top:0;bottom:calc(50% + 10px)}
-.mirror.mkd::after{top:calc(50% + 10px);bottom:0}
-/* Ein To-Do mit Spiegeln ist selbst ausgegraut, die Spiegel nicht: mit ihnen geht es los */
-.titem.wait>.mirrors>.mhead{opacity:.8}
 /* 1.7.0/1.7.1: Gespiegelte To-Dos sehen aus wie normale Kettenglieder (todoRowsHtml, Klasse .mirror). Nur das
    Verschwinden beim Abhaken braucht eine eigene Regel, weil das Original woanders steht. */
 .titem.mirror.leaving{opacity:0}
