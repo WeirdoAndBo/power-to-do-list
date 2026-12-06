@@ -1522,26 +1522,36 @@ function heuteViewHtml() {
  const today = allTasks().filter(t => t.today && !t.done);
  // 1.1.9: To-Dos derselben Karte stehen in der Reihenfolge der Karte (seit 1.7.2 über dayPlanOrder, ohne Zwang,
  // direkt beieinander zu stehen)
- const free = today.filter(t => !openNeeds(t).length);
  const multi = isMultiDay();
- const followers = new Map(free.map(t => [t.id, []]));
- const orphans = [];
- today.filter(t => openNeeds(t).length).sort((a, b) => byOrd(a, b)).forEach(task => {
-  // Anker = das freie To-Do, auf das es (über die Kette) wartet
-  let anchor = getTask(openNeeds(task)[0]);
-  const seen = new Set();
-  while (anchor && openNeeds(anchor).length && !seen.has(anchor.id)) { seen.add(anchor.id); anchor = getTask(openNeeds(anchor)[0]); }
-  // 1.6.0: In Tagesspalten hängt es nur unter seinem Anker, wenn beide für denselben Tag geplant sind
-  if (anchor && followers.has(anchor.id) && (!multi || shownDayOf(anchor) === shownDayOf(task))) followers.get(anchor.id).push(task);
-  else orphans.push(task);
- });
+ // 1.7.7: Eine Kette ist im Tagesplan eine Karte mit einer Positionszahl. Jedes To-Do hängt unter dem obersten
+ // To-Do seiner Kette, das (am selben Tag) im Tagesplan steht, auch wenn dieses selbst noch wartet (hwait).
+ // Bis 1.7.6 hingen To-Dos nur unter freien To-Dos; zwei wartende Glieder derselben Kette waren zwei Karten.
+ const inPlan = new Set(today.map(t => t.id));
+ const chainHead = task => {
+  let head = null, cur = task;
+  const seen = new Set([task.id]);
+  for (;;) {
+   const prev = getTask(openNeeds(cur)[0]);
+   if (!prev || seen.has(prev.id)) break;
+   seen.add(prev.id);
+   if (inPlan.has(prev.id) && (!multi || shownDayOf(prev) === shownDayOf(task))) head = prev;
+   cur = prev;
+  }
+  return head;
+ };
+ const heads = new Map(today.map(t => [t.id, chainHead(t)]));
+ const entries = today.filter(t => !heads.get(t.id));
+ const followers = new Map(entries.map(t => [t.id, []]));
+ today.forEach(t => { const head = heads.get(t.id); if (head) followers.get(head.id).push(t); });
+ const free = entries.filter(t => !openNeeds(t).length);
+ const orphans = entries.filter(t => openNeeds(t).length);
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
  // 1.7.2: Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
  const numbers = state.heuteNumbers === true;
  const dayCard = (task, waiting, n) => {
   const color = colorOf(task);
-  const after = waiting ? [] : followers.get(task.id).sort(byOrd);
+  const after = followers.get(task.id).sort(byOrd);
   const shown = [task, ...(foldOpen.has(task.id) ? after : [])];
   const fol = new Map([[task.id, after]]);
   const num = numbers && n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
@@ -4902,11 +4912,24 @@ async function toggleDone(id, mirrorEl = null) {
  }
  // 1.2.1: Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
  // die Kette drumherum bleibt bestehen (A → B → C, B abhaken = A → C, C bleibt gesperrt).
+ passDayPosition(task);
  spliceOutOfChain(task);
  task.done = true;
  task.doneAt = Date.now();
  save();
  render();
+}
+// 1.7.7: Positionszahl im Tagesplan gehört der ganzen Kette. Wird ein geplantes To-Do abgehakt, übernimmt das
+// nächste Glied seiner Kette (am selben Tag geplant, wartet direkt darauf) seinen Platz (todayOrder). So rückt in
+// „1 → 2 → 3“ das nachfolgende Glied auf die 1, bevor die nächste Karte aufrückt.
+function passDayPosition(task) {
+ if (!task.today || task.todayOrder == null) return;
+ const day = shownDayOf(task);
+ allTasks().forEach(other => {
+  if (other !== task && other.today && !other.done && other.needs.includes(task.id) && shownDayOf(other) === day) {
+   other.todayOrder = task.todayOrder;
+  }
+ });
 }
 // 1.2.1: Nimmt ein noch gesperrtes To-Do aus allen Ketten, bevor es abgehakt wird. Wer es brauchte, braucht danach
 // das, was davor noch offen war (needs bleibt needs, soft bleibt soft). Ohne offene Vorher-To-Dos ändert sich nichts.
