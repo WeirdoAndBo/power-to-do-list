@@ -13,6 +13,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Handy ohne Linie unter dem Kartenkopf, ab 1.7.3**: Wie am Desktop steht zwischen dem Kopf einer Themenkarte und ihren To-Dos keine Linie mehr.
 - **Feinschliff, ab 1.7.2**:
   - Text der To-Dos einen Schnitt schmaler.
   - Themenkarte direkt anlegen: den Haken einer Eingabe lange drücken (Desktop: auch Rechtsklick oder Umschalt+Enter) → „Als Themenkarte erstellen“. Der Text wird der Kartenkopf, darunter öffnet sich gleich das Feld für das erste To-Do.
