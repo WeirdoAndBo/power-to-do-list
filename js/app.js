@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.8.6-d';
+const APP_VERSION = '1.8.7-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -326,6 +326,7 @@ function load() {
 function save() {
  normalizeCards();
  PowerStore.write(state);
+ syncShortcuts();
 }
 // Momentaufnahme des Zustands als Text, für „Rückgängig“
 const snapshot = () => JSON.stringify(state);
@@ -3538,7 +3539,7 @@ async function newTaskDialog(text = '', place = currentPlace()) {
 }
 
 /* ---------- Ziehen mit Maus oder Finger ---------- */
-/* 1.8.6: Gemeinsames Grundgerüst. Alle Zieh-Stellen laufen über startDrag(), damit sich Ziehen überall gleich anfühlt:
+/* 1.8.7: Gemeinsames Grundgerüst. Alle Zieh-Stellen laufen über startDrag(), damit sich Ziehen überall gleich anfühlt:
    - Start: erst ab DRAG_START px Bewegung zählt es als Ziehen, sonst bleibt es ein Klick.
      Am Finger vorher kurz halten (HOLD_MS), wer gleich wischt, scrollt normal.
    - Anheben: Entweder hebt sich das Element selbst an und folgt dem Zeiger, die anderen rücken sanft zur Seite
@@ -3899,7 +3900,7 @@ function dayColumnAt(x) {
 }
 // 1.7.2: Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
 // 1.7.5: Die Karte hebt sich beim Aufnehmen an und folgt dem Zeiger, die anderen Karten rücken sanft zur Seite.
-// 1.8.6: Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
+// 1.8.7: Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
  let list = cardEl.parentElement;
@@ -5656,6 +5657,7 @@ function openAppMenu(anchor) {
   + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
   + `<button role="menuitem" data-act="theme">Darstellung …</button>`
+  + `<button role="menuitem" data-act="kurzbefehle">Kurzbefehle …</button>`
   + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`
   // 1.2.0: Übersicht der Tastenkürzel, nur mit Maus und Tastatur
   + (isTouch() ? '' : `<button role="menuitem" data-act="keys">Tastenkürzel</button>`), 'Menü');
@@ -5808,6 +5810,90 @@ function aboutDialog() {
   <p><b>Synchronisation (freiwillig):</b> Wenn du sie einrichtest (Menü ⋯ → Synchronisation), wird deine Liste auf dem Gerät mit deinem Passwort verschlüsselt und in einem privaten GitHub-Repository abgelegt, damit deine anderen Geräte sie abgleichen können. Lesen kann sie nur, wer das Passwort kennt.</p>
   <p><b>Datensicherung:</b> Weil nichts in einer Cloud liegt, speichere ab und zu eine Sicherung als Datei (Menü ⋯ → Datensicherung). Damit holst du deine Liste auch auf ein anderes Gerät. Löschst du die Website-Daten des Browsers, ist die Liste sonst weg.</p>
   <p><b>Funktioniert offline:</b> Einmal geöffnet, läuft die App auch ohne Internet.</p>`);
+}
+/* ---------- 1.8.6: Kurzbefehle: Schnelleingabe direkt in die Sammlung eines Bereichs ----------
+   Ein Link mit ?neu=<Bereich> öffnet die App gleich mit dem Eingabefeld für die Sammlung dieses Bereichs
+   (Handy: Schnelleingabe unten, Desktop: Eingabezeilen am runden „+“). <Bereich> darf die ID, der Name oder die
+   Nummer (1 = erster Bereich) sein. ?neu= ohne Bereich öffnet nur das Feld (es fragt dann nach dem Bereich).
+   Android zeigt die Links als Kurzbefehle beim langen Drücken auf das App-Symbol. Dafür schreibt syncShortcuts die
+   Bereiche in einen Cache, aus dem sw.js die Kurzbefehle ins Manifest einbaut. */
+const SHORTCUTS_CACHE = 'kurzbefehle-powerliste'; // gleich wie in sw.js
+let shortcutsWritten = '';
+function syncShortcuts() {
+ if (typeof caches === 'undefined' || PowerStore.isTest) return;
+ const json = JSON.stringify(state.cats.map(b => ({ id: b.id, name: b.name })));
+ if (json === shortcutsWritten) return;
+ shortcutsWritten = json;
+ caches.open(SHORTCUTS_CACHE)
+  .then(cache => cache.put('./kurzbefehle.json', new Response(json, { headers: { 'Content-Type': 'application/json' } })))
+  .catch(() => {});
+}
+const shortcutUrl = bereich => new URL('./?neu=' + encodeURIComponent(bereich.id), location.href).href;
+// Liest ?neu=… und nimmt es aus der Adresse (sonst ginge das Feld bei jedem Neuladen wieder auf). null = kein Link.
+function takeNeuLink() {
+ try {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('neu')) return null;
+  const value = params.get('neu') || '';
+  params.delete('neu');
+  const rest = params.toString();
+  history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  return value;
+ } catch (e) { return null; }
+}
+function bereichFromLink(value) {
+ const wanted = value.trim().toLowerCase();
+ if (!wanted) return null;
+ return state.cats.find(b => b.id === value)
+  || state.cats.find(b => b.name.trim().toLowerCase() === wanted)
+  || (/^\d+$/.test(wanted) ? state.cats[+wanted - 1] : null)
+  || null;
+}
+function openNeuFromLink(value) {
+ const bereich = bereichFromLink(value);
+ if (value.trim() && !bereich) toast(`Den Bereich „${esc(value)}“ gibt es nicht. Das neue To-Do fragt nach dem Bereich.`, false, true);
+ if (state.view === 'heute') state.view = state.machbar ? 'jetzt' : 'baum';
+ if (bereich && isNarrow()) {
+  state.openCat = bereich.id;
+  const columns = columnsOf(bereich);
+  currentColumn = Math.max(0, columns.findIndex(k => k.inbox));
+ }
+ save();
+ render();
+ if (!isNarrow()) {
+  setFabOpen(true, false);
+  (bereich && $(`#fabpanel .fabin[data-cat="${CSS.escape(bereich.id)}"]`) || $('#fabpanel .fabin'))?.focus({ preventScroll: true });
+  return;
+ }
+ if (bereich) goToColumn(currentColumn);
+ updateQuickBar();
+ $('#qin')?.focus({ preventScroll: true });
+ // Spalten werden erst nach dem Zeichnen richtig breit: Position und Fokus kurz danach noch einmal setzen
+ setTimeout(() => {
+  if (bereich) goToColumn(currentColumn);
+  updateQuickBar();
+  $('#qin')?.focus({ preventScroll: true });
+ }, 150);
+}
+function kurzbefehleDialog() {
+ const rows = state.cats.map((bereich, i) => `<div class="scrow" style="--c:${bereich.color}"><i></i><span>${esc(bereich.name)}${i < 4 ? '' : ' <small>(nicht im App-Symbol)</small>'}</span>`
+  + `<button type="button" class="btn ghost" data-copy="${esc(shortcutUrl(bereich))}">Link kopieren</button></div>`).join('');
+ modal(`<h2>Kurzbefehle</h2>
+  <p>Damit öffnet die App gleich das Eingabefeld für die Sammlung eines Bereichs.</p>
+  <p><b>Android:</b> App-Symbol lange drücken, dann einen Bereich antippen. Die ersten vier Bereiche stehen dort. Einen Eintrag kannst du gedrückt halten und auf den Startbildschirm ziehen, dann hat er ein eigenes Symbol. Neue oder umbenannte Bereiche übernimmt Android von selbst, aber mit Verzögerung (bis zu einem Tag, wenn die App zu ist und WLAN da ist).</p>
+  <p><b>iPhone:</b> Kurzbefehle am App-Symbol gibt es dort für Web-Apps nicht. Die Links unten öffnen Safari, und Safari hat eine eigene Liste, getrennt von der installierten App (außer mit Synchronisation).</p>
+  <div class="sclist">${rows || '<p>Noch keine Bereiche.</p>'}</div>`);
+ const modalEl = $('#modal');
+ const listening = new AbortController();
+ modalEl.addEventListener('click', async event => {
+  const button = event.target.closest('[data-copy]');
+  if (!button) return;
+  event.stopPropagation();
+  if (await copyText(button.dataset.copy)) toast('Link kopiert.', false, true);
+  else button.insertAdjacentHTML('afterend', `<input class="field" readonly value="${esc(button.dataset.copy)}" aria-label="Link">`);
+ }, { capture: true, signal: listening.signal });
+ const stop = new MutationObserver(() => { if (modalEl.hidden) { listening.abort(); stop.disconnect(); } });
+ stop.observe(modalEl, { attributes: true, attributeFilter: ['hidden'] });
 }
 async function settingsDialog() {
  const r = await modal(`<h2>Datensicherung</h2>
@@ -6198,6 +6284,7 @@ document.addEventListener('click', event => {
   case 'inbox': sortInbox(); break;
   case 'menu': openAppMenu(button); break;
   case 'about': closeKatMenu(); aboutDialog(); break;
+  case 'kurzbefehle': closeKatMenu(); kurzbefehleDialog(); break;
   case 'theme': closeKatMenu(); themeDialog(); break;
   case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
@@ -6565,6 +6652,7 @@ new MutationObserver(changes => changes.forEach(change => change.addedNodes.forE
  .observe(document.body, { childList: true, subtree: true });
 applyTheme();
 state = load();
+const neuLink = takeNeuLink(); // 1.8.6: Kurzbefehl ?neu=<Bereich>
 // 1.0.41: Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
 if (isNarrow()) {
  let shown = false;
@@ -6593,6 +6681,8 @@ PowerSync.init({
  isBusy, modal, buttonHtml, esc, exportData,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
 });
+syncShortcuts();
+if (neuLink !== null) openNeuFromLink(neuLink);
 if (hadOpenToday) toast('Guten Morgen. Der Tagesplan ist wieder leer – Offenes steht weiter in der Übersicht.', false, true);
 // Beim Zurückkehren zur App (z. B. am nächsten Morgen) prüfen, ob ein neuer Tag begonnen hat
 document.addEventListener('visibilitychange', () => {
