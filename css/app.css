@@ -1857,7 +1857,6 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .mirror.mkd::after{top:calc(50% + 10px);bottom:0}
 /* Ein To-Do mit Spiegeln ist selbst ausgegraut, die Spiegel nicht: mit ihnen geht es los */
 .titem.wait>.mirrors>.mhead{opacity:.8}
-=======
 /* 1.7.0/1.7.1: Gespiegelte To-Dos sehen aus wie normale Kettenglieder (todoRowsHtml, Klasse .mirror). Nur das
    Verschwinden beim Abhaken braucht eine eigene Regel, weil das Original woanders steht. */
 .titem.mirror.leaving{opacity:0}
@@ -1866,3 +1865,9 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
    Während eine Karte gezogen wird (dragDayCard), rasten die Tagesspalten nicht ein, damit das Scrollen am Rand
    nicht zurückspringt. Nach dem Loslassen rastet es wieder ein. */
 #daylist.daycols.dragx{scroll-snap-type:none}
+
+/* ---------- Version D 1.7.3: Handy wie Desktop (seit 1.4.3) ----------
+   Keine Linie (.cprog) zwischen Kartenkopf und To-Dos einer Themenkarte. */
+@media(max-width:600px){
+ .tc>.cprog{display:none}
+}
