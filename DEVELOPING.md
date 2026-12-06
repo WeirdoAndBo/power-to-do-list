@@ -123,16 +123,12 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Tab „Heute“                            | `heuteViewHtml`, `setToday`, `saveDayOrder`    |
 | Schalter „Machbar“                     | `machbarSwitchHtml`, `setMachbar`; Spalten: `machbarColumnHtml`, `cardHtml`, `backlogRowHtml` |
 | Karten ziehen (Reihenfolge, andere Kategorie) | Abschnitt „Ziehen“ Nr. 3 (`dragCard`, `dropItems`), `dropCard` speichert die Reihenfolge über `prio` |
-| Ziehen, wo man anfasst (ohne Griffe)   | Abschnitt „Ziehen“ Nr. 6: `dragTargetAt` wählt `dragCard`/`dragTreeRow`/`dragDayCard`/`dragColumn`; Handy: `HOLD_MS` halten. Griffe (`.cgrip`, `.tgrip`, `.colgrip`) nur noch für die Tastatur |
-| Text direkt bearbeiten, Mülleimer, „+“ zwischen To-Dos | `titleHtml` (`data-act="rename"` → `startRename`), `taskActionsHtml`, `insertHtml` (`data-act="ins"` → `startInsert`) |
-| Ein Pfeil pro Ziel-Karte (alles auf/zu) | `.cardtog` in `treeNodeHtml`, Zustand in `treeOpen` |
-| Ketten (genau ein Vorher-To-Do) | `treeNodeHtml`: Parameter `linked`, Klassen `.down`/`.up`/`.upsoft`, `ul.chainul`; Einfügen in die Kette: `insertHtml(…, intoId)` → `startInsert` |
-| Übersicht mit Schalter aus             | `uebersichtColumnHtml`, `treeNodeHtml` (Ziel ganz oben = `cardHtml` mit `options.tree`; Zeilen nicht eingerückt, Ebene als `.lvl`-Punkte) |
-| Unter-To-Dos in der Übersicht umsortieren | `moveInTree`, `treeDropTarget`, `applyTreeMove`, Ziehen am Griff (`.tgrip`, Abschnitt „Ziehen“ Nr. 5), Pfeiltasten |
+| Ziehen, wo man anfasst (ohne Griffe)   | Abschnitt „Ziehen“ Nr. 6: `dragTargetAt` wählt `dragTodo`/`dragDayCard`/`dragCard`/`dragColumn`; Handy: `HOLD_MS` halten. Griffe (`.cgrip`, `.colgrip`) nur noch für die Tastatur |
+| Text direkt bearbeiten, Mülleimer | `titleHtml` (`data-act="rename"` → `startRename`), Mülleimer im Bearbeitungsfeld |
 | Bereiche und Kategorien (Akkordeon)    | `bereichBarHtml`, `bereichOpenHtml`, `bereichDialog`, `kategorieDialog` |
 | Reihenfolge der Bereiche (offener oben, Ziehen) | `displayedBereiche`, `moveBereich`, `dragBereich` (Abschnitt „Ziehen“ Nr. 4b), langes Drücken über `headPress` |
 | Kategorie-Navigation (Knöpfe über den Spalten) | `subtabs` in `bereichOpenHtml`, `goToColumn` (Sprung + Aufleuchten), `markCurrentTab`; am Handy (bis 600 px) stattdessen die runden Pfeile `.qarrow` der Schnelleingabe: kurz = `quickStep`, lang = `openKatMenu` (Menü `.ctxmenu`). Die alten Pfeile `.colarrow` sind am Handy ausgeblendet |
-| Bereichskopf am Handy (Punkt = Farbe, Name = bearbeiten, „Bereich löschen“) | `.ctm` in `bereichOpenHtml`, `openColorMenu`, `startBereichRename`/`commitBereichRename`, `deleteBereich` |
+| Bereichskopf am Handy (Name = bearbeiten, „Bereich löschen“) | `.ctm` in `bereichOpenHtml`, `startBereichRename`, `deleteBereich`; Farbe im Overlay `bereichActions` |
 | Text nur am Desktop / nur am Handy (z. B. kein „zeitnah“ am Handy) | `wideNarrow()` mit den CSS-Klassen `.wide`/`.narrow` |
 | Kategorie-Spalten umsortieren          | `moveKategorie`, Ziehen am Griff (`.colgrip`, Abschnitt „Ziehen“), Pfeiltasten, „Nach links/rechts“ in `kategorieDialog` |
 | Ganze Seite neu aufbauen               | `render`                                       |
@@ -143,16 +139,14 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Handy: leere Spalte „+ Neue Kategorie“ | `.coladd` am Ende von `bereichOpenHtml` (Desktop: ausgeblendet) |
 | Handy: Kartenkopf und Haupt-To-Do in einer Zeile | nur CSS (`.chead`/`.cbody` mit `display:contents`, Reihenfolge per `order`, Abschnitt 1.0.38 in `app.css`); Menü per langem Drücken: `end` im Abschnitt „Ziehen“ Nr. 6 |
 | Handy: Bereichskopf mit Pfeil im Kreis, Bearbeiten per langem Drücken | `bereichOpenHtml` (`.cdot` mit `data-act="opencat"`), `bereichBarHtml` (`.cball`); Langdruck: `headPress` neben den Pfeil-Handlern, öffnet `bereichDialog`; CSS-Abschnitt 1.0.40 |
-| Karte zeigen und aufleuchten lassen    | `showCard` (statt Fokusmodus nach „Jetzt machen“) |
-| „+ davor / parallel / danach“ am Handy | Leiste `.mbar` (Klick-Listener nach `markTouchStrips`), „danach“ = Streifen `.chainafter` in `treeNodeHtml` |
 | Abhaken (ohne Popup danach)            | `toggleDone`                                   |
 | Version D: Karte zeichnen              | `todoCardHtml`, `todoItemHtml`, `todoRowsHtml`, `visibleTodos`; Spalte: `cardColumnHtml`; Heute: `heuteViewHtml` |
 | Version D: Karten-Daten                | `cardOf`, `todosOf`, `chainPrev`/`chainNext`, `hookTodo` (davor/danach/parallel/at), `unhook`, `insertTodo`, `moveTodo`, `todoToNewCard`, `normalizeCards`, `adoptLoose` |
-| Version D: Bearbeitungsmodus (Doppeltipp) | `startRename` (mit „+“-Linien `.eline`), `openTodoInsert`; Kopf: `startHeadEdit`, `removeHead`; Menü ⋯: `openCardMenu` |
+| Version D: Bearbeitungsmodus (Doppeltipp) | `startRename` (mit „+“-Linien `.eline`), `openTodoInsert`; Kopf: `startHeadEdit`, `removeHead`; Menü ⋯: `cardActions` |
 | Version D: To-Do ziehen                | `dragTodo` (Abschnitt „Ziehen“ 5b); Karte ziehen am farbigen Rand oben (`.cprog`) über `dragCard` |
 | Version D: Kette ein-/ausklappen       | `foldOpen`, `toggleFold`, `toggleFoldSoon`     |
 | Version D: „Erst freischalten nach …“  | `connectionsBodyHtml`, `linkExisting`, `unlockAfter` |
-| Listen („Liste: …“)                    | `LIST_PATTERN`, `isList`, `shownTitle`, `listHtml`, `listCountHtml`, `startItemEdit`; optionales Feld `task.list = [{ id, t, done }]` (Datenformat bleibt 1) |
+| Listen („Liste: …“)                    | `LIST_PATTERN`, `isList`, `shownTitle`, `listHtml`, `startItemEdit`; optionales Feld `task.list = [{ id, t, done }]` (Datenformat bleibt 1) |
 | Listen ein-/ausklappen (einmal auf den Titel tippen) | `toggleListFold` (wartet `DOUBLE_TAP_MS`, damit Doppeltipp weiter bearbeitet), Pfeil `.lfold` in `titleHtml`; optionales Feld `task.listClosed` |
 | „Heute“: Kopf der Karte klein unter dem To-Do | `headLabelHtml` (`.hlabel`), über `todoRowsHtml(…, withHead)` |
 | Listenpunkte ziehen (Reihenfolge)      | `dragListItem` (Abschnitt „Ziehen“ Nr. 2b), `moveListItems`; offene bleiben bei offenen, erledigte bei erledigten |
@@ -191,9 +185,10 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | 1.6.0 Bearbeitungsmodus und Aktions-Overlay | Doppeltipp auf einen Namen = an Ort und Stelle bearbeiten: To-Do `startRename`, Kartenkopf `startHeadEdit`, Bereich `startBereichRename`, Kategorie `startKategorieRename` (beide über `renameInPlace`). Daneben ⋯ und Mülleimer. Das ⋯ öffnet `todoActions`, `cardActions`, `kategorieActions`, `bereichActions` (Name/Einstellungen oben, Aktionen, ganz unten rot Löschen) |
 | 1.6.4 To-Do-Overlay schlank (Verschieben, Backlog, Abhängigkeiten, Löschen) | `todoActions`; Abhängigkeiten hinzufügen/lösen: `dependencyDialog` (nutzt `connectionsBodyHtml`, `linkExisting`, `unlinkBefore`). `arrangeDialog` hängt nur noch am Rechtsklick-Menü („Alle Verbindungen …“) |
 | 1.6.0 Ein Verschieben-Overlay | `moveDialog({ task })` bzw. `moveDialog({ bereich, kategorie, dup })`: Bereich → Kategorie → Zeitnah/Backlog → Position; bei To-Dos zusätzlich davor / danach / parallel (`placeTodo`) |
+| 1.8.4 Toter Code entfernt | Nicht mehr erreichbare Funktionen aus Version C (Baum der Übersicht, altes Bearbeiten-Popup, Kartenmenü, Farbmenü, „+“ zwischen To-Dos) und ihre Klick-Fälle sind raus, ebenso rund 200 CSS-Regeln für Klassen, die die App nicht mehr erzeugt. Am Verhalten ändert sich nichts |
 | 1.8.3 Hinweis in der leeren Sammlung | `cardColumnHtml` (Zweig `kategorie.inbox`): `.empty` zeigt „Jetzt notieren, später sortieren!“. Der Versuch aus 1.8.1, den Hinweis in leere Listen zu setzen, ist zurückgenommen (dort steht wieder „+ Punkt“) |
 | 1.8.0 Darstellung Hell / Dunkel / Automatisch | Menü ⋯ → „Darstellung …“: `themeDialog`, `setTheme`, `applyTheme`, `themeSetting`. Gespeichert pro Gerät unter `powerliste-theme` (nicht in `state`, also nicht synchronisiert); fehlt der Schlüssel = Automatisch. Ein kleines Skript im `<head>` von `index.html` setzt `data-theme` vor dem ersten Zeichnen. Farben: `light-dark()` in `:root`, Kontrast-Feinheiten im CSS-Abschnitt „Version D 1.8.0“ |
-| Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
+| Bearbeiten, Löschen                    | `startRename`, `todoActions`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveDialog` (ein Overlay für To-Do, Karte und Kategorie), Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |
 | Einstellungen                          | `settingsDialog`                               |
 | Sicherung speichern/laden              | `exportData`, `readBackup`, `importFile`       |
