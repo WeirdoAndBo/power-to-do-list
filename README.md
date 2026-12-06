@@ -13,6 +13,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **To-Do-Overlay schlanker, ab 1.6.2**: Das ⋯ im Bearbeitungsmodus eines To-Dos zeigt nur noch Text, „Verschieben …“ (mit davor / danach / parallel), „Ins Backlog“ (bei Karten ohne Themenkopf; sonst im ⋯ der Karte), „Abhängigkeiten …“ und ganz unten „Löschen“. „Abhängigkeiten …“ zeigt „Erst freischalten nach …“ mit × zum Lösen und „+“ zum Hinzufügen. Neue To-Dos davor / danach / parallel legt man über die „+“-Linien an, „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder im Tagesplan).
 - **Tagesplan, ab 1.6.1**:
   - Der Tab „Heute“ heißt „Tagesplan“.
   - Planungszeitraum „Morgen“: heute bleibt planbar (Tagesschalter Heute und Morgen), neu Eingeplantes landet standardmäßig auf morgen.
