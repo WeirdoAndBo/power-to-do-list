@@ -13,6 +13,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Positionszahlen pro Kette im Tagesplan, ab 1.7.7**: Verkettete To-Dos sind im Tagesplan eine Karte mit einer Positionszahl, auch wenn das oberste geplante Glied noch wartet. Hakst du das vordere Glied ab, rückt das nächste Glied auf dieselbe Zahl nach, bevor die nächste Karte aufrückt. Bei mehreren Tagesspalten zählt jeder Tag für sich.
 - **Desktop: Abstand oben bei zugeklappten Bereichen, ab 1.7.6**: Sind in der Übersicht alle Bereiche zugeklappt, hat die oberste Leiste zur dunklen Kopfzeile genauso viel Abstand wie links und rechts zum Fensterrand. Ist ein Bereich offen, schließt sein Kopf wie bisher direkt unter der Kopfzeile an.
 - **Listen-Ring, wichtige Karten, Ziehen im Tagesplan, ab 1.7.5**:
   - Listen haben statt des Abhak-Kreises einen Fortschrittsring: eine gestrichelte Kreislinie mit einem Strich pro Punkt, abgehakte Striche gefüllt, innen leicht durchsichtig ein Listensymbol. Antippen hakt die ganze Liste ab. Ab 25 Punkten ein durchgehender Ring.
