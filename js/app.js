@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.6.4-d';
+const APP_VERSION = '1.7.2-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1251,13 +1251,38 @@ const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
 function todoItemHtml(task, color, o = {}) {
  const blockers = openNeeds(task);
- const extra = blockers.filter(x => x !== o.aboveId);
- const hint = extra.length && !task.done
-  ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
- const cls = `${blockers.length && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
+ const cls = `${blockers.length && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}`;
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
+}
+/* ---------- 1.7.0: Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
+   Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen To-Do X (auf einer anderen Karte), steht X direkt
+   über ihm wie ein ganz normales Kettenglied, mit Linie. Ist X selbst noch ausgegraut (in seiner Kette oder mit
+   eigener Abhängigkeit), stehen auch alle noch offenen To-Dos davor dabei, das Erste zuerst.
+   1.7.1 (Bo): kein eigenes Aussehen, keine Einrückung. Der Spiegel ist ein normales .titem mit der Klasse .mirror.
+   Er ist keine Kopie: dieselbe ID, Abhaken, Heute-Schalter und Bearbeiten (Doppeltipp) wirken auf dasselbe To-Do,
+   also an beiden Stellen. Gespeichert wird nichts, der Spiegel entsteht beim Zeichnen aus needs: Datenformat,
+   Sicherung und Synchronisation bleiben gleich, Löschen (deleteTask nimmt X aus allen needs) lässt ihn verschwinden.
+   Nicht gespiegelt werden die eigene Kettenlinie (aboveId) und To-Dos derselben Karte (die stehen schon da).
+   Ziehen geht nur am Original (NO_DRAG), „+“-Linien beim Drüberfahren gibt es am Spiegel nicht (rowSpot). */
+function mirrorIds(task, aboveId) {
+ if (!task || task.done || isCard(task)) return [];
+ const ids = [];
+ const home = cardOf(task);
+ const seen = new Set([task.id]);
+ // Tiefensuche über offene needs: erst alles davor, dann das To-Do selbst. seen schützt vor Kreisen
+ // (die eigentlich nicht entstehen können, nach einem Abgleich zweier Geräte aber denkbar sind).
+ const visit = id => {
+  if (seen.has(id)) return;
+  seen.add(id);
+  const other = getTask(id);
+  if (!other || other.done || isCard(other)) return;
+  openNeeds(other).forEach(visit);
+  if (!home || cardOf(other) !== home) ids.push(id);
+ };
+ openNeeds(task).filter(x => x !== aboveId).forEach(visit);
+ return ids;
 }
 // 1.4.0, Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
@@ -1293,17 +1318,29 @@ function visibleTodos(todos, collapse) {
 // Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
 // withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
 function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false) {
- return shown.map((task, i) => {
+ // 1.7.0: Vor jedes To-Do kommen seine gespiegelten Vorher-To-Dos (mirrorIds), als normale Zeilen einer Kette
+ const rows = [];
+ shown.forEach((task, i) => {
   const above = shown[i - 1];
-  const below = shown[i + 1];
-  const count = collapse && followers.has(task.id) ? followers.get(task.id).length : 0;
-  return (between ? between(above) : '') + todoItemHtml(task, color, {
-   up: !!above && task.needs.includes(above.id),
-   down: !!below && below.needs.includes(task.id),
-   aboveId: above && task.needs.includes(above.id) ? above.id : null,
+  const aboveId = above && task.needs.includes(above.id) ? above.id : null;
+  mirrorIds(task, aboveId).forEach(id => rows.push({ task: getTask(id), mirror: true }));
+  rows.push({ task, i, aboveId });
+ });
+ return rows.map((row, j) => {
+  const { task } = row;
+  const prev = rows[j - 1] && rows[j - 1].task;
+  const next = rows[j + 1] && rows[j + 1].task;
+  const count = !row.mirror && collapse && followers.has(task.id) ? followers.get(task.id).length : 0;
+  // „+“ zwischen den To-Dos (Desktop): vor jedem eigenen To-Do samt seinen Spiegeln, nicht mitten hinein
+  const lastOwn = rows.slice(0, j).reverse().find(r => !r.mirror);
+  const gap = between && !(prev && rows[j - 1].mirror) ? between(lastOwn && lastOwn.task) : '';
+  return gap + todoItemHtml(task, row.mirror ? colorOf(task) : color, {
+   up: !!prev && task.needs.includes(prev.id),
+   down: !!next && next.needs.includes(task.id),
+   mirror: row.mirror,
    fold: count ? foldButtonHtml(task, count) : '',
-   menu: i === 0 ? firstMenu : '',
-   headLabel: withHead ? headLabelHtml(task, above) : ''
+   menu: row.i === 0 ? firstMenu : '',
+   headLabel: withHead ? headLabelHtml(task, prev) : ''
   });
  }).join('') + (between && shown.length ? between(shown.at(-1)) : '');
 }
@@ -1375,7 +1412,7 @@ function colNewHtml(bereich, kategorie) {
   + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
-// 1.6.4: Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …]. Sortiert nach todayOrder (gleiche
+// 1.7.2: Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …]. Sortiert nach todayOrder (gleiche
 // Zahl, z. B. über den Schalter am Themenkopf: in Kartenreihenfolge). Danach bekommen die To-Dos einer Themenkarte
 // an einem Tag ihre Plätze in Kartenreihenfolge, damit Umsortieren auf der Karte auch im Tagesplan gilt.
 function dayPlanOrder(entries) {
@@ -1401,7 +1438,7 @@ function dayPlanOrder(entries) {
 // (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Heute-Schalter klappt es auf.
 function heuteViewHtml() {
  const today = allTasks().filter(t => t.today && !t.done);
- // 1.1.9: To-Dos derselben Karte stehen in der Reihenfolge der Karte (seit 1.6.4 über dayPlanOrder, ohne Zwang,
+ // 1.1.9: To-Dos derselben Karte stehen in der Reihenfolge der Karte (seit 1.7.2 über dayPlanOrder, ohne Zwang,
  // direkt beieinander zu stehen)
  const free = today.filter(t => !openNeeds(t).length);
  const multi = isMultiDay();
@@ -1428,7 +1465,7 @@ function heuteViewHtml() {
    + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
- // 1.6.4: Innerhalb eines Tages gilt die eigene Reihenfolge des Tagesplans (todayOrder), auch für Wartende (hwait).
+ // 1.7.2: Innerhalb eines Tages gilt die eigene Reihenfolge des Tagesplans (todayOrder), auch für Wartende (hwait).
  // So bleibt eine Karte genau dort, wo man sie hingezogen hat, auch zwischen To-Dos anderer Themenkarten.
  // To-Dos derselben Themenkarte am selben Tag behalten dabei die Reihenfolge der Karte: Sie tauschen nur
  // untereinander die Plätze, die sie im Tagesplan belegen (umgekehrte Kopplung zu saveDayOrder, siehe 1.1.9).
@@ -1613,7 +1650,7 @@ function render() {
   ? `<button class="inbox" data-act="inbox">Später einsortieren · <b>${state.inbox.length}</b></button>`
   : '';
  if (state.view === 'heute') {
-  // 1.6.4: Tagesspalten bleiben seitlich, wo sie waren (z. B. nach dem Ziehen auf den dritten Tag am Handy)
+  // 1.7.2: Tagesspalten bleiben seitlich, wo sie waren (z. B. nach dem Ziehen auf den dritten Tag am Handy)
   const dayScroll = $('#daylist.daycols')?.scrollLeft || 0;
   $('#acc').innerHTML = heuteViewHtml();
   const dayCols = $('#daylist.daycols');
@@ -2449,7 +2486,7 @@ function setHot(spot) {
 }
 // Linie an einem To-Do auf einer Karte: davor / danach / parallel (null = Maus ist auf dem To-Do selbst)
 function rowSpot(col, card, event) {
- const items = [...card.querySelectorAll('.titem')].filter(el => !el.classList.contains('tdone') && !el.classList.contains('tdrag'));
+ const items = [...card.querySelectorAll('.titem')].filter(el => !el.classList.contains('tdone') && !el.classList.contains('tdrag') && !el.classList.contains('mirror'));
  const y = event.clientY;
  // 1.4.3: Richtung der Maus. Liegen „danach“ des oberen und „davor“ des unteren To-Dos beide in Reichweite,
  // gewinnt nach unten „danach“ (oberes To-Do) und nach oben „davor“ (unteres To-Do).
@@ -2623,6 +2660,8 @@ function deskHover(event) {
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;
  if (target.closest('.rowins')) return;
+ // 1.7.0: Über gespiegelten To-Dos keine „+“-Linien
+ if (target.closest('.titem.mirror')) { setHot(null); return; }
  const col = target.closest('#acc .cat.open .col:not(.coladd)');
  if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
  const card = target.closest('.tc:not(.hc)');
@@ -3336,7 +3375,7 @@ function saveDayOrder() {
  const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
  tasks.forEach((task, i) => { task.todayOrder = i + 1; });
  // 1.1.9: Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
- // 1.6.4: nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
+ // 1.7.2: nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
  const byCard = new Map();
  tasks.forEach(task => {
   if (!task.in) return;
@@ -3381,7 +3420,7 @@ function dayColumnAt(x) {
   return x >= box.left && x <= box.right;
  }) || null;
 }
-// 1.6.4: Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
+// 1.7.2: Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
 // Steht der Zeiger am Rand, scrollt es weiter, auch wenn er stillhält (Schleife mit requestAnimationFrame):
 // oben/unten die Seite, links/rechts die Tagesspalten. Zeigt das Fenster nur eine Spalte (Handy, Einrasten),
 // blättert es nach kurzem Hinhalten (DAY_PAGE_MS) eine ganze Spalte weiter, sonst gleitet es stufenlos.
@@ -3813,7 +3852,7 @@ function dropIndent(prev, key, x) {
 // Das gezogene To-Do (skipId) und eingeklappte To-Dos zählen nicht.
 function chainEdgeEl(cardEl, task, side, skipId) {
  if (!task) return null;
- const elOf = t => t.id !== skipId && cardEl.querySelector(`.titem[data-id="${CSS.escape(t.id)}"]`);
+ const elOf = t => t.id !== skipId && cardEl.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(t.id)}"]`);
  const step = side === 'before' ? chainPrev : chainNext;
  let el = elOf(task) || null;
  for (let t = step(task); t; t = step(t)) el = elOf(t) || el;
@@ -3868,7 +3907,7 @@ function dragTodo(event, item) {
   if (cardEl) {
    setOver(null);
    document.body.classList.remove('dnd');
-   const items = [...cardEl.querySelectorAll('.titem')].filter(el => el !== item);
+   const items = [...cardEl.querySelectorAll('.titem:not(.mirror)')].filter(el => el !== item);  // 1.7.0: nicht neben einen Spiegel
    const cardBox = cardEl.getBoundingClientRect();
    if (!items.length) {
     // Leere Themenkarte: einfach drauf
@@ -3974,7 +4013,8 @@ function dragTodo(event, item) {
 //    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
 //    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen. Ein kurzer Klick auf den Text bearbeitet ihn.
 const HOLD_MS = 320;
-const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline';
+// 1.7.0: .titem.mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon)
+const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline, .titem.mirror';
 let touchDragging = false;  // während des Ziehens mit dem Finger: Seite nicht scrollen lassen
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
@@ -4594,7 +4634,8 @@ function toggleFold(id) {
 }
 // Abhaken oder wieder öffnen. Version D: kein Popup mehr danach. Das To-Do, das in der Kette darunter wartet,
 // ist danach von selbst nicht mehr ausgegraut. Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
-async function toggleDone(id) {
+// 1.7.0: mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
+async function toggleDone(id, mirrorEl = null) {
  const task = getTask(id);
  if (!task) return;
  undoSnapshot = snapshot();
@@ -4605,10 +4646,12 @@ async function toggleDone(id) {
   render();
   return;
  }
- const el = document.querySelector(`#acc .titem[data-id="${id}"], #acc .card[data-id="${id}"]`);
- if (el && state.anim) {
-  el.querySelector('.check')?.setAttribute('aria-checked', 'true');
-  el.classList.add('leaving');
+ const els = [...new Set([document.querySelector(`#acc .titem:not(.mirror)[data-id="${id}"], #acc .card[data-id="${id}"]`), mirrorEl])].filter(Boolean);
+ if (els.length && state.anim) {
+  els.forEach(el => {
+   el.querySelector('.check')?.setAttribute('aria-checked', 'true');
+   el.classList.add('leaving');
+  });
   await new Promise(resolve => setTimeout(resolve, 320));
  }
  // 1.2.1: Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
@@ -5067,35 +5110,44 @@ async function todoActions(id) {
  const task = getTask(id);
  if (!task || isCard(task)) return;
  const card = cardOf(task);
- const inHeute = state.view === 'heute';
+ // 1.6.4: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
+ // „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder Modus „Heute“). „Alle Verbindungen“ ist raus,
+ // die Abhängigkeiten stellt man unter „Abhängigkeiten …“ ein (hinzufügen und lösen).
  const r = await liveModal(`<h2>To-Do</h2>
   <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
   ${actionListHtml([
-   !task.done && ['today', task.today ? 'Aus „Heute“ nehmen' : 'Für heute'],
-   card && !inHeute && ['before', '+ To-Do davor'],
-   card && !inHeute && ['after', '+ To-Do danach'],
-   card && !inHeute && ['parallel', '+ To-Do parallel'],
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
-   ['dep', 'Abhängigkeit hinzufügen …'],
-   ['links', 'Alle Verbindungen …'],
+   ['dep', 'Abhängigkeiten …'],
    ['del', 'Löschen', 'danger']
   ])}`, vals => { if (vals.text) { task.t = vals.text; ensureList(task); } });
  if (!getTask(id)) return;
  switch (r.v) {
-  case 'today': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
-  case 'before': case 'after': case 'parallel': openTodoInsert(card.id, r.v, id); break;
   case 'move': moveDialog({ task: id }); break;
   case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
-  case 'dep': {
-   const before = snapshot();
-   await linkExisting(task, true);
-   save(); render();
-   if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
-   break;
-  }
-  case 'links': arrangeDialog(id); break;
+  case 'dep': dependencyDialog(id); break;
   case 'del': deleteWithUndo(id); break;
+ }
+}
+// 1.6.4: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
+// Jede Änderung gilt sofort; „Rückgängig“ nimmt danach alles aus diesem Overlay auf einmal zurück.
+async function dependencyDialog(id) {
+ const before = snapshot();
+ for (;;) {
+  const task = getTask(id);
+  if (!task) return;
+  const r = await modal(`<h2>Abhängigkeiten</h2><p>${esc(shownTitle(task))}</p>${connectionsBodyHtml(task)}`);
+  const [action, otherId] = (r.v || '').split(':');
+  if (action === 'rmk') unlinkBefore(task, otherId);
+  else if (action === 'addk') await linkExisting(task, true);
+  else {
+   save();
+   render();
+   if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
+   return;
+  }
+  save();
+  render();
  }
 }
 async function cardActions(cardId) {
@@ -5926,7 +5978,7 @@ document.addEventListener('click', event => {
  const id = button.dataset.id;
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
-  case 'check': toggleDone(id); break;
+  case 'check': toggleDone(id, button.closest('.mirror')); break;
   case 'closemenu': break;  // 1.2.1: ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'block': askBefore(id); break;
   case 'today': toggleToday(id, button); break;

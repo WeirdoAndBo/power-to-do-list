@@ -825,9 +825,11 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  const link = $('.titem[data-id="g8"] .linkbtn');
  expect(link, 'Drei Punkte im Bearbeitungsfeld fehlen');
  await click(link);
- // 1.1.7: erst ein kleines Menü, dann „Abhängigkeit hinzufügen“
- expect($('#modal [data-v="move"]') && $('#modal [data-v="dep"]'), 'Menü mit Verschieben und Abhängigkeit fehlt');
+ // 1.6.4: Overlay → „Abhängigkeiten …“ → „+ Erst freischalten, wenn …“
+ expect($('#modal [data-v="move"]') && $('#modal [data-v="dep"]'), 'Menü mit Verschieben und Abhängigkeiten fehlt');
  await click('#modal [data-v="dep"]');
+ expect(modalOpen() && $('#modal [data-v="addk"]'), 'Overlay „Abhängigkeiten“ fehlt');
+ await click('#modal [data-v="addk"]');
  expect(modalOpen() && /Was muss vorher erledigt sein/.test($('#modal').textContent), 'Popup „Was muss vorher erledigt sein?“ fehlt');
  const bereichSelect = $('#modal [name=lb]');
  expect(bereichSelect && $('#modal [name=lk]') && $('#modal [name=o]'), 'Auswahl Bereich → Kategorie → To-Do fehlt');
@@ -844,7 +846,8 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  await click('#modal [data-v="ok"]');
  await sleep(60);
  expect(saved().tasks.g8.needs.includes(target.id), 'Verbindung wurde nicht angelegt');
- expect(!modalOpen(), 'Popup schließt nicht');
+ expect(modalOpen() && $(`#modal [data-v="rmk:${target.id}"]`), 'Overlay „Abhängigkeiten“ zeigt die neue Verbindung nicht');
+ await closeModal();
  await click('#undo');
  expect(!saved().tasks.g8.needs.includes(target.id) && !saved().tasks.g8.soft.includes(target.id), 'Rückgängig löst die Verbindung nicht');
 });
@@ -1207,7 +1210,7 @@ test('Tagesplan: Spalten pro Tag, auch leere Tage, Ziehen in einen anderen Tag',
  expect(!$('#daylist .dcol'), 'Bei „Nur heute“ stehen trotzdem Spalten da');
 });
 
-// 1.6.4: Reihenfolge im Tagesplan frei per Ziehen, Tageswechsel per Ziehen (auch am Handy mit Blättern am Rand)
+// 1.7.2: Reihenfolge im Tagesplan frei per Ziehen, Tageswechsel per Ziehen (auch am Handy mit Blättern am Rand)
 const dayIds = () => $$('#daylist .card').map(c => c.dataset.id).join(',');
 function planToday(ids, extra = {}) {
  const d = saved();
@@ -1222,7 +1225,7 @@ async function dragCardTo(id, targetId, below = false) {
  const y = below ? box.bottom - 4 : box.top + 4;
  await dragPath(el, [[box.left + 30, y], [box.left + 32, y]]);
 }
-test('1.6.4 Tagesplan: Reihenfolge frei ziehen, auch zwischen To-Dos derselben Themenkarte, bleibt nach Neuladen', async () => {
+test('1.7.2 Tagesplan: Reihenfolge frei ziehen, auch zwischen To-Dos derselben Themenkarte, bleibt nach Neuladen', async () => {
  await freshApp();
  planToday(['c', 'desk', 'k1', 'r1']);
  await loadApp();
@@ -1251,7 +1254,7 @@ test('1.6.4 Tagesplan: Reihenfolge frei ziehen, auch zwischen To-Dos derselben T
  const first = $$('#daylist .dcol')[0];
  expect([...first.querySelectorAll('.card')].map(c => c.dataset.id).join(',') === 'k1,c,desk', 'Bei mehreren Tagen geht Umsortieren im Tag nicht: ' + dayIds());
 });
-test('1.6.4 Tagesplan: Auf einen anderen Tag ziehen ändert die Reihenfolge der Themenkarte nicht, im Tag schon', async () => {
+test('1.7.2 Tagesplan: Auf einen anderen Tag ziehen ändert die Reihenfolge der Themenkarte nicht, im Tag schon', async () => {
  await freshApp();
  planToday(['c', 'desk', 'k1'], { planDays: '3' });
  await loadApp();
@@ -1283,7 +1286,7 @@ test('1.6.4 Tagesplan: Auf einen anderen Tag ziehen ändert die Reihenfolge der 
  expect(dayIds() === 'desk,c', 'c steht nicht unter desk: ' + dayIds());
  expect(cardOrder() === 'desk,c', 'Umsortieren im Tag gilt nicht auf der Karte: ' + cardOrder());
 });
-test('1.6.4 Handy: Karte halten, an den Rand ziehen, Tage blättern weiter, Loslassen setzt den Tag', async () => {
+test('1.7.2 Handy: Karte halten, an den Rand ziehen, Tage blättern weiter, Loslassen setzt den Tag', async () => {
  await freshApp();
  planToday(['c', 'k1'], { planDays: '7' });
  await loadApp();
@@ -1566,24 +1569,25 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
  }
 });
 
-// 1.0.54
-test('⋯ im Bearbeitungsfeld → „Alle Verbindungen“: „Ordnen“ verschiebt in eine andere Kategorie (mit Rückgängig)', async () => {
+// 1.6.4
+test('1.6.4: To-Do-Overlay schlank: Verschieben, Backlog, Abhängigkeiten, Löschen; Abhängigkeit lösen mit ×', async () => {
  await freshApp();
- const area = where('g8').area;
  await dblclick('.titem[data-id="g8"] h3 .t');
  await click('.titem[data-id="g8"] h3 .t.editing .editpen');
- await click('#modal [data-v="links"]');
- expect(modalOpen() && $('#modal .arrange'), 'Popup „Ordnen“ fehlt');
- expect($('#modal [data-v="bl:0"]') && $('#modal [data-v="addk"]'), 'Zeitnah/Backlog oder Abhängigkeiten fehlen im Popup');
- const chip = $('#modal .achip[data-v^="pk:"]:not(.on)');
- expect(chip, 'keine andere Kategorie zur Wahl');
- const target = chip.dataset.v.slice(3);
- await click(chip);
- expect(where('g8').area === target, 'Kategorie wurde nicht gewechselt');
- expect(modalOpen() && $(`#modal .achip.on[data-v="pk:${target}"]`), 'Popup ist nicht mehr offen oder zeigt die neue Kategorie nicht');
+ const acts = $$('#modal .setacts button').map(b => b.dataset.v);
+ expect(acts.join() === 'move,bl,dep,del', 'Aktionen im Overlay sind nicht Verschieben, Backlog, Abhängigkeiten, Löschen: ' + acts.join());
+ expect(!$('#modal [data-v="today"], #modal [data-v="before"], #modal [data-v="after"], #modal [data-v="parallel"], #modal [data-v="links"]'),
+  'Heute, + To-Do oder „Alle Verbindungen“ stehen noch im Overlay');
+ await click('#modal [data-v="dep"]');
+ await click('#modal [data-v="addk"]');
+ const target = $('#modal [name=o]').value;
+ await click('#modal [data-v="ok"]');
+ await sleep(60);
+ expect(saved().tasks.g8.needs.includes(target), 'Verbindung wurde nicht angelegt');
+ await click(`#modal [data-v="rmk:${target}"]`);
+ expect(!saved().tasks.g8.needs.includes(target), '× löst die Verbindung nicht');
+ expect(modalOpen() && !$(`#modal [data-v="rmk:${target}"]`), 'Overlay „Abhängigkeiten“ zeigt die gelöste Verbindung noch');
  await closeModal();
- await click('#undo');
- expect(where('g8').area === area, 'Rückgängig hat die Kategorie nicht zurückgesetzt');
 });
 
 test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für heute)', async () => {
@@ -1842,6 +1846,7 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  await dblclick(titleOf('ex'));
  await click('.titem[data-id="ex"] .editpen');
  await click('#modal [data-v="dep"]');
+ await click('#modal [data-v="addk"]');
  const pick = $('#modal [name=o]');
  expect([...pick.options].some(o => o.value === 'g1'), 'g1 steht nicht zur Wahl');
  pick.value = 'g1';
@@ -1850,6 +1855,98 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  const s = saved();
  expect(s.tasks.ex.needs.includes('g1') && s.tasks.ex.ord > s.tasks.g1.ord, '„ex“ steht nicht nach g1');
  expect($('.titem[data-id="ex"]').classList.contains('wait'), '„ex“ ist nicht ausgegraut');
+});
+// 1.7.0: Gespiegelte To-Dos. Daten wie in Version D (Karten), damit Ketten und Abhängigkeiten genau feststehen.
+function mirrorData() {
+ const now = Date.now();
+ const T = (id, t, x = {}) => ({ id, t, needs: [], soft: [], done: false, doneAt: null, goal: false, cat: null, area: null, prio: 0, created: now, ...x });
+ const C = (id, t, cat, area, x = {}) => ({ id, kind: 'card', t, needs: [], soft: [], done: false, doneAt: null, goal: false, cat, area, backlog: false, prio: 0, created: now, theme: !!t, ...x });
+ const list = [
+  C('cw', 'Website neu', 'arbeit', 'akq', { prio: 2 }),
+  T('w1', 'Texte schreiben', { in: 'cw', ord: 0 }),
+  T('w2', 'Bilder auswählen', { in: 'cw', ord: 1, needs: ['w1'] }),
+  T('w3', 'Online stellen', { in: 'cw', ord: 2, needs: ['w2'] }),
+  C('cu', 'Urlaub', 'arbeit', 'fin', { prio: 2 }),
+  T('u1', 'Unterkunft buchen', { in: 'cu', ord: 0 }),
+  T('u2', 'Fotoalbum online stellen', { in: 'cu', ord: 1, needs: ['w2'] })
+ ];
+ return { name: 'Testliste', format: 2, view: 'baum', machbar: false, planen: true, anim: false, inbox: [], openCat: 'arbeit', openMore: [],
+  cats: [{ id: 'arbeit', name: 'Arbeit', color: '#5b8def', sammlung: true, subs: [{ id: 'akq', name: 'Akquise' }, { id: 'fin', name: 'Finanzen' }] }],
+  tasks: Object.fromEntries(list.map(t => [t.id, t])) };
+}
+async function mirrorApp(change) {
+ const d = mirrorData();
+ if (change) change(d);
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+}
+// 1.7.1: Spiegel stehen als normale Kettenglieder direkt über dem wartenden To-Do (gleiche Karte im DOM)
+const mirrorsOf = id => {
+ const item = $(`.titem:not(.mirror)[data-id="${id}"]`);
+ const ids = [];
+ for (let el = item && item.previousElementSibling; el; el = el.previousElementSibling) {
+  if (!el.classList.contains('titem')) continue;
+  if (!el.classList.contains('mirror')) break;
+  ids.unshift(el.dataset.id);
+ }
+ return ids;
+};
+test('1.7.0: Abhängigkeit zeigt das Vorher-To-Do gespiegelt wie eine normale Kette', async () => {
+ await mirrorApp();
+ expect(!$('.titem .after') && !$('.mirrors'), 'Alter Hinweis oder eigener Spiegel-Kasten steht noch da');
+ // u2 wartet auf w2, w2 wartet in seiner Kette auf w1: beide gespiegelt, das Erste zuerst, direkt über u2
+ expect(mirrorsOf('u2').join(',') === 'w1,w2', 'Spiegel über „Fotoalbum“ falsch: ' + mirrorsOf('u2').join(','));
+ const m1 = $('.titem.mirror[data-id="w1"]'), m2 = $('.titem.mirror[data-id="w2"]'), u2 = $('.titem:not(.mirror)[data-id="u2"]');
+ expect(m2.classList.contains('wait') && !m1.classList.contains('wait'), 'Ausgegrautes Vorher-To-Do ist im Spiegel nicht grau');
+ expect(m1.classList.contains('lkd') && m2.classList.contains('lku') && m2.classList.contains('lkd') && u2.classList.contains('lku'), 'Kettenlinie über die Spiegel bis zum To-Do fehlt');
+ // Kein eigenes Aussehen: gleiche Einrückung wie die eigenen To-Dos der Karte
+ expect(Math.abs(m1.querySelector('.check').getBoundingClientRect().left - u2.querySelector('.check').getBoundingClientRect().left) < 1, 'Spiegel ist eingerückt');
+ // Die eigene Kette (Linie auf der Karte) wird nicht gespiegelt
+ expect(!mirrorsOf('w2').length && !mirrorsOf('w3').length, 'Die eigene Kette wird gespiegelt');
+ // Kein neues To-Do gespeichert: Spiegel sind nur Anzeige
+ expect(todos().length === 5, 'Der Spiegel hat ein To-Do angelegt');
+});
+test('1.7.0: Spiegel abhaken hakt das Original ab (dieselbe ID), und umgekehrt', async () => {
+ await mirrorApp();
+ await click('.titem.mirror[data-id="w1"] .check');
+ await sleep(100);
+ expect(saved().tasks.w1.done, 'Original nicht abgehakt');
+ expect(!$('.cat .tc .titem[data-id="w1"]'), 'Erledigtes steht noch auf einer Karte oder im Spiegel');
+ expect(mirrorsOf('u2').join(',') === 'w2' && !$('.titem.mirror[data-id="w2"]').classList.contains('wait'), 'w2 im Spiegel nicht nachgerückt');
+ // Am Original abhaken: der Spiegel verschwindet, „Fotoalbum“ ist startklar
+ await click('.titem:not(.mirror)[data-id="w2"] > .trow .check');
+ await sleep(100);
+ expect(saved().tasks.w2.done && !mirrorsOf('u2').length, 'Spiegel bleibt nach Abhaken am Original');
+ expect(!$('.titem[data-id="u2"]').classList.contains('wait'), '„Fotoalbum“ ist noch ausgegraut');
+ const reopen = $$('.done .check').find(b => b.dataset.id === 'w2');
+ await click(reopen);
+ expect(mirrorsOf('u2').join(',') === 'w2', 'Spiegel nach Wieder-Öffnen nicht zurück');
+});
+test('1.7.1: Spiegel an der einen oder anderen Stelle bearbeiten', async () => {
+ await mirrorApp();
+ await dblclick('.titem.mirror[data-id="w1"] .t');
+ const input = $('.titem.mirror[data-id="w1"] .tinput');
+ expect(input, 'Spiegel lässt sich nicht bearbeiten');
+ input.value = 'Texte schreiben und prüfen';
+ await pressKey(input, 'Enter');
+ expect(saved().tasks.w1.t === 'Texte schreiben und prüfen', 'Text am Spiegel nicht gespeichert');
+ expect($$('.titem[data-id="w1"] .t').every(t => t.textContent.includes('prüfen')), 'Original zeigt den neuen Text nicht');
+});
+test('1.7.0: Spiegel löschen, ziehen, Kreise und Synchronisation', async () => {
+ await mirrorApp();
+ // Ziehen geht am Spiegel nicht (nur am Original)
+ expect(win.dragTargetAt($('.titem.mirror[data-id="w1"] .ttext')) === null, 'Spiegel lässt sich ziehen');
+ // Original löschen: der Spiegel verschwindet, nichts bleibt hängen
+ win.deleteTask('w1'); win.save(); win.render();
+ expect(mirrorsOf('u2').join(',') === 'w2', 'Gelöschtes To-Do steht noch im Spiegel');
+ // Kreis (kann nach einem Abgleich zweier Geräte vorkommen): kein Hängenbleiben, jedes To-Do höchstens einmal
+ await mirrorApp(d => { d.tasks.w1.needs = ['u2']; });
+ const ids = mirrorsOf('u2');
+ expect(new Set(ids).size === ids.length && !ids.includes('u2'), 'Kreis: Spiegel doppelt oder sich selbst: ' + ids.join(','));
+ // Synchronisation: Spiegel sind keine eigenen Einträge
+ await mirrorApp();
+ const parts = win.PowerStore.split(saved());
+ expect(Object.keys(parts).filter(k => k.startsWith('tasks:')).length === Object.keys(saved().tasks).length, 'Spiegel landen in der Synchronisation');
 });
 test('1.6.0: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Position, davor / danach / parallel', async () => {
  await freshApp();
