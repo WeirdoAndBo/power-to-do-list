@@ -1710,3 +1710,15 @@ body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink)
 @media(min-width:601px){
  .tc .titem.rails>.trow{min-height:40px;padding-top:4px;padding-bottom:4px}
 }
+/* 1.8.5: Die alte Regel .card .wait (Hinweistext aus Version B) gab wartenden To-Dos am Handy 4px Abstand oben. Dort
+   war die Linie zwischen den Häkchen unterbrochen. To-Dos auf Karten haben nie Abstand untereinander. */
+.tc .titem{margin-top:0;margin-bottom:0}
+/* 1.8.5 (Bo): Linien nirgends unterbrochen. Jede Zeile zeichnet ihr Stück der Linie selbst; an den Grenzen der Zeilen
+   (oft halbe Pixel) entstanden mit halbdurchsichtiger Farbe und abgerundeten Enden feine Lücken. Jetzt deckende Farbe
+   (wie 60 % auf der Karte), eckige Enden, und jedes Stück reicht 1px in die Nachbarzeile hinein. */
+.tc .titem{--lnk:color-mix(in srgb,var(--c) 60%,var(--card))}
+.tc .titem.lku>.trow::before,.tc .titem.lkd>.trow::after,.tc .rl,.tc .rl.rtee::after,.tc .titem.lkd>.llist::before{background:var(--lnk);border-radius:0}
+.tc .titem.lku>.trow::before{top:-1px}
+.tc .titem.lkd>.trow::after{bottom:-1px}
+.tc .trow>.rl{top:-1px;bottom:-1px}
+.tc .trow>.rl.rcorner{top:calc(50% - 1px);background:none;border-color:var(--lnk);border-radius:7px 0 0 0}
