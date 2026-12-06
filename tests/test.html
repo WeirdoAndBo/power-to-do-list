@@ -1751,12 +1751,56 @@ test('1.4.0, Desktop: „+“-Linien davor/danach/parallel schweben im Zwischenr
  const cardTop = first.getBoundingClientRect().top;
  move(zone, first.getBoundingClientRect().left + 40, cardTop - 10);
  const root = shown()[0];
- expect(shown().length === 1 && root.dataset.k === 'root' && root.textContent.includes('Neues To-Do'), 'Zwischen den Karten erscheint keine Linie „+ Neues To-Do“');
+ expect(shown().length === 1 && root.dataset.k === 'root' && /neues To-Do/i.test(root.getAttribute('aria-label')) && root.textContent.trim() === '+', 'Zwischen den Karten erscheint keine Linie mit nur „+“');
  expect(Math.abs(first.getBoundingClientRect().top - cardTop) < 1, 'Die Linie zwischen den Karten verschiebt die Karten');
  await click(root);
  expect($('.insrowroot input') && doc.activeElement === $('.insrowroot input'), 'Klick auf die Linie öffnet kein Feld');
  doc.activeElement.blur();
  await sleep(60);
+});
+test('1.4.3, Desktop: leerer Themenkopf ist ein offenes Textfeld, Enter macht den Kartentitel', async () => {
+ await freshApp();
+ await zeige(false);
+ const field = $$('.tc .chd .hin').find(el => el.offsetParent !== null);
+ expect(field, 'Kein offenes Textfeld in einem leeren Themenkopf');
+ const id = field.dataset.id;
+ field.focus();
+ field.value = 'Neues Thema';
+ await pressKey(field, 'Enter');
+ expect(saved().tasks[id].t === 'Neues Thema', 'Enter macht den Text nicht zum Kartentitel');
+ expect($(`.tc[data-id="${id}"] .chd .t`).textContent === 'Neues Thema', 'Titel steht nicht im Kopf');
+ const line = $(`.tc[data-id="${id}"] > .cprog`);
+ expect(!line || win.getComputedStyle(line).display === 'none', 'Linie zwischen Kopf und To-Dos ist noch da');
+ await undoLast();
+});
+test('1.4.3: „Nur Startklares“ klappt aufgeklappte Ketten zu, Spaltenkopf liegt über den Karten', async () => {
+ await freshApp();
+ await zeige(true);
+ const fold = $('.fcount');
+ if (fold) {
+  await click(fold);
+  expect($('.fcount.fopen'), 'Kette lässt sich nicht aufklappen');
+  await zeige(false);
+  await zeige(true);
+  expect(!$('.fcount.fopen'), 'Nach „Nur Startklares“ ist noch eine Kette aufgeklappt');
+ }
+ const head = $('.cat.open .col > .colhead');
+ expect(+win.getComputedStyle(head).zIndex > 5, 'Spaltenkopf liegt nicht über einer Karte, über der die Maus ist');
+});
+test('1.4.3, Desktop: zwischen zwei parallelen To-Dos von oben „danach“, von unten „davor“', async () => {
+ await freshApp();
+ await zeige(false);
+ const move = (el, y) => el.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: el.querySelector('.ttext').getBoundingClientRect().left + 30, clientY: y, pointerType: 'mouse' }));
+ const shown = () => $$('.rowins').find(l => !l.hidden && l.offsetParent !== null);
+ const items = $$('.tc:not(.hc) .titem').filter(el => !el.classList.contains('tdone'));
+ const pair = items.findIndex((el, i) => items[i + 1] && el.closest('.tc') === items[i + 1].closest('.tc') && !el.classList.contains('lkd') && !items[i + 1].classList.contains('lku'));
+ expect(pair >= 0, 'Testliste hat keine zwei parallelen To-Dos auf einer Karte');
+ const a = items[pair], b = items[pair + 1];
+ const ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
+ move(a, ar.top + ar.height / 2); move(a, ar.bottom - 3); move(b, br.top + 3);
+ expect(shown() && shown().dataset.k === 'after' && shown().dataset.id === a.dataset.id, 'Von oben in den Zwischenraum: keine Linie „danach“ des oberen To-Dos');
+ move(b, br.top + br.height / 2); move(b, br.top + 3); move(a, ar.bottom - 3);
+ expect(shown() && shown().dataset.k === 'before' && shown().dataset.id === b.dataset.id, 'Von unten in den Zwischenraum: keine Linie „davor“ des unteren To-Dos');
 });
 test('1.4.0, Desktop: gleiche Abstände Karte–Karte, letzte Karte–Feld und Platzhalter–Feld', async () => {
  localStorage.setItem(KEY, JSON.stringify({ ...testData(), openCat: 'privat' }));
