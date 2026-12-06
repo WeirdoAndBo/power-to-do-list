@@ -1754,6 +1754,81 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  expect(s.tasks.ex.needs.includes('g1') && s.tasks.ex.ord > s.tasks.g1.ord, '„ex“ steht nicht nach g1');
  expect($('.titem[data-id="ex"]').classList.contains('wait'), '„ex“ ist nicht ausgegraut');
 });
+// 1.7.0: Gespiegelte To-Dos. Daten wie in Version D (Karten), damit Ketten und Abhängigkeiten genau feststehen.
+function mirrorData() {
+ const now = Date.now();
+ const T = (id, t, x = {}) => ({ id, t, needs: [], soft: [], done: false, doneAt: null, goal: false, cat: null, area: null, prio: 0, created: now, ...x });
+ const C = (id, t, cat, area, x = {}) => ({ id, kind: 'card', t, needs: [], soft: [], done: false, doneAt: null, goal: false, cat, area, backlog: false, prio: 0, created: now, theme: !!t, ...x });
+ const list = [
+  C('cw', 'Website neu', 'arbeit', 'akq', { prio: 2 }),
+  T('w1', 'Texte schreiben', { in: 'cw', ord: 0 }),
+  T('w2', 'Bilder auswählen', { in: 'cw', ord: 1, needs: ['w1'] }),
+  T('w3', 'Online stellen', { in: 'cw', ord: 2, needs: ['w2'] }),
+  C('cu', 'Urlaub', 'arbeit', 'fin', { prio: 2 }),
+  T('u1', 'Unterkunft buchen', { in: 'cu', ord: 0 }),
+  T('u2', 'Fotoalbum online stellen', { in: 'cu', ord: 1, needs: ['w2'] })
+ ];
+ return { name: 'Testliste', format: 2, view: 'baum', machbar: false, planen: true, anim: false, inbox: [], openCat: 'arbeit', openMore: [],
+  cats: [{ id: 'arbeit', name: 'Arbeit', color: '#5b8def', sammlung: true, subs: [{ id: 'akq', name: 'Akquise' }, { id: 'fin', name: 'Finanzen' }] }],
+  tasks: Object.fromEntries(list.map(t => [t.id, t])) };
+}
+async function mirrorApp(change) {
+ const d = mirrorData();
+ if (change) change(d);
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+}
+const mirrorsOf = id => $$(`.titem[data-id="${id}"] > .mirrors > .mirror`).map(m => m.dataset.id);
+test('1.7.0: Abhängigkeit zeigt das Vorher-To-Do gespiegelt, mit den offenen To-Dos davor', async () => {
+ await mirrorApp();
+ expect(!$('.titem .after'), 'Der alte Hinweis „erst nach“ steht noch da');
+ // u2 wartet auf w2, w2 wartet in seiner Kette auf w1: beide gespiegelt, das Erste zuerst
+ expect(mirrorsOf('u2').join(',') === 'w1,w2', 'Spiegel unter „Fotoalbum“ falsch: ' + mirrorsOf('u2').join(','));
+ expect($('.mirror[data-id="w2"]').classList.contains('wait') && !$('.mirror[data-id="w1"]').classList.contains('wait'), 'Ausgegrautes Vorher-To-Do ist im Spiegel nicht grau');
+ expect($('.mirror[data-id="w2"]').classList.contains('mku'), 'Kette zwischen den Spiegeln fehlt');
+ // Die eigene Kette (Linie auf der Karte) wird nicht gespiegelt
+ expect(!mirrorsOf('w2').length && !mirrorsOf('w3').length, 'Die eigene Kette wird gespiegelt');
+ // Kein neues To-Do gespeichert: Spiegel sind nur Anzeige
+ expect(todos().length === 5, 'Der Spiegel hat ein To-Do angelegt');
+ expect($$('.titem[data-id="w1"]').length === 1, 'Spiegel zählt als zweites To-Do (.titem)');
+});
+test('1.7.0: Spiegel abhaken hakt das Original ab (dieselbe ID), und umgekehrt', async () => {
+ await mirrorApp();
+ await click('.mirror[data-id="w1"] .check');
+ await sleep(100);
+ expect(saved().tasks.w1.done, 'Original nicht abgehakt');
+ expect(!$('.mirror[data-id="w1"]') && !$('.cat .tc .titem[data-id="w1"]'), 'Erledigtes steht noch auf der Karte oder im Spiegel');
+ expect(mirrorsOf('u2').join(',') === 'w2' && !$('.mirror[data-id="w2"]').classList.contains('wait'), 'w2 im Spiegel nicht nachgerückt');
+ // Am Original abhaken: der Spiegel verschwindet, „Fotoalbum“ ist startklar
+ await click('.titem[data-id="w2"] > .trow .check');
+ await sleep(100);
+ expect(saved().tasks.w2.done && !mirrorsOf('u2').length, 'Spiegel bleibt nach Abhaken am Original');
+ expect(!$('.titem[data-id="u2"]').classList.contains('wait'), '„Fotoalbum“ ist noch ausgegraut');
+ // Rückgängig über „Erledigt“ wieder öffnen: der Spiegel ist wieder da
+ const reopen = $$('.done .check').find(b => b.dataset.id === 'w2');
+ await click(reopen);
+ expect(mirrorsOf('u2').join(',') === 'w2', 'Spiegel nach Wieder-Öffnen nicht zurück');
+});
+test('1.7.0: Spiegel löschen, ziehen, Kreise und Synchronisation', async () => {
+ await mirrorApp();
+ // Ziehen und Rechtsklick gehen am Spiegel nicht (nur am Original)
+ expect(win.dragTargetAt($('.mirror[data-id="w1"] .mtext')) === null && win.dragTargetAt($('.mirror[data-id="w1"]')) === null, 'Spiegel lässt sich ziehen');
+ // Original löschen: der Spiegel verschwindet, nichts bleibt hängen
+ win.deleteTask('w1'); win.save(); win.render();
+ expect(mirrorsOf('u2').join(',') === 'w2', 'Gelöschtes To-Do steht noch im Spiegel');
+ // Kreis (kann nach einem Abgleich zweier Geräte vorkommen): kein Hängenbleiben, jedes To-Do höchstens einmal
+ await mirrorApp(d => { d.tasks.w1.needs = ['u2']; });
+ const ids = mirrorsOf('u2');
+ expect(new Set(ids).size === ids.length && !ids.includes('u2'), 'Kreis: Spiegel doppelt oder sich selbst: ' + ids.join(','));
+ // Synchronisation: Spiegel sind keine eigenen Einträge
+ await mirrorApp();
+ const parts = win.PowerStore.split(saved());
+ expect(Object.keys(parts).filter(k => k.startsWith('tasks:')).length === Object.keys(saved().tasks).length, 'Spiegel landen in der Synchronisation');
+ // Tipp auf den Titel des Spiegels springt zum Original
+ await click('.mirror[data-id="w2"] .mtext');
+ await sleep(100);
+ expect($('.titem[data-id="w2"].flash'), 'Sprung zum Original fehlt');
+});
 test('1.6.0: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Position, davor / danach / parallel', async () => {
  await freshApp();
  await zeige(false);

@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.6.4-d';
+const APP_VERSION = '1.7.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -58,6 +58,8 @@ const ICON_EYE_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none
 const ICON_PEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 const ICON_GRIP = '<svg width="12" height="20" viewBox="0 0 12 20" fill="currentColor"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
 const ICON_GRIP_WIDE = '<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>';
+// 1.7.0: kleines Kettenglied über gespiegelten To-Dos
+const ICON_LINK_SMALL = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
 const ICON_CHEVRON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
 const ICON_CLOSE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
@@ -1251,13 +1253,86 @@ const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
 function todoItemHtml(task, color, o = {}) {
  const blockers = openNeeds(task);
- const extra = blockers.filter(x => x !== o.aboveId);
- const hint = extra.length && !task.done
-  ? `<small class="after">erst nach: ${extra.map(x => esc(shownTitle(getTask(x)))).join(', ')}</small>` : '';
  const cls = `${blockers.length && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}`;
+ // 1.7.0: Statt „erst nach: …“ stehen die To-Dos, die vorher dran sind, gespiegelt unter dem Titel (mirrorsHtml)
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${hint}${o.headLabel || ''}</div>`
-  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${mirrorsHtml(task, o.aboveId)}${listHtml(task, color)}</div>`;
+}
+/* ---------- 1.7.0: Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
+   Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen To-Do X, steht X direkt darunter als echtes
+   To-Do: eigener Abhak-Kreis, eigener Titel. Ist X selbst noch ausgegraut (in einer Kette oder mit eigener
+   Abhängigkeit), stehen auch alle noch offenen To-Dos davor dabei, das Erste zuerst.
+   Ein Spiegel ist keine Kopie: Er hat dieselbe ID, der Haken ruft toggleDone(X) auf, abhaken gilt also überall.
+   Gespeichert wird nichts, der Spiegel entsteht beim Zeichnen aus needs. Deshalb ändern sich Datenformat,
+   Sicherung und Synchronisation nicht, und Löschen (deleteTask nimmt X aus allen needs) lässt ihn verschwinden.
+   Die Linie der eigenen Kette (aboveId) wird nicht gespiegelt, die sieht man schon auf der Karte.
+   Ziehen, Bearbeiten und Löschen gehen nur am Original; ein Tipp auf den Titel springt dorthin (jumpToTask). */
+function mirrorIds(task, aboveId) {
+ if (!task || task.done) return [];
+ const ids = [];
+ const seen = new Set([task.id]);
+ // Tiefensuche über offene needs: erst alles davor, dann das To-Do selbst. seen schützt vor Kreisen
+ // (die eigentlich nicht entstehen können, nach einem Abgleich zweier Geräte aber denkbar sind).
+ const visit = id => {
+  if (seen.has(id)) return;
+  seen.add(id);
+  const other = getTask(id);
+  if (!other || other.done || isCard(other)) return;
+  openNeeds(other).forEach(visit);
+  ids.push(id);
+ };
+ openNeeds(task).filter(x => x !== aboveId).forEach(visit);
+ return ids;
+}
+// Woher der Spiegel kommt: Ort und, falls vorhanden, Kopf der Karte. Auf derselben Karte: nichts.
+function mirrorFromHtml(other, task) {
+ const card = cardOf(other);
+ if (card && card === cardOf(task)) return '';
+ const [bereichId, kategorieId] = placeOf(other).split('|');
+ const where = placeName(bereichId, kategorieId) + (card && hasHead(card) ? ' · ' + card.t : '');
+ return `<small class="mfrom">${esc(where)}</small>`;
+}
+function mirrorsHtml(task, aboveId) {
+ const ids = mirrorIds(task, aboveId);
+ if (!ids.length) return '';
+ const rows = ids.map((id, i) => {
+  const other = getTask(id);
+  const color = colorOf(other);
+  const up = i > 0 && other.needs.includes(ids[i - 1]);
+  const down = i < ids.length - 1 && getTask(ids[i + 1]).needs.includes(id);
+  const cls = `${openNeeds(other).length ? ' wait' : ''}${up ? ' mku' : ''}${down ? ' mkd' : ''}`;
+  return `<div class="mirror${cls}" data-id="${id}" style="--c:${color}">${checkButtonHtml(other, color)}`
+   + `<button class="mtext" data-act="mirrorgo" data-id="${id}" title="Zum Original springen">`
+   + `<span class="mt">${esc(shownTitle(other))}</span>${mirrorFromHtml(other, task)}</button></div>`;
+ }).join('');
+ return `<div class="mirrors" role="group" aria-label="Vorher erledigen"><small class="mhead">${ICON_LINK_SMALL}Vorher erledigen</small>${rows}</div>`;
+}
+// Ein Tipp auf einen Spiegel: zum Original springen. Liegt es in einem zugeklappten Bereich oder eingeklappt in
+// einer Kette, wird das vorher aufgeklappt. Steht es gerade nirgends (z. B. in „Heute“), sagt ein Hinweis, wo es ist.
+function jumpToTask(id) {
+ const task = getTask(id);
+ if (!task) return;
+ const original = () => document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"]`);
+ if (!original() && state.view !== 'heute') {
+  const bereichId = bereicheOf(task)[0];
+  const bereich = getBereich(bereichId);
+  if (bereich) {
+   if (isNarrow()) state.openCat = bereichId;
+   else if (!openBereichIds().includes(bereichId)) makePrimaryBereich(bereichId);
+   if (state.openCat === bereichId) currentColumn = Math.max(0, columnsOf(bereich).findIndex(k => k.id === kategorieIn(task, bereichId)));
+  }
+  const card = cardOf(task);
+  if (card) {
+   const { followers } = visibleTodos(openTodosOf(card), true);
+   followers.forEach((list, anchorId) => { if (list.includes(task)) foldOpen.add(anchorId); });
+  }
+  save();
+  render();
+ }
+ if (original()) { showCard(id); return; }
+ const [bereichId, kategorieId] = placeOf(task).split('|');
+ toast(`„${esc(shownTitle(task))}“ steht in ${esc(placeName(bereichId, kategorieId))}.`, false, true);
 }
 // 1.4.0, Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
 const cardMenuHtml = card => `<button class="hbtn cmenu" data-act="cmenu" data-id="${card.id}" aria-haspopup="menu"`
@@ -2603,6 +2678,8 @@ function deskHover(event) {
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;
  if (target.closest('.rowins')) return;
+ // 1.7.0: Über gespiegelten To-Dos keine „+“-Linien
+ if (target.closest('.mirrors')) { setHot(null); return; }
  const col = target.closest('#acc .cat.open .col:not(.coladd)');
  if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
  const card = target.closest('.tc:not(.hc)');
@@ -3908,7 +3985,8 @@ function dragTodo(event, item) {
 //    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
 //    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen. Ein kurzer Klick auf den Text bearbeitet ihn.
 const HOLD_MS = 320;
-const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline';
+// 1.7.0: .mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon)
+const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline, .mirrors';
 let touchDragging = false;  // während des Ziehens mit dem Finger: Seite nicht scrollen lassen
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
@@ -4528,7 +4606,8 @@ function toggleFold(id) {
 }
 // Abhaken oder wieder öffnen. Version D: kein Popup mehr danach. Das To-Do, das in der Kette darunter wartet,
 // ist danach von selbst nicht mehr ausgegraut. Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
-async function toggleDone(id) {
+// 1.7.0: mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
+async function toggleDone(id, mirrorEl = null) {
  const task = getTask(id);
  if (!task) return;
  undoSnapshot = snapshot();
@@ -4539,10 +4618,12 @@ async function toggleDone(id) {
   render();
   return;
  }
- const el = document.querySelector(`#acc .titem[data-id="${id}"], #acc .card[data-id="${id}"]`);
- if (el && state.anim) {
-  el.querySelector('.check')?.setAttribute('aria-checked', 'true');
-  el.classList.add('leaving');
+ const els = [document.querySelector(`#acc .titem[data-id="${id}"], #acc .card[data-id="${id}"]`), mirrorEl].filter(Boolean);
+ if (els.length && state.anim) {
+  els.forEach(el => {
+   el.querySelector('.check')?.setAttribute('aria-checked', 'true');
+   el.classList.add('leaving');
+  });
   await new Promise(resolve => setTimeout(resolve, 320));
  }
  // 1.2.1: Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
@@ -5869,7 +5950,8 @@ document.addEventListener('click', event => {
  const id = button.dataset.id;
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
-  case 'check': toggleDone(id); break;
+  case 'check': toggleDone(id, button.closest('.mirror')); break;
+  case 'mirrorgo': jumpToTask(id); break;
   case 'closemenu': break;  // 1.2.1: ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'block': askBefore(id); break;
   case 'today': toggleToday(id, button); break;
@@ -6055,6 +6137,8 @@ document.addEventListener('contextmenu', event => {
  if (!target.closest || target.closest('input, textarea, select, .ctxmenu, .tinput')) return;
  // Kontextmenü-Taste der Tastatur: kein Mauszeiger, das Menü kommt unter das Element
  const at = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : null;
+ // 1.7.0: Rechtsklick auf einen Spiegel öffnet nicht das Menü des To-Dos, unter dem er steht
+ if (target.closest('.mirrors')) return;
  const item = target.closest('#acc .titem:not(.editing)');
  if (item) {
   const task = getTask(item.dataset.id);
