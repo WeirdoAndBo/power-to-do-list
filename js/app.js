@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.8.4-d';
+const APP_VERSION = '1.8.5-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -353,26 +353,16 @@ const isCard = task => !!task && task.kind === 'card';
 const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
 const allCards = () => Object.values(state.tasks).filter(isCard);
 // Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
-// 1.7.7: Kettenglied „direkt machbar“ (task.free, optional): hängt mit Linie am To-Do darüber, wartet aber nicht
-// darauf. Wer darunter hängt, wartet dafür auch auf alles, worauf das freie Glied nicht wartet (bis zum nächsten
-// normalen Glied darüber). Belege → Login (direkt machbar) → abschicken: abschicken wartet auf Login und Belege.
+// 1.8.5: „Direkt machbar“ (task.free) gibt es nicht mehr, daraus sind Zusammenführungen geworden (migrateFree).
 const isOpen = id => getTask(id) && !getTask(id).done;
-function openNeeds(task) {
- const prev = isCard(task) ? null : chainPrev(task);
- const ids = task.needs.filter(id => isOpen(id) && !(task.free && prev && id === prev.id));
- if (!task.free) {
-  const seen = new Set([task.id]);
-  for (let p = prev; p && p.free && !seen.has(p.id); p = chainPrev(p)) {
-   seen.add(p.id);
-   const above = chainPrev(p);
-   if (above && isOpen(above.id) && !ids.includes(above.id)) ids.push(above.id);
-  }
- }
- return ids;
-}
+const openNeeds = task => task.needs.filter(isOpen);
+// 1.8.5 (Bo): Machbar von Hand (optionales Feld task.ready, im ⋯ eines To-Dos): 'yes' = direkt machbar, auch wenn es
+// noch auf etwas wartet; 'no' = noch nicht machbar, auch ohne Abhängigkeit; fehlt = automatisch (nach den Linien).
+// Gilt nur fürs Ausgrauen, „Nur Startklares“ und den Tagesplan. Die Linien (openNeeds) bleiben, wie sie sind.
+const isWaiting = task => !task.done && (task.ready === 'no' || (task.ready !== 'yes' && openNeeds(task).length > 0));
 // 1.0.47: Alle noch offenen Unter-To-Dos (needs und soft). Für „Nur Startklares“ und das Ausgrauen in der
 // Übersicht: Ein To-Do ist erst startklar, wenn keines seiner Unter-To-Dos mehr offen ist.
-const openBefore = task => openNeeds(task);
+const openBefore = task => isWaiting(task) ? openNeeds(task) : [];
 // Alle To-Dos, vor denen id kommt (needs und soft)
 const parentsOf = id => allTasks().filter(parent => parent.needs.includes(id) || parent.soft.includes(id));
 
@@ -488,68 +478,90 @@ function newCard(extra = {}) {
  state.tasks[card.id] = card;
  return card;
 }
-// Das To-Do, an dem task in seiner Kette hängt (darüber), bzw. das, das an task hängt (darunter)
-function chainPrev(task) {
+/* 1.8.5 (Bo): Zusammenführung. Ein To-Do kann auf mehrere To-Dos derselben Karte warten, die nicht aufeinander
+   aufbauen (Bewerbung abschicken wartet auf „Lebenslauf schreiben“ und „Bewerbungsfoto machen“). Jedes davon ist
+   das Ende eines eigenen Zweigs (der wieder eine Kette sein kann). Auf der Karte gilt dafür (treeifyCard):
+   jedes offene To-Do wird höchstens von einem To-Do derselben Karte gebraucht (chainNext), und die Zweige stehen
+   direkt über dem To-Do, das auf sie wartet, jeder Zweig am Stück. Ein Vorgänger = Kette, mehrere = Zusammenführung.
+   chainPreds = alle To-Dos derselben Karte, auf die task wartet (stehen darüber), von oben nach unten. */
+function chainPreds(task) {
  const card = cardOf(task);
- if (!card || isCard(task)) return null;
- return task.needs.map(getTask).filter(t => t && t.in === card.id && byOrd(t, task) < 0).sort(byOrd).at(-1) || null;
+ if (!card || isCard(task)) return [];
+ return [...new Set(task.needs)].map(getTask).filter(t => t && t.in === card.id && byOrd(t, task) < 0).sort(byOrd);
 }
+// Das To-Do direkt darüber, an dem task hängt (bei einer Zusammenführung das Ende des untersten Zweigs)
+const chainPrev = task => chainPreds(task).at(-1) || null;
+// Das To-Do derselben Karte, das auf task wartet (darunter). Offene zuerst.
 function chainNext(task) {
  const card = cardOf(task);
  if (!card || isCard(task)) return null;
- // 1.4.1: nur das To-Do, dessen Linie wirklich an task hängt (chainPrev). Ein weiteres „erst nach“ zählt nicht,
- // sonst liefen „parallel danach“ und das Aushängen an der falschen Stelle weiter.
- return todosOf(card).find(t => byOrd(t, task) > 0 && t.needs.includes(task.id) && chainPrev(t) === task) || null;
+ const below = todosOf(card).filter(t => byOrd(t, task) > 0 && t.needs.includes(task.id));
+ return below.find(t => !t.done) || below[0] || null;
+}
+// task und alles auf seiner Karte, worauf es (über beliebig viele Schritte) wartet, von oben nach unten
+function subtreeOf(task) {
+ const seen = new Set([task]);
+ const visit = t => chainPreds(t).forEach(p => { if (!seen.has(p)) { seen.add(p); visit(p); } });
+ visit(task);
+ return [...seen].sort(byOrd);
 }
 const renumber = list => list.forEach((t, i) => { t.ord = i; });
 const replaceNeed = (task, oldId, newId) => {
  task.needs = [...new Set(task.needs.map(x => x === oldId ? newId : x).filter(Boolean))];
 };
-// Nimmt ein To-Do aus seiner Kette: A → B → C, B raus = A → C
+// Nimmt ein To-Do aus seiner Kette: A → B → C, B raus = A → C. 1.8.5: Wartete B auf mehrere (Zusammenführung),
+// wartet C danach auf alle diese.
 function unhook(task) {
- const prev = chainPrev(task);
+ const preds = chainPreds(task).map(p => p.id);
  const next = chainNext(task);
- if (next) replaceNeed(next, task.id, prev ? prev.id : null);
- if (prev) task.needs = task.needs.filter(x => x !== prev.id);
+ if (next) next.needs = [...new Set(next.needs.flatMap(x => x === task.id ? preds : [x]))];
+ task.needs = task.needs.filter(x => !preds.includes(x));
 }
 // Setzt ein (schon ausgehängtes) To-Do auf eine Karte. kind:
 //   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref),
-//   'parallel' = unter das Ende der Kette von ref, ohne Linie, 'parbefore' = über den Anfang der Kette von ref,
-//   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein.
+//   'parallel' = direkt unter ref, ohne Linie zu ref, 'parbefore' = über den Anfang von ref (samt allem davor).
+//   1.8.5: Wartet etwas auf ref, wartet es bei 'parallel' und 'parbefore' auch auf das neue To-Do (Zusammenführung,
+//   ein zweiter Zweig neben ref). Am Ende einer Kette (es wartet nichts auf ref) ist es wie bisher ganz unabhängig.
+//   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein,
+//   zwischen zwei Zweigen einer Zusammenführung wird es ein weiterer Zweig.
 function hookTodo(task, card, kind, refId) {
  const ref = refId ? getTask(refId) : null;
  const list = todosOf(card).filter(t => t !== task);
  let index = 0;
  if (kind === 'before' && ref) {
   index = list.indexOf(ref);
-  const prev = chainPrev(ref);
-  if (prev) { task.needs.push(prev.id); replaceNeed(ref, prev.id, task.id); }
-  else ref.needs.push(task.id);
+  // 1.8.5: Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
+  const preds = chainPreds(ref).map(p => p.id);
+  task.needs.push(...preds);
+  ref.needs = [...ref.needs.filter(x => !preds.includes(x)), task.id];
  } else if (kind === 'after' && ref) {
   index = list.indexOf(ref) + 1;
   const next = chainNext(ref);
   if (next) replaceNeed(next, ref.id, task.id);
   task.needs.push(ref.id);
  } else if (kind === 'parbefore' && ref) {
-  // 1.4.1: parallel davor = über den Anfang der Kette von ref, ohne Linie
-  let start = ref;
-  for (let prev = chainPrev(start); prev; prev = chainPrev(start)) start = prev;
-  index = list.indexOf(start);
+  // 1.4.1: parallel davor = über den Anfang von ref (samt allem davor), ohne Linie
+  index = list.indexOf(subtreeOf(ref).filter(t => t !== task)[0] || ref);
+  const next = chainNext(ref);
+  if (next && next !== task) next.needs.push(task.id);
  } else if (kind === 'parallel' && ref) {
-  let end = ref;
-  for (let next = chainNext(end); next; next = chainNext(end)) end = next;
-  index = list.indexOf(end) + 1;
+  index = list.indexOf(ref) + 1;
+  const next = chainNext(ref);
+  if (next && next !== task) next.needs.push(task.id);
  } else {
   index = ref && list.includes(ref) ? list.indexOf(ref) + 1 : 0;
   const below = list[index];
   if (ref && below && below.needs.includes(ref.id)) {
    replaceNeed(below, ref.id, task.id);
    task.needs.push(ref.id);
+  } else if (ref) {
+   const next = chainNext(ref);
+   if (next && !next.done && next !== task) next.needs.push(task.id);
   }
  }
  if (index < 0) index = list.length;
  task.needs = [...new Set(task.needs)].filter(x => x !== task.id);
- delete task.free;   // 1.7.7: neu eingehängt = normales Glied
+ delete task.free;   // 1.7.7-Rest (gibt es seit 1.8.5 nicht mehr)
  task.in = card.id;
  task.goal = false;
  task.cat = null;
@@ -611,6 +623,7 @@ function todoToNewCard(id, { cat, area, bl }, order) {
 // To-Dos ohne Karte bekommen eine (adoptLoose), leere Karten ohne Kopf verschwinden, Plätze werden durchgezählt.
 function normalizeCards() {
  adoptLoose();
+ migrateFree();
  allCards().forEach(card => {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
@@ -619,87 +632,103 @@ function normalizeCards() {
   card.needs = [];
   card.soft = [];
   renumber(todos);
-  linearizeCard(card);
-  todos.forEach(t => {
-   t.backlog = !!card.backlog;
-   // „Direkt machbar“ gibt es nur mitten in einer Kette
-   if (t.free && !chainPrev(t)) delete t.free;
-  });
+  treeifyCard(card);
+  todos.forEach(t => { t.backlog = !!card.backlog; });
  });
  // 1.7.7: „Würde nur helfen“ gibt es nicht mehr (wurde seit Version D nirgends mehr angezeigt). Reste aus alten Daten weg.
  allTasks().forEach(t => { if (t.soft && t.soft.length) t.soft = []; });
 }
-/* 1.7.7 (Bo): Auf einer Karte gibt es nur noch Ketten (1 → 2 → 3) und Paralleles. Jedes offene To-Do wartet auf
-   der eigenen Karte höchstens auf das offene To-Do direkt darüber (Kettenlinie). Abhängigkeiten von anderen Karten
-   bleiben in needs und werden beim Zeichnen gespiegelt (mirrorIds). Läuft bei jedem Speichern und beim Laden
-   (normalizeCards), bringt also auch alte Daten und Daten von anderen Geräten in diese Form:
-   - Wartet ein To-Do zusätzlich auf etwas, das in seiner Kette ohnehin weiter oben steht: doppelt, fällt weg.
-   - Wartet ein paralleles To-Do (ohne Linie nach oben) auf ein To-Do weiter oben (Abzweig): Es kommt samt seiner
-     eigenen Kette ans Ende von dessen Kette (A → B, C wartet auf A = A → B → C).
-   - Wartet ein To-Do auf To-Dos aus zwei verschiedenen Ketten (z. B. altes Haupt-To-Do mit zwei Unter-To-Dos):
-     Alles vom obersten davon bis zu ihm wird eine Kette (1 → 2 → 3). Strenger, aber keine Abhängigkeit geht verloren.
-   - Wartet ein To-Do auf eines weiter unten auf derselben Karte (nur nach Abgleich alter Geräte denkbar): fällt weg. */
-function linearizeCard(card) {
+/* 1.8.5: „Direkt machbar“ (task.free, 1.7.7 bis 1.8.4) wird zur Zusammenführung. Ein freies Glied F wartete nicht
+   auf das To-Do darüber, wer darunter hing, wartete aber auf beide. Jetzt: F wartet auf nichts, das nächste normale
+   Glied darunter wartet direkt auf F und auf alles, was es über F hinweg brauchte. Belege → Login (direkt machbar)
+   → abschicken wird: abschicken wartet auf Belege und auf Login (zwei Zweige). Weil 1.7.7 alte Karten, auf denen
+   ein To-Do auf zwei unabhängige To-Dos wartete, genau so in eine Kette gelegt hat, kommen diese damit zurück.
+   Läuft bei jedem Speichern, also auch für Daten von Geräten mit älterer Version. */
+function migrateFree() {
+ if (!allTasks().some(t => t.free)) return;
+ const extra = new Map();
+ allTasks().forEach(t => {
+  if (t.free || t.done) return;
+  const add = [];
+  const seen = new Set([t.id]);
+  for (let p = chainPrev(t); p && p.free && !seen.has(p.id); p = chainPrev(p)) {
+   seen.add(p.id);
+   const above = chainPrev(p);
+   if (above && !above.done && !t.needs.includes(above.id) && !add.includes(above.id)) add.push(above.id);
+  }
+  if (add.length) extra.set(t, add);
+ });
+ allTasks().filter(t => t.free).forEach(t => {
+  const prev = chainPrev(t);
+  if (prev) t.needs = t.needs.filter(x => x !== prev.id);
+  delete t.free;
+ });
+ extra.forEach((add, t) => { t.needs.push(...add); });
+}
+/* 1.8.5 (Bo): Auf einer Karte gibt es Ketten (1 → 2 → 3), Paralleles und Zusammenführungen (ein To-Do wartet auf
+   mehrere Zweige direkt darüber). Abhängigkeiten von anderen Karten bleiben in needs und werden beim Zeichnen
+   gespiegelt (mirrorIds). Läuft bei jedem Speichern und beim Laden (normalizeCards), bringt also auch alte Daten und
+   Daten von anderen Geräten in diese Form. Nur offene To-Dos zählen:
+   - Wartet ein To-Do auf eines weiter unten auf derselben Karte (nur nach Abgleich alter Geräte denkbar): fällt weg.
+   - Wartet ein To-Do auf X und auf etwas, das ohnehin schon auf X wartet: X fällt weg (doppelt).
+   - Warten zwei To-Dos auf dasselbe X (Abzweig): Das untere wartet stattdessen auf das obere (das selbst auf X
+     wartet). Strenger, aber keine Abhängigkeit geht verloren; ein To-Do steht immer nur an einer Stelle.
+   - Reihenfolge: Jedes To-Do steht direkt unter seinen Zweigen, jeder Zweig am Stück. Zweige und Bäume bleiben in der
+     Reihenfolge ihres jeweils obersten To-Dos. */
+function treeifyCard(card) {
  for (let round = 0; round < 200; round++) {
   const list = todosOf(card);
   const open = list.filter(t => !t.done);
   const pos = new Map(open.map((t, i) => [t.id, i]));
-  const sameNeeds = t => [...new Set(t.needs)].filter(x => pos.has(x));
-  // Alles, worauf t auf dieser Karte (über beliebig viele Schritte) wartet
+  const own = t => [...new Set(t.needs)].filter(x => pos.has(x));
+  let changed = false;
+  open.forEach(t => {
+   const down = own(t).filter(x => pos.get(x) >= pos.get(t.id));
+   if (down.length) { t.needs = t.needs.filter(x => !down.includes(x)); changed = true; }
+  });
+  if (changed) continue;
   const ancestors = t => {
    const seen = new Set();
-   const visit = x => sameNeeds(getTask(x)).forEach(y => { if (!seen.has(y)) { seen.add(y); visit(y); } });
+   const visit = x => own(getTask(x)).forEach(y => { if (!seen.has(y)) { seen.add(y); visit(y); } });
    visit(t.id);
    return seen;
   };
-  const bad = open.find((t, i) => {
-   const need = sameNeeds(t);
-   return need.length && !(need.length === 1 && need[0] === (open[i - 1] || {}).id);
+  open.forEach(t => {
+   const need = own(t);
+   const extra = need.filter(x => need.some(y => y !== x && ancestors(getTask(y)).has(x)));
+   if (extra.length) { t.needs = t.needs.filter(x => !extra.includes(x)); changed = true; }
   });
-  if (!bad) return;
-  const i = pos.get(bad.id);
-  const prev = open[i - 1];
-  // Nach unten zeigende Abhängigkeiten auf derselben Karte fallen weg
-  const down = sameNeeds(bad).filter(x => pos.get(x) > i);
-  if (down.length) { bad.needs = bad.needs.filter(x => !down.includes(x)); continue; }
-  const need = sameNeeds(bad);
-  const dropExtra = keep => { bad.needs = bad.needs.filter(x => !pos.has(x) || x === keep); };
-  if (prev && need.includes(prev.id) && need.every(x => x === prev.id || ancestors(prev).has(x))) {
-   dropExtra(prev.id);
-   continue;
-  }
-  const lowest = need.reduce((a, b) => pos.get(a) > pos.get(b) ? a : b);
-  if (!need.includes(prev && prev.id) && need.every(x => x === lowest || ancestors(getTask(lowest)).has(x))) {
-   // Abzweig: bad samt seiner Kette ans Ende der Kette von lowest
-   let end = pos.get(lowest);
-   while (open[end + 1] && sameNeeds(open[end + 1]).includes(open[end].id)) end++;
-   let last = i;
-   while (open[last + 1] && sameNeeds(open[last + 1]).includes(open[last].id)) last++;
-   const segment = open.slice(i, last + 1);
-   const rest = list.filter(t => !segment.includes(t));
-   rest.splice(rest.indexOf(open[end]) + 1, 0, ...segment);
-   dropExtra(null);
-   bad.needs.push(open[end].id);
-   renumber(rest);
-   continue;
-  }
-  // Zusammenführung: vom obersten Vorher-To-Do bis bad alles zu einer Kette
-  let start = Math.min(...need.map(x => pos.get(x)));
-  for (let changed = true; changed;) {
-   changed = false;
-   for (let k = start + 1; k <= i; k++) {
-    const m = Math.min(start, ...sameNeeds(open[k]).map(x => pos.get(x)).filter(p => p < k));
-    if (m < start) { start = m; changed = true; }
+  if (changed) continue;
+  const succ = new Map();
+  for (const t of open) {
+   for (const x of own(t)) {
+    if (!succ.has(x)) { succ.set(x, t); continue; }
+    const first = succ.get(x);
+    t.needs = [...new Set(t.needs.map(y => y === x ? first.id : y))];
+    changed = true;
+    break;
    }
+   if (changed) break;
   }
-  // 1.7.7 (Bo): Wer vorher auf nichts davor wartete, wird „direkt machbar“ (Linie, aber weiß und startklar).
-  // So wird nichts strenger, und bad wartet trotzdem auf alles (openNeeds geht über freie Glieder hinweg).
-  for (let k = start + 1; k <= i; k++) {
-   const t = open[k];
-   const waited = sameNeeds(t).some(x => pos.get(x) < k);
-   t.needs = [...t.needs.filter(x => !pos.has(x) || pos.get(x) > k), open[k - 1].id];
-   if (t !== bad && !waited) t.free = true;
-  }
+  if (changed) continue;
+  // Reihenfolge: Zweige (in ihrer bisherigen Reihenfolge) direkt über dem To-Do, das auf sie wartet
+  const children = new Map(open.map(t => [t.id, []]));
+  const roots = [];
+  open.forEach(t => { const s = succ.get(t.id); if (s) children.get(s.id).push(t); else roots.push(t); });
+  // Zweige und Bäume in der Reihenfolge, in der ihr oberstes To-Do steht
+  const top = new Map();
+  const topOf = t => {
+   if (!top.has(t.id)) top.set(t.id, Math.min(pos.get(t.id), ...children.get(t.id).map(topOf)));
+   return top.get(t.id);
+  };
+  const byTop = (a, b) => topOf(a) - topOf(b);
+  const order = [];
+  const emit = t => { children.get(t.id).sort(byTop).forEach(emit); order.push(t); };
+  roots.sort(byTop).forEach(emit);
+  if (order.every((t, i) => t === open[i])) return;
+  let k = 0;
+  renumber(list.map(t => t.done ? t : order[k++]));
+  return;
  }
 }
 // To-Dos ohne Karte (alte Daten mit Haupt-To-Do und Unter-To-Dos, oder frisch über ein älteres Popup angelegt):
@@ -1377,12 +1406,18 @@ function doneBoxHtml(tasks, color) {
    To-Dos davor klappt sie auf (foldOpen, gilt nur für diese Sitzung). */
 const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
+// 1.8.5: o.depth = Einrückung (Zweig einer Zusammenführung), o.rails = Linien weiter links, die durch die Zeile laufen:
+// [Spalte, 'full' (senkrecht durch), 'tee' (durch, mit kurzer Linie zum eigenen Häkchen), 'corner' (oberster Zweig:
+// vom Häkchen nach links und dann nach unten)]
 function todoItemHtml(task, color, o = {}) {
- const blockers = openNeeds(task);
- const cls = `${(blockers.length || o.grey) && !task.done ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}`;
- return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}"><div class="trow">${o.num || ''}${checkButtonHtml(task, color)}`
+ const rails = o.rails || [];
+ const cls = `${isWaiting(task) ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}${o.depth ? ' ind' : ''}${rails.length ? ' rails' : ''}`;
+ const railHtml = rails.map(([col, kind]) => `<i class="rl r${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('');
+ // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
+ const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
+ return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}"><div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
-  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${listHtml(task, color)}</div>`;
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${list}</div>`;
 }
 /* ---------- 1.7.0: Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
    Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen To-Do X (auf einer anderen Karte), steht X direkt
@@ -1433,7 +1468,7 @@ function visibleTodos(todos, collapse) {
  const shown = [];
  let anchor = null;
  todos.forEach(task => {
-  const waits = openNeeds(task).length > 0;
+  const waits = isWaiting(task);
   if (!waits || !anchor) {
    anchor = task;
    followers.set(task.id, []);
@@ -1449,44 +1484,69 @@ function visibleTodos(todos, collapse) {
 // withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
 // firstNum (1.7.2, Tagesplan): Positionszahl vor der ersten Zeile
 function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false, firstNum = '') {
- /* 1.7.0: Vor jedes To-Do kommen seine gespiegelten Vorher-To-Dos (mirrorIds), als normale Zeilen einer Kette.
-    1.7.7 (Bo): Eine Kette ist immer durchgehend verbunden, jedes Glied hat genau ein Glied darüber. Die Zeilen
-    werden deshalb in Ketten (Abschnitte) geteilt, und innerhalb einer Kette steht zwischen allen Zeilen eine Linie,
-    auch zwischen dem To-Do darüber und einem Spiegel und zwischen zwei Spiegeln. Eine neue Kette beginnt bei einem
-    To-Do, das an nichts hängt, was schon dasteht. Innerhalb einer Kette wird nichts doppelt gespiegelt. */
+ /* 1.7.0: Vor jedes To-Do kommen seine gespiegelten Vorher-To-Dos (mirrorIds), als normale Zeilen.
+    1.8.5 (Bo): Die Zeilen bilden Bäume. Jede Zeile hängt an der ersten Zeile darunter, die auf sie wartet. Hängt an
+    einer Zeile genau eine andere, ist das eine Kette (senkrechte Linie zwischen den Häkchen, gleiche Einrückung).
+    Hängen mehrere daran (Zusammenführung), sind diese Zweige leicht eingerückt: Vom Häkchen des wartenden To-Dos
+    geht eine Linie senkrecht nach oben, von jedem Zweigende eine kurze Linie nach links an diese Linie.
+    Gespiegelt wird pro Baum (auf der Karte: was am selben Ende hängt; im Tagesplan: die ganze Karte), nichts doppelt. */
+ const rootOf = task => {
+  let t = task;
+  const seen = new Set([t]);
+  for (let next = chainNext(t); next && !next.done && !seen.has(next); next = chainNext(t)) { seen.add(next); t = next; }
+  return t.id;
+ };
+ const groups = new Map();
  const rows = [];
- let chain = new Set();
  shown.forEach((task, i) => {
-  const above = shown[i - 1];
-  const aboveId = above && chain.has(above.id) && task.needs.includes(above.id) ? above.id : null;
-  const mirrors = mirrorIds(task, aboveId, chain);
-  // Hängt das To-Do (oder einer seiner Spiegel) an etwas, das in der laufenden Kette schon steht: weiter in ihr
-  const linked = !!aboveId || [task.id, ...mirrors].some(id => openNeeds(getTask(id)).some(x => chain.has(x)));
-  if (!linked) chain = new Set();
-  // 1.7.7 (Bo): Ein Spiegel mit Linie nach oben ist in der Kette grau (darüber ist noch etwas offen), lässt sich
-  // aber abhaken. Auf seiner eigenen Karte bleibt er, wie er ist.
-  mirrors.forEach((id, k) => { const up = k > 0 || (linked && chain.size > 0); rows.push({ task: getTask(id), mirror: true, up, grey: up }); chain.add(id); });
-  rows.push({ task, i, up: mirrors.length > 0 || linked });
-  chain.add(task.id);
+  const key = withHead ? 'plan' : rootOf(task);
+  if (!groups.has(key)) groups.set(key, new Set());
+  const present = groups.get(key);
+  mirrorIds(task, null, present).forEach(id => { rows.push({ task: getTask(id), mirror: true, key }); present.add(id); });
+  rows.push({ task, i, key });
+  present.add(task.id);
  });
- return rows.map((row, j) => {
+ // Baum: jede Zeile hängt an der ersten Zeile darunter (im selben Baum), die auf sie wartet
+ rows.forEach((row, j) => {
+  row.kids = [];
+  row.up = rows.slice(j + 1).find(r => r.key === row.key && openNeeds(r.task).includes(row.task.id)) || null;
+ });
+ rows.forEach(row => { if (row.up) row.up.kids.push(row); });
+ const order = [];
+ const emit = (row, depth) => {
+  row.depth = depth;
+  row.kids.forEach(kid => emit(kid, row.kids.length > 1 ? depth + 1 : depth));
+  order.push(row);
+ };
+ rows.filter(row => !row.up).forEach(row => emit(row, 0));
+ order.forEach(row => { row.rails = []; });
+ order.forEach((row, j) => {
+  if (row.kids.length < 2) return;
+  const first = order.indexOf(row.kids[0]);
+  for (let k = first; k < j; k++) {
+   const kind = k === first ? 'corner' : row.kids.includes(order[k]) ? 'tee' : 'full';
+   order[k].rails.push([row.depth, kind]);
+  }
+ });
+ return order.map((row, j) => {
   const { task } = row;
-  const prev = rows[j - 1] && rows[j - 1].task;
+  const prev = order[j - 1] && order[j - 1].task;
   const count = !row.mirror && collapse && followers.has(task.id) ? followers.get(task.id).length : 0;
   // „+“ zwischen den To-Dos (Desktop): vor jedem eigenen To-Do samt seinen Spiegeln, nicht mitten hinein
-  const lastOwn = rows.slice(0, j).reverse().find(r => !r.mirror);
-  const gap = between && !(prev && rows[j - 1].mirror) ? between(lastOwn && lastOwn.task) : '';
+  const lastOwn = order.slice(0, j).reverse().find(r => !r.mirror);
+  const gap = between && !(prev && order[j - 1].mirror) ? between(lastOwn && lastOwn.task) : '';
   return gap + todoItemHtml(task, row.mirror ? colorOf(task) : color, {
-   up: !!prev && row.up,
-   down: !!rows[j + 1] && rows[j + 1].up,
+   up: row.kids.length > 0,
+   down: !!row.up && row.up.kids.length === 1,
+   depth: row.depth,
+   rails: row.rails,
    mirror: row.mirror,
-   grey: !!row.grey,
    fold: count ? foldButtonHtml(task, count) : '',
    menu: row.i === 0 ? firstMenu : '',
    num: j === 0 ? firstNum : '',
    headLabel: withHead ? headLabelHtml(task, prev) : ''
   });
- }).join('') + (between && shown.length ? between(shown.at(-1)) : '');
+ }).join('') + (between && shown.length ? between(order.filter(r => !r.mirror).at(-1).task) : '');
 }
 // 1.1.1: „Heute“ zeigt unter dem To-Do ganz klein, in der Farbe des Bereichs, den Kopf seiner Karte (falls es einen gibt)
 function headLabelHtml(task, above) {
@@ -1594,24 +1654,32 @@ function heuteViewHtml() {
  // To-Do seiner Kette, das (am selben Tag) im Tagesplan steht, auch wenn dieses selbst noch wartet (hwait).
  // Bis 1.7.6 hingen To-Dos nur unter freien To-Dos; zwei wartende Glieder derselben Kette waren zwei Karten.
  const inPlan = new Set(today.map(t => t.id));
- const chainHead = task => {
-  let head = null, cur = task;
-  const seen = new Set([task.id]);
-  for (;;) {
-   const prev = getTask(openNeeds(cur)[0]);
-   if (!prev || seen.has(prev.id)) break;
-   seen.add(prev.id);
-   if (inPlan.has(prev.id) && (!multi || shownDayOf(prev) === shownDayOf(task))) head = prev;
-   cur = prev;
-  }
-  return head;
+ // 1.8.5 (Bo): Wartet ein To-Do auf mehrere Zweige (Zusammenführung), hängt es unter dem Zweig, der im Plan am
+ // spätesten dran ist (höchste Position). Es kommt erst dran, wenn alle Zweige erledigt sind, und rückt nie auf die
+ // Position eines Zweigs vor, solange ein anderer noch offen ist (siehe passDayPosition).
+ const tops = new Map();
+ const topOf = (task, day, seen) => {
+  // oberstes To-Do im Plan (am Tag day) auf dem Weg von task nach oben, task selbst eingeschlossen
+  const key = task.id + '|' + day;
+  if (tops.has(key)) return tops.get(key);
+  if (seen.has(task.id)) return null;
+  seen.add(task.id);
+  const above = headAbove(task, day, seen);
+  const top = above || (inPlan.has(task.id) && (!multi || shownDayOf(task) === day) ? task : null);
+  seen.delete(task.id);
+  tops.set(key, top);
+  return top;
  };
+ const headAbove = (task, day, seen) => openNeeds(task).map(getTask).filter(Boolean)
+  .map(prev => topOf(prev, day, seen)).filter(Boolean)
+  .reduce((best, top) => !best || (top.todayOrder ?? -1) > (best.todayOrder ?? -1) ? top : best, null);
+ const chainHead = task => task.ready === 'yes' ? null : headAbove(task, shownDayOf(task), new Set([task.id]));
  const heads = new Map(today.map(t => [t.id, chainHead(t)]));
  const entries = today.filter(t => !heads.get(t.id));
  const followers = new Map(entries.map(t => [t.id, []]));
  today.forEach(t => { const head = heads.get(t.id); if (head) followers.get(head.id).push(t); });
- const free = entries.filter(t => !openNeeds(t).length);
- const orphans = entries.filter(t => openNeeds(t).length);
+ const free = entries.filter(t => !isWaiting(t));
+ const orphans = entries.filter(isWaiting);
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
  // 1.7.2: Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
@@ -3560,10 +3628,14 @@ function reorderCardByAnchors(card, anchors) {
  if (!isCard(card)) return;
  const list = todosOf(card);
  const segments = [];
+ // 1.8.5: Eine Zusammenführung ist mit allen ihren Zweigen ein Abschnitt
  list.forEach(t => {
-  const prev = chainPrev(t);
-  const seg = prev && segments.find(s => s.includes(prev));
-  if (seg) seg.push(t); else segments.push([t]);
+  const segs = [...new Set(chainPreds(t).map(p => segments.find(s => s.includes(p))).filter(Boolean))];
+  if (!segs.length) { segments.push([t]); return; }
+  const merged = segs.sort((a, b) => segments.indexOf(a) - segments.indexOf(b)).flat();
+  const at = segments.indexOf(segs[0]);
+  segs.forEach(seg => segments.splice(segments.indexOf(seg), 1));
+  segments.splice(at, 0, [...merged, t]);
  });
  const segOf = t => segments.find(s => s.includes(t));
  const moving = [...new Set(anchors.map(segOf).filter(Boolean))];
@@ -4070,10 +4142,9 @@ function dropIndent(prev, key, x) {
 function chainEdgeEl(cardEl, task, side, skipId) {
  if (!task) return null;
  const elOf = t => t.id !== skipId && cardEl.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(t.id)}"]`);
- const step = side === 'before' ? chainPrev : chainNext;
- let el = elOf(task) || null;
- for (let t = step(task); t; t = step(t)) el = elOf(t) || el;
- return el;
+ // 1.8.5: parallel davor = über den Anfang von task (samt allem davor), parallel danach = direkt unter task
+ if (side !== 'before') return elOf(task) || null;
+ return subtreeOf(task).map(elOf).find(Boolean) || null;
 }
 function dragTodo(event, item) {
  const id = item.dataset.id;
@@ -4142,7 +4213,9 @@ function dragTodo(event, item) {
     const key = cardEl.dataset.id + '|' + refEl.dataset.id;
     indent = dropIndent(indent, key, x);
     const chain = indent.chain;
-    const left = cardBox.left + 10 + (chain ? CHAIN_INDENT : 0);
+    // 1.8.5: in einem eingerückten Zweig beginnt die Linie auf dessen Höhe
+    const depth = +(refEl.style.getPropertyValue('--d') || 0);
+    const left = cardBox.left + 10 + depth * 22 + (chain ? CHAIN_INDENT : 0);
     const width = cardBox.right - 10 - left;
     let lineY;
     if (chain) lineY = side === 'before' ? refBox.top : refBox.bottom;
@@ -4465,11 +4538,7 @@ function openTodoInsert(cardId, kind, refId) {
  box.innerHTML = `<input class="tinput" placeholder="${label}" aria-label="${label}" autocomplete="off" enterkeyhint="done">`;
  const ref = getTask(refId);
  if (kind === 'before' && itemOf(refId)) itemOf(refId).before(box);
- else if (kind === 'parallel' && ref) {
-  let end = ref;
-  for (let next = chainNext(end); next && !next.done; next = chainNext(end)) end = next;
-  (itemOf(end.id) || itemOf(refId))?.after(box);
- } else if (itemOf(refId)) itemOf(refId).after(box);
+ else if (itemOf(refId)) itemOf(refId).after(box);
  else cardEl.querySelector('.tlist')?.prepend(box);
  if (!box.isConnected) cardEl.querySelector('.tlist').append(box);
  const input = box.querySelector('input');
@@ -4817,7 +4886,9 @@ function passDayPosition(task) {
  if (!task.today || task.todayOrder == null) return;
  const day = shownDayOf(task);
  allTasks().forEach(other => {
-  if (other !== task && other.today && !other.done && other.needs.includes(task.id) && shownDayOf(other) === day) {
+  // 1.8.5: Wartet other noch auf einen anderen Zweig, bekommt es die Position erst von dem, der zuletzt fertig wird
+  if (other !== task && other.today && !other.done && other.needs.includes(task.id) && shownDayOf(other) === day
+   && !openNeeds(other).some(x => x !== task.id)) {
    other.todayOrder = task.todayOrder;
   }
  });
@@ -4952,9 +5023,9 @@ async function sortInbox() {
 function connectionsBodyHtml(task) {
  const beforeList = task.needs.filter(x => getTask(x));
  const row = (title, buttons) => `<div class="lrow"><span>${esc(title)}</span>${buttons}</div>`;
- const prev = chainPrev(task);
+ const preds = chainPreds(task);
  const beforeRows = beforeList.length
-  ? beforeList.map(x => row(shownTitle(getTask(x)) + (prev && x === prev.id ? ' (Kette)' : ''),
+  ? beforeList.map(x => row(shownTitle(getTask(x)) + (preds.some(p => p.id === x) ? ' (Kette)' : ''),
    `<button class="mini" data-v="rmk:${x}" aria-label="Verbindung lösen">×</button>`)).join('')
   : '<p class="prehint">An nichts gebunden, startklar.</p>';
  return `<label class="lbl">Erst freischalten nach …</label>${beforeRows}
@@ -5081,10 +5152,13 @@ function unlockAfter(task, other) {
  if (!task.needs.includes(other.id)) task.needs.push(other.id);
  const card = cardOf(task);
  if (card && other.in === card.id && byOrd(other, task) > 0) {
-  const keep = task.needs.filter(x => x !== (chainPrev(task) || {}).id);
+  // 1.8.5: task kommt unter das Ende von others Kette (wartet auf other, treeifyCard hängt es ans Ende)
+  const keep = task.needs.filter(x => !chainPreds(task).some(p => p.id === x));
   unhook(task);
   task.needs = [...new Set([...task.needs, ...keep])];
-  hookTodo(task, card, 'parallel', other.id);
+  let end = other;
+  for (let next = chainNext(end); next && next !== task; next = chainNext(end)) end = next;
+  hookTodo(task, card, 'parallel', end.id);
  }
 }
 // Löschen mit Hinweis und „Rückgängig“ (Papierkorb-Knopf)
@@ -5197,7 +5271,12 @@ async function todoActions(id) {
  const r = await liveModal(`<h2>To-Do</h2>
   <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
   <label class="opt improw"><input type="checkbox" name="important"${task.important ? ' checked' : ''}><span>Wichtig<small>Roter Kreis, steht ganz oben in der Spalte</small></span></label>
-  ${chainPrev(task) ? `<label class="opt improw freerow"><input type="checkbox" name="free"${task.free ? ' checked' : ''}><span>Direkt machbar<small>Bleibt in der Kette, wartet aber nicht auf das To-Do darüber</small></span></label>` : ''}
+  <div class="hset readyset"><label class="lbl">Machbar</label><div class="sgrp" role="radiogroup" aria-label="Machbar">${[
+   ['auto', 'Automatisch', 'Nach den Linien: machbar, wenn alles davor erledigt ist'],
+   ['yes', 'Direkt machbar', 'Auch wenn davor noch etwas offen ist'],
+   ['no', 'Noch nicht machbar', 'Grau, auch wenn nichts davor steht']
+  ].map(([value, label, sub]) => `<label class="srow"><input type="radio" name="ready" value="${value}"${(task.ready || 'auto') === value ? ' checked' : ''}>`
+   + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div></div>
   ${actionListHtml([
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
@@ -5209,9 +5288,9 @@ async function todoActions(id) {
    // 1.7.2: „Wichtig“ (optionales Feld, fehlt = nicht wichtig)
    if (vals.important) task.important = true;
    else delete task.important;
-   // 1.7.7: „Direkt machbar“ (nur mitten in einer Kette)
-   if (vals.free && chainPrev(task)) task.free = true;
-   else delete task.free;
+   // 1.8.5: Machbar von Hand (optionales Feld, fehlt = automatisch)
+   if (vals.ready === 'yes' || vals.ready === 'no') task.ready = vals.ready;
+   else delete task.ready;
   });
  if (!getTask(id)) return;
  switch (r.v) {

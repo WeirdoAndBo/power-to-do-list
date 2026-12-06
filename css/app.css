@@ -1594,9 +1594,6 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .improw small{display:block;color:var(--mute);font-size:13px;font-weight:400}
 .improw:has(input:checked){color:#c7221a;font-weight:600}
 .improw input{accent-color:#e5261c}
-/* 1.7.7: „Direkt machbar“ sieht aus wie „Wichtig“, aber ohne Rot */
-.freerow:has(input:checked){color:inherit;font-weight:600}
-.freerow input{accent-color:var(--ink,#1c1f23)}
 /* 1.7.2: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
 .eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0}
 .eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed color-mix(in srgb,var(--c) 55%,transparent)}
@@ -1695,3 +1692,21 @@ span.check.ring:hover{background:transparent}
 .mfilter button{color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
 /* Platzhalter „+ Neue Kategorie“: hell nur 3,6–4:1 */
 body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink))}
+
+/* ---------- Version D 1.8.5: Zusammenführung (todoRowsHtml in app.js) ----------
+   Wartet ein To-Do auf mehrere Zweige, sind diese um --ind eingerückt (.ind, Tiefe --d). Vom Häkchen des wartenden
+   To-Dos geht die Linie senkrecht nach oben (.lku), durch die Zeilen der Zweige laufen Schienen (.rl) in dessen Spalte
+   (--r): .rfull senkrecht durch, .rtee durch und kurz nach rechts ans Häkchen, .rcorner beim obersten Zweig vom
+   Häkchen nach links und dann nach unten. */
+.tc{--ind:22px}
+.titem.ind>.trow{padding-left:calc(12px + var(--d) * var(--ind))}
+.titem.ind.lku>.trow::before,.titem.ind.lkd>.trow::after{left:calc(23px + var(--d) * var(--ind))}
+.titem.ind>.llist{margin-left:calc(34px + var(--d) * var(--ind))}
+.titem .llist{position:relative}
+.rl{position:absolute;left:calc(23px + var(--r) * var(--ind));top:0;bottom:0;width:2px;border-radius:1px;background:color-mix(in srgb,var(--c) 60%,transparent);pointer-events:none}
+.rl.rtee::after{content:'';position:absolute;left:0;top:calc(50% - 1px);width:calc(var(--ind) - 11px);height:2px;background:inherit}
+.rl.rcorner{top:calc(50% - 1px);width:calc(var(--ind) - 11px);box-sizing:border-box;background:none;border:solid color-mix(in srgb,var(--c) 60%,transparent);border-width:2px 0 0 2px;border-radius:7px 0 0 0}
+.llist>.rl{left:calc(23px + var(--r) * var(--ind) - 34px - var(--d,0) * var(--ind));top:-4px;bottom:-2px}
+@media(min-width:601px){
+ .tc .titem.rails>.trow{min-height:40px;padding-top:4px;padding-bottom:4px}
+}
