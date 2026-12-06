@@ -825,7 +825,7 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  const link = $('.titem[data-id="g8"] .linkbtn');
  expect(link, 'Drei Punkte im Bearbeitungsfeld fehlen');
  await click(link);
- // 1.6.2: Overlay → „Abhängigkeiten …“ → „+ Erst freischalten, wenn …“
+ // 1.6.4: Overlay → „Abhängigkeiten …“ → „+ Erst freischalten, wenn …“
  expect($('#modal [data-v="move"]') && $('#modal [data-v="dep"]'), 'Menü mit Verschieben und Abhängigkeiten fehlt');
  await click('#modal [data-v="dep"]');
  expect(modalOpen() && $('#modal [data-v="addk"]'), 'Overlay „Abhängigkeiten“ fehlt');
@@ -1188,6 +1188,14 @@ test('Tagesplan: Spalten pro Tag, auch leere Tage, Ziehen in einen anderen Tag',
  expect(empty && empty.offsetParent !== null && /Nichts geplant/.test(empty.textContent), 'Leerer Tag zeigt nicht „Nichts geplant“');
  expect(cols[0].querySelector('.card[data-id="c"]') && cols[0].querySelector('.card[data-id="k1"]'), 'Heute geplante To-Dos stehen nicht in der ersten Spalte');
  expect(cols[0].querySelector('.dcount').textContent === '2', 'Zähler in der Spalte stimmt nicht: ' + cols[0].querySelector('.dcount').textContent);
+ // 1.6.3: Zeitraum im Kopf (lang und kurz) und Spalten mindestens so breit wie Kategoriespalten
+ const head = $('.dayhd .cname');
+ const long = head.querySelector('.rlong'), short = head.querySelector('.rshort');
+ expect(long && / bis /.test(long.textContent), 'Kopf zeigt keinen Zeitraum „… bis …“: ' + head.textContent);
+ expect(short && / – /.test(short.textContent), 'Kopf hat keine kurze Zeitraum-Form: ' + head.textContent);
+ const listW = $('#daylist').clientWidth;
+ const colW = cols[0].getBoundingClientRect().width;
+ expect(listW < 700 ? Math.abs(colW - listW) < 2 : colW >= 299, 'Tagesspalte zu schmal: ' + Math.round(colW) + 'px bei ' + listW + 'px Platz');
  // Karte am Griff in die zweite Spalte ziehen
  $('#daylist').scrollLeft = 0;
  const target = cols[1].getBoundingClientRect();
@@ -1459,8 +1467,8 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
  }
 });
 
-// 1.6.2
-test('1.6.2: To-Do-Overlay schlank: Verschieben, Backlog, Abhängigkeiten, Löschen; Abhängigkeit lösen mit ×', async () => {
+// 1.6.4
+test('1.6.4: To-Do-Overlay schlank: Verschieben, Backlog, Abhängigkeiten, Löschen; Abhängigkeit lösen mit ×', async () => {
  await freshApp();
  await dblclick('.titem[data-id="g8"] h3 .t');
  await click('.titem[data-id="g8"] h3 .t.editing .editpen');

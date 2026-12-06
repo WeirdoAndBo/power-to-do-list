@@ -1757,8 +1757,12 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 
 /* ---------- Version D 1.6.1: Tagesplan in Spalten, eine pro Tag des Planungszeitraums ----------
    Nur bei Mehrtagesplanung (.daywrap.multi, #daylist.daycols). Leere Tage zeigen „Nichts geplant“.
-   Am Handy füllt eine Spalte fast die Breite, die nächste schaut rechts heraus (wischen, rastet ein). */
-#daylist.daycols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;align-items:start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 2px 14px;scrollbar-width:thin}
+   Breite und Einrasten: siehe 1.6.3 direkt darunter. */
+/* 1.6.3: Tagesspalten so breit wie die Kategoriespalten in den Bereichen (.cat .col):
+   Handy (bis 699px) genau eine volle Spalte, dieselben Abstände und dasselbe Einrasten (scroll-snap mandatory).
+   Breiter mindestens 300px wie .cat .col, bei mehr Platz teilen sie sich die ganze Breite (1fr). */
+#daylist.daycols{display:grid;grid-auto-flow:column;grid-auto-columns:100%;gap:14px;align-items:start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 0 14px;scrollbar-width:none}
+@media(min-width:700px){#daylist.daycols{grid-auto-columns:minmax(300px,1fr);gap:16px;scroll-snap-type:x proximity;scrollbar-width:thin}}
 .dcol{scroll-snap-align:start;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:18px;padding:8px 8px 10px;min-width:0}
 .dcol.dnow{background:color-mix(in srgb,var(--line) 85%,transparent)}
 .dchd{display:flex;align-items:baseline;gap:8px;margin:4px 8px 10px;font-size:16px;font-weight:400}
@@ -1775,11 +1779,13 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .daywrap.multi{max-width:none}
 /* Einstellungen: Kasten „So wirkt es“ */
 .hset .hsum{background:var(--bg);border-radius:14px;padding:12px 14px;margin:14px 0 0;font-size:14px;line-height:1.45}
-@media(max-width:600px){
- #daylist.daycols{grid-auto-columns:86%;margin:0 calc(-1 * max(4vw,16px));padding:2px max(4vw,16px) 14px;scroll-padding-inline:max(4vw,16px)}
-}
+/* 1.6.3: Zeitraum im Kopf: lang am Desktop, kurz am Handy (passt in eine Zeile des Kopfs) */
+.dayhd .cname,.dayhead p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rshort{display:none}
+@media(max-width:600px){.rlong{display:none}.rshort{display:inline}}
 @media(min-width:601px){
- body.vheute .daywrap.multi{max-width:1500px}
- body.vheute:has(.daywrap.multi) .dayview{max-width:1500px}
+ /* 1.6.3: Bei mehreren Tagen volle Fensterbreite wie ein offener Bereich (vorher höchstens 1500px) */
+ body.vheute .daywrap.multi{max-width:none}
+ body.vheute:has(.daywrap.multi) .dayview{max-width:none}
  body.vheute:has(.daywrap.multi) .qbar{width:min(100% - 32px,720px)}
 }

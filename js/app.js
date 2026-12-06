@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.6.2-d';
+const APP_VERSION = '1.6.4-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1456,10 +1456,32 @@ function heuteViewHtml() {
  const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
  // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
- const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div></div>`;
- return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${date}</p>${dayMenu}</div>
+ // 1.6.3: Bei Mehrtagesplanung steht im Kopf der Zeitraum (heuteRangeHtml), sonst das heutige Datum
+ const headText = multi ? heuteRangeHtml() : date;
+ const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${headText}</span>${dayMenu}</div></div>`;
+ return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${headText}</p>${dayMenu}</div>
  <div class="list${multi ? ' daycols' : ''}" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
+}
+// 1.6.3: Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
+// Lang (breite Fenster): „Samstag, 6. bis Montag, 8. Dezember“. Kurz (Handy, passt in den Kopf): „Sa 6. – Mo 8.12.“.
+// Beide stehen im HTML, CSS zeigt je nach Breite eine davon (.rlong / .rshort).
+function heuteRangeText(keys = planWindow()) {
+ const from = dateOfKey(keys[0]);
+ const to = dateOfKey(keys[keys.length - 1]);
+ const weekday = (date, style) => date.toLocaleDateString('de-DE', { weekday: style }).replace('.', '');
+ const month = date => date.toLocaleDateString('de-DE', { month: 'long' });
+ if (keys.length === 1) {
+  return { long: `${weekday(from, 'long')}, ${from.getDate()}. ${month(from)}`, short: `${weekday(from, 'short')} ${from.getDate()}.${from.getMonth() + 1}.` };
+ }
+ const sameMonth = from.getMonth() === to.getMonth() && from.getFullYear() === to.getFullYear();
+ const long = `${weekday(from, 'long')}, ${from.getDate()}.${sameMonth ? '' : ` ${month(from)}`} bis ${weekday(to, 'long')}, ${to.getDate()}. ${month(to)}`;
+ const short = `${weekday(from, 'short')} ${from.getDate()}.${sameMonth ? '' : `${from.getMonth() + 1}.`} – ${weekday(to, 'short')} ${to.getDate()}.${to.getMonth() + 1}.`;
+ return { long, short };
+}
+function heuteRangeHtml() {
+ const { long, short } = heuteRangeText();
+ return `<span class="rlong">${esc(long)}</span><span class="rshort" aria-hidden="true">${esc(short)}</span>`;
 }
 // „3 zeitnah · 2 im Backlog“ für die Leiste eines Bereichs
 function bereichCountsText(bereich) {
@@ -4979,7 +5001,7 @@ async function todoActions(id) {
  const task = getTask(id);
  if (!task || isCard(task)) return;
  const card = cardOf(task);
- // 1.6.2: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
+ // 1.6.4: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
  // „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder Modus „Heute“). „Alle Verbindungen“ ist raus,
  // die Abhängigkeiten stellt man unter „Abhängigkeiten …“ ein (hinzufügen und lösen).
  const r = await liveModal(`<h2>To-Do</h2>
@@ -4998,7 +5020,7 @@ async function todoActions(id) {
   case 'del': deleteWithUndo(id); break;
  }
 }
-// 1.6.2: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
+// 1.6.4: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
 // Jede Änderung gilt sofort; „Rückgängig“ nimmt danach alles aus diesem Overlay auf einmal zurück.
 async function dependencyDialog(id) {
  const before = snapshot();
