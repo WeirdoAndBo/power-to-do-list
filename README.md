@@ -13,6 +13,12 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Listen-Ring, wichtige Karten, Ziehen im Tagesplan, ab 1.7.5**:
+  - Listen haben statt des Abhak-Kreises einen Fortschrittsring: eine gestrichelte Kreislinie mit einem Strich pro Punkt, abgehakte Striche gefüllt, innen leicht durchsichtig ein Listensymbol. Antippen hakt die ganze Liste ab. Ab 25 Punkten ein durchgehender Ring.
+  - Hinter dem Titel ein kleiner Pfeil-Chip, der die Punkte auf- und zuklappt. Das Schild „Liste 1/4“ ist weg, „Liste kopieren“ steht im ⋯-Overlay des To-Dos und im Rechtsklick-Menü.
+  - Themenkarte mit Kopf „Liste: …“: im Kopf derselbe Ring, ein Strich pro To-Do der Karte.
+  - Ganze Themenkarten lassen sich als „Wichtig“ markieren (⋯ im Kartenkopf oder Rechtsklick): rote Linie an der linken Außenkante, Karte steht ganz oben in der Spalte.
+  - Tagesplan: Beim Ziehen hebt sich die Karte an und folgt Finger oder Maus, die anderen Karten rücken sanft zur Seite.
 - **Fehler behoben, ab 1.7.4**: Wer ein To-Do als „Wichtig“ markierte oder umbenannte, änderte dabei unbemerkt auch To-Dos, deren Overlay vorher schon einmal offen war. Sie tauchten dann mit demselben Text in anderen Bereichen auf. Jetzt ändert jedes Overlay nur sein eigenes To-Do.
 - **Handy ohne Linie unter dem Kartenkopf, ab 1.7.3**: Wie am Desktop steht zwischen dem Kopf einer Themenkarte und ihren To-Dos keine Linie mehr.
 - **Feinschliff, ab 1.7.2**:
