@@ -189,6 +189,7 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | 1.6.0 Bearbeitungsmodus und Aktions-Overlay | Doppeltipp auf einen Namen = an Ort und Stelle bearbeiten: To-Do `startRename`, Kartenkopf `startHeadEdit`, Bereich `startBereichRename`, Kategorie `startKategorieRename` (beide über `renameInPlace`). Daneben ⋯ und Mülleimer. Das ⋯ öffnet `todoActions`, `cardActions`, `kategorieActions`, `bereichActions` (Name/Einstellungen oben, Aktionen, ganz unten rot Löschen) |
 | 1.6.4 To-Do-Overlay schlank (Verschieben, Backlog, Abhängigkeiten, Löschen) | `todoActions`; Abhängigkeiten hinzufügen/lösen: `dependencyDialog` (nutzt `connectionsBodyHtml`, `linkExisting`, `unlinkBefore`). `arrangeDialog` hängt nur noch am Rechtsklick-Menü („Alle Verbindungen …“) |
 | 1.6.0 Ein Verschieben-Overlay | `moveDialog({ task })` bzw. `moveDialog({ bereich, kategorie, dup })`: Bereich → Kategorie → Zeitnah/Backlog → Position; bei To-Dos zusätzlich davor / danach / parallel (`placeTodo`) |
+| 1.8.0 Darstellung Hell / Dunkel / Automatisch | Menü ⋯ → „Darstellung …“: `themeDialog`, `setTheme`, `applyTheme`, `themeSetting`. Gespeichert pro Gerät unter `powerliste-theme` (nicht in `state`, also nicht synchronisiert); fehlt der Schlüssel = Automatisch. Ein kleines Skript im `<head>` von `index.html` setzt `data-theme` vor dem ersten Zeichnen. Farben: `light-dark()` in `:root`, Kontrast-Feinheiten im CSS-Abschnitt „Version D 1.8.0“ |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveDialog` (ein Overlay für To-Do, Karte und Kategorie), Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |
 | Einstellungen                          | `settingsDialog`                               |
@@ -213,7 +214,7 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 
 ## Was ändere ich wo?
 
-- **Farben, Schrift, Schatten:** `css/app.css`, Variablen in `:root` ganz oben. `light-dark(hell, dunkel)` setzt die Farbe für hellen und dunklen Modus.
+- **Farben, Schrift, Schatten:** `css/app.css`, Variablen in `:root` ganz oben. `light-dark(hell, dunkel)` setzt die Farbe für hellen und dunklen Modus. Welcher Modus gilt, wählt man im Menü ⋯ → Darstellung (Automatisch = wie das Gerät).
 - **Farbauswahl für Bereiche:** `COLORS` am Anfang von `js/app.js`.
 - **Farbe der App beim Installieren:** `theme_color` und `background_color` in `manifest.webmanifest` sowie `theme-color` in `index.html`.
 - **Texte in der App:** stehen direkt im HTML-Text der jeweiligen Funktion in `js/app.js`. Am einfachsten im Editor nach dem sichtbaren Text suchen, z. B. „Cool, geschafft!“.

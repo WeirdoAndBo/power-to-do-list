@@ -2742,6 +2742,40 @@ test('Desktop: Alle Bereiche zu = Abstand oben wie links und rechts, offener Ber
  expect(Math.abs(head.top - $('.wrap>header').getBoundingClientRect().bottom) < 1, 'Offener Bereich hat jetzt oben einen Abstand');
 });
 
+test('1.8.0: Menü ⋯ → Darstellung: Hell, Dunkel, Automatisch, gilt sofort und nur auf diesem Gerät', async () => {
+ const own = localStorage.getItem('powerliste-theme'); // eigene Einstellung sichern
+ try {
+  localStorage.removeItem('powerliste-theme');
+  await freshApp();
+  const root = doc.documentElement;
+  const bg = () => win.getComputedStyle(doc.body).backgroundColor;
+  expect(!root.dataset.theme, 'Ohne Wahl ist schon Hell oder Dunkel fest eingestellt');
+  await click('.switch [data-act="menu"]');
+  await click('.ctxmenu [data-act="theme"]');
+  expect(modalOpen() && $('#modal .mclose'), 'Overlay „Darstellung“ mit X fehlt');
+  expect($('#modal input[name="theme"][value="auto"]').checked, 'Automatisch ist nicht vorgewählt');
+  $('#modal input[name="theme"][value="dark"]').click();
+  await sleep(60);
+  expect(root.dataset.theme === 'dark' && bg() === 'rgb(20, 22, 24)', 'Dunkel gilt nicht sofort');
+  expect(localStorage.getItem('powerliste-theme') === 'dark', 'Dunkel wird nicht gespeichert');
+  expect(!('theme' in saved()), 'Darstellung steht in der Liste (würde synchronisiert)');
+  $('#modal input[name="theme"][value="light"]').click();
+  await sleep(60);
+  expect(root.dataset.theme === 'light' && bg() === 'rgb(244, 245, 247)', 'Hell gilt nicht sofort');
+  await closeModal();
+  await loadApp();
+  expect(doc.documentElement.dataset.theme === 'light', 'Nach dem Neuladen ist Hell vergessen');
+  await click('.switch [data-act="menu"]');
+  await click('.ctxmenu [data-act="theme"]');
+  $('#modal input[name="theme"][value="auto"]').click();
+  await sleep(60);
+  expect(!doc.documentElement.dataset.theme && localStorage.getItem('powerliste-theme') === null, 'Automatisch folgt nicht dem System');
+  await closeModal();
+ } finally {
+  if (own === null) localStorage.removeItem('powerliste-theme'); else localStorage.setItem('powerliste-theme', own);
+ }
+});
+
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';
