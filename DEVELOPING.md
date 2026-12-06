@@ -178,6 +178,7 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | 1.4.0 Runder „+“-Knopf rechts unten | `#fab` in `index.html`; `setFabOpen`, `fabRowsHtml`, `fabPlaceOf` (Sammlung, sonst erste Spalte), `fabAdd`, `syncFabTyping`; ersetzt am Desktop in der Übersicht die Schnelleingabe (CSS „Version D 1.4.0“) |
 | 1.3.0 Feld „+ Neues To-Do“ am Spaltenende | `colNewHtml` (`<label class="colnew">`, `.colnewin`, Haken `.cnok`), `colNewAdd` |
 | 1.3.0 Ziel der Schnelleingabe | `deskSyncTarget` (erste sichtbare Spalte des Bereichs oben), ersetzt das Anklicken einer Spalte |
+| 1.5.0 Einstellungen von „Heute“ (Liste leeren, Planungszeitraum), Tagesschalter, Abschnitte pro Tag | `heuteSettingsDialog`, `heuteClear`, `planDaysSetting`, `planWindow`, `todayKey`, `shownDayOf`, `lastClearMoment`, `startNewDayIfNeeded`; Schalter: `todaySwitchHtml`, `toggleToday`, `openDayPicker`, `setToday(id, on, day)`; Feld `task.todayDay`; CSS „Version D 1.5.0“ |
 | Neues To-Do / Ziel                     | `addTask`, `askBefore`, `createPreTasks`; Weißer Knopf = `newTaskDialog` (Popup wie eine Karte, Zeilen `.nrow`); „+“ zwischen Karten einer Spalte = `data-act="insroot"` → `startInsertRoot`; Unter-To-Do aus der Karte ziehen = `makeOwnTask`; Backlog-Abschnitt = `backlogSectionHtml` |
 | Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
 | Verschieben, Backlog                   | `moveTo`, `moveMenu`, Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“) |
