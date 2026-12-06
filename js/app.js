@@ -1153,6 +1153,8 @@ function toggleListAndChain(id) {
 // den nächsten Punkt (Enter = hinzufügen und gleich weiter). Punkt doppelt antippen = Text bearbeiten (leer = löschen).
 // 1.1.1: Einmal auf den Titel einer Liste tippen klappt die Punkte ein oder aus (toggleListFold). Optionales Feld
 // task.listClosed (fehlt = offen); es wird wie alle Felder auf andere Geräte mitgenommen.
+// 1.8.1: In einer leeren Liste steht im Feld statt „+ Punkt“ ein Hinweis.
+const LIST_EMPTY_HINT = 'Jetzt notieren, später sortieren!';
 function listHtml(task, color) {
  if (!isList(task) || task.listClosed) return '';
  const items = [...(task.list || [])].sort((a, b) => a.done - b.done);
@@ -1160,7 +1162,7 @@ function listHtml(task, color) {
   + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? 'wieder öffnen' : 'abhaken'}">${ICON_TICK}</button>`
   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>`
   + `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`).join('');
- const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off"></textarea>`;
+ const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="${items.length ? '+ Punkt' : LIST_EMPTY_HINT}" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off"></textarea>`;
  return `<div class="llist" data-act="none" style="--c:${color}">${itemsHtml}${add}</div>`;
 }
 // „ 3/7“ im Listen-Schild (titleHtml)
