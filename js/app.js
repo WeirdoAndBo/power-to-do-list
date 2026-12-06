@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.4.2-d';
+const APP_VERSION = '1.4.3-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1188,7 +1188,9 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // 1.1.12: Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(card.t)}</span>`
-  : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`;
+  : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
+  // 1.4.3, Desktop: Ein leerer Kopf ist gleich ein offenes Textfeld (ein Klick, tippen, Enter = Kartentitel)
+  + `<input class="hin" data-id="${card.id}" placeholder="Kartenthema" autocomplete="off" enterkeyhint="done" aria-label="Kartenthema eingeben">`;
  const head = theme
   ? `<div class="chd">${open.length ? '' : checkButtonHtml(card, color)}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}</div>`
   : '';
@@ -2178,6 +2180,7 @@ function markQuickTarget() {
        (beginnt links am Text), unter dem letzten To-Do einer Kette links beim Abhak-Kreis „+ parallel“
        (beginnt links am Abhak-Kreis); zwischen zwei Karten „+ Neues To-Do“ (neue Karte an dieser Stelle). */
 let hot = null;   // { col, key, … }: die Stelle, an der gerade eine „+“-Linie zu sehen ist
+let lastHoverY = 0;  // letzte Höhe der Maus (für die Richtung im Zwischenraum)
 const ROW_BAND = 12; // so weit (px) vom oberen/unteren Rand eines To-Dos gilt die Maus als „im Zwischenraum“
 // Zeigt die schwebende Linie an der Stelle spot (oder keine, spot = null)
 function setHot(spot) {
@@ -2203,7 +2206,7 @@ function setHot(spot) {
  line.dataset.k = spot.kind;
  line.dataset.id = spot.id || '';
  line.rootButton = spot.ins || null;
- line.querySelector('b').textContent = spot.label;
+ line.querySelector('b').textContent = spot.kind === 'root' ? '' : spot.label;
  line.setAttribute('aria-label', spot.aria);
  line.style.left = (spot.x0 - box.left - col.clientLeft + col.scrollLeft) + 'px';
  line.style.width = Math.max(40, spot.x1 - spot.x0) + 'px';
@@ -2213,14 +2216,28 @@ function setHot(spot) {
 function rowSpot(col, card, event) {
  const items = [...card.querySelectorAll('.titem')].filter(el => !el.classList.contains('tdone') && !el.classList.contains('tdrag'));
  const y = event.clientY;
+ // 1.4.3: Richtung der Maus. Liegen „danach“ des oberen und „davor“ des unteren To-Dos beide in Reichweite,
+ // gewinnt nach unten „danach“ (oberes To-Do) und nach oben „davor“ (unteres To-Do).
+ const down = y >= lastHoverY;
  let best = null;
  items.forEach((item, i) => {
   const r = item.getBoundingClientRect();
-  const top = Math.abs(y - r.top), bottom = Math.abs(y - r.bottom);
+  const top = Math.abs(y - r.top) + (down ? 0.5 : 0), bottom = Math.abs(y - r.bottom) + (down ? 0 : 0.5);
   if (y < r.top + ROW_BAND && y > r.top - ROW_BAND && (!best || top < best.d)) best = { d: top, i, edge: 'top' };
   if (y > r.bottom - ROW_BAND && y < r.bottom + ROW_BAND && (!best || bottom < best.d)) best = { d: bottom, i, edge: 'bottom' };
  });
  if (!best) return null;
+ // 1.4.3: Zwischen zwei To-Dos, die nicht verkettet sind, liegen „danach“ (oberes) und „davor“ (unteres) an derselben
+ // Stelle. Es bleibt die Linie des To-Dos, von dem die Maus in den Zwischenraum kommt: von oben „danach“, von unten „davor“.
+ if (hot && hot.col === col && hot.edge) {
+  const j = items.findIndex(el => el.dataset.id === hot.id);
+  if (j >= 0) {
+   const rj = items[j].getBoundingClientRect();
+   const stay = hot.edge === 'bottom' ? Math.abs(y - rj.bottom) < ROW_BAND && y > rj.bottom - ROW_BAND
+    : Math.abs(y - rj.top) < ROW_BAND && y < rj.top + ROW_BAND;
+   if (stay) best = { d: 0, i: j, edge: hot.edge };
+  }
+ }
  let i = best.i, edge = best.edge;
  // Zwischen zwei Gliedern einer Kette ist „davor“ des unteren dasselbe wie „danach“ des oberen: immer „danach“
  if (edge === 'top' && i > 0 && items[i].classList.contains('lku') && items[i - 1].classList.contains('lkd')) { i -= 1; edge = 'bottom'; }
@@ -2242,7 +2259,7 @@ function rowSpot(col, card, event) {
  const label = { before: 'davor', after: 'danach', parallel: 'parallel' }[kind];
  const title = item.querySelector('h3 .t')?.textContent || '';
  return { col, key: `${item.dataset.id}|${kind}`, kind, id: item.dataset.id, label, aria: `Neues To-Do ${label}: ${title}`,
-  x0: kind === 'parallel' ? check.getBoundingClientRect().left : textLeft, x1: row.getBoundingClientRect().right - 8, y: lineY };
+  edge, x0: kind === 'parallel' ? check.getBoundingClientRect().left : textLeft, x1: row.getBoundingClientRect().right - 8, y: lineY };
 }
 // Linie zwischen zwei Karten einer Spalte: „+ Neues To-Do“ (die nach der letzten Karte nicht, dort steht das Feld)
 function gapSpot(col, target, event) {
@@ -2375,6 +2392,7 @@ function deskHover(event) {
  if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
  const card = target.closest('.tc:not(.hc)');
  setHot(card ? rowSpot(col, card, event) : gapSpot(col, target, event));
+ lastHoverY = event.clientY;
 }
 // 1.4.0: Kein Einrasten an den Bereichen mehr. Die Seite scrollt ganz normal; links und rechts bleibt ein
 // fingerbreiter Rand frei, über dem das Mausrad immer die Seite (und nicht eine Spalte) bewegt.
@@ -4020,6 +4038,29 @@ function startHeadEdit(cardId) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
+// 1.4.3, Desktop: offenes Textfeld im leeren Kopf. Enter (oder Feld verlassen) macht den Text zum Kartentitel,
+// Escape leert es wieder.
+function commitHeadInput(input) {
+ const card = getTask(input.dataset.id);
+ const text = input.value.trim();
+ if (!isCard(card) || !text || hasHead(card)) return false;
+ undoSnapshot = snapshot();
+ card.t = text;
+ card.theme = true;
+ save();
+ render();
+ return true;
+}
+document.addEventListener('keydown', event => {
+ const input = event.target;
+ if (!input.matches || !input.matches('.hin')) return;
+ event.stopPropagation();
+ if (event.key === 'Enter') { event.preventDefault(); if (!commitHeadInput(input)) input.blur(); }
+ if (event.key === 'Escape') { event.preventDefault(); input.value = ''; input.blur(); }
+}, true);
+document.addEventListener('focusout', event => {
+ if (event.target.matches && event.target.matches('.hin') && event.target.value.trim()) setTimeout(() => commitHeadInput(event.target), 0);
+});
 function removeHead(cardId) {
  const card = getTask(cardId);
  if (!isCard(card) || !hasHead(card)) return;
@@ -5245,6 +5286,8 @@ document.addEventListener('click', event => {
   const wanted = viewButton.dataset.view;
   if (viewButton.closest('.mfilter')) { state.view = wanted === 'jetzt' ? 'jetzt' : 'baum'; state.machbar = state.view === 'jetzt'; }
   else state.view = wanted === 'heute' ? 'heute' : (state.machbar ? 'jetzt' : 'baum');
+  // 1.4.3: „Nur Startklares“ zeigt immer nur die startklaren To-Dos, alle aufgeklappten Ketten gehen zu
+  if (state.view === 'jetzt') foldOpen.clear();
   save();
   render();
   return;
@@ -5653,6 +5696,7 @@ document.addEventListener('keydown', event => {
    event.preventDefault();
    state.view = state.view === 'jetzt' ? 'baum' : 'jetzt';
    state.machbar = state.view === 'jetzt';
+   if (state.view === 'jetzt') foldOpen.clear();
    save();
    render();
    break;
