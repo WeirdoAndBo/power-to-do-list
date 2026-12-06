@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.5.0-d';
+const APP_VERSION = '1.6.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -111,22 +111,90 @@ function dayStart() {
  const shift = DAY_STARTS_AT_HOUR * ONE_HOUR;
  return midnightOf(Date.now() - shift) + shift;
 }
-// Ist seit dem letzten Öffnen ein neuer Tag angebrochen? Dann wird „Heute“ geleert.
-// Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
-// version-d: Mit dem Schalter „Jeden Tag leeren“ in „Heute“ aus (state.dailyReset === false) bleibt alles stehen.
-const dailyResetOn = () => state.dailyReset !== false;
-function startNewDayIfNeeded() {
- if (state.day === undefined) state.day = dayStart();
- if (state.day === dayStart()) return false;
- if (!dailyResetOn()) {
-  state.day = dayStart();
-  save();
-  return false;
+/* 1.5.0: Einstellungen für „Heute“ (⋯ im Kopf von „Heute“ → heuteSettingsDialog)
+   state.heuteClear  = wann „Heute“ geleert wird: 'morning' (jeden Morgen um 4 Uhr, Standard), 'midnight' (0 Uhr),
+                       'weekly' (am Wochentag state.heuteClearDay um 23:59 Uhr; 0 = Sonntag … 6 = Samstag), 'never'.
+   state.planDays    = Planungszeitraum: 'today' (Standard), 'tomorrow', '3', '7' (Tage ab heute), 'week' (Mo–So),
+                       'workweek' (Mo–Fr; am Wochenende die nächste).
+   task.todayDay     = Tag, für den das To-Do geplant ist ('JJJJ-MM-TT'). Fehlt er (ältere Daten), zählt es als heute.
+   Geleert werden nur To-Dos, deren Tag vorbei ist. Was für später geplant ist (z. B. „Morgen“), bleibt stehen. */
+const heuteClear = () => ['morning', 'midnight', 'weekly', 'never'].includes(state.heuteClear) ? state.heuteClear
+ : (state.dailyReset === false ? 'never' : 'morning');
+const planDaysSetting = () => ['today', 'tomorrow', '3', '7', 'week', 'workweek'].includes(state.planDays) ? state.planDays : 'today';
+// Ab wann ein Kalendertag als „heute“ gilt: um 0 Uhr, wenn um Mitternacht geleert wird, sonst um 4 Uhr
+const dayShiftHours = () => heuteClear() === 'midnight' ? 0 : DAY_STARTS_AT_HOUR;
+const dayKeyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+// Datum (Mitternacht) des laufenden Tages, plus offset Tage
+function planDate(offset = 0, now = Date.now()) {
+ const date = new Date(now - dayShiftHours() * ONE_HOUR);
+ date.setHours(12, 0, 0, 0);
+ date.setDate(date.getDate() + offset);
+ return date;
+}
+const todayKey = (now = Date.now()) => dayKeyOf(planDate(0, now));
+const dateOfKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+// Die Tage des Planungszeitraums (Liste von Schlüsseln), ab heute
+function planWindow(mode = planDaysSetting()) {
+ const today = planDate(0);
+ const weekday = (today.getDay() + 6) % 7;  // 0 = Montag … 6 = Sonntag
+ const range = (from, count) => Array.from({ length: count }, (_, i) => dayKeyOf(planDate(from + i)));
+ switch (mode) {
+  case 'tomorrow': return range(1, 1);
+  case '3': return range(0, 3);
+  case '7': return range(0, 7);
+  case 'week': return range(0, 7 - weekday);
+  case 'workweek': return weekday >= 5 ? range(7 - weekday, 5) : range(0, 5 - weekday);
+  default: return range(0, 1);
  }
- const hadOpenToday = allTasks().some(task => task.today && !task.done);
- // 1.1.2: auch der Heute-Schalter am Kopf einer Karte
- Object.values(state.tasks).forEach(task => { task.today = false; });
+}
+// Für welchen Tag ein To-Do in „Heute“ steht. Vergangene (nicht geleerte) Tage zählen als heute.
+function shownDayOf(task) {
+ const key = task.todayDay || '';
+ const today = todayKey();
+ return key > today ? key : today;
+}
+// „Heute“, „Morgen“ oder „Mo 7.12.“
+function dayLabel(key, short = false) {
+ const today = todayKey();
+ if (key === today) return 'Heute';
+ if (key === dayKeyOf(planDate(1))) return 'Morgen';
+ const date = dateOfKey(key);
+ const weekday = date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+ return short ? weekday : `${weekday} ${date.getDate()}.${date.getMonth() + 1}.`;
+}
+// Letzter Zeitpunkt (bis jetzt), an dem laut Einstellung geleert wird. null = nie.
+function lastClearMoment(now = Date.now()) {
+ const mode = heuteClear();
+ if (mode === 'never') return null;
+ if (mode === 'weekly') {
+  const wanted = Number.isInteger(state.heuteClearDay) ? state.heuteClearDay : 0;
+  for (let back = 0; back <= 7; back++) {
+   const date = new Date(now);
+   date.setDate(date.getDate() - back);
+   date.setHours(23, 59, 0, 0);
+   if (date.getDay() === wanted && date.getTime() <= now) return date.getTime();
+  }
+  return null;
+ }
+ return midnightOf(now - dayShiftHours() * ONE_HOUR) + dayShiftHours() * ONE_HOUR;
+}
+// Ist seit der letzten Prüfung ein Zeitpunkt zum Leeren vorbeigekommen? Dann kommen alle To-Dos aus „Heute“,
+// deren Tag vorbei ist. Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
+function startNewDayIfNeeded() {
+ const now = Date.now();
+ if (state.clearCheck === undefined) state.clearCheck = typeof state.day === 'number' ? state.day : now;
+ const moment = lastClearMoment(now);
  state.day = dayStart();
+ if (!moment || moment <= state.clearCheck) { state.clearCheck = now; return false; }
+ // Stehen bleibt, was ab dem Tag nach dem Leeren geplant ist. Bei „Wochentag 23:59 Uhr“ ist das der Folgetag.
+ const next = new Date(moment);
+ if (heuteClear() === 'weekly') { next.setHours(12, 0, 0, 0); next.setDate(next.getDate() + 1); }
+ const keep = heuteClear() === 'weekly' ? dayKeyOf(next) : todayKey(moment);
+ const past = task => task.today && (task.todayDay || '') < keep;
+ const hadOpenToday = allTasks().some(task => past(task) && !task.done);
+ // 1.1.2: auch der Heute-Schalter am Kopf einer Karte
+ Object.values(state.tasks).forEach(task => { if (past(task)) { task.today = false; task.todayDay = null; } });
+ state.clearCheck = now;
  save();
  return hadOpenToday;
 }
@@ -319,6 +387,8 @@ function createTask(title, extra = {}) {
   id: uid(), t: title, needs: [], soft: [], done: false, goal: false, cat: null, prio: 0,
   created: Date.now(), doneAt: null, ...extra
  };
+ // 1.5.0: Neu in „Heute“ angelegt = für den ersten Tag des Planungszeitraums (bei „Morgen“ also für morgen)
+ if (task.today && !task.todayDay) task.todayDay = planWindow()[0];
  state.tasks[task.id] = ensureList(task);
  return task;
 }
@@ -440,9 +510,9 @@ function insertTodo(text, card, kind, refId) {
  const task = createTask(text, { in: card.id, ord: 0, backlog: !!card.backlog });
  const ref = refId && getTask(refId);
  // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Heute-Schalter)
- if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayOrder = nextTodayOrder(); }
+ if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayDay = ref.todayDay || null; task.todayOrder = nextTodayOrder(); }
  // 1.1.9: Karte mit Themenkopf ist für heute: neues To-Do darauf auch
- else if (card.today && !card.done) { task.today = true; task.todayBy = card.id; task.todayOrder = card.todayOrder; }
+ else if (card.today && !card.done) { task.today = true; task.todayBy = card.id; task.todayDay = card.todayDay || null; task.todayOrder = card.todayOrder; }
  hookTodo(task, card, kind, refId);
  return task;
 }
@@ -552,11 +622,14 @@ function adoptLoose() {
 // mit raus, die mitgenommen wurden – selbst markierte bleiben. Gibt die Anzahl der
 // mitgenommenen bzw. mit entfernten Vorher-To-Dos zurück.
 const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0)) + 1;
-function setToday(id, on) {
+// 1.5.0: day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
+// geplant, wechselt es (mit allem, was es mitgenommen hat) auf den neuen Tag.
+function setToday(id, on, day = planWindow()[0]) {
  const task = getTask(id);
  let count = 0;
  if (on && !task.today) task.todayOrder = nextTodayOrder();
  task.today = on;
+ task.todayDay = on ? day : null;
  task.todayBy = null;
  if (on) task.backlog = false;
  // Version D: Backlog gilt für die ganze Karte. Ein To-Do für heute holt seine Karte aus dem Backlog.
@@ -569,11 +642,15 @@ function setToday(id, on) {
    if (on && !other.today) {
     other.today = true;
     other.todayBy = id;
+    other.todayDay = day;
     other.todayOrder = task.todayOrder;
     count++;
+   } else if (on && other.todayBy === id) {
+    other.todayDay = day;
    } else if (!on && other.today && other.todayBy === id) {
     other.today = false;
     other.todayBy = null;
+    other.todayDay = null;
     count++;
    }
   });
@@ -586,12 +663,16 @@ function setToday(id, on) {
   if (on && !other.today) {
    other.today = true;
    other.todayBy = id;
+   other.todayDay = day;
    other.todayOrder = nextTodayOrder();
    other.backlog = false;
    count++;
+  } else if (on && other.todayBy === id) {
+   other.todayDay = day;
   } else if (!on && other.today && other.todayBy === id) {
    other.today = false;
    other.todayBy = null;
+   other.todayDay = null;
    count++;
   }
  });
@@ -827,12 +908,18 @@ function checkButtonHtml(task, color) {
 }
 // Schalter „Heute“ auf Karten und (klein, mini = true) in der Übersicht.
 // 1.1.4: Nur zu sehen, wenn der Schalter „Planen“ an ist (state.planen), und ohne das Wort „Heute“.
+// 1.5.0: Umfasst der Planungszeitraum mehrere Tage, steht am eingeschalteten Schalter klein der Tag („Mo“).
+// Antippen klappt dann die Tagesschalter auf (openDayPicker).
 function todaySwitchHtml(task, mini) {
  // 1.1.7: In „Heute“ stehen die Schalter immer da (dort gibt es kein „Planen“)
  if (!state.planen && state.view !== 'heute') return '';
- return `<button class="today${mini ? ' tmini' : ''}" role="switch" aria-checked="${!!task.today}"`
-  + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: für heute"`
-  + ` title="Für heute – mit allen Vorher-To-Dos"><i></i></button>`;
+ const day = task.today ? shownDayOf(task) : '';
+ const showDay = task.today && (planWindow().length > 1 || day !== todayKey());
+ const what = task.today ? dayLabel(day) : '';
+ return `<button class="today${mini ? ' tmini' : ''}${showDay ? ' hasday' : ''}" role="switch" aria-checked="${!!task.today}"`
+  + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: ${task.today ? `geplant für ${what}` : 'planen'}"`
+  + ` title="${planWindow().length > 1 ? 'Tag wählen' : 'Für heute'} – mit allen Vorher-To-Dos">`
+  + `${showDay ? `<span>${esc(dayLabel(day, true))}</span>` : ''}<i></i></button>`;
 }
 // Titel eines To-Dos. 1.0.47: Doppelt antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
@@ -1278,16 +1365,28 @@ function heuteViewHtml() {
    + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
- const freeHtml = free.length || orphans.length
-  ? free.map(t => dayCard(t, false)).join('') + orphans.map(t => dayCard(t, true)).join('')
-  : `<div class="empty">${emptyText}</div>`;
+ // 1.5.0: Mit mehreren geplanten Tagen steht „Heute“ in Abschnitten pro Tag (Heute, Morgen, Mo 7.12. …)
+ const cards = [...free.map(t => [t, false]), ...orphans.map(t => [t, true])];
+ const days = [...new Set(cards.map(([t]) => shownDayOf(t)))].sort();
+ const sectioned = days.length > 1 || (days.length === 1 && days[0] !== todayKey());
+ const sectionTitle = key => {
+  const date = dateOfKey(key);
+  const label = dayLabel(key);
+  const weekday = date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+  return label === 'Heute' || label === 'Morgen' ? `${label} · ${weekday} ${date.getDate()}.${date.getMonth() + 1}.` : label;
+ };
+ const freeHtml = !cards.length ? `<div class="empty">${emptyText}</div>`
+  : !sectioned ? cards.map(([t, waiting]) => dayCard(t, waiting)).join('')
+  : days.map(key => `<p class="dsec">${esc(sectionTitle(key))}</p>`
+   + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting]) => dayCard(t, waiting)).join('')).join('');
  const doneHtml = doneToday.length
   ? `<details class="done"><summary>Heute geschafft · ${doneToday.length}</summary>`
    + doneToday.map(t => doneRowHtml(t, colorOf(t))).join('')
    + '</details>'
   : '';
  // 1.1.7: Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
- const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="menu" aria-label="Heute: Menü" title="Morgens leeren">${ICON_DOTS}</button>`;
+ // 1.5.0: Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
+ const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Heute: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
  // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
  const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${date}</span>${dayMenu}</div></div>`;
@@ -1328,10 +1427,10 @@ function modesHtml() {
 function bereichOpenHtml(bereich, primary = true) {
  const name = esc(bereich.name);
  const editButton = bereich.id
-  // 1.5.0: Kein Stift mehr. Doppeltipp auf den Namen = Bearbeitungsmodus mit ⋯ (Overlay) und Mülleimer.
+  // 1.6.0: Kein Stift mehr. Doppeltipp auf den Namen = Bearbeitungsmodus mit ⋯ (Overlay) und Mülleimer.
   ? '' : '';
  // Handy (Version C 1.0.40): Der farbige Kreis links trägt den Pfeil und klappt den Bereich zu.
- // Daneben Name und „Planen“. 1.5.0: Doppeltipp auf den Namen = Bearbeitungsmodus (Textfeld, ⋯, Mülleimer).
+ // Daneben Name und „Planen“. 1.6.0: Doppeltipp auf den Namen = Bearbeitungsmodus (Textfeld, ⋯, Mülleimer).
  const editing = false;
  const mobileTitle = !bereich.id ? ''
   : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen"><i>${ICON_CHEVRON}</i></button>`
@@ -2085,7 +2184,7 @@ document.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.fabok')) event.preventDefault();
 });
-/* ---------- 1.5.0: Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
+/* ---------- 1.6.0: Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
    Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen. Wie beim To-Do-Text:
    Enter oder woanders hintippen speichert, Escape bricht ab, leer = alter Name bleibt. */
 function renameInPlace(el, value, label, commit, { onMenu, onDelete } = {}) {
@@ -2098,7 +2197,7 @@ function renameInPlace(el, value, label, commit, { onMenu, onDelete } = {}) {
  input.setAttribute('enterkeyhint', 'done');
  el.textContent = '';
  el.append(input);
- // 1.5.0: Bearbeitungsmodus wie beim To-Do: ⋯ (Overlay mit allen Aktionen) und Mülleimer neben dem Feld
+ // 1.6.0: Bearbeitungsmodus wie beim To-Do: ⋯ (Overlay mit allen Aktionen) und Mülleimer neben dem Feld
  const extra = (cls, icon, title, run) => {
   if (!run) return;
   const b = document.createElement('button');
@@ -2573,7 +2672,7 @@ async function askLeave() {
 //   v = data-v des gedrückten Knopfs (null bei Escape/Klick daneben)
 //   vals = Werte aller Felder mit name="…" im Popup, _pre = Einträge der Vorher-Liste
 // Benutzung: const r = await modal(`<h2>…</h2> … ${buttonHtml('ok', 'Fertig', 'pri')}`); if (r.v === 'ok') …
-// 1.5.0: Zwei Arten, auf Handy und Desktop gleich:
+// 1.6.0: Zwei Arten, auf Handy und Desktop gleich:
 //   Overlay (Standard): fast ganzer Bildschirm, kleiner Rand rundum, X rechts oben. Einstellungen gelten sofort,
 //     das X schließt. Nur beim Neu anlegen bzw. Verschieben gibt es zusätzlich einen Hauptknopf (X = verwerfen).
 //   Frage ({ ask: true }): kleines Kästchen in der Mitte für Ja/Nein-Fragen wie „Löschen?“, ohne X.
@@ -2620,7 +2719,7 @@ function modal(html, { ask = false } = {}) {
    }
    const mainButton = modalEl.querySelector('.btn.pri');
    if (mainButton) close(mainButton.dataset.v);
-   else event.target.blur();  // 1.5.0: Einstellungen gelten sofort, Enter schließt nur die Tastatur
+   else event.target.blur();  // 1.6.0: Einstellungen gelten sofort, Enter schließt nur die Tastatur
   };
   document.addEventListener('keydown', onKeyDown);
   modalEl.onclick = event => {
@@ -3795,7 +3894,7 @@ function startInsert(button) {
   }
   if (kind === 'needs') {
    task.prio = Math.max(task.prio, parent.prio + 1);
-   if (parent.today) task.today = true;
+   if (parent.today) { task.today = true; task.todayDay = parent.todayDay || null; }
   }
   // Die Karte bleibt offen
   document.querySelectorAll('.tcard').forEach(card => { if (card.contains(box)) treeOpen.set(card.dataset.k, true); });
@@ -3928,7 +4027,7 @@ function startRename(titleEl) {
   const before = snapshot();
   if (text && text !== task.t) { undoSnapshot = before; task.t = text; ensureList(task); save(); }
   render();
-  todoActions(task.id);  // 1.5.0: Overlay statt kleinem Menü
+  todoActions(task.id);  // 1.6.0: Overlay statt kleinem Menü
  });
  const finish = keep => {
   if (finished) return;
@@ -4057,7 +4156,7 @@ function startHeadEdit(cardId) {
  dots.addEventListener('click', event => {
   event.stopPropagation();
   finish(true);
-  cardActions(cardId);  // 1.5.0: Overlay mit allem zur Karte (vorher nur „Karte verschieben …“)
+  cardActions(cardId);  // 1.6.0: Overlay mit allem zur Karte (vorher nur „Karte verschieben …“)
  });
  input.addEventListener('keydown', event => {
   event.stopPropagation();
@@ -4113,12 +4212,12 @@ function todoEditMenu(id) {
  openPopMenu(anchor, `<button role="menuitem" data-act="tmove" data-id="${id}">Verschieben …</button>` + bl
   + `<button role="menuitem" data-act="tdep" data-id="${id}">Abhängigkeit hinzufügen …</button>`
   + `<button role="menuitem" data-act="tlinks" data-id="${id}">Alle Verbindungen …</button>`
-  // 1.5.0: Löschen immer als letzter Eintrag, rot (der Mülleimer im Bearbeitungsmodus bleibt als Abkürzung)
+  // 1.6.0: Löschen immer als letzter Eintrag, rot (der Mülleimer im Bearbeitungsmodus bleibt als Abkürzung)
   + `<hr><button role="menuitem" class="danger" data-act="del" data-id="${id}">Löschen</button>`, 'To-Do');
  const menu = document.querySelector('.ctxmenu');
  if (menu) menu.style.setProperty('--c', anchor.closest('.card')?.style.getPropertyValue('--c') || '');
 }
-/* ---------- 1.5.0: Ein Verschieben-Overlay für To-Do, Karte und Kategorie ----------
+/* ---------- 1.6.0: Ein Verschieben-Overlay für To-Do, Karte und Kategorie ----------
    Überall dieselben Felder von oben nach unten, je nach Ding mehr oder weniger:
      Kategorie: Bereich → Position (zwischen den Kategorien). Mit dup: duplizieren statt verschieben.
      Karte:     Bereich → Kategorie → Zeitnah/Backlog → Position (zwischen den Karten)
@@ -4281,7 +4380,7 @@ function cardMenuItemsHtml(card) {
  const head = hasHead(card)
   ? `<button role="menuitem" data-act="headdel" data-id="${card.id}">Themenkopf entfernen</button>`
   : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
- // 1.5.0: feste Reihenfolge wie überall: Verschieben, Sonstiges, ganz unten rot Löschen
+ // 1.6.0: feste Reihenfolge wie überall: Verschieben, Sonstiges, ganz unten rot Löschen
  const bl = `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>`;
  return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + bl + head
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
@@ -4378,7 +4477,7 @@ async function askBefore(id) {
  if (!other) return;
  linkBefore(task, other, r.vals.kind);
  if (!r.vals.link) other.backlog = !!task.backlog;
- if (task.today && r.vals.kind !== 'help') other.today = true;
+ if (task.today && r.vals.kind !== 'help' && !other.today) { other.today = true; other.todayDay = task.todayDay || null; }
  undoSnapshot = before;
  save();
  render();
@@ -4721,7 +4820,7 @@ async function deleteBereich(id) {
  toast('Bereich gelöscht. Die To-Dos sind noch da.', true);
  return true;
 }
-// 1.5.0: Overlay, dessen Änderungen sofort gelten (Einstellungen). onChange(vals) läuft bei jeder Eingabe;
+// 1.6.0: Overlay, dessen Änderungen sofort gelten (Einstellungen). onChange(vals) läuft bei jeder Eingabe;
 // vor der ersten Änderung wird der Stand für „Rückgängig“ gemerkt. Das X schließt.
 async function liveModal(html, onChange) {
  const before = snapshot();
@@ -4737,7 +4836,7 @@ async function liveModal(html, onChange) {
 const colorChoicesHtml = currentColor => COLORS.map((color, i) => `<label style="--c:${color}" aria-label="Farbe ${i + 1}">`
  + `<input type="radio" name="color" value="${color}"${currentColor === color ? ' checked' : ''}></label>`).join('');
 // Bereich anlegen (ohne id) oder seine Einstellungen (mit id): Name und Farbe.
-// 1.5.0: Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
+// 1.6.0: Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
 async function bereichDialog(id) {
  const bereich = id ? getBereich(id) : null;
  if (id && !bereich) return;
@@ -4765,7 +4864,7 @@ async function bereichDialog(id) {
  save();
  render();
 }
-/* ---------- 1.5.0: Aktions-Overlay eines Elements ----------
+/* ---------- 1.6.0: Aktions-Overlay eines Elements ----------
    Doppeltipp auf einen Namen (To-Do, Kartenkopf, Kategorie, Bereich) = Bearbeitungsmodus an Ort und Stelle: Textfeld,
    daneben ⋯ und Mülleimer. Das ⋯ öffnet dieses Overlay mit allem, was man mit dem Element tun kann. Immer dieselbe
    Reihenfolge: oben der Name (und Einstellungen wie Farbe oder Symbol; gelten sofort), darunter die Aktionen,
@@ -4858,7 +4957,7 @@ async function bereichActions(id) {
  if (r.v === 'newsub') kategorieDialog(id);
  if (r.v === 'del') deleteBereich(id);
 }
-// 1.5.0: Menü ⋯ eines Bereichs (rechts oben im Kopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
+// 1.6.0: Menü ⋯ eines Bereichs (rechts oben im Kopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
 function bereichMenuItemsHtml(bereich, withToggle = false) {
  const open = openBereichIds().includes(bereich.id);
  return `<button role="menuitem" data-act="editcat" data-id="${bereich.id}">Einstellungen …</button>`
@@ -4956,7 +5055,7 @@ function setIcon(kategorie, icon) {
  return kategorie;
 }
 // Kategorie anlegen (ohne kategorieId) oder ihre Einstellungen (mit kategorieId): Name und Symbol.
-// 1.5.0: Einstellungen gelten sofort (X schließt). Verschieben, Duplizieren und Löschen stehen im ⋯ der Kategorie.
+// 1.6.0: Einstellungen gelten sofort (X schließt). Verschieben, Duplizieren und Löschen stehen im ⋯ der Kategorie.
 // afterId (1.3.0, Desktop): neue Kategorie direkt hinter dieser Kategorie einfügen (Plus zwischen den Spalten)
 async function kategorieDialog(bereichId, kategorieId, afterId) {
  const bereich = getBereich(bereichId);
@@ -5011,7 +5110,7 @@ async function deleteKategorie(bereichId, kategorieId) {
  render();
  toast(`Kategorie gelöscht. Die To-Dos liegen jetzt in ${esc(rest ? rest.name : bereich.name)}.`, true);
 }
-// 1.5.0: Menü ⋯ einer Kategorie (rechts im Spaltenkopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
+// 1.6.0: Menü ⋯ einer Kategorie (rechts im Spaltenkopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
 function kategorieMenuItemsHtml(bereich, kategorie, withNew = false) {
  const item = (act, label, cls = '') => `<button role="menuitem"${cls ? ` class="${cls}"` : ''} data-act="${act}" data-id="${bereich.id}" data-s="${kategorie.id}">${label}</button>`;
  return item('editsub', 'Einstellungen …') + item('kren', 'Umbenennen') + item('kmove', 'Verschieben …') + item('kdup', 'Duplizieren …')
@@ -5159,6 +5258,57 @@ function toggleAnim(button) {
  save();
  document.body.classList.toggle('noanim', !state.anim);
  button.setAttribute('aria-checked', state.anim);
+}
+// 1.5.0: Einstellungen von „Heute“ (⋯ im Kopf von „Heute“). Am Handy Vollbild mit X wie alle Popups.
+// Jede Auswahl gilt sofort.
+const HEUTE_CLEAR_CHOICES = [
+ ['morning', `Jeden Morgen um ${DAY_STARTS_AT_HOUR} Uhr`, 'Späte Abende zählen noch zum Vortag'],
+ ['midnight', 'Jeden Tag um 0 Uhr', ''],
+ ['weekly', 'Einmal pro Woche', 'am gewählten Tag um 23:59 Uhr'],
+ ['never', 'Nie', 'Du nimmst To-Dos selbst heraus']
+];
+const PLAN_DAY_CHOICES = [
+ ['today', 'Nur heute'], ['tomorrow', 'Morgen'], ['3', '3 Tage ab heute'], ['7', '7 Tage ab heute'],
+ ['week', 'Diese Woche (Mo–So)'], ['workweek', 'Arbeitswoche (Mo–Fr)']
+];
+// „Sa 5. – Mo 7.12.“ usw. unter jeder Wahl des Planungszeitraums
+function planRangeText(mode) {
+ const keys = planWindow(mode);
+ const text = key => { const d = dateOfKey(key); return `${d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')} ${d.getDate()}.${d.getMonth() + 1}.`; };
+ const range = keys.length > 1 ? `${text(keys[0])} – ${text(keys[keys.length - 1])}` : text(keys[0]);
+ if (mode === 'workweek' && keys[0] !== todayKey()) return `nächste: ${range}`;
+ if (mode === 'week' && keys.length < 7) return `noch ${range}`;
+ return range;
+}
+async function heuteSettingsDialog() {
+ const radio = (name, value, label, sub, checked) => `<label class="srow"><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}>`
+  + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
+ const clearDay = Number.isInteger(state.heuteClearDay) ? state.heuteClearDay : 0;
+ const weekdays = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="radio" name="clearday" value="${d}"${d === clearDay ? ' checked' : ''}>`
+  + `<b>${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d]}</b></label>`).join('');
+ const pending = modal(`<h2>Heute: Einstellungen</h2><div class="hset">`
+  + `<h3 class="shd">Liste leeren</h3><div class="sgrp">`
+  + HEUTE_CLEAR_CHOICES.map(([value, label, sub]) => radio('clear', value, label, sub, heuteClear() === value)
+   + (value === 'weekly' ? `<div class="wdays" role="radiogroup" aria-label="Wochentag">${weekdays}</div>` : '')).join('')
+  + `</div><h3 class="shd">Planungszeitraum</h3><div class="sgrp">`
+  + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
+  + `</div><p class="snote">Gilt sofort. Geleert wird nur, was für einen vergangenen Tag geplant war.</p></div>`);  // 1.6.0: kein „Fertig“, das X schließt
+ const box = $('#modal .box');
+ box.addEventListener('change', event => {
+  const input = event.target;
+  if (input.name === 'clear') { state.heuteClear = input.value; delete state.dailyReset; }
+  if (input.name === 'clearday') {
+   state.heuteClearDay = +input.value;
+   state.heuteClear = 'weekly';
+   box.querySelector('input[name=clear][value=weekly]').checked = true;
+  }
+  if (input.name === 'plan') state.planDays = input.value;
+  // Ein Wechsel der Einstellung zählt nicht als verpasstes Leeren
+  state.clearCheck = Date.now();
+  save();
+  render();
+ });
+ await pending;
 }
 function aboutDialog() {
  modal(`<h2>Über diese App</h2>
@@ -5325,10 +5475,14 @@ document.addEventListener('toggle', event => {
  }
 }, true);
 // Heute-Schalter geklickt
-function toggleToday(id, button) {
+// 1.5.0: Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
+function toggleToday(id, button, day) {
  const task = getTask(id);
+ if (!task) return;
+ if (day === undefined && planWindow().length > 1 && button && button.isConnected) { openDayPicker(button, id); return; }
  const wasInBacklog = !!(cardOf(task) || task).backlog;
- const count = setToday(id, !task.today);
+ const on = day === undefined ? !task.today : !(task.today && shownDayOf(task) === day);
+ const count = setToday(id, on, day);
  if (count > 0 && task.today) {
   toast(`Mit ${count} To-Do${pluralS(count)} davor in „Heute“.` + (wasInBacklog ? ` Aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.` : ''));
  } else if (wasInBacklog && task.today) {
@@ -5345,6 +5499,32 @@ function toggleToday(id, button) {
   }
  }
  render();
+}
+// 1.5.0: Tagesschalter. Der Schalter faltet sich nach links zu einem Schalter pro Tag des Planungszeitraums auf.
+// Antippen eines Tages plant das To-Do dort ein (oder nimmt es, wenn es dort schon steht, wieder heraus) und faltet
+// alles wieder zu dem einen Schalter zusammen. Tippen daneben schließt, ohne etwas zu ändern.
+function openDayPicker(button, id) {
+ const task = getTask(id);
+ if (!task) return;
+ const current = task.today ? shownDayOf(task) : '';
+ const html = planWindow().map(key => {
+  const date = dateOfKey(key);
+  return `<button role="menuitemradio" class="dpick" data-act="todayday" data-id="${id}" data-day="${key}" aria-checked="${key === current}"`
+   + ` aria-label="${esc(dayLabel(key))}${key === current ? ' (ausgewählt, nochmal tippen = herausnehmen)' : ''}">`
+   + `<b>${esc(dayLabel(key, true))}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small><i></i></button>`;
+ }).join('');
+ openPopMenu(button, html, `${task.t}: Tag wählen`);
+ const menu = document.querySelector('.ctxmenu');
+ if (!menu) return;
+ menu.classList.add('daypick');
+ const color = button.closest('[style*="--c"]')?.style.getPropertyValue('--c');
+ if (color) menu.style.setProperty('--c', color);
+ // Rechts bündig mit dem Schalter, auf seiner Höhe; wächst nach links aus ihm heraus
+ const r = button.getBoundingClientRect();
+ menu.style.left = Math.max(8, Math.min(r.right + 6 - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
+ menu.style.top = Math.max(8, Math.min(r.top + r.height / 2 - menu.offsetHeight / 2, innerHeight - menu.offsetHeight - 8)) + 'px';
+ menu.style.transformOrigin = `${r.left + r.width / 2 - parseFloat(menu.style.left)}px 50%`;
+ (menu.querySelector('[aria-checked=true]') || menu.querySelector('button'))?.focus({ preventScroll: true });
 }
 // Schalter „Planen“ an/aus (1.1.4)
 function setPlanen(on) {
@@ -5497,7 +5677,7 @@ document.addEventListener('click', event => {
   else headTap(bar.dataset.cat);
   return;
  }
- // 1.5.0: Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle (vorher Popup)
+ // 1.6.0: Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle (vorher Popup)
  const colHead = event.target.closest('.cat .col > .colhead');
  if (colHead && !button) {
   const h2 = colHead.querySelector('h2');
@@ -5537,16 +5717,7 @@ document.addEventListener('click', event => {
   case 'anim': toggleAnim(button); break;
   case 'qheute': quickAdd(button.dataset.id); break;
   case 'planen': setPlanen(!state.planen); break;
-  case 'daymenu':
-   openPopMenu(button, `<button role="menuitemcheckbox" class="animitem" data-act="dailyreset" aria-checked="${dailyResetOn()}">Morgens leeren<i></i></button>`, 'Heute');
-   document.querySelector('.ctxmenu')?.classList.add('daymenu-pop');
-   break;
-  case 'dailyreset':
-   state.dailyReset = !dailyResetOn();
-   save();
-   render();
-   toast(dailyResetOn() ? `„Heute“ wird jeden Morgen um ${DAY_STARTS_AT_HOUR} Uhr geleert.` : '„Heute“ bleibt stehen, bis du die Schalter selbst ausmachst.');
-   break;
+  case 'daymenu': heuteSettingsDialog(); break;
   case 'gocol': {
    // 1.3.0, Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs
    if (!isNarrow() && button.dataset.cat) { closeKatMenu(); deskGoColumn(button.dataset.cat, +button.dataset.i); break; }
@@ -5614,6 +5785,7 @@ document.addEventListener('click', event => {
    break;
   }
   case 'ttoday': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
+  case 'todayday': toggleToday(id, document.querySelector(`#acc [data-act="today"][data-id="${CSS.escape(id)}"]`), button.dataset.day); break;
   case 'keys': closeKatMenu(); shortcutsDialog(); break;
   case 'hren': if (button.classList.contains('tph') || secondTap(button)) startHeadEdit(id); break;
   case 'headadd': case 'headren': startHeadEdit(id); break;
@@ -5735,7 +5907,7 @@ document.addEventListener('contextmenu', event => {
   openContextMenu(bereichContextMenuHtml(bereich), 'Bereich', head, at);
  }
 });
-// Doppelklick auf den Namen im Bereichskopf = umbenennen (1.5.0, wie Doppeltipp am Handy). Spaltenkopf: secondTap im Klick-Listener
+// Doppelklick auf den Namen im Bereichskopf = umbenennen (1.6.0, wie Doppeltipp am Handy). Spaltenkopf: secondTap im Klick-Listener
 document.addEventListener('dblclick', event => {
  if (isNarrow() || isTouch() || !$('#modal').hidden || !event.target.closest) return;
  const name = event.target.closest('#acc .cat.open > .cathead .cname');
