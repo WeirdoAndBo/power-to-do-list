@@ -78,6 +78,28 @@ const where = t => { const s = saved(); const task = typeof t === 'string' ? s.t
 const cardIdOf = id => saved().tasks[id] && saved().tasks[id].in;
 // Doppelt antippen öffnet den kleinen Bearbeitungsmodus eines To-Dos auf der Karte
 const titleOf = id => $(`.titem[data-id="${id}"] .t`);
+// 1.6.0: Doppeltipp auf einen Namen = Bearbeitungsmodus mit ⋯ und Mülleimer. Das ⋯ öffnet das Aktions-Overlay.
+async function katEdit(s) {
+ const h = $(`.cat.open .col[data-area="${s}"]>.colhead h2`);
+ if (!h) throw new Error('Spaltenkopf fehlt: ' + s);
+ await dblclick(h);
+ if (!h.querySelector('.renin')) throw new Error('Doppeltipp auf den Spaltenkopf öffnet keinen Bearbeitungsmodus');
+ return h;
+}
+async function katActions(s) { const h = await katEdit(s); await click(h.querySelector('.editdots')); }
+async function bereichEdit(id) {
+ const name = () => [...doc.querySelectorAll(`.cat.open[data-cat="${id}"]>.cathead .cname`)].find(e => e.offsetParent !== null);
+ if (!name()) throw new Error('Bereichskopf fehlt: ' + id);
+ name().dispatchEvent(new win.MouseEvent('dblclick', { bubbles: true }));
+ await sleep(60);
+ if (!$('.cathead .renin')) { name().click(); name().click(); await sleep(400); }
+ if (!$('.cathead .renin')) throw new Error('Doppeltipp auf den Bereichsnamen öffnet keinen Bearbeitungsmodus');
+}
+async function bereichActions(id) { await bereichEdit(id); await click('.cathead .renaming .editdots'); }
+async function todoActionsOf(id) { await dblclick(titleOf(id)); await click(`.titem[data-id="${id}"] .editdots`); }
+// Feld im Overlay ändern (gilt sofort)
+async function setField(sel, value) { const f = $(sel); f.value = value; f.dispatchEvent(new win.Event('input', { bubbles: true })); await sleep(30); }
+async function closeModal() { await click('#modal .mclose'); }
 // Anlegen zeigt keinen Rückgängig-Knopf mehr (1.0.39). Zum Aufräumen im Test direkt zurücknehmen.
 async function undoLast() { win.eval('undoLast()'); await sleep(60); }
 // 1.1.12: Themenkarte mit leerem Kopf: ein Tipp auf „Kartenthema“ öffnet das Feld
@@ -225,7 +247,7 @@ test('Jeder Bereich hat eine „Sammlung“ ohne Zeitnah und Backlog, mit Auge z
  await click('.subtabs .tab.off');
  expect(!saved().cats[0].subs[0].hidden && $$('#cols > .col').length === columns, 'Sammlung kommt nicht wieder');
  // Gelöscht bleibt gelöscht
- await click(`[data-act="editsub"][data-s="${sammlungId}"]`);
+ await katActions(sammlungId);
  await click('#modal [data-v="del"]');
  await click('#modal [data-v="yes"]');
  await loadApp();
@@ -298,19 +320,25 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   await click('.cat.open>.cathead');
   await sleep(400);
   expect(saved().openCat === null, 'Tipp auf den Kopf-Hintergrund klappt nicht zu');
-  // 1.1.6: Doppeltipp auf den Bereichskopf = Bereich bearbeiten (klappt nicht zu)
+  // 1.6.0: Doppeltipp auf den Bereichsnamen = Bearbeitungsmodus an Ort und Stelle (klappt nicht zu), mit ⋯ und Mülleimer
   await click('.catbar[data-cat="privat"] .cball');
   await click('.cat.open>.cathead .cname');
   await click('.cat.open>.cathead .cname');
   await sleep(400);
-  expect(modalOpen() && saved().openCat === 'privat', 'Doppeltipp auf den Bereichskopf öffnet nicht „Bereich bearbeiten“');
-  await click('#modal [data-v="cancel"]').catch(() => { $('#modal').hidden = true; });
-  if (!$('#modal').hidden) $('#modal').hidden = true;
-  // 1.1.6: Doppeltipp auf den Kopf einer Kategorie = Kategorie bearbeiten
-  await click('#cols>.col>.colhead h2');
-  await click('#cols>.col>.colhead h2');
-  expect(modalOpen(), 'Doppeltipp auf den Kategoriekopf öffnet nicht „Kategorie bearbeiten“');
-  $('#modal').hidden = true;
+  expect($('.cathead .renin') && $('.cathead .renaming .editdots') && $('.cathead .renaming .editdel') && saved().openCat === 'privat', 'Doppeltipp auf den Bereichskopf öffnet keinen Bearbeitungsmodus mit ⋯ und Mülleimer');
+  await setField('.cathead .renin', 'Privat 2');
+  await pressKey($('.cathead .renin'), 'Enter');
+  expect(saved().cats.find(b => b.id === 'privat').name === 'Privat 2', 'Umbenennen im Kopf speichert nicht');
+  await bereichActions('privat');
+  expect(modalOpen() && $('#modal .mclose') && $('#modal [name=name]') && $('#modal .setacts .danger:last-child'), 'Overlay des Bereichs: X, Name oder Löschen ganz unten fehlt');
+  await setField('#modal [name=name]', 'Privat');
+  expect(saved().cats.find(b => b.id === 'privat').name === 'Privat', 'Name im Overlay gilt nicht sofort');
+  await closeModal();
+  // 1.6.0: Doppeltipp auf den Kopf einer Kategorie = umbenennen an Ort und Stelle
+  const kat = $('#cols>.col').dataset.area;
+  await katEdit(kat);
+  await pressKey($('.colhead .renin'), 'Escape');
+  expect(!modalOpen() && !$('.colhead .renin'), 'Escape beendet das Umbenennen der Kategorie nicht');
   // 1.1.6: In „Heute“ oben der Tageskopf mit Planen, darunter die Modi
   await click('.wrap>.switch [data-view="heute"]');
   const day = $('.dayview .dayhd');
@@ -363,7 +391,7 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   expect($('.subtabs').offsetParent === null, 'Kategorie-Knöpfe sind am Handy noch sichtbar');
   expect(!/zeitnah/i.test($('.cat.open').innerText), 'Wort „zeitnah“ steht noch im Bereich');
   expect($('.cathead .mswitch.planen').offsetParent !== null, 'Schalter „Planen“ fehlt am Handy im Bereichskopf');
-  expect($('.cathead [data-act="editcat"]').offsetParent === null, 'Stift am Bereichsnamen ist am Handy noch sichtbar');
+  expect(!$('.cathead [data-act="editcat"]'), 'Stift am Bereichsnamen ist noch da');
   expect(!$('.colarrow') || $('.colarrow').offsetParent === null, 'Pfeile neben den Spalten sind noch da');
   expect($('.dock .plus').offsetParent === null && $('#qin').offsetParent !== null, 'Unten steht noch der Knopf statt der Eingabezeile');
   expect(!$$('#acc .insroot').some(x => x.offsetParent !== null), '„+“-Linie für neue Karten zwischen den Karten ist noch sichtbar');
@@ -393,48 +421,45 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
    expect(Math.abs(l - r) < 3 && Math.abs(t - l) < 3, `Plus nicht oben mit gleichem Abstand (links ${l|0}, oben ${t|0}, rechts ${r|0})`);
   }
   await click(add);
-  expect(modalOpen(), '„+ Neue Kategorie“ öffnet kein Popup');
-  await click('#modal [data-v=""]');
-  // 1.0.40: Kopf lange drücken = Popup mit Name, Farbe und „Bereich löschen“ (fragt nach)
+  expect(modalOpen() && $('#modal .mclose') && !$('#modal [data-v=""]'), '„+ Neue Kategorie“ öffnet kein Overlay mit X (ohne Abbrechen)');
+  expect(win.document.activeElement === $('#modal .box'), 'Tastatur geht von selbst auf (Cursor im Feld)');
+  await closeModal();
   expect(!$('.cathead .cattog') || $('.cathead .cattog').offsetParent === null, 'Pfeil rechts im Bereichskopf ist noch da');
   expect($('.cdot svg') && $('.cdot').offsetParent !== null, 'Pfeil steckt nicht im farbigen Kreis');
-  // 1.1.6: „Bereich bearbeiten“ per Doppeltipp auf den Kopf (vorher lange drücken)
-  const holdHead = async () => { await click('.cname'); await click('.cname'); await sleep(400); };
-  // 1.1.6: Doppeltipp statt lange drücken
+  // 1.6.0: Doppeltipp auf den Kopf = Bearbeitungsmodus (Name, ⋯, Mülleimer). Mülleimer fragt nach.
   await click('.cname');
   await click('.cname');
-  expect(modalOpen() && $('#modal [name=name]') && $('#modal [data-v="del"]'), 'Doppeltipp auf den Kopf öffnet kein Popup mit Name und Löschen');
-  await click('#modal [data-v="del"]');
-  expect(modalOpen(), 'Keine Sicherheitsfrage vor dem Löschen des Bereichs');
+  await sleep(400);
+  expect($('.cathead .renin') && $('.cathead .editdel'), 'Doppeltipp auf den Kopf öffnet keinen Bearbeitungsmodus mit Mülleimer');
+  await click('.cathead .editdel');
+  expect(modalOpen() && $('#modal.ask'), 'Keine Sicherheitsfrage (kleines Kästchen) vor dem Löschen des Bereichs');
   await click('#modal [data-v=""]');
   await sleep(60);
   expect(saved().cats.some(b => b.id === 'arbeit'), 'Bereich wurde trotz Abbrechen gelöscht');
-  await holdHead();
-  $('#modal [name=name]').value = 'Arbeit 2';
-  await click('#modal [data-v="ok"]');
+  await bereichEdit('arbeit');
+  $('.cathead .renin').value = 'Arbeit 2';
+  await pressKey($('.cathead .renin'), 'Enter');
   await sleep(60);
   expect(saved().cats.find(b => b.id === 'arbeit').name === 'Arbeit 2', 'Neuer Name wurde nicht gespeichert');
-  await holdHead();
-  $('#modal [name=name]').value = 'Arbeit';
-  await click('#modal [data-v="ok"]');
-  await sleep(60);
+  await bereichActions('arbeit');
+  await setField('#modal [name=name]', 'Arbeit');
+  await closeModal();
+  expect(saved().cats.find(b => b.id === 'arbeit').name === 'Arbeit', 'Name im Overlay gilt nicht sofort');
   // Kreis antippen = zuklappen, auf der Leiste wieder aufklappen
-  await sleep(650);  // direkt nach dem langen Drücken zählt ein Tippen nicht
+  await sleep(650);
   await click('.cdot');
   await sleep(400);
   expect(!$('.cat.open[aria-label="Arbeit"]') && $('.catbar .cball'), 'Kreis klappt den Bereich nicht zu');
   await click('.catbar[data-cat="arbeit"] .cball');
   await sleep(60);
   expect($('.cat.open[aria-label="Arbeit"]'), 'Bereich lässt sich nicht wieder aufklappen');
-  // 1.1.12: Zugeklappt: Doppeltipp auf die Leiste = bearbeiten, ein Tipp = aufklappen (kurz verzögert), Pfeil sofort
+  // Zugeklappt: Doppeltipp auf die Leiste = umbenennen an Ort und Stelle, ein Tipp = aufklappen, Pfeil sofort
   await click('.cdot');
   expect(!$('.cat.open[aria-label="Arbeit"]'), 'Pfeil im offenen Kopf klappt nicht sofort zu');
   await click('.catbar[data-cat="arbeit"] b');
   await click('.catbar[data-cat="arbeit"] b');
-  expect(modalOpen() && $('#modal [name=name]') && $('#modal [data-v="del"]'), 'Doppeltipp auf die zugeklappte Leiste öffnet nicht „Bereich bearbeiten“');
-  win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' }));
-  await sleep(60);
-  expect(!modalOpen(), 'Popup geht mit Escape nicht zu');
+  expect($('.catbar .renin'), 'Doppeltipp auf die zugeklappte Leiste benennt nicht um');
+  await pressKey($('.catbar .renin'), 'Escape');
   await sleep(400);
   expect(!$('.cat.open[aria-label="Arbeit"]'), 'Doppeltipp hat den Bereich trotzdem aufgeklappt');
   await click('.catbar[data-cat="arbeit"] b');
@@ -443,7 +468,7 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   await click('[data-act="newcat"]');
   const box = $('#modal .box').getBoundingClientRect();
   expect(box.left >= 0 && box.right <= win.innerWidth + 1, 'Popup ist breiter als der Bildschirm');
-  await click('#modal [data-v=""]');
+  await closeModal();
   if (modalOpen()) { win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })); await sleep(60); }
  } finally {
   win.eval('goToColumn(0)'); await sleep(150);
@@ -485,7 +510,7 @@ test('Menü ⋯: Über diese App, Datensicherung und Animationen', async () => {
  await click('.ctxmenu [data-act="anim"]');
  await click('.ctxmenu [data-act="about"]');
  expect(modalOpen() && /Tracking/.test($('#modal').textContent) && !/Datenformat/.test($('#modal').textContent), 'App-Infos fehlen oder zeigen noch technische Details');
- await click('#modal [data-v="ok"]');
+ await closeModal();
  expect(!$('.foot').textContent.trim(), 'Hinweis unter den Bereichen steht noch da');
 });
 test('Handy: Schnelleingabe legt in der sichtbaren Spalte an, ausgefahren auch woanders und ins Backlog', async () => {
@@ -687,7 +712,7 @@ test('Heute-Schalter aus nimmt Mitgenommene wieder raus', async () => {
 test('Ins Backlog verschieben (⋯ im Bearbeitungsmodus eines einzelnen To-Dos) und zurück', async () => {
  await dblclick(titleOf('g8'));
  await click('.titem[data-id="g8"] .editdots');
- await click('.ctxmenu [data-act="cardbl"]');
+ await click('#modal [data-v="bl"]');
  await sleep(60);
  expect(where('g8').backlog && saved().tasks.g8.backlog, '„g8“ ist nicht im Backlog');
  const section = $('.col[aria-label="Orga"] details.blsec');
@@ -787,7 +812,7 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
  await sleep(60);
  doc.execCommand = realExec;
  expect(modalOpen() && $('#modal .copyarea') && $('#modal .copyarea').value === 'Baumarkt\n- Magnete\n✓ Öl', 'Popup mit dem Listentext fehlt');
- await click('#modal [data-v="ok"]');
+ await closeModal();
  await click(`.titem[data-id="g8"] .ldel[data-i="${list[1].id}"]`);
  expect(saved().tasks.g8.list.length === 1, 'Punkt wurde nicht gelöscht');
  await dblclick('.titem[data-id="g8"] h3 .t');
@@ -801,8 +826,8 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  expect(link, 'Drei Punkte im Bearbeitungsfeld fehlen');
  await click(link);
  // 1.1.7: erst ein kleines Menü, dann „Abhängigkeit hinzufügen“
- expect($('.ctxmenu [data-act="tmove"]') && $('.ctxmenu [data-act="tdep"]'), 'Menü mit Verschieben und Abhängigkeit fehlt');
- await click('.ctxmenu [data-act="tdep"]');
+ expect($('#modal [data-v="move"]') && $('#modal [data-v="dep"]'), 'Menü mit Verschieben und Abhängigkeit fehlt');
+ await click('#modal [data-v="dep"]');
  expect(modalOpen() && /Was muss vorher erledigt sein/.test($('#modal').textContent), 'Popup „Was muss vorher erledigt sein?“ fehlt');
  const bereichSelect = $('#modal [name=lb]');
  expect(bereichSelect && $('#modal [name=lk]') && $('#modal [name=o]'), 'Auswahl Bereich → Kategorie → To-Do fehlt');
@@ -889,24 +914,24 @@ test('Kategorie-Spalte mit Pfeiltaste verschieben (mit Rückgängig)', async () 
  expect(saved().cats[0].subs.map(k => k.id).join() === 'akq,fin,orga', 'Rückgängig hat die Reihenfolge nicht zurückgesetzt');
 });
 test('Kategorie im Popup verschieben: Position in diesem Bereich', async () => {
- await click('[data-act="editsub"][data-s="orga"]');
+ await katActions('orga');
  expect(modalOpen() && $('#modal [data-v="move"]') && $('#modal [data-v="dup"]'), 'Knöpfe „Verschieben“ und „Duplizieren“ fehlen');
  await click('#modal [data-v="move"]');
- expect($('#modal [name=tcat]') && $('#modal [name=tpos]'), 'Auswahl Bereich und Position fehlt');
- $('#modal [name=tpos]').value = '1';   // nach „Akquise“
+ expect($('#modal [name=mb]') && $('#modal [name=mp]'), 'Auswahl Bereich und Position fehlt');
+ $('#modal [name=mp]').value = '1';   // nach „Akquise“
  await click('#modal [data-v="ok"]');
  expect(saved().cats[0].subs.map(k => k.id).join() === 'akq,orga,fin', 'Reihenfolge ist nicht Akquise, Orga, Finanzen');
 });
 test('Kategorie in einen anderen Bereich verschieben: ihre To-Dos kommen mit (mit Rückgängig)', async () => {
  const inFin = todos().filter(t => where(t).area === 'fin').map(t => t.id);
  expect(inFin.length, 'Keine To-Dos in Finanzen');
- await click('[data-act="editsub"][data-s="fin"]');
+ await katActions('fin');
  await click('#modal [data-v="move"]');
- const select = $('#modal [name=tcat]');
+ const select = $('#modal [name=mb]');
  select.value = 'privat';
  select.dispatchEvent(new Event('change', { bubbles: true }));
- expect($$('#modal [name=tpos] option').length === 3, 'Positionen passen nicht zum Bereich Privat');
- $('#modal [name=tpos]').value = '0';
+ expect($$('#modal [name=mp] option').length === 3, 'Positionen passen nicht zum Bereich Privat');
+ $('#modal [name=mp]').value = '0';
  await click('#modal [data-v="ok"]');
  const cats = saved().cats;
  expect(!cats[0].subs.some(k => k.id === 'fin') && cats[1].subs[0].id === 'fin', 'Finanzen steht nicht ganz vorne in Privat');
@@ -918,7 +943,7 @@ test('Kategorie duplizieren: Kopie mit ihren offenen To-Dos', async () => {
  const before = todoCount();
  const open = todos().filter(t => !t.done && where(t).area === 'akq').length;
  expect(open, 'Keine offenen To-Dos in Akquise');
- await click('[data-act="editsub"][data-s="akq"]');
+ await katActions('akq');
  await click('#modal [data-v="dup"]');
  await click('#modal [data-v="ok"]');
  const subs = saved().cats[0].subs;
@@ -929,25 +954,27 @@ test('Kategorie duplizieren: Kopie mit ihren offenen To-Dos', async () => {
  expect(!saved().cats[0].subs.some(k => k.name === 'Akquise (Kopie)') && todoCount() === before, 'Rückgängig entfernt die Kopie nicht');
 });
 test('Kategorie bekommt ein Linien-Symbol aus der Auswahl', async () => {
- await click('[data-act="editsub"][data-s="orga"]');
+ await katActions('orga');
  const pick = $('#modal input[name=icon][value="calendar"]');
  expect(pick && pick.parentElement.querySelector('svg'), 'Symbol-Auswahl fehlt');
  pick.checked = true;
- await click('#modal [data-v="ok"]');
+ pick.dispatchEvent(new win.Event('change', { bubbles: true }));
+ await closeModal();
  expect(saved().cats[0].subs.find(k => k.id === 'orga').icon === 'calendar', 'Symbol wurde nicht gespeichert');
  expect([...doc.querySelectorAll('.colhead h2')].some(h => h.textContent === 'Orga' && h.querySelector('svg.kico')), 'Symbol steht nicht vor dem Namen');
- await click('[data-act="editsub"][data-s="orga"]');
+ await katActions('orga');
  $('#modal input[name=icon][value=""]').checked = true;
- await click('#modal [data-v="ok"]');
+ $('#modal input[name=icon][value=""]').dispatchEvent(new win.Event('change', { bubbles: true }));
+ await closeModal();
  expect(!saved().cats[0].subs.find(k => k.id === 'orga').icon, 'Symbol lässt sich nicht wieder entfernen');
 });
 test('Kategorie löschen nur nach Sicherheitsfrage', async () => {
- await click('[data-act="editsub"][data-s="orga"]');
+ await katActions('orga');
  await click('#modal [data-v="del"]');
  expect(modalOpen() && $('#modal .btn.danger'), 'Sicherheitsfrage erscheint nicht');
  await click('#modal [data-v=""]');
  expect(saved().cats[0].subs.some(k => k.id === 'orga'), 'Abbrechen hat trotzdem gelöscht');
- await click('[data-act="editsub"][data-s="orga"]');
+ await katActions('orga');
  await click('#modal [data-v="del"]');
  await click('#modal [data-v="yes"]');
  expect(!saved().cats[0].subs.some(k => k.id === 'orga'), 'Kategorie wurde nicht gelöscht');
@@ -955,7 +982,7 @@ test('Kategorie löschen nur nach Sicherheitsfrage', async () => {
  expect(saved().cats[0].subs.some(k => k.id === 'orga'), 'Rückgängig holt die Kategorie nicht zurück');
 });
 test('Bereich löschen nur nach Sicherheitsfrage', async () => {
- await click('[data-act="editcat"][data-id="arbeit"]');
+ await bereichActions('arbeit');
  await click('#modal [data-v="del"]');
  expect(modalOpen() && $('#modal .btn.danger'), 'Sicherheitsfrage erscheint nicht');
  await click('#modal [data-v=""]');
@@ -1045,10 +1072,10 @@ test('Alle Eingabefelder zeigen auf der Tastatur „Fertig“ (auch in Popups)',
  await freshApp();
  const fields = () => $$('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea');
  expect(fields().every(f => f.getAttribute('enterkeyhint') === 'done'), 'Ein Feld der Seite zeigt nicht „Fertig“');
- await click('[data-act="editcat"]');
+ await bereichActions('arbeit');
  await sleep(60);
  expect(modalOpen() && $$('#modal input.field').length && fields().every(f => f.getAttribute('enterkeyhint') === 'done'), 'Ein Feld im Popup zeigt nicht „Fertig“');
- await click('#modal [data-v="ok"]');
+ await closeModal();
 });
 test('Listenpunkte per Ziehen umsortieren', async () => {
  await freshApp();
@@ -1075,7 +1102,7 @@ test('Heute: ⋯ öffnet Einstellungen, Leeren nur vergangener Tage', async () =
  await click('.dayhead [data-act="daymenu"]');
  expect($('#modal .hset input[name=clear][value=morning]')?.checked, 'Einstellungen fehlen oder Standard ist nicht „jeden Morgen“');
  expect($('#modal .hset input[name=plan][value=today]')?.checked, 'Standard-Planungszeitraum ist nicht „Nur heute“');
- await click('#modal .btn.pri');
+ await closeModal();
  // Neuer Tag: Heute wird geleert
  let d = saved(); d.tasks.g8.today = true; d.tasks.g8.todayDay = '2000-01-01'; d.clearCheck = 0;
  win.localStorage.setItem(KEY, JSON.stringify(d));
@@ -1091,7 +1118,7 @@ test('Heute: ⋯ öffnet Einstellungen, Leeren nur vergangener Tage', async () =
  await click('.dayhead [data-act="daymenu"]');
  await click('#modal .hset input[name=clear][value=never]');
  expect(saved().heuteClear === 'never', '„Nie“ wird nicht gespeichert');
- await click('#modal .btn.pri');
+ await closeModal();
  d = saved(); d.tasks.g8.today = true; d.tasks.g8.todayDay = '2000-01-01'; d.clearCheck = 0;
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
@@ -1144,7 +1171,7 @@ test('Tagesplan: Kopfleiste heißt „Tagesplan“, Einstellungen heißen so', a
  await click('[data-view="heute"]');
  await click('.dayhead [data-act="daymenu"]');
  expect($('#modal h2').textContent === 'Tagesplan: Einstellungen', 'Popup heißt nicht „Tagesplan: Einstellungen“');
- await click('#modal .btn.pri');
+ await closeModal();
 });
 
 test('Tagesplan: Spalten pro Tag, auch leere Tage, Ziehen in einen anderen Tag', async () => {
@@ -1203,7 +1230,7 @@ test('Tagesplan: Nicht Erledigtes übertragen oder entfernen', async () => {
  expect(/wandert/.test($('#modal .hsum').textContent) && /nichts automatisch geleert/.test($('#modal .hsum').textContent), 'Erklärung passt nicht: ' + $('#modal .hsum').textContent);
  await click('#modal .hset input[name=plan][value=week]');
  expect(/Ende des Zeitraums: Montag/.test($('#modal .hsum').textContent), 'Erklärung nennt das Ende der Woche nicht: ' + $('#modal .hsum').textContent);
- await click('#modal .btn.pri');
+ await closeModal();
  // Übertragen (rollender Zeitraum): Offenes von gestern steht heute, Erledigtes von gestern fliegt raus
  let d = saved(); d.planDays = '3'; d.heuteCarry = 'carry'; d.clearCheck = before;
  d.tasks.g8.today = true; d.tasks.g8.todayDay = yesterday;
@@ -1326,15 +1353,14 @@ test('1.2.0, Desktop: mehrere Bereiche offen, Reihenfolge bleibt, Zuklappen nur 
  expect(!$('.cat.open[data-cat="arbeit"]') && $('.cat.open[data-cat="hobby"]'), 'Zuklappen von Arbeit hat Hobby mit zugeklappt');
  await click('.cat.open[data-cat="hobby"] .cathead .cdot');
  expect(saved().openCat === null && !saved().openMore, 'Nicht alle Bereiche zu');
- // Klick auf den Namen tut nichts (Doppelklick = bearbeiten)
+ // Klick auf den Namen tut nichts (Doppelklick = umbenennen)
  await click('.catbar[data-cat="arbeit"]');
  await click('.cat.open[data-cat="arbeit"] .cname');
  expect($('.cat.open[data-cat="arbeit"]'), 'Klick auf den Namen hat zugeklappt');
  $('.cat.open[data-cat="arbeit"] .cname').dispatchEvent(new win.MouseEvent('dblclick', { bubbles: true }));
  await sleep(80);
- expect(modalOpen() && /Bereich/.test($('#modal').textContent), 'Doppelklick auf den Namen öffnet nicht „Bereich bearbeiten“');
- await click('#modal [data-v=""]').catch(() => {});
- if (modalOpen()) $('#modal').hidden = true;
+ expect($('.cat.open[data-cat="arbeit"] .cathead .renin'), 'Doppelklick auf den Namen benennt nicht an Ort und Stelle um');
+ await pressKey($('.cathead .renin'), 'Escape');
 });
 test('Bereiche per Ziehen umsortieren (Maus), bleibt nach Neuladen, Rückgängig geht', async () => {
  await freshApp();
@@ -1436,7 +1462,7 @@ test('⋯ im Bearbeitungsfeld → „Alle Verbindungen“: „Ordnen“ verschie
  const area = where('g8').area;
  await dblclick('.titem[data-id="g8"] h3 .t');
  await click('.titem[data-id="g8"] h3 .t.editing .editpen');
- await click('.ctxmenu [data-act="tlinks"]');
+ await click('#modal [data-v="links"]');
  expect(modalOpen() && $('#modal .arrange'), 'Popup „Ordnen“ fehlt');
  expect($('#modal [data-v="bl:0"]') && $('#modal [data-v="addk"]'), 'Zeitnah/Backlog oder Abhängigkeiten fehlen im Popup');
  const chip = $('#modal .achip[data-v^="pk:"]:not(.on)');
@@ -1445,7 +1471,7 @@ test('⋯ im Bearbeitungsfeld → „Alle Verbindungen“: „Ordnen“ verschie
  await click(chip);
  expect(where('g8').area === target, 'Kategorie wurde nicht gewechselt');
  expect(modalOpen() && $(`#modal .achip.on[data-v="pk:${target}"]`), 'Popup ist nicht mehr offen oder zeigt die neue Kategorie nicht');
- await click('#modal [data-v="ok"]');
+ await closeModal();
  await click('#undo');
  expect(where('g8').area === area, 'Rückgängig hat die Kategorie nicht zurückgesetzt');
 });
@@ -1676,10 +1702,10 @@ test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), 
  // Kopf bearbeiten: ⋯ = Karte verschieben, Mülleimer = ganze Karte löschen
  await click(cardEl().querySelector('.chd .t.tph'));
  await click(cardEl().querySelector('.chd .editdots'));
- expect($('.ctxmenu [data-act="cmove"]'), 'Menü im Kopf hat kein „Karte verschieben“');
- await click('.ctxmenu [data-act="cmove"]');
- expect(modalOpen(), 'Verschieben-Dialog geht nicht auf');
- await click('#modal [data-v=""]');
+ expect($('#modal [data-v="move"]'), 'Menü im Kopf hat kein „Karte verschieben“');
+ await click('#modal [data-v="move"]');
+ expect(modalOpen() && $('#modal [name=mb]') && !$('#modal .mhow'), 'Verschieben-Overlay der Karte geht nicht auf (oder hat die To-Do-Ebene davor/danach)');
+ await closeModal();
  await click(cardEl().querySelector('.chd .t.tph'));
  await click(cardEl().querySelector('.chd .editdel'));
  expect(!saved().tasks[cardId] && !saved().tasks.g8, 'Karte wurde nicht gelöscht');
@@ -1705,7 +1731,7 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  // ex (parallel) erst nach g1 (Ende der Kette)
  await dblclick(titleOf('ex'));
  await click('.titem[data-id="ex"] .editpen');
- await click('.ctxmenu [data-act="tdep"]');
+ await click('#modal [data-v="dep"]');
  const pick = $('#modal [name=o]');
  expect([...pick.options].some(o => o.value === 'g1'), 'g1 steht nicht zur Wahl');
  pick.value = 'g1';
@@ -1715,16 +1741,21 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  expect(s.tasks.ex.needs.includes('g1') && s.tasks.ex.ord > s.tasks.g1.ord, '„ex“ steht nicht nach g1');
  expect($('.titem[data-id="ex"]').classList.contains('wait'), '„ex“ ist nicht ausgegraut');
 });
-test('1.1.7: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Position „nach …“', async () => {
+test('1.6.0: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Position, davor / danach / parallel', async () => {
  await freshApp();
  await zeige(false);
  await dblclick(titleOf('ex'));
  await click('.titem[data-id="ex"] .editpen');
- await click('.ctxmenu [data-act="tmove"]');
+ await click('#modal [data-v="move"]');
  expect(modalOpen() && $('#modal [name=mb]') && $('#modal [name=mk]') && $('#modal [name=mp]'), 'Auswahl Bereich / Kategorie / Position fehlt');
  const pos = $('#modal [name=mp]');
- expect([...pos.options].some(o => o.value === 'g1' && /nach:/.test(o.textContent)), 'Position „nach: …“ fehlt');
+ expect([...pos.options].some(o => o.value === 'g1'), 'To-Do „g1“ fehlt bei der Position');
+ pos.value = 'g1';
+ pos.dispatchEvent(new Event('change', { bubbles: true }));
+ expect(!$('#modal .mhow').hidden && $$('#modal [name=how]').length === 3, 'Zusätzliche Ebene davor / danach / parallel fehlt');
  pos.value = 'top';
+ pos.dispatchEvent(new Event('change', { bubbles: true }));
+ expect($('#modal .mhow').hidden, 'Ebene davor / danach / parallel steht auch bei „eigene Karte“');
  const kat = $('#modal [name=mk]');
  const other = [...kat.options].find(o => o.value !== where('ex').area);
  kat.value = other.value;
@@ -1734,6 +1765,20 @@ test('1.1.7: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Positi
  expect(where('ex').area === other.value && cardIdOf('ex') !== cardIdOf('g1'), '„ex“ wurde nicht in die andere Kategorie verschoben');
  await click('#undo');
  expect(cardIdOf('ex') === cardIdOf('g1'), 'Rückgängig holt „ex“ nicht zurück');
+});
+test('1.6.0: Verschieben-Overlay setzt ein To-Do davor in eine andere Kette (mit Linie)', async () => {
+ await freshApp();
+ await zeige(false);
+ await todoActionsOf('ex');
+ await click('#modal [data-v="move"]');
+ const pos = $('#modal [name=mp]');
+ pos.value = 'g1';
+ pos.dispatchEvent(new Event('change', { bubbles: true }));
+ $('#modal [name=how][value=before]').checked = true;
+ await click('#modal [data-v="ok"]');
+ const s = saved();
+ expect(cardIdOf('ex') === cardIdOf('g1') && s.tasks.g1.needs.includes('ex') && s.tasks.ex.ord < s.tasks.g1.ord, '„ex“ steht nicht in der Kette direkt vor g1');
+ await click('#undo');
 });
 test('1.1.9: Schalter am Themenkopf nimmt alle To-Dos der Karte nach Heute, in Kartenreihenfolge, gekoppelt', async () => {
  await freshApp();
@@ -2078,7 +2123,7 @@ test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async (
  expect(saved().tasks[victim] && todoCount() === open, 'Strg+Z holt es nicht zurück');
  await key('?');
  expect(modalOpen() && /Tastenkürzel/.test($('#modal').textContent), '? zeigt die Tastenkürzel nicht');
- await click('#modal [data-v=""]');
+ await closeModal();
  await key('2');
  expect(saved().view === 'heute', '2 wechselt nicht zu Heute');
  await key('1');
@@ -2169,7 +2214,7 @@ test('1.2.1, Handy: Popups mit X, alle Bereiche zu = Eingabefeld ohne Pfeile', a
  frame.style.width = '360px';
  await sleep(200);
  try {
-  await click('[data-act="editsub"]');
+  await katActions($('#cols>.col').dataset.area);
   const x = $('#modal .mclose');
   expect(x && x.offsetParent !== null, 'Kein X im Popup');
   const box = $('#modal .box').getBoundingClientRect();

@@ -13,7 +13,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
-- **Tagesplan, ab 1.6.0**:
+- **Tagesplan, ab 1.6.1**:
   - Der Tab „Heute“ heißt „Tagesplan“.
   - Planungszeitraum „Morgen“: heute bleibt planbar (Tagesschalter Heute und Morgen), neu Eingeplantes landet standardmäßig auf morgen.
   - Bei Mehrtagesplanung steht der Tagesplan in Spalten, eine pro Tag des Zeitraums, auch leere Tage („Nichts geplant“). Am Handy wischt man zwischen den Tagen, am Desktop stehen sie nebeneinander. Karten lassen sich in einen anderen Tag ziehen (Tastatur: Pfeil links/rechts am Griff).

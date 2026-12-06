@@ -1669,6 +1669,53 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .rowins.onbg:hover i{background:color-mix(in srgb,#fff 32%,var(--c))}
 }
 
+/* =====================================================================   Version D 1.6.0 – Overlays einheitlich
+   - Alles mit Einstellungen ist ein Overlay: fast ganzer Bildschirm, kleiner Rand rundum, runde Ecken, X rechts oben.
+     Gilt auf Handy und Desktop gleich (Desktop: höchstens 640 px breit, mittig).
+   - Ja/Nein-Fragen (#modal.ask) bleiben ein kleines Kästchen in der Mitte, ohne X.
+   - Doppeltipp auf einen Namen = Bearbeitungsmodus an Ort und Stelle (.renin, auch bei Bereich und Kategorie),
+     rechts daneben ⋯ (öffnet das Aktions-Overlay, .setacts) und Mülleimer. „Löschen“ ist dort immer ganz unten, rot.
+   ============================================================================ */
+#modal,#modal[style]{align-items:stretch;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
+#modal .box{width:min(640px,100%);height:100%;max-height:none;border-radius:22px;padding:22px 20px 24px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#modal .box:focus{outline:none}
+#modal .box h2{padding-right:4px}
+.mclose{display:grid;place-items:center;position:sticky;top:-10px;float:right;width:40px;height:40px;margin:-10px -8px 0 8px;border-radius:50%;background:var(--soft);color:var(--ink);z-index:2;cursor:pointer}
+.mclose svg{width:20px;height:20px}
+@media(min-width:601px){
+ #modal,#modal[style]{padding:24px}
+ #modal .box{padding:26px 28px 28px}
+ .mclose:hover{background:color-mix(in srgb,var(--ink) 12%,var(--soft))}
+}
+#modal.ask,#modal.ask[style]{align-items:center;justify-content:center;padding:16px 16px calc(16px + var(--kb,0px))}
+#modal.ask .box{width:min(400px,100%);height:auto;max-height:90vh;border-radius:22px;padding:22px 20px 18px}
+#modal.ask .btns{flex-wrap:wrap}
+/* Hinweis unter dem Titel eines Overlays, das sofort speichert */
+.box .live{font-size:13px;margin-top:18px}
+/* Verschieben: zweite Ebene bei To-Dos (davor / danach / parallel) */
+.box .mhow[hidden],.box .mkat[hidden],.box .mbl[hidden]{display:none}
+.box .mhow .seg{margin-top:6px}
+/* Einstellungen einer Kategorie bzw. eines Bereichs: Aktionen als Liste */
+.box .setacts{display:flex;flex-direction:column;gap:8px;margin-top:22px}
+.box .setacts .btn{text-align:left;justify-content:flex-start}
+
+.ctxmenu .danger{color:#b8392e}
+/* Umbenennen an Ort und Stelle */
+.renin{font:inherit;color:inherit;background:color-mix(in srgb,#fff 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,#fff 60%,transparent);letter-spacing:inherit;text-transform:none}
+.colhead h2:has(.renin){flex:1;min-width:0}
+.catbar b:has(.renin),.cathead .cname:has(.renin){flex:1;min-width:0}
+
+.renaming{display:flex;align-items:center;gap:2px}
+.colhead h2.renaming{flex:1;min-width:0}
+.renaming>.mini{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:none;color:#fff;opacity:.95;margin:0}
+.renaming>.mini svg{width:18px;height:18px}
+.catbar .renaming>.mini{color:var(--ink)}
+.box .setacts .btn.danger{color:#b8392e;background:color-mix(in srgb,#c8463b 10%,var(--soft));margin-top:10px}
+.cname.renaming,.cname.renaming *{pointer-events:auto}
+.cname.renaming{overflow:visible}
+.cat .col>.colhead h2.renaming{flex:1;width:100%;min-width:0;font-size:14px;letter-spacing:0;text-transform:none}
+.renaming>.renin{flex:1;width:auto}
+
 /* ---------- Version D 1.5.0: Einstellungen von „Heute“, Tagesschalter, Abschnitte pro Tag ---------- */
 /* Popup „Heute: Einstellungen“ (heuteSettingsDialog): Gruppen mit runden Auswahlzeilen */
 .hset .shd{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:18px 6px 8px;font-weight:600}
@@ -1708,7 +1755,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 #daylist .dsec:first-child{margin-top:2px}
 @media (prefers-reduced-motion:reduce){.ctxmenu.daypick{animation:none}}
 
-/* ---------- Version D 1.6.0: Tagesplan in Spalten, eine pro Tag des Planungszeitraums ----------
+/* ---------- Version D 1.6.1: Tagesplan in Spalten, eine pro Tag des Planungszeitraums ----------
    Nur bei Mehrtagesplanung (.daywrap.multi, #daylist.daycols). Leere Tage zeigen „Nichts geplant“.
    Am Handy füllt eine Spalte fast die Breite, die nächste schaut rechts heraus (wischen, rastet ein). */
 #daylist.daycols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;align-items:start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 2px 14px;scrollbar-width:thin}

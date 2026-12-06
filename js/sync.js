@@ -319,7 +319,7 @@ window.PowerSync = (() => {
     <p>Im Repo liegt noch keine Liste. Deine Liste von diesem Gerät kommt jetzt verschlüsselt hinein.</p>
     <p>Bitte das Passwort noch einmal eingeben. <b>Niemand kann es wiederherstellen</b>, schreib es dir also gut auf.</p>
     <input class="field" type="password" name="pass2" aria-label="Passwort wiederholen" autocomplete="new-password">
-    <div class="btns">${hooks.buttonHtml('', 'Abbrechen', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
+    <div class="btns">${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
    if (repeat.v !== 'ok') return false;
    if (repeat.vals.pass2 !== vals.pass) { const e = codeError('wiederholen'); e.message = 'Die beiden Passwörter sind nicht gleich.'; throw e; }
    hooks.toast('Verschlüssele …');
@@ -344,7 +344,7 @@ window.PowerSync = (() => {
    <p>Darin: ${openCount} offene To-Do${openCount === 1 ? '' : 's'}. Was soll mit der Liste auf diesem Gerät passieren?</p>
    <p><b>Übernehmen</b> (für ein neues Gerät): Dieses Gerät zeigt danach genau die Liste aus dem Repo. Die bisherige Liste dieses Geräts wird aufgehoben und lässt sich unter Synchronisation als Datei speichern.</p>
    <p><b>Beides behalten:</b> Die To-Dos von hier kommen zur Liste im Repo dazu.</p>
-   <div class="btns">${hooks.buttonHtml('', 'Abbrechen', 'ghost')}${hooks.buttonHtml('join', 'Beides behalten')}${hooks.buttonHtml('take', 'Übernehmen', 'pri')}</div>`);
+   <div class="btns">${hooks.buttonHtml('join', 'Beides behalten')}${hooks.buttonHtml('take', 'Übernehmen', 'pri')}</div>`);
   if (choice.v !== 'take' && choice.v !== 'join') return false;
   if (choice.v === 'take') {
    try { localStorage.setItem(BACKUP_KEY, JSON.stringify(hooks.getState())); } catch (e) {}
@@ -377,7 +377,7 @@ window.PowerSync = (() => {
    ${field('token', 'Schlüssel (Token) von GitHub', prefill.token, 'password', ' placeholder="github_pat_…"')}
    ${field('pass', 'Passwort für die Verschlüsselung', prefill.pass, 'password')}
    <p class="synchint">Auf jedem Gerät dasselbe Passwort. Niemand kann es wiederherstellen, schreib es dir gut auf.</p>
-   <div class="btns">${hooks.buttonHtml('help', 'So richtest du das ein', 'ghost')}${hooks.buttonHtml('', 'Abbrechen', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
+   <div class="btns">${hooks.buttonHtml('help', 'So richtest du das ein', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
   if (r.v === 'help') { await helpDialog(); return openSettings(r.vals); }
   if (r.v !== 'ok') return;
   const vals = { repo: r.vals.repo || '', token: r.vals.token || '', pass: r.vals.pass || '' };
@@ -402,8 +402,9 @@ window.PowerSync = (() => {
    ${field('token', 'Neuer Schlüssel (nur nötig, wenn der alte abgelaufen ist)', '', 'password', ' placeholder="github_pat_…"')}
    ${hasBackup ? `<p class="synchint">Die Liste, die vor dem Verbinden auf diesem Gerät war, ist noch aufgehoben.</p>
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('oldbackup', 'Alte Liste als Datei speichern')}</div>` : ''}
-   <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen')}${hooks.buttonHtml('ok', 'Fertig', 'pri')}</div>`);
-  if (r.vals.token && (r.v === 'ok' || r.v === 'now')) {
+   <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', 'pri')}</div>`);
+  // 1.6.0: Kein „Fertig“ mehr: Ein neu eingetragener Schlüssel gilt auch, wenn das Overlay mit dem X schließt
+  if (r.vals.token && (r.v === null || r.v === 'ok' || r.v === 'now')) {
    config.token = r.vals.token.trim();
    saveConfig();
    const result = await run();
@@ -425,7 +426,7 @@ window.PowerSync = (() => {
    const q = await hooks.modal(`<h2>Synchronisation trennen?</h2>
     <p>Dieses Gerät gleicht dann nicht mehr ab. Deine Liste bleibt hier, und die Liste im Repo bleibt auch.</p>
     <p>Token und Schlüssel werden von diesem Gerät gelöscht. Zum erneuten Verbinden brauchst du beides wieder.</p>
-    <div class="btns">${hooks.buttonHtml('', 'Abbrechen', 'ghost')}${hooks.buttonHtml('off', 'Trennen', 'pri danger')}</div>`);
+    <div class="btns">${hooks.buttonHtml('', 'Abbrechen', 'ghost')}${hooks.buttonHtml('off', 'Trennen', 'pri danger')}</div>`, { ask: true });
    if (q.v === 'off') { disconnect(); hooks.toast('Synchronisation auf diesem Gerät getrennt.'); }
   }
  }
