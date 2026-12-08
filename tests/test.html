@@ -1024,6 +1024,24 @@ test('Ziehen mit Lücke: genau an die Stelle, Anfang und Ende der Spalte, wichti
   await freshApp();
  }
 });
+// 1.9.0: Themenkarten mit dem Pfeil rechts im Kopf einklappen, bleibt nach Neuladen, Anzahl im Chip
+test('Themenkarte einklappen: Pfeil rechts im Kopf, bleibt nach Neuladen', async () => {
+ localStorage.setItem(KEY, JSON.stringify(gapData()));
+ await loadApp();
+ try {
+  const fold = () => $('.tc[data-id="CQ"] .chd .cfold');
+  expect(fold() && !fold().nextElementSibling, 'Pfeil steht nicht am rechten Rand des Kopfs');
+  expect(!$('.tc[data-id="CP"] .cfold'), 'Karte ohne Kopf hat einen Pfeil');
+  await click(fold());
+  expect(saved().tasks.CQ.closed === true && !$('.titem[data-id="q1"]') && fold().textContent.includes('0/2'), 'Karte ist nicht zugeklappt oder die Anzahl fehlt');
+  await loadApp();
+  expect($('.tc[data-id="CQ"]').classList.contains('cclosed'), 'Nach dem Neuladen ist die Karte wieder offen');
+  await click(fold());
+  expect(!('closed' in saved().tasks.CQ) && $('.titem[data-id="q1"]'), 'Karte geht nicht wieder auf');
+ } finally {
+  await freshApp();
+ }
+});
 test('Kategorie-Spalte mit Pfeiltaste verschieben (mit Rückgängig)', async () => {
  const grip = $('.colgrip[data-s="akq"]');
  expect(grip, 'Griff im Spaltenkopf fehlt');
