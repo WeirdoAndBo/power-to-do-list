@@ -1649,6 +1649,9 @@ span.check.ring:hover{background:transparent}
 .lchip svg{width:14px;height:14px;transition:transform .2s}
 .lfold.lchip,.lfold.lchip.lopen{transform:none}
 .lchip.lopen svg{transform:rotate(90deg)}
+/* 1.8.9: Anzahl erledigt/alle vor dem Pfeil; der Chip wird dann so breit wie nötig */
+.lchip:has(.lcount){width:auto;gap:1px;padding:0 3px 0 7px}
+.lcount{font-size:11.5px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
 
 /* ---------- Version D 1.7.5: Ganze Themenkarte wichtig ----------
    card.important: Die linke Außenkante der Karte ist eine signalrote Linie (folgt den runden Ecken). */
@@ -1751,21 +1754,27 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .scrow .field{flex-basis:100%;min-height:40px;font-size:14px}
 
 /* ============================================================================
-   1.8.8, Handy: Filter als Symbol im Bereichskopf, „Planung“ über dem Schalter
-   - .mfbtn = Filter „Nur Startklares“ (gedrückt = weiß hinterlegt). Die Zeile „Alles / Nur Startklares“ unter dem
-     Kopf (.mfilter) fällt am Handy weg. Am Desktop bleibt alles, wie es war.
-   - Der Schalter „Planung“ ist schmaler: das Wort klein über dem Schalter.
+   1.8.8/1.8.9, Handy: Filtersymbol im Bereichskopf, „Planen“ über dem Schalter
+   - .mfbtn = Filtersymbol rechts neben „Planen“, ohne Kreis. Es blendet die Zeile „Alles / Nur Startklares“
+     (.mfilter) ein und aus (body.filterrow). Gedrückt = Trichter gefüllt. .filtered = „Nur Startklares“ ist an
+     (kleiner Punkt, damit man es auch bei zugeklappter Zeile sieht). Am Desktop bleibt alles, wie es war.
+   - Der Schalter „Planen“ ist schmaler: das Wort klein über dem Schalter, ohne Hintergrund.
    ============================================================================ */
 .mfbtn{display:none}
 @media(max-width:600px){
- .cat.open>.mfilter{display:none}
- .cat.open>.colwrap{margin-top:12px}
- .cathead .mfbtn{display:grid;flex:none;width:40px;height:40px;margin-right:2px;color:var(--ink)}
- .cathead .mfbtn[aria-pressed=true]{background:var(--ink);color:var(--card)}
- body.areaopen .cat.open>.cathead .mfbtn{color:#fff;background:color-mix(in srgb,#fff 22%,transparent)}
- body.areaopen .cat.open>.cathead .mfbtn[aria-pressed=true]{background:#fff;color:var(--c)}
- .cathead .mswitch.planen,.dayhd .mswitch.planen{flex-direction:column;justify-content:center;gap:3px;min-height:40px;padding:3px 9px 4px;border-radius:12px;font-size:10.5px;line-height:1;letter-spacing:.02em}
+ body:not(.filterrow) .cat.open>.mfilter{display:none}
+ body:not(.filterrow) .cat.open>.colwrap{margin-top:12px}
+ .cathead .mfbtn{display:grid;position:relative;flex:none;width:36px;height:40px;margin-left:2px;border-radius:10px;color:var(--ink);background:none}
+ .cathead .mfbtn[aria-pressed=true] svg{fill:currentColor}
+ .cathead .mfbtn.filtered::after{content:'';position:absolute;top:7px;right:5px;width:7px;height:7px;border-radius:50%;background:currentColor}
+ body.areaopen .cat.open>.cathead .mfbtn{color:#fff;background:none}
+ .cathead .mswitch.planen,.dayhd .mswitch.planen,
+ body.areaopen .cat.open>.cathead .mswitch.planen,body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true]{flex-direction:column;justify-content:center;gap:3px;min-height:40px;padding:3px 4px 4px;font-size:10.5px;line-height:1;letter-spacing:.02em;background:none;box-shadow:none}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true]{color:#fff}
  .cathead .mswitch.planen i,.dayhd .mswitch.planen i{width:30px;height:17px}
  .cathead .mswitch.planen i::after,.dayhd .mswitch.planen i::after{width:13px;height:13px}
  .cathead .mswitch.planen[aria-checked=true] i::after,.dayhd .mswitch.planen[aria-checked=true] i::after{transform:translateX(13px)}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i{background:#fff}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i::after{background:var(--c);box-shadow:none}
+}
 }
