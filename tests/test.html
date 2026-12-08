@@ -348,15 +348,20 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   const bar = $('.wrap>.switch');
   // 1.1.10: Menü ⋯ immer rechts in der Leiste oben
   expect(vis($('.wrap>.switch .topmenu')) && !vis($('header [data-act="menu"]')) && vis(bar) && bar.getBoundingClientRect().top < 2, 'Menü steht nicht in der Leiste oder die Leiste ist nicht ganz oben');
-  // 1.8.8: Der Filter ist ein Symbol im Kopf neben „Planung“, die Zeile darunter fällt am Handy weg
+  // 1.8.9: Filtersymbol rechts neben „Planen“ blendet die Zeile „Alles / Nur Startklares“ ein und aus
+  if ($('.cat.open>.cathead .mfbtn[aria-pressed="true"]')) await click('.cat.open>.cathead .mfbtn');
   const head = $('.cat.open>.cathead').getBoundingClientRect(), filter = $('.cat.open>.cathead .mfbtn'), col = $('#cols>.col').getBoundingClientRect();
   expect(vis(filter) && !vis($('.cat.open .mfilter')) && bar.getBoundingClientRect().bottom <= head.top + 1 && head.bottom <= col.top, 'Reihenfolge Leiste, Kopf, Spalten stimmt nicht oder Filter-Symbol fehlt');
-  expect(filter.nextElementSibling?.matches('.mswitch.planen') && $('.cat.open>.cathead .planen .narrow').textContent === 'Planung', 'Filter-Symbol steht nicht neben „Planung“');
-  const before = saved().view;
+  expect(filter.previousElementSibling?.matches('.mswitch.planen') && $('.cat.open>.cathead .planen .narrow').textContent === 'Planen', 'Filter-Symbol steht nicht rechts neben „Planen“');
+  const viewBefore = saved().view;
   await click(filter);
-  expect(saved().view === (before === 'jetzt' ? 'baum' : 'jetzt') && $('.cat.open>.cathead .mfbtn').getAttribute('aria-pressed') === String(saved().view === 'jetzt'), 'Filter-Symbol schaltet nicht');
-  if (saved().view !== 'baum') await click('.cat.open>.cathead .mfbtn');
+  const modes = $('.cat.open .mfilter');
+  expect(vis(modes) && $('.cat.open>.cathead .mfbtn').getAttribute('aria-pressed') === 'true' && saved().view === viewBefore, 'Filter-Symbol blendet die Zeile nicht ein (oder ändert den Filter)');
+  expect(head.bottom <= modes.getBoundingClientRect().top && modes.getBoundingClientRect().bottom <= $('#cols>.col').getBoundingClientRect().top, 'Zeile steht nicht zwischen Kopf und Spalten');
+  await click(modes.querySelector('[data-view="baum"]'));
   expect(saved().view === 'baum', 'Filter im Bereich schaltet nicht');
+  await click('.cat.open>.cathead .mfbtn');
+  expect(!vis($('.cat.open .mfilter')) && saved().view === 'baum', 'Filter-Symbol blendet die Zeile nicht wieder aus');
   await click('.cat.open>.cathead .cname');
   await sleep(400);
   expect(saved().openCat === null && vis($('.wrap>.switch .topmenu')), 'Tipp auf den Namen klappt nicht zu oder Menü fehlt danach');

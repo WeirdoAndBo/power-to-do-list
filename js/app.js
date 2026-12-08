@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.8.8-d';
+const APP_VERSION = '1.8.9-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1113,9 +1113,12 @@ function titleHtml(task, noFold = false) {
  // 1.7.5: Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
  // „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
  // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt. Einmal auf den Titel tippen klappt weiter auch.
+ // 1.8.9: Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
+ const listItems = task.list || [];
+ const count = `<small class="lcount">${listItems.filter(item => item.done).length}/${listItems.length}</small>`;
  const chip = isList(task) && !noFold
   ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
-   + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${ICON_CHEVRON}</button>`
+   + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${listItems.length ? count : ''}${ICON_CHEVRON}</button>`
   : '';
  return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>${chip}`;
 }
@@ -1774,15 +1777,25 @@ function bereichBarHtml(bereich) {
 function planenSwitchHtml(color) {
  const on = !!state.planen;
  return `<button class="mswitch planen" role="switch" aria-checked="${on}" data-act="planen" style="--c:${color}"`
-  + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>${wideNarrow('Planungsmodus', 'Planung')}</span><i></i></button>`;
+  + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>${wideNarrow('Planungsmodus', 'Planen')}</span><i></i></button>`;
 }
-// 1.8.8, Handy: Der Filter „Alles / Nur Startklares“ ist ein Symbol im Bereichskopf neben „Planung“ (statt der
-// Zeile unter dem Kopf). Gedrückt (weiß hinterlegt) = Nur Startklares.
+// 1.8.9, Handy: Filtersymbol im Bereichskopf rechts neben „Planen“. Es blendet die Zeile „Alles / Nur Startklares“
+// unter dem Kopf ein und aus (gemerkt nur auf diesem Gerät, FILTER_ROW_KEY). Ist „Nur Startklares“ an, während die
+// Zeile zu ist, zeigt ein Punkt am Symbol, dass gefiltert wird.
+const FILTER_ROW_KEY = 'powerliste-filterzeile';
+let filterRow = false;
+try { filterRow = localStorage.getItem(FILTER_ROW_KEY) === '1'; } catch (e) {}
+function toggleFilterRow() {
+ filterRow = !filterRow;
+ try { localStorage.setItem(FILTER_ROW_KEY, filterRow ? '1' : '0'); } catch (e) {}
+ render();
+ document.querySelector('.mfbtn')?.focus();
+}
 const ICON_FILTER = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4V18l-3.6 2v-7.6z"/></svg>';
 function filterButtonHtml() {
- const on = state.view === 'jetzt';
- return `<button class="iconbtn mfbtn" data-act="filter" aria-pressed="${on}" aria-label="Nur Startklares zeigen"`
-  + ` title="${on ? 'Nur Startklares zu sehen. Tippen: alles zeigen' : 'Tippen: nur Startklares zeigen'}">${ICON_FILTER}</button>`;
+ const filtered = state.view === 'jetzt';
+ return `<button class="iconbtn mfbtn${filtered ? ' filtered' : ''}" data-act="filter" aria-pressed="${filterRow}" aria-label="Filter ${filterRow ? 'ausblenden' : 'einblenden'}"`
+  + ` title="${filtered ? 'Gefiltert: nur Startklares. ' : ''}Tippen: Filter ${filterRow ? 'ausblenden' : 'einblenden'}">${ICON_FILTER}</button>`;
 }
 // 1.1.5, Handy: die drei Modi unter dem Bereichskopf (und ab 1.1.6 unter dem Tageskopf in „Heute“)
 // 1.1.8 (Variante A): Oben wechselt man nur noch zwischen Übersicht und Heute. „Startklares“ ist ein Filter der
@@ -1805,7 +1818,7 @@ function bereichOpenHtml(bereich, primary = true) {
   : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen"><i>${ICON_CHEVRON}</i></button>`
    + `<span class="cname" title="Doppelt tippen: umbenennen">${name}</span></div>`;
  const head = `<div class="cathead${editing ? ' editing' : ''}"><button class="ct${bereich.id ? '' : ' keep'}" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" title="Zuklappen">`
-  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : filterButtonHtml() + planenSwitchHtml(bereich.color) + editButton}`
+  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : planenSwitchHtml(bereich.color) + filterButtonHtml() + editButton}`
   // Version C: Pfeil zum Auf- und Zuklappen ganz rechts außen
   + (editing ? '' : `<button class="iconbtn cattog" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen">${ICON_CHEVRON}</button>`) + `</div>`;
  const tabs = bereich.id
@@ -1873,6 +1886,7 @@ function render() {
  // 1.1.8: oben nur Übersicht / Heute; „Übersicht“ ist gedrückt bei Alles und bei Nur Startklares
  document.querySelectorAll('.wrap>.switch [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (state.view === 'heute' ? 'heute' : 'baum')));
  document.body.classList.toggle('planen', !!state.planen);
+ document.body.classList.toggle('filterrow', filterRow);
  $('#inboxSlot').innerHTML = state.inbox.length
   ? `<button class="inbox" data-act="inbox">Später einsortieren · <b>${state.inbox.length}</b></button>`
   : '';
@@ -6225,7 +6239,7 @@ function setView(view) {
  save();
  render();
 }
-// Filter der Übersicht (Zeile unter dem Bereichskopf, am Handy das Symbol im Kopf, Taste S). Gemerkt in state.machbar.
+// Filter der Übersicht (Zeile unter dem Bereichskopf, Taste S). Gemerkt in state.machbar.
 function setFilter(view) {
  state.machbar = view === 'jetzt';
  setView(view);
@@ -6416,7 +6430,7 @@ document.addEventListener('click', event => {
   case 'qheute': quickAdd(button.dataset.id, button.dataset.theme === '1'); break;
   case 'astheme': addAsTheme(); break;
   case 'planen': setPlanen(!state.planen); break;
-  case 'filter': setFilter(state.view === 'jetzt' ? 'baum' : 'jetzt'); document.querySelector('.mfbtn')?.focus(); break;
+  case 'filter': toggleFilterRow(); break;
   case 'daymenu': heuteSettingsDialog(); break;
   case 'gocol': {
    // 1.3.0, Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs

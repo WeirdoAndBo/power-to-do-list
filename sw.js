@@ -3,7 +3,7 @@
 // Bei jeder Änderung an den App-Dateien VERSION erhöhen (und APP_VERSION in js/app.js gleich setzen).
 // Die neue VERSION sorgt dafür, dass der Browser den neuen Service Worker installiert und die App
 // sich einmal neu lädt. Die Dateien selbst holt der Service Worker immer zuerst aus dem Netz.
-const VERSION = '1.8.8-d';
+const VERSION = '1.8.9-d';
 const CACHE = 'powerliste-' + VERSION;
 const FILES = [
   './',
