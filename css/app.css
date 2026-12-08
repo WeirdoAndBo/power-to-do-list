@@ -195,7 +195,7 @@ details.done[open] summary::before,details.bl[open] summary::before{transform:ro
 
 /* ---------- Ziehen: farbige Linie zeigt, wo das Gezogene landet ---------- */
 body.treedrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
-.treeline{position:fixed;z-index:59;height:3px;border-radius:2px;background:var(--c);pointer-events:none;box-shadow:0 0 0 2px var(--card)}
+.treeline{position:fixed;z-index:59;height:3px;border-radius:2px;background:var(--c);pointer-events:none}
 .treeline::before{content:'';position:absolute;left:-5px;top:-3.5px;width:10px;height:10px;border-radius:50%;background:var(--c)}
 
 /* ---------- Tab „Heute“ ---------- */
@@ -1404,7 +1404,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
    Version D 1.4.1 – Ziehen: parallel oder in die Kette
    Die Ziel-Linie sagt, was beim Loslassen passiert (data-label). Eingerückt mit Haken = in die Kette.
    ============================================================================ */
-.treeline[data-label]::after{content:attr(data-label);position:absolute;right:0;top:6px;padding:1px 8px;border-radius:9px;background:var(--c);color:#fff;font:700 12px/18px system-ui,sans-serif;white-space:nowrap;box-shadow:0 0 0 2px var(--card)}
+.treeline[data-label]::after{content:attr(data-label);position:absolute;right:0;top:6px;padding:1px 8px;border-radius:9px;background:var(--c);color:#fff;font:700 12px/18px system-ui,sans-serif;white-space:nowrap}
 .treeline.chain::before{left:-14px;top:-12px;width:10px;height:12px;border-radius:0 0 0 6px;background:none;border:solid var(--c);border-width:0 0 3px 3px}
 
 /* =====================================================================   Version D 1.4.3 – Desktop-Feinschliff
@@ -1730,6 +1730,18 @@ body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink)
 .dragx{scroll-snap-type:none!important}
 body.dragging-now{user-select:none;-webkit-user-select:none;cursor:grabbing}
 
+/* ---------- 1.8.8: Lücke beim Ziehen zwischen Karten (dropGap in js/app.js) ----------
+   .dropgap = die Lücke, an der die Karte bzw. das To-Do landet. Sie liegt auf dem farbigen Grund der Spalte, deshalb
+   hell gestrichelt (Kontrast in Hell und Dunkel) statt einer farbigen Linie. .src-gone = die gezogene Karte hat ihren
+   Platz der Lücke überlassen. Eine Liste mit Lücke zeigt keinen Leer-Hinweis und wird nicht eingefärbt. */
+.dropgap{flex:none;box-sizing:border-box;border:2px dashed rgb(255 255 255/.85);border-radius:16px;background:rgb(255 255 255/.14);pointer-events:none}
+.dropgap.idle{opacity:.35}
+.src-gone{display:none!important}
+.dropgap~.empty{display:none}
+body.dnd .zone:has(.dropgap),body.treedrag .zone:has(.dropgap){outline:none!important;background:none!important}
+/* Zugeklapptes Backlog als Ziel: hell statt dunkel eingefärbt */
+body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px solid rgb(255 255 255/.85)!important}
+
 /* 1.8.6: Popup „Kurzbefehle“: je Bereich eine Zeile mit Farbpunkt und „Link kopieren“ */
 .sclist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .scrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -1737,3 +1749,23 @@ body.dragging-now{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .scrow>span{flex:1;min-width:0}
 .scrow small{color:var(--mute)}
 .scrow .field{flex-basis:100%;min-height:40px;font-size:14px}
+
+/* ============================================================================
+   1.8.8, Handy: Filter als Symbol im Bereichskopf, „Planung“ über dem Schalter
+   - .mfbtn = Filter „Nur Startklares“ (gedrückt = weiß hinterlegt). Die Zeile „Alles / Nur Startklares“ unter dem
+     Kopf (.mfilter) fällt am Handy weg. Am Desktop bleibt alles, wie es war.
+   - Der Schalter „Planung“ ist schmaler: das Wort klein über dem Schalter.
+   ============================================================================ */
+.mfbtn{display:none}
+@media(max-width:600px){
+ .cat.open>.mfilter{display:none}
+ .cat.open>.colwrap{margin-top:12px}
+ .cathead .mfbtn{display:grid;flex:none;width:40px;height:40px;margin-right:2px;color:var(--ink)}
+ .cathead .mfbtn[aria-pressed=true]{background:var(--ink);color:var(--card)}
+ body.areaopen .cat.open>.cathead .mfbtn{color:#fff;background:color-mix(in srgb,#fff 22%,transparent)}
+ body.areaopen .cat.open>.cathead .mfbtn[aria-pressed=true]{background:#fff;color:var(--c)}
+ .cathead .mswitch.planen,.dayhd .mswitch.planen{flex-direction:column;justify-content:center;gap:3px;min-height:40px;padding:3px 9px 4px;border-radius:12px;font-size:10.5px;line-height:1;letter-spacing:.02em}
+ .cathead .mswitch.planen i,.dayhd .mswitch.planen i{width:30px;height:17px}
+ .cathead .mswitch.planen i::after,.dayhd .mswitch.planen i::after{width:13px;height:13px}
+ .cathead .mswitch.planen[aria-checked=true] i::after,.dayhd .mswitch.planen[aria-checked=true] i::after{transform:translateX(13px)}
+}
