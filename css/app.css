@@ -1778,3 +1778,12 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
  body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i::after{background:var(--c);box-shadow:none}
 }
 }
+
+/* ============================================================================
+   1.9.0: Themenkarten einklappen
+   .cfold = Pfeil-Chip am rechten Rand des Kartenkopfs (gleiche Optik wie der Listen-Chip .lchip). Zugeklappt
+   (.cclosed) steht davor erledigt/alle; die To-Dos sind ausgeblendet, Kopf und Fortschrittslinie bleiben.
+   ============================================================================ */
+.tc .chd>.cfold{flex:none;order:3;margin:0 2px 0 0}
+.tc.cclosed>.tlist{display:none}
+.tc.cclosed>.cprog{border-radius:0 0 16px 16px}

@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.8.9-d';
+const APP_VERSION = '1.9.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1122,6 +1122,15 @@ function titleHtml(task, noFold = false) {
   : '';
  return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>${chip}`;
 }
+// 1.9.0: Themenkarte ein- oder ausklappen (Pfeil rechts im Kopf)
+function toggleCardFold(id) {
+ const card = getTask(id);
+ if (!isCard(card)) return;
+ if (card.closed) delete card.closed; else card.closed = true;
+ save();
+ render();
+ document.querySelector(`.cfold[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
 // Liste ein- oder ausklappen. Erst nach kurzer Wartezeit, denn ein zweites Antippen bearbeitet den Text.
 let listFoldTimer = null;
 function toggleListFold(id, wait = DOUBLE_TAP_MS) {
@@ -1562,15 +1571,23 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
   // 1.4.3, Desktop: Ein leerer Kopf ist gleich ein offenes Textfeld (ein Klick, tippen, Enter = Kartentitel)
   + `<input class="hin" data-id="${card.id}" placeholder="Kartenthema" autocomplete="off" enterkeyhint="done" aria-label="Kartenthema eingeben">`;
- const head = theme
-  ? `<div class="chd">${headCheck}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}</div>`
+ // 1.9.0: Themenkarten lassen sich mit dem Pfeil am rechten Rand des Kopfs einklappen (card.closed, fehlt = offen;
+ // wird wie alle Felder auf andere Geräte mitgenommen). Zugeklappt zeigt der Chip erledigt/alle vor dem Pfeil.
+ const closed = theme && !!card.closed;
+ const fold = theme
+  ? `<button type="button" class="lchip cfold${closed ? '' : ' lopen'}" data-act="cfold" data-id="${card.id}" aria-expanded="${!closed}"`
+   + ` aria-label="Karte ${esc(shownTitle(card) || 'ohne Thema')} ${closed ? 'aufklappen' : 'zuklappen'}" title="${closed ? 'Karte aufklappen' : 'Karte zuklappen'}">`
+   + `${closed && all.length ? `<small class="lcount">${doneCount}/${all.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
- const { shown, followers } = visibleTodos(open, collapse);
+ const head = theme
+  ? `<div class="chd">${headCheck}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}${fold}</div>`
+  : '';
+ const { shown, followers } = closed ? { shown: [], followers: new Map() } : visibleTodos(open, collapse);
  // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
- return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">`
+ return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">`
   // 1.1.7: Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
   + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
 }
@@ -6430,6 +6447,7 @@ document.addEventListener('click', event => {
   case 'qheute': quickAdd(button.dataset.id, button.dataset.theme === '1'); break;
   case 'astheme': addAsTheme(); break;
   case 'planen': setPlanen(!state.planen); break;
+  case 'cfold': toggleCardFold(id); break;
   case 'filter': toggleFilterRow(); break;
   case 'daymenu': heuteSettingsDialog(); break;
   case 'gocol': {
