@@ -344,13 +344,18 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
  try {
   await click('.catbar[data-cat="privat"] .cball');
   const vis = el => el && el.offsetParent !== null;
-  // 1.1.8: Oben die dunkle Leiste Übersicht | Heute, dann Bereichskopf, Filter, Spalten. Kein Menü ⋯.
+  // 1.1.8: Oben die dunkle Leiste Übersicht | Heute, dann Bereichskopf, Spalten. Kein Menü ⋯.
   const bar = $('.wrap>.switch');
   // 1.1.10: Menü ⋯ immer rechts in der Leiste oben
   expect(vis($('.wrap>.switch .topmenu')) && !vis($('header [data-act="menu"]')) && vis(bar) && bar.getBoundingClientRect().top < 2, 'Menü steht nicht in der Leiste oder die Leiste ist nicht ganz oben');
-  const head = $('.cat.open>.cathead').getBoundingClientRect(), modes = $('.cat.open .mfilter'), col = $('#cols>.col').getBoundingClientRect();
-  expect(vis(modes) && bar.getBoundingClientRect().bottom <= head.top + 1 && head.bottom <= modes.getBoundingClientRect().top && modes.getBoundingClientRect().bottom <= col.top, 'Reihenfolge Leiste, Kopf, Filter, Spalten stimmt nicht');
-  await click(modes.querySelector('[data-view="baum"]'));
+  // 1.8.8: Der Filter ist ein Symbol im Kopf neben „Planung“, die Zeile darunter fällt am Handy weg
+  const head = $('.cat.open>.cathead').getBoundingClientRect(), filter = $('.cat.open>.cathead .mfbtn'), col = $('#cols>.col').getBoundingClientRect();
+  expect(vis(filter) && !vis($('.cat.open .mfilter')) && bar.getBoundingClientRect().bottom <= head.top + 1 && head.bottom <= col.top, 'Reihenfolge Leiste, Kopf, Spalten stimmt nicht oder Filter-Symbol fehlt');
+  expect(filter.nextElementSibling?.matches('.mswitch.planen') && $('.cat.open>.cathead .planen .narrow').textContent === 'Planung', 'Filter-Symbol steht nicht neben „Planung“');
+  const before = saved().view;
+  await click(filter);
+  expect(saved().view === (before === 'jetzt' ? 'baum' : 'jetzt') && $('.cat.open>.cathead .mfbtn').getAttribute('aria-pressed') === String(saved().view === 'jetzt'), 'Filter-Symbol schaltet nicht');
+  if (saved().view !== 'baum') await click('.cat.open>.cathead .mfbtn');
   expect(saved().view === 'baum', 'Filter im Bereich schaltet nicht');
   await click('.cat.open>.cathead .cname');
   await sleep(400);
@@ -956,6 +961,63 @@ test('To-Do aus der Karte auf eine andere Kategorie ziehen: wird dort eine eigen
   expect(cardIdOf('ex') === g1Card, 'Rückgängig holt „ex“ nicht auf die Karte zurück');
   await zeige(true);
  } finally { frame.style.width = ''; await sleep(200); }
+});
+// 1.8.8: Ziehen zwischen Karten öffnet eine Lücke genau dort, wo es landet; auch an Anfang und Ende der Spalte.
+// Wichtige Karten bleiben oben. Ein To-Do direkt über seine eigene Karte gezogen landet auch dort (vorher am Ende).
+function gapData() {
+ const d = mirrorData();
+ const now = Date.now();
+ const T = (id, t, x = {}) => ({ id, t, needs: [], soft: [], done: false, doneAt: null, goal: false, cat: null, area: null, prio: 0, created: now, ...x });
+ const C = (id, t, prio, x = {}) => ({ id, kind: 'card', t, needs: [], soft: [], done: false, doneAt: null, goal: false, cat: 'arbeit', area: 'akq', backlog: false, prio, created: now, theme: !!t, ...x });
+ d.tasks = Object.fromEntries([
+  C('CS', '', 9), T('s', 'Wichtig', { in: 'CS', ord: 0, important: true }),
+  C('CP', '', 8), T('p', 'Erstes', { in: 'CP', ord: 0 }),
+  C('CQ', 'Thema Q', 7), T('q1', 'Q eins', { in: 'CQ', ord: 0 }), T('q2', 'Q zwei', { in: 'CQ', ord: 1 }),
+  C('CR', '', 6), T('r', 'Letztes', { in: 'CR', ord: 0 })
+ ].map(t => [t.id, t]));
+ return d;
+}
+test('Ziehen mit Lücke: genau an die Stelle, Anfang und Ende der Spalte, wichtige bleiben oben', async () => {
+ frame.style.width = '1100px';
+ await sleep(200);
+ try {
+  localStorage.setItem(KEY, JSON.stringify(gapData()));
+  await loadApp();
+  const ids = () => $$('.col[data-area="akq"] .list.zone > .card').map(c => c.dataset.id).join();
+  const box = sel => $(sel).getBoundingClientRect();
+  expect(ids() === 'CS,CP,CQ,CR', 'Startreihenfolge stimmt nicht: ' + ids());
+  // Auf den Spaltenkopf = an den Anfang. Die wichtige Karte bleibt aber davor, die Lücke zeigt das.
+  const head = box('.col[data-area="akq"] .colhead');
+  await dragPath($('.titem[data-id="r"] .ttext'), [[head.x + 60, head.y + 10], [head.x + 62, head.y + 12]], 'mouse', async () => {
+   const gap = $('.col[data-area="akq"] .dropgap');
+   expect(gap && $('.card[data-id="CR"]').classList.contains('src-gone'), 'Keine Lücke oder die gezogene Karte macht keinen Platz');
+   const cardAbove = [...gap.parentElement.querySelectorAll('.card, .dropgap')].filter(el => !el.classList.contains('src-gone'));
+   expect(cardAbove[cardAbove.indexOf(gap) - 1]?.dataset.id === 'CS', 'Lücke steht nicht direkt unter der wichtigen Karte');
+   expect(!$('.col[data-area="akq"] .zone.over'), 'Liste mit Lücke wird zusätzlich eingefärbt');
+  });
+  expect(ids() === 'CS,CR,CP,CQ', 'Anfang der Spalte (unter Wichtigem) hat nicht geklappt: ' + ids());
+  // Auf das Feld „+ Neues To-Do“ = ans Ende
+  const field = box('.col[data-area="akq"] .colnew');
+  await dragPath($('.titem[data-id="p"] .ttext'), [[field.x + 60, field.y + 10], [field.x + 62, field.y + 12]]);
+  expect(ids() === 'CS,CR,CQ,CP', 'Ende der Spalte hat nicht geklappt: ' + ids());
+  // To-Do aus Karte Q direkt über Karte Q = eigene Karte genau dazwischen (nicht am Ende)
+  const q = box('.card[data-id="CQ"]');
+  await dragPath($('.titem[data-id="q2"] .ttext'), [[q.x + 60, q.y - 3], [q.x + 62, q.y - 3]]);
+  const own = saved().tasks.q2.in;
+  expect(own !== 'CQ' && ids() === `CS,CR,${own},CQ,CP`, 'Eigene Karte steht nicht direkt über Karte Q: ' + ids());
+  // In eine Karte: Linie ohne dunklen Rand, keine Lücke
+  const q1 = box('.titem[data-id="q1"]');
+  await dragPath($('.titem[data-id="r"] .ttext'), [[q1.x + 80, q1.y + q1.height * 0.7], [q1.x + 82, q1.y + q1.height * 0.7]], 'mouse', async () => {
+   const line = $('.treeline');
+   expect(line && win.getComputedStyle(line).boxShadow === 'none', 'Ziel-Linie hat noch einen Rand');
+   // Die Lücke bleibt blass stehen, damit die Karte unter dem Zeiger nicht wegrutscht
+   expect(!$('.dropgap') || $('.dropgap').classList.contains('idle'), 'Über einer Karte ist die Lücke noch aktiv');
+  });
+  expect(saved().tasks.r.in === 'CQ', 'To-Do ist nicht auf Karte Q gelandet');
+ } finally {
+  frame.style.width = '';
+  await freshApp();
+ }
 });
 test('Kategorie-Spalte mit Pfeiltaste verschieben (mit Rückgängig)', async () => {
  const grip = $('.colgrip[data-s="akq"]');

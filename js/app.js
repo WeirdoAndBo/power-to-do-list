@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.8.7-d';
+const APP_VERSION = '1.8.8-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1774,7 +1774,15 @@ function bereichBarHtml(bereich) {
 function planenSwitchHtml(color) {
  const on = !!state.planen;
  return `<button class="mswitch planen" role="switch" aria-checked="${on}" data-act="planen" style="--c:${color}"`
-  + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>${wideNarrow('Planungsmodus', 'Planen')}</span><i></i></button>`;
+  + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>${wideNarrow('Planungsmodus', 'Planung')}</span><i></i></button>`;
+}
+// 1.8.8, Handy: Der Filter „Alles / Nur Startklares“ ist ein Symbol im Bereichskopf neben „Planung“ (statt der
+// Zeile unter dem Kopf). Gedrückt (weiß hinterlegt) = Nur Startklares.
+const ICON_FILTER = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4V18l-3.6 2v-7.6z"/></svg>';
+function filterButtonHtml() {
+ const on = state.view === 'jetzt';
+ return `<button class="iconbtn mfbtn" data-act="filter" aria-pressed="${on}" aria-label="Nur Startklares zeigen"`
+  + ` title="${on ? 'Nur Startklares zu sehen. Tippen: alles zeigen' : 'Tippen: nur Startklares zeigen'}">${ICON_FILTER}</button>`;
 }
 // 1.1.5, Handy: die drei Modi unter dem Bereichskopf (und ab 1.1.6 unter dem Tageskopf in „Heute“)
 // 1.1.8 (Variante A): Oben wechselt man nur noch zwischen Übersicht und Heute. „Startklares“ ist ein Filter der
@@ -1797,7 +1805,7 @@ function bereichOpenHtml(bereich, primary = true) {
   : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen"><i>${ICON_CHEVRON}</i></button>`
    + `<span class="cname" title="Doppelt tippen: umbenennen">${name}</span></div>`;
  const head = `<div class="cathead${editing ? ' editing' : ''}"><button class="ct${bereich.id ? '' : ' keep'}" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" title="Zuklappen">`
-  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : planenSwitchHtml(bereich.color) + editButton}`
+  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : filterButtonHtml() + planenSwitchHtml(bereich.color) + editButton}`
   // Version C: Pfeil zum Auf- und Zuklappen ganz rechts außen
   + (editing ? '' : `<button class="iconbtn cattog" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen">${ICON_CHEVRON}</button>`) + `</div>`;
  const tabs = bereich.id
@@ -3632,7 +3640,7 @@ function colsAt(y) {
     mode       'lift' (Element hebt sich an und folgt) oder 'ghost' (Schwebebild folgt, Original wird blass)
     ghost      bei 'ghost': das Schwebebild; ghostAt 'grab' = bleibt da, wo man es angefasst hat (Kopie einer Karte),
                sonst ein Schild über dem Zeiger (so bleiben Linie und Hinweis darunter frei)
-    others     bei 'lift': () => die Elemente, die beim Einsortieren zur Seite gleiten
+    others     bei 'lift': () => die Elemente, die beim Einsortieren zur Seite gleiten (d.slide)
     followX    bei 'lift': false = folgt nur senkrecht (Vorher-Liste: waagerecht wählt man dort die Ebene)
     bodyClass  Klasse am body während des Ziehens (für die Gestaltung der Ablageziele)
     scrollX    () => Element, das seitlich mitscrollt (oder null)
@@ -3661,10 +3669,10 @@ function startDrag(event, o) {
    if (!this.line.isConnected) document.body.append(this.line);
   },
   hideLine() { this.line?.remove(); },
-  // bei 'lift': DOM ändern und die anderen von ihrer alten Stelle sanft hingleiten lassen
-  slide(fn) {
-   if (!state.anim || !o.others) { fn(); return; }
-   const els = o.others().filter(el => el !== source);
+  // DOM ändern und die Elemente (bei 'lift' sonst o.others) von ihrer alten Stelle sanft hingleiten lassen
+  slide(fn, els = o.others ? o.others() : []) {
+   if (!state.anim || !els.length) { fn(); return; }
+   els = els.filter(el => el !== source);
    const before = new Map(els.map(el => [el, naturalBox(el).top]));
    fn();
    before.forEach((top, el) => {
@@ -3987,21 +3995,139 @@ function moveListItems(task, order) {
  render();
 }
 
-// 3) Karte ziehen (Übersicht, Schalter „Machbar“ an oder aus).
-//    Ablageziele (data-drop im HTML): Zeitnah, Backlog, Knöpfe der Kategorie-Navigation, Bereich-Leisten.
-//    In Zeitnah und Backlog zeigt eine farbige Linie, an welcher Stelle die Karte landet (Reihenfolge).
-// Karten, die direkt in dieser Ablagefläche liegen (ohne die gezogene)
-const dropItems = (zone, source) => [...zone.querySelectorAll('.card')]
- .filter(el => el !== source && el.closest('[data-drop]') === zone);
+// 3) Karte ziehen (Übersicht, Filter „Alles“ oder „Nur Startklares“).
+//    Ablageziele (data-drop im HTML): Listen einer Spalte (Zeitnah, Backlog, Sammlung), Knöpfe der
+//    Kategorie-Navigation, Bereich-Leisten. In den Listen öffnet sich eine Lücke an der Stelle, an der die Karte landet.
+// Karten, die direkt in dieser Ablagefläche liegen (ohne skip)
+const dropItems = (zone, skip) => [...zone.querySelectorAll('.card')]
+ .filter(el => el !== skip && el.closest('[data-drop]') === zone);
+// 1.8.8: Ablagefläche unter dem Zeiger. Steht er in einer Spalte, aber auf keiner Liste (Spaltenkopf, „Zeitnah“,
+// Feld „+ Neues To-Do“, Freiraum unten), zählt die nächstgelegene Liste dieser Spalte: So kommt man leicht an
+// den Anfang und das Ende einer Spalte.
+function dropZoneAt(under, y) {
+ const zone = under?.closest('[data-drop]');
+ if (zone || !under) return zone || null;
+ const col = under.closest('#acc .cat.open .col:not(.coladd)');
+ if (!col) return null;
+ const distance = el => { const box = el.getBoundingClientRect(); return y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0; };
+ const lists = [...col.querySelectorAll('[data-drop][data-bl]')].filter(gapList);
+ return lists.sort((a, b) => distance(a) - distance(b))[0] || null;
+}
+// Die Liste einer Ablagefläche, in der sich eine Lücke öffnen kann (zugeklapptes Backlog, Knöpfe, Leisten: keine)
+function gapList(zone) {
+ if (!zone || zone.dataset.bl === undefined) return null;
+ if (zone.matches('.list')) return zone;
+ return zone.matches('details[open]') ? zone.querySelector(':scope > .list') : null;
+}
+/* 1.8.8: Lücke beim Ziehen von Karten und To-Dos zwischen die Karten einer Liste. Die Karten rücken sanft
+   auseinander, die Lücke steht genau da, wo das Gezogene beim Loslassen landet (auch vor der ersten und hinter der
+   letzten Karte). Die gezogene Karte (hide) macht beim Aufnehmen der Lücke Platz, damit nichts springt.
+   Steht der Zeiger über einer Karte (To-Do hineinziehen), bleibt die Lücke blass stehen (idle): Würde sie sich
+   schließen, rutschte die Karte unter dem Zeiger weg, und die Lücke ginge auf und zu.
+   Wichtige Karten stehen immer oben (byImportantThenPrio): Die Lücke geht deshalb für eine nicht wichtige Karte
+   nie über eine wichtige und für eine wichtige nie unter eine nicht wichtige.
+   d = startDrag-Objekt, height = Höhe der Lücke, important = das Gezogene ist wichtig. */
+function dropGap(d, { height, important, hide = null }) {
+ const el = document.createElement('div');
+ el.className = 'dropgap';
+ el.style.height = height + 'px';
+ const cardsAround = () => [...document.querySelectorAll('#acc .cat.open .col .card')];
+ const isImportant = cardEl => hasImportant(getTask(cardEl.dataset.id));
+ let started = false;
+ const gap = {
+  zone: null,   // Ablagefläche, in der die Lücke gerade steht
+  hidden: hide, // die Karte, die der Lücke Platz gemacht hat
+  // Beim ersten Mal: Die Lücke nimmt den Platz der gezogenen Karte ein
+  start() {
+   if (started || !hide) return;
+   started = true;
+   hide.before(el);
+   hide.classList.add('src-gone');
+   gap.zone = hide.closest('[data-drop]');
+  },
+  // Zeiger über einer Karte: Lücke bleibt, wo sie ist, nur blass
+  idle() {
+   gap.start();
+   el.classList.add('idle');
+  },
+  // Lücke in zone an die Stelle für die Zeigerhöhe y setzen (keine Liste: Lücke schließen). Gibt true zurück,
+  // wenn sie jetzt in einer Liste steht.
+  place(zone, y) {
+   gap.start();
+   el.classList.remove('idle');
+   const list = gapList(zone);
+   if (!list) {
+    if (el.isConnected) d.slide(() => el.remove(), cardsAround());
+    gap.zone = null;
+    return false;
+   }
+   const items = dropItems(zone, hide);
+   let beforeEl = itemBelow(items, null, y);
+   const firstPlain = items.find(c => !isImportant(c)) || null;
+   if (!important && beforeEl && isImportant(beforeEl)) beforeEl = firstPlain;
+   if (important && firstPlain && (!beforeEl || items.indexOf(beforeEl) > items.indexOf(firstPlain))) beforeEl = firstPlain;
+   const last = items.at(-1);
+   const there = beforeEl ? el.nextElementSibling === beforeEl : last ? last.nextElementSibling === el : el.parentNode === list;
+   if (!there || gap.zone !== zone) {
+    d.slide(() => {
+     if (beforeEl) beforeEl.before(el);
+     else if (last) last.after(el);
+     else list.prepend(el);
+    }, cardsAround());
+   }
+   gap.zone = zone;
+   return true;
+  },
+  // IDs der Karten der Liste von oben nach unten, an der Stelle der Lücke steht id
+  order(id) {
+   return [...gap.zone.querySelectorAll('.card, .dropgap')]
+    .filter(x => x === el || (x !== hide && x.closest('[data-drop]') === gap.zone))
+    .map(x => x === el ? id : x.dataset.id);
+  },
+  // Aufräumen (nach dem Loslassen oder Abbruch)
+  remove() {
+   el.remove();
+   hide?.classList.remove('src-gone');
+  }
+ };
+ return gap;
+}
+// Reihenfolge der Ablagefläche zone mit id an der Stelle der Lücke, bei zugeklapptem Backlog ans Ende.
+// skip = Karte, die nicht mehr dort steht (die gezogene)
+function dropOrder(gap, zone, id, skip) {
+ if (gap.zone === zone) return gap.order(id);
+ return [...dropItems(zone, skip).map(el => el.dataset.id), id];
+}
+// Landet die Karte cardId (in order unter id) genau dort, wo sie schon steht? Dann ändert sich nichts.
+const sameOrder = (zone, order, id, cardId) =>
+ order.map(x => x === id ? cardId : x).join() === dropItems(zone, null).map(el => el.dataset.id).join();
+// To-Do ziehen: Karte einer Liste unter dem Zeiger, nach ihrer Lage ohne Gleit-Animation (sonst würde die Lücke
+// flackern). Der Rand oben und unten (DROP_EDGE) gehört schon zum Zwischenraum, so trifft man ihn leichter.
+const DROP_EDGE = 10;
+function cardInZoneAt(zone, y, skip) {
+ if (!gapList(zone)) return null;
+ return dropItems(zone, skip).find(el => {
+  const box = naturalBox(el);
+  return y >= box.top + DROP_EDGE && y <= box.bottom - DROP_EDGE;
+ }) || null;
+}
 function dragCard(event, grip) {
  const id = grip.dataset.id;
  const source = grip.closest('.card');
- // Schwebebild: eine Kopie der Karte. Ziel-Karte aus der Übersicht: ohne die aufgeklappten Vorher-To-Dos
+ const card = getTask(id);
+ // Schwebebild: eine Kopie der Karte (ohne aufgeklappte Unterlisten)
  const ghost = source.cloneNode(true);
  ghost.classList.add('dragghost');
  ghost.querySelectorAll(':scope > ul').forEach(el => el.remove());
- let over = null;          // Ablageziel unter dem Zeiger
- let beforeEl = null;      // Karte, vor der die gezogene landet (null = ans Ende)
+ let over = null;          // Ablageziel ohne Lücke (Knopf, Leiste, zugeklapptes Backlog) unter dem Zeiger
+ let zone = null;          // Ablagefläche unter dem Zeiger
+ let gap = null;
+ const setOver = el => {
+  if (el === over) return;
+  over?.classList.remove('over');
+  over = el;
+  over?.classList.add('over');
+ };
  startDrag(event, {
   source,
   mode: 'ghost',
@@ -4010,35 +4136,25 @@ function dragCard(event, grip) {
   bodyClass: 'dnd',
   scrollX: () => colsAt(event.clientY),
   move(d) {
-   const target = document.elementFromPoint(d.x, d.y)?.closest('[data-drop]') || null;
-   if (target !== over) {
-    over?.classList.remove('over');
-    over = target;
-    over?.classList.add('over');
-   }
-   // Stelle in der Liste: Linie vor der Karte unter dem Zeiger bzw. hinter der letzten
-   const items = over && over.dataset.bl !== undefined ? dropItems(over, source) : [];
-   beforeEl = items.length ? itemBelow(items, source, d.y) : null;
-   if (items.length) {
-    const zoneBox = over.getBoundingClientRect();
-    const y = beforeEl ? beforeEl.getBoundingClientRect().top - 5 : items[items.length - 1].getBoundingClientRect().bottom + 5;
-    d.showLine(zoneBox.left + 8, zoneBox.width - 16, y);
-   } else d.hideLine();
+   gap ||= dropGap(d, { height: source.offsetHeight, important: hasImportant(card), hide: source });
+   zone = dropZoneAt(document.elementFromPoint(d.x, d.y), d.y);
+   setOver(gap.place(zone, d.y) ? null : zone);
   },
-  end: () => over?.classList.remove('over'),
+  end() {
+   setOver(null);
+   gap?.remove();
+  },
   drop() {
-   if (!over) return;
-   const drop = over.dataset;
+   if (!zone) return;
+   const drop = zone.dataset;
    if (drop.drop === 'cat') {
     // Auf eine Bereich-Leiste: in die erste Kategorie dieses Bereichs
     const bereich = getBereich(drop.cat);
     moveTo(id, { cat: drop.cat, area: bereich && bereich.subs.length ? bereich.subs[0].id : '' });
    } else if (drop.bl !== undefined) {
-    // In Zeitnah oder Backlog einer Spalte: an die markierte Stelle
-    const order = dropItems(over, source).map(el => el.dataset.id);
-    const at = beforeEl ? order.indexOf(beforeEl.dataset.id) : order.length;
-    order.splice(at, 0, id);
-    dropCard(id, { cat: drop.cat, area: drop.area, bl: drop.bl === '1' }, order);
+    // In Zeitnah, Backlog oder Sammlung einer Spalte: an die Stelle der Lücke
+    const order = dropOrder(gap, zone, id, source);
+    if (!sameOrder(zone, order, id, id)) dropCard(id, { cat: drop.cat, area: drop.area, bl: drop.bl === '1' }, order);
    } else {
     moveTo(id, { cat: drop.cat, area: drop.area });
    }
@@ -4181,6 +4297,9 @@ function dragTodo(event, item) {
  const srcCard = cardOf(task);
  if (!task || !srcCard) return;
  const color = item.style.getPropertyValue('--c');
+ // Steht es allein auf einer Karte ohne Kopf, zieht die ganze Karte um: Sie macht der Lücke Platz
+ const alone = todosOf(srcCard).length === 1 && !isTheme(srcCard);
+ const srcCardEl = item.closest('.card');
  let target = null;
  let over = null;
  const setOver = el => {
@@ -4190,6 +4309,7 @@ function dragTodo(event, item) {
   over?.classList.add('over');
  };
  let indent = null;   // 1.4.1: Einrück-Bewegung über dem Ziel (dropIndent)
+ let gap = null;      // 1.8.8: Lücke zwischen den Karten (dropGap)
  startDrag(event, {
   source: item,
   mode: 'ghost',
@@ -4199,9 +4319,17 @@ function dragTodo(event, item) {
   scrollX: () => colsAt(event.clientY),
   move(d) {
    const { x, y } = d;
+   gap ||= dropGap(d, {
+    height: alone ? srcCardEl.offsetHeight : Math.max(48, item.offsetHeight + 14),
+    important: alone ? hasImportant(srcCard) : !!task.important,
+    hide: alone ? srcCardEl : null
+   });
    const under = document.elementFromPoint(x, y);
-   const cardEl = under && under.closest('#acc .tc:not(.hc)');
+   const zone = dropZoneAt(under, y);
+   // 1.8.8: In einer Liste zählt die Lage der Karten ohne Gleit-Animation, und ihr Rand gehört schon zum Zwischenraum
+   const cardEl = zone ? cardInZoneAt(zone, y, gap.hidden) : under && under.closest('#acc .tc:not(.hc)');
    if (cardEl) {
+    gap.idle();
     setOver(null);
     document.body.classList.remove('dnd');
     const items = [...cardEl.querySelectorAll('.titem:not(.mirror)')].filter(el => el !== item);  // 1.7.0: nicht neben einen Spiegel
@@ -4237,27 +4365,18 @@ function dragTodo(event, item) {
      target = { cardId: cardEl.dataset.id, refId: refEl.dataset.id, side, chain };
     }
    } else {
-    const zone = under && under.closest('[data-drop]');
-    setOver(zone);
+    // Zwischen die Karten (Lücke), auf einen Kategorie-Knopf oder eine Bereich-Leiste
     indent = null;
+    d.hideLine();
     document.body.classList.toggle('dnd', !!zone);
-    if (zone) {
-     const items = zone.dataset.bl !== undefined ? dropItems(zone, null) : [];
-     const beforeEl = items.length ? itemBelow(items, null, y) : null;
-     if (items.length) {
-      const zoneBox = zone.getBoundingClientRect();
-      d.showLine(zoneBox.left + 8, zoneBox.width - 16, beforeEl ? beforeEl.getBoundingClientRect().top - 5 : items.at(-1).getBoundingClientRect().bottom + 5);
-     } else d.hideLine();
-     target = { zone, beforeEl };
-    } else {
-     d.hideLine();
-     target = null;
-    }
+    setOver(gap.place(zone, y) ? null : zone);
+    target = zone ? { zone } : null;
    }
   },
   end() {
    document.body.classList.remove('dnd');
    setOver(null);
+   gap?.remove();
   },
   drop() {
    if (!target) return;
@@ -4278,16 +4397,12 @@ function dragTodo(event, item) {
    const bereich = getBereich(drop.cat);
    const area = drop.drop === 'cat' ? (bereich && bereich.subs.length ? (bereich.subs.find(k => !k.inbox) || bereich.subs[0]).id : '') : drop.area;
    const bl = drop.bl === undefined ? undefined : drop.bl === '1';
-   let order = null;
-   if (drop.bl !== undefined) {
-    order = dropItems(target.zone, null).map(el => el.dataset.id).filter(x => x !== srcCard.id);
-    order.splice(target.beforeEl && order.includes(target.beforeEl.dataset.id) ? order.indexOf(target.beforeEl.dataset.id) : order.length, 0, id);
-   }
-   const alone = todosOf(srcCard).length === 1 && !isTheme(srcCard);
+   // 1.8.8: Reihenfolge genau so, wie die Lücke es gezeigt hat (die Karte des To-Dos bleibt mitgezählt, wenn sie bleibt)
+   const order = drop.bl !== undefined ? dropOrder(gap, target.zone, id, gap.hidden) : null;
    if (alone) {
     // Die Karte selbst zieht um (gleiche Karte, nur anderer Platz)
-    if (order) dropCard(srcCard.id, { cat: drop.cat, area, bl }, order.map(x => x === id ? srcCard.id : x));
-    else moveTo(srcCard.id, { cat: drop.cat, area });
+    if (!order) moveTo(srcCard.id, { cat: drop.cat, area });
+    else if (!sameOrder(target.zone, order, id, srcCard.id)) dropCard(srcCard.id, { cat: drop.cat, area, bl }, order.map(x => x === id ? srcCard.id : x));
     return;
    }
    todoToNewCard(id, { cat: drop.cat, area, bl }, order);
@@ -6102,6 +6217,19 @@ function openDayPicker(button, id) {
  menu.style.transformOrigin = `${r.left + r.width / 2 - parseFloat(menu.style.left)}px 50%`;
  (menu.querySelector('[aria-checked=true]') || menu.querySelector('button'))?.focus({ preventScroll: true });
 }
+// Ansicht wechseln: 'baum' (Übersicht, Alles), 'jetzt' (Übersicht, Nur Startklares), 'heute' (Tagesplan).
+// 1.4.3: „Nur Startklares“ zeigt immer nur die startklaren To-Dos, alle aufgeklappten Ketten gehen zu.
+function setView(view) {
+ state.view = view;
+ if (view === 'jetzt') foldOpen.clear();
+ save();
+ render();
+}
+// Filter der Übersicht (Zeile unter dem Bereichskopf, am Handy das Symbol im Kopf, Taste S). Gemerkt in state.machbar.
+function setFilter(view) {
+ state.machbar = view === 'jetzt';
+ setView(view);
+}
 // Schalter „Planen“ an/aus (1.1.4)
 function setPlanen(on) {
  state.planen = on;
@@ -6221,12 +6349,8 @@ document.addEventListener('click', event => {
   // 1.1.8: Oben Übersicht / Heute. „Übersicht“ öffnet sich mit dem zuletzt gewählten Filter (state.machbar).
   // Der Filter unter dem Bereichskopf schaltet zwischen Alles ('baum') und Nur Startklares ('jetzt').
   const wanted = viewButton.dataset.view;
-  if (viewButton.closest('.mfilter')) { state.view = wanted === 'jetzt' ? 'jetzt' : 'baum'; state.machbar = state.view === 'jetzt'; }
-  else state.view = wanted === 'heute' ? 'heute' : (state.machbar ? 'jetzt' : 'baum');
-  // 1.4.3: „Nur Startklares“ zeigt immer nur die startklaren To-Dos, alle aufgeklappten Ketten gehen zu
-  if (state.view === 'jetzt') foldOpen.clear();
-  save();
-  render();
+  if (viewButton.closest('.mfilter')) setFilter(wanted === 'jetzt' ? 'jetzt' : 'baum');
+  else setView(wanted === 'heute' ? 'heute' : (state.machbar ? 'jetzt' : 'baum'));
   return;
  }
  const button = event.target.closest('[data-act]');
@@ -6292,6 +6416,7 @@ document.addEventListener('click', event => {
   case 'qheute': quickAdd(button.dataset.id, button.dataset.theme === '1'); break;
   case 'astheme': addAsTheme(); break;
   case 'planen': setPlanen(!state.planen); break;
+  case 'filter': setFilter(state.view === 'jetzt' ? 'baum' : 'jetzt'); document.querySelector('.mfbtn')?.focus(); break;
   case 'daymenu': heuteSettingsDialog(); break;
   case 'gocol': {
    // 1.3.0, Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs
@@ -6621,11 +6746,7 @@ document.addEventListener('keydown', event => {
   case 's': case 'S':
    if (state.view === 'heute') return;
    event.preventDefault();
-   state.view = state.view === 'jetzt' ? 'baum' : 'jetzt';
-   state.machbar = state.view === 'jetzt';
-   if (state.view === 'jetzt') foldOpen.clear();
-   save();
-   render();
+   setFilter(state.view === 'jetzt' ? 'baum' : 'jetzt');
    break;
   case '?': event.preventDefault(); shortcutsDialog(); break;
  }
