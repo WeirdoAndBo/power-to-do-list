@@ -1787,3 +1787,29 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .tc .chd>.cfold{flex:none;order:3;margin:0 2px 0 0}
 .tc.cclosed>.tlist{display:none}
 .tc.cclosed>.cprog{border-radius:0 0 16px 16px}
+
+/* ============================================================================
+   1.10.0: Wiederholte To-Dos
+   .check.rep = Abhak-Knopf eines wiederholten To-Dos: statt der Kreislinie zwei halbkreisförmige Pfeile (.rarrows).
+   Abgehakt füllt sich der Kreis innen (.rfill), die Pfeile bleiben sichtbar. Wichtig = rote Pfeile.
+   Im Overlay „Wiederholen“ (repeatDialog) gelten die Auswahlzeilen von .hset; .repn = Zahl / Datum in einer Zeile.
+   ============================================================================ */
+.check.rep{box-shadow:none;background:transparent;position:relative}
+.check.rep:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.check.rep .repsvg{position:absolute;inset:0;width:100%;height:100%;opacity:1;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.repsvg .rarrows{stroke:color-mix(in srgb,var(--c) 70%,var(--mute));stroke-width:2}
+.repsvg .rfill{fill:var(--c);opacity:0;transition:opacity .2s}
+.check.rep>svg:not(.repsvg){position:relative}
+.check.rep[aria-checked=true]{background:transparent}
+.check.rep[aria-checked=true] .rfill{opacity:1}
+.check.rep[aria-checked=true] .rarrows{stroke:var(--c)}
+.check.rep.imp{box-shadow:none;background:rgb(229 38 28/.12)}
+.check.rep.imp .rarrows{stroke:#e5261c}
+.hset .repn{display:flex;align-items:center;gap:8px;padding:2px 12px 10px 12px}
+.hset .repn .field{margin:0;flex:1;min-width:0}
+.hset .repn input[type=number]{max-width:110px;flex:none}
+.hset .sgrp:not(:has(input[name=end][value=count]:checked)) .repn.rcount,
+.hset .sgrp:not(:has(input[name=end][value=date]:checked)) .repn.rdate,
+.hset .sgrp:not(:has(input[name=every][value=weekly]:checked)) .wdays{display:none}
+.hset .wdays input[type=checkbox]{position:absolute;opacity:0;pointer-events:none}
+.repset .rtodo{font-weight:600;margin:0 6px 6px}
