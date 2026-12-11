@@ -1013,8 +1013,8 @@ test('Ziehen mit Lücke: genau an die Stelle, Anfang und Ende der Spalte, wichti
   // In eine Karte: Linie ohne dunklen Rand, keine Lücke
   const q1 = box('.titem[data-id="q1"]');
   await dragPath($('.titem[data-id="r"] .ttext'), [[q1.x + 80, q1.y + q1.height * 0.7], [q1.x + 82, q1.y + q1.height * 0.7]], 'mouse', async () => {
-   const line = $('.treeline');
-   expect(line && win.getComputedStyle(line).boxShadow === 'none', 'Ziel-Linie hat noch einen Rand');
+   // 1.10.1: Statt der Linie zeigt die Karte die Vorschau (das To-Do als blasse Zeile an seiner künftigen Stelle)
+   expect($('.card[data-id="CQ"] .tlist.dropsim .titem.dropph[data-id="r"]') && $('.card[data-id="CQ"] .tlist.simhide'), 'Keine Vorschau auf der Ziel-Karte');
    // Die Lücke bleibt blass stehen, damit die Karte unter dem Zeiger nicht wegrutscht
    expect(!$('.dropgap') || $('.dropgap').classList.contains('idle'), 'Über einer Karte ist die Lücke noch aktiv');
   });
@@ -1865,6 +1865,8 @@ test('Ziehen in einer Karte: einrücken = in die Kette, hinhalten = parallel', a
   await click('#undo');
  } finally { frame.style.width = ''; await sleep(200); }
 });
+// 1.10.1: Hinweis beim Ziehen eines To-Dos (an der Vorschau-Zeile, sonst an der Linie)
+const dropLabelNow = () => $('.dropph .phtag')?.textContent || $('.treeline')?.dataset.label || '';
 // 1.4.1: Reihenfolge der To-Dos auf der Karte von g1 (c, desk → a, ex, b → g1 in den Testdaten)
 const g1Order = () => todos().filter(t => t.in === cardIdOf('g1')).sort((x, y) => x.ord - y.ord).map(t => t.id).join(',');
 test('1.4.1: Hinhalten = parallel – darunter = zweiter Zweig (1.8.5), darüber über den Kettenanfang', async () => {
@@ -1873,7 +1875,8 @@ test('1.4.1: Hinhalten = parallel – darunter = zweiter Zweig (1.8.5), darüber
  // 1.8.5: Unter „desk“ (desk → a): parallel kommt direkt unter desk, a wartet dann auf beide (Zusammenführung)
  let desk = $('.titem[data-id="desk"]').getBoundingClientRect();
  let label = '';
- await dragPath($('.titem[data-id="c"] .ttext'), [[desk.x + 60, desk.bottom - 4]], 'mouse', () => { label = $('.treeline')?.dataset.label || ''; });
+ // 1.10.1: Die Vorschau verschiebt die Zeilen etwas (die gezogene Zeile ist im Ergebnis ggf. niedriger), deshalb mitten in die untere Hälfte
+ await dragPath($('.titem[data-id="c"] .ttext'), [[desk.x + 60, desk.top + desk.height * 0.75]], 'mouse', () => { label = dropLabelNow(); });
  expect(label === 'parallel', 'Ziel-Linie zeigt nicht „parallel“: ' + label);
  let s = saved();
  expect(!s.tasks.c.needs.length && g1Order() === 'desk,c,a,ex,b,g1', 'c steht nicht als Zweig unter desk: ' + g1Order());
@@ -1891,7 +1894,7 @@ test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nac
  let c = $('.titem[data-id="c"]').getBoundingClientRect();
  let label = '';
  await dragPath($('.titem[data-id="ex"] .ttext'), [[c.x + 60, c.bottom - 4], [c.x + 90, c.bottom - 4]], 'mouse', () => {
-  label = $('.treeline')?.dataset.label || '';
+  label = dropLabelNow();
  });
  expect(label === 'Kette · danach', 'Ziel-Linie zeigt nicht „Kette · danach“: ' + label);
  let s = saved();
@@ -1905,7 +1908,7 @@ test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nac
  // Eingerückt, dann wieder nach links: parallel
  c = $('.titem[data-id="c"]').getBoundingClientRect();
  await dragPath($('.titem[data-id="g1"] .ttext'), [[c.x + 60, c.top + 4], [c.x + 90, c.top + 4], [c.x + 62, c.top + 4]], 'mouse', () => {
-  label = $('.treeline')?.dataset.label || '';
+  label = dropLabelNow();
  });
  expect(label === 'parallel', 'Nach dem Zurückziehen steht nicht „parallel“: ' + label);
  expect(g1Order().startsWith('g1,') && !saved().tasks.c.needs.includes('g1'), 'g1 steht nicht parallel ganz oben: ' + g1Order());
@@ -3311,6 +3314,85 @@ test('1.10.0: Wiederholte To-Dos: Einstellen im ⋯, Pfeil-Kreis, Abhaken nur f�
  await sleep(60);
  await closeModal();
  expect(!('rep' in saved().tasks.g8), '„Nicht wiederholen“ löscht die Einstellung nicht');
+});
+test('1.10.1: Vorschau beim Ziehen = die Karte, wie sie nach dem Ablegen aussieht (mit Kettenlinien)', async () => {
+ await freshApp();
+ await zeige(false);
+ const shape = list => [...list.querySelectorAll('.titem')].map(el => el.dataset.id
+  + (el.classList.contains('lku') ? '^' : '') + (el.classList.contains('lkd') ? 'v' : '') + (el.classList.contains('ind') ? '>' : '')).join(' ');
+ const before = win.localStorage.getItem(KEY);
+ // Unter „c“ einrücken: ex dockt in der Kette nach c an
+ const c = $('.titem[data-id="c"]').getBoundingClientRect();
+ let preview = '', label = '', ph = null, unchanged = false;
+ await dragPath($('.titem[data-id="ex"] .ttext'), [[c.x + 60, c.bottom - 4], [c.x + 90, c.bottom - 4]], 'mouse', () => {
+  const list = $('.tlist.dropsim');
+  preview = list ? shape(list) : '';
+  ph = $('.tlist.dropsim .titem.dropph');
+  label = dropLabelNow();
+  unchanged = win.localStorage.getItem(KEY) === before;
+ });
+ expect(ph && ph.dataset.id === 'ex' && ph.classList.contains('lku'), 'Vorschau-Zeile fehlt oder hat keine Linie nach oben');
+ expect(label === 'Kette · danach', 'Hinweis an der Vorschau stimmt nicht: ' + label);
+ expect(unchanged, 'Die Vorschau hat schon etwas gespeichert');
+ const card = $(`.card[data-id="${cardIdOf('g1')}"] .tlist`);
+ expect(preview && preview === shape(card), `Vorschau (${preview}) sieht anders aus als das Ergebnis (${shape(card)})`);
+ expect(!$('.tlist.dropsim') && !$('.tlist.simhide'), 'Vorschau bleibt nach dem Loslassen stehen');
+ // Parallel unter desk (Zusammenführung): auch das zeigt die Vorschau genau so, wie es danach aussieht
+ const desk = $('.titem[data-id="desk"]').getBoundingClientRect();
+ await dragPath($('.titem[data-id="b"] .ttext'), [[desk.x + 60, desk.bottom - 4]], 'mouse', () => {
+  const list = $('.tlist.dropsim');
+  preview = list ? shape(list) : '';
+ });
+ const after = shape($(`.card[data-id="${cardIdOf('g1')}"] .tlist`));
+ expect(preview && preview === after, `Vorschau (${preview}) sieht anders aus als das Ergebnis (${after})`);
+});
+test('1.10.1: Erledigte To-Dos: ⋯ öffnet die Einstellungen, dort „Wieder öffnen“', async () => {
+ await freshApp();
+ await zeige(false);
+ await click('.titem[data-id="c"] .check');
+ await sleep(400);
+ expect(saved().tasks.c.done, 'c ist nicht abgehakt');
+ const row = $$('.drow').find(r => r.querySelector('[data-act="dmenu"][data-id="c"]'));
+ expect(row, 'Erledigtes c hat kein ⋯');
+ row.closest('details').open = true;
+ await click(row.querySelector('[data-act="dmenu"]'));
+ expect(modalOpen() && $('#modal button[data-v="reopen"]') && $('#modal button[data-v="rep"]'), 'Einstellungen des erledigten To-Dos fehlen');
+ expect(!$('#modal .readyset'), '„Machbar“ steht auch bei Erledigtem');
+ await click('#modal button[data-v="reopen"]');
+ await sleep(300);
+ expect(!saved().tasks.c.done, '„Wieder öffnen“ hat nicht gewirkt');
+ // Doppeltipp auf den Text öffnet sie auch
+ await click('.titem[data-id="c"] .check');
+ await sleep(400);
+ const text = $$('.drow .dt[data-act="dren"]').find(el => el.dataset.id === 'c');
+ text.closest('details').open = true;
+ await dblclick(text);
+ expect(modalOpen() && $('#modal button[data-v="reopen"]'), 'Doppeltipp auf erledigtes To-Do öffnet keine Einstellungen');
+ await closeModal();
+});
+test('1.10.1: Mehrtagesplanung: wiederholte To-Dos stehen an allen fälligen Tagen', async () => {
+ const d = testData();
+ Object.assign(d, { planDays: '7', view: 'heute' });
+ d.tasks.g8.rep = { days: [0, 1, 2, 3, 4, 5, 6], from: '2000-01-01', end: 'never' };
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const cols = $$('#daylist .dcol');
+ expect(cols.length === 7, 'Nicht 7 Tagesspalten: ' + cols.length);
+ expect(saved().tasks.g8.today && saved().tasks.g8.todayDay === cols[0].dataset.day && !cols[0].querySelector('.rnext'), 'Heute steht nicht das echte To-Do');
+ const later = cols.slice(1).map(col => col.querySelectorAll('.rnext [data-id="g8"]').length);
+ expect(later.every(n => n === 1), 'Nicht an jedem späteren Tag genau einmal: ' + later.join());
+ expect(cols[1].querySelector('.dcount').textContent === String(cols[1].querySelectorAll('.card, .rnext').length), 'Anzahl im Tageskopf zählt die Wiederholung nicht mit');
+ // Nur montags: nur an Montagen im Zeitraum
+ const d2 = saved();
+ d2.tasks.g8.rep.days = [0];
+ win.localStorage.setItem(KEY, JSON.stringify(d2));
+ await loadApp();
+ const mondays = $$('#daylist .dcol').slice(1).filter(col => col.querySelector('.rnext')).map(col => col.dataset.day);
+ expect(mondays.length === 1 && new Date(mondays[0] + 'T12:00').getDay() === 1, 'Wöchentliche Wiederholung steht an falschen Tagen: ' + mondays.join());
+ // Ohne Mehrtagesplanung: keine Vorschau
+ const d3 = saved(); d3.planDays = 'today'; win.localStorage.setItem(KEY, JSON.stringify(d3));
+ await loadApp();
+ expect(!$('.rnext'), 'Ohne Mehrtagesplanung stehen Wiederholungen der nächsten Tage da');
 });
 test('1.11.0: Abschnitt „Regelmäßig“: wiederholte To-Dos rutschen von selbst dorthin', async () => {
  await freshApp();

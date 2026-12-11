@@ -1506,11 +1506,13 @@ function deleteMiniHtml(task) {
 // Aufklappbarer Kasten „Erledigt · N“
 // 1.1.11: Erledigte To-Dos stehen wie in „Heute“ auf eigenen Karten (das Häkchen ist so sichtbar), mit dem
 // Thema ihrer Karte klein darunter; der Text ist durchgestrichen und grau.
+// 1.10.1 (Bo): ⋯ vor dem Mülleimer öffnet die Einstellungen (todoActions bzw. cardActions), auch Doppeltipp auf den Text
 function doneRowHtml(task, color) {
  const card = cardOf(task);
  const label = card && hasHead(card) && card !== task ? `<small class="hlabel">${esc(card.t)}</small>` : '';
- return `<div class="drow dcard" style="--c:${color}">${checkButtonHtml(task, color)}<div class="dtext"><span class="dt">${esc(shownTitle(task))}</span>${label}</div>`
-  + `${deleteMiniHtml(task)}</div>`;
+ const menu = `<button class="mini dmenu" data-act="dmenu" data-id="${task.id}" aria-haspopup="dialog" aria-label="${esc(task.t)}: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
+ return `<div class="drow dcard" style="--c:${color}">${checkButtonHtml(task, color)}<div class="dtext"><span class="dt" data-act="dren" data-id="${task.id}">${esc(shownTitle(task))}</span>${label}</div>`
+  + `${menu}${deleteMiniHtml(task)}</div>`;
 }
 function doneBoxHtml(tasks, color) {
  if (!tasks.length) return '';
@@ -1843,17 +1845,34 @@ function heuteViewHtml() {
   const weekday = date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
   return label === 'Heute' || label === 'Morgen' ? `${label} · ${weekday} ${date.getDate()}.${date.getMonth() + 1}.` : label;
  };
+ // 1.10.1 (Bo): Wiederholte To-Dos stehen bei Mehrtagesplanung an jedem späteren Tag des Zeitraums, an dem sie dran
+ // sind, als blasse Karte (.rnext, nur Anzeige, Doppeltipp = Einstellungen). In den Plan kommen sie wie bisher erst
+ // an dem Tag selbst (applyRepeats). Wer es für diesen Tag schon von Hand eingeplant hat, sieht nur die echte Karte.
+ const repeating = multi ? allTasks().filter(isRepeating) : [];
+ const repeatsOn = key => key <= todayKey() || !planWindow().includes(key) ? []
+  : repeating.filter(t => isDueOn(t.rep, key) && !(t.today && !t.done && shownDayOf(t) === key));
+ const repeatCard = task => {
+  const color = colorOf(task);
+  const card = cardOf(task);
+  const theme = card && hasHead(card) && card !== task ? ` · ${esc(card.t)}` : '';
+  return `<article class="rnext" style="--c:${color}" aria-label="Wiederholt sich: ${esc(shownTitle(task))}">`
+   + `<span class="check rep" aria-hidden="true" style="--c:${color}">${ICON_REPEAT_RING}</span>`
+   + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${task.id}" title="Doppelt tippen: Einstellungen">${esc(shownTitle(task))}</span></h3>`
+   + `<small class="hlabel">${esc(repText(task.rep))}${theme}</small></div></article>`;
+ };
  const columnHtml = key => {
   const date = dateOfKey(key);
   const inDay = cards.filter(([t]) => shownDayOf(t) === key);
+  const repeats = repeatsOn(key);
+  const count = inDay.length + repeats.length;
   const label = dayLabel(key);
   const long = date.toLocaleDateString('de-DE', { weekday: 'long' });
   const title = label === 'Heute' || label === 'Morgen' ? label : long;
   const outside = !planWindow().includes(key);
   return `<section class="dcol${key === todayKey() ? ' dnow' : ''}${outside ? ' dout' : ''}" data-day="${key}" aria-label="${esc(title)}, ${date.getDate()}.${date.getMonth() + 1}.">`
    + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
-   + `<span class="dcount" aria-label="${inDay.length} geplant">${inDay.length || ''}</span></h3>`
-   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}`
+   + `<span class="dcount" aria-label="${count} geplant">${count || ''}</span></h3>`
+   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}${repeats.map(repeatCard).join('')}`
    + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p></div></section>`;
  };
  const freeHtml = multi ? days.map(columnHtml).join('')
@@ -4423,7 +4442,8 @@ document.addEventListener('keydown', event => {
 //     oder eine Bereich-Leiste: wird eine eigene Karte (steht es allein auf einer Karte ohne Kopf, zieht die Karte um).
 // 1.4.1: Einsortieren beim Ziehen. Über einem To-Do hinhalten = parallel; eine kleine Bewegung nach rechts
 // (Einrücken, INDENT_ON px ab der Stelle, an der man über dem Ziel am weitesten links war) = in die Kette.
-// Zurück nach links (unter INDENT_OFF) = wieder parallel. Ein neues Ziel fängt immer parallel an.
+// Zurück nach links (unter INDENT_OFF) = wieder parallel. Eine neue Karte fängt immer parallel an (1.10.1: vorher
+// jedes neue To-Do, siehe dragTodo).
 const INDENT_ON = 22;
 const INDENT_OFF = 12;
 const CHAIN_INDENT = 26;   // so weit rückt die Ziel-Linie für „in die Kette“ ein
@@ -4445,6 +4465,55 @@ function chainEdgeEl(cardEl, task, side, skipId) {
  if (side !== 'before') return elOf(task) || null;
  return subtreeOf(task).map(elOf).find(Boolean) || null;
 }
+/* 1.10.1 (Bo): Vorschau beim Ziehen eines To-Dos auf eine Karte. Statt nur einer Linie mit Haken zeigt die Karte
+   schon beim Ziehen, wie sie nach dem Loslassen aussähe: Das To-Do steht als blasse Zeile (.dropph) genau an seiner
+   künftigen Stelle, mit genau den Verbindungslinien, die es dort bekäme (Kette davor/danach, Zweig einer
+   Zusammenführung, parallel ohne Linie). Dafür wird das Ablegen zur Probe ausgeführt (placeTodo + normalizeCards
+   wie beim echten Loslassen), die Karte gezeichnet und der Zustand danach wiederhergestellt (trialRun). */
+// Führt fn aus und stellt danach alle To-Dos und Karten genau so wieder her, wie sie vorher waren
+// (dieselben Objekte, dieselbe Reihenfolge). Gibt zurück, was fn zurückgibt.
+function trialRun(fn) {
+ const saved = Object.entries(state.tasks).map(([id, task]) => [id, task, JSON.stringify(task)]);
+ try {
+  return fn();
+ } finally {
+  Object.keys(state.tasks).forEach(id => { delete state.tasks[id]; });
+  saved.forEach(([id, task, json]) => {
+   Object.keys(task).forEach(key => { delete task[key]; });
+   Object.assign(task, JSON.parse(json));
+   state.tasks[id] = task;
+  });
+ }
+}
+const dropLabel = t => !t.refId ? 'hierher' : t.chain ? (t.side === 'before' ? 'Kette · davor' : 'Kette · danach') : 'parallel';
+// Die To-Do-Liste (.tlist) der Karte t.cardId, so wie sie nach dem Ablegen von id an t aussähe, mit der Zeile des
+// To-Dos als Vorschau. null = geht nicht (würde sich selbst blockieren o. Ä.).
+function dropPreview(id, t, color, collapse) {
+ return trialRun(() => {
+  if (placeTodo(id, t.cardId, t.refId, t.side, t.chain) !== true) return null;
+  normalizeCards();
+  const card = getTask(t.cardId);
+  const task = getTask(id);
+  if (!isCard(card) || !task || task.in !== card.id) return null;
+  // „Nur Startklares“: Landet das To-Do unter einem eingeklappten Anker, ist dieser in der Vorschau aufgeklappt
+  const { followers } = visibleTodos(todosOf(card).filter(x => !x.done), collapse);
+  const anchor = [...followers].find(([, after]) => after.includes(task))?.[0];
+  const unfold = anchor && !foldOpen.has(anchor);
+  if (unfold) foldOpen.add(anchor);
+  let html;
+  try { html = todoCardHtml(card, color, { collapse }); } finally { if (unfold) foldOpen.delete(anchor); }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const list = tpl.content.querySelector('.tlist');
+  const row = list && list.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(id)}"]`);
+  if (!row) return null;
+  row.classList.add('dropph');
+  row.querySelector('.trow')?.insertAdjacentHTML('beforeend', `<em class="phtag">${esc(dropLabel(t))}</em>`);
+  list.classList.add('dropsim');
+  list.setAttribute('aria-hidden', 'true');
+  return list;
+ });
+}
 function dragTodo(event, item) {
  const id = item.dataset.id;
  const task = getTask(id);
@@ -4464,6 +4533,29 @@ function dragTodo(event, item) {
  };
  let indent = null;   // 1.4.1: Einrück-Bewegung über dem Ziel (dropIndent)
  let gap = null;      // 1.8.8: Lücke zwischen den Karten (dropGap)
+ // 1.10.1: Vorschau auf einer Karte: { cardEl, key, list } (list = Vorschau-Liste, die echte ist ausgeblendet)
+ let preview = null;
+ const clearPreview = () => {
+  if (!preview) return;
+  preview.list.remove();
+  preview.cardEl.querySelector('.tlist.simhide')?.classList.remove('simhide');
+  preview = null;
+ };
+ // Zeigt die Vorschau für target auf cardEl. false = keine Vorschau möglich (dann die Linie zeigen).
+ const showPreview = (cardEl, t) => {
+  const key = [t.cardId, t.refId, t.side, t.chain].join('|');
+  if (preview && preview.cardEl === cardEl && preview.key === key) return true;
+  const real = cardEl.querySelector('.tlist:not(.dropsim)');
+  if (!real || cardEl.classList.contains('cclosed')) return false;
+  const list = dropPreview(id, t, cardEl.style.getPropertyValue('--c') || color, state.view === 'jetzt');
+  if (!list) return false;
+  if (preview && preview.cardEl === cardEl && preview.list.innerHTML === list.innerHTML) { preview.key = key; return true; }
+  clearPreview();
+  real.classList.add('simhide');
+  real.after(list);
+  preview = { cardEl, key, list };
+  return true;
+ };
  startDrag(event, {
   source: item,
   mode: 'ghost',
@@ -4486,41 +4578,62 @@ function dragTodo(event, item) {
     gap.idle();
     setOver(null);
     document.body.classList.remove('dnd');
-    const items = [...cardEl.querySelectorAll('.titem:not(.mirror)')].filter(el => el !== item);  // 1.7.0: nicht neben einen Spiegel
-    const cardBox = cardEl.getBoundingClientRect();
-    if (!items.length) {
-     // Leere Themenkarte: einfach drauf
-     const listBox = cardEl.querySelector('.tlist').getBoundingClientRect();
-     d.showLine(cardBox.left + 10, cardBox.width - 20, listBox.top, 'hierher');
-     target = { cardId: cardEl.dataset.id, refId: '', side: 'after', chain: false };
+    const cardId = cardEl.dataset.id;
+    // 1.10.1: Steht schon eine Vorschau auf dieser Karte, zählen deren Zeilen (die echte Liste ist ausgeblendet)
+    const list = preview && preview.cardEl === cardEl ? preview.list : cardEl.querySelector('.tlist');
+    const items = list ? [...list.querySelectorAll('.titem:not(.mirror):not(.dropph)')].filter(el => el !== item) : [];  // 1.7.0: nicht neben einen Spiegel
+    // 1.10.1: Die Einrück-Bewegung gilt für die ganze Karte (vorher je To-Do): Sonst würde die Vorschau beim
+    // Weiterrücken zur Nachbarzeile wieder auf „parallel“ springen und die Zeilen hin- und herschieben.
+    indent = dropIndent(indent, cardId, x);
+    const placeholder = preview && preview.cardEl === cardEl ? preview.list.querySelector('.dropph') : null;
+    const phBox = placeholder && placeholder.getBoundingClientRect();
+    let refEl = null;
+    if (phBox && target && target.cardId === cardId && y >= phBox.top && y <= phBox.bottom) {
+     // Zeiger auf der Vorschau-Zeile selbst: Stelle bleibt, nur parallel/Kette kann wechseln
+     target = { ...target, chain: !!target.refId && indent.chain };
+    } else if (!items.length) {
+     target = { cardId, refId: '', side: 'after', chain: false };
     } else {
      // 1.4.1: Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
      // Hinhalten = parallel, kleine Bewegung nach rechts (Einrücken) = in die Kette.
      const boxes = items.map(el => [el, el.getBoundingClientRect()]);
      const hit = boxes.find(([, b]) => y >= b.top && y <= b.bottom)
       || boxes.reduce((best, cur) => Math.abs(y - (cur[1].top + cur[1].height / 2)) < Math.abs(y - (best[1].top + best[1].height / 2)) ? cur : best);
-     const [refEl, refBox] = hit;
-     const side = y < refBox.top + refBox.height / 2 ? 'before' : 'after';
-     const key = cardEl.dataset.id + '|' + refEl.dataset.id;
-     indent = dropIndent(indent, key, x);
-     const chain = indent.chain;
-     // 1.8.5: in einem eingerückten Zweig beginnt die Linie auf dessen Höhe
-     const depth = +(refEl.style.getPropertyValue('--d') || 0);
-     const left = cardBox.left + 10 + depth * 22 + (chain ? CHAIN_INDENT : 0);
-     const width = cardBox.right - 10 - left;
-     let lineY;
-     if (chain) lineY = side === 'before' ? refBox.top : refBox.bottom;
-     else {
-      // Parallel kommt nicht mitten in eine Kette: davor = über ihren Anfang, danach = unter ihr Ende
-      const edge = chainEdgeEl(cardEl, getTask(refEl.dataset.id), side, id) || refEl;
-      lineY = side === 'before' ? edge.getBoundingClientRect().top : edge.getBoundingClientRect().bottom;
+     refEl = hit[0];
+     const side = y < hit[1].top + hit[1].height / 2 ? 'before' : 'after';
+     target = { cardId, refId: refEl.dataset.id, side, chain: indent.chain };
+    }
+    // 1.10.1 (Bo): Vorschau = die Karte so, wie sie nach dem Loslassen aussähe, mit dem To-Do als blasser Zeile
+    // samt seinen Verbindungslinien (dropPreview). Nur wenn das nicht geht (würde sich selbst blockieren,
+    // zugeklappte Karte), wie bisher die farbige Linie.
+    if (showPreview(cardEl, target)) d.hideLine();
+    else {
+     clearPreview();
+     const cardBox = cardEl.getBoundingClientRect();
+     const ref = target.refId && cardEl.querySelector(`.tlist .titem:not(.mirror)[data-id="${CSS.escape(target.refId)}"]`);
+     if (!ref) {
+      const listBox = (cardEl.querySelector('.tlist') || cardEl).getBoundingClientRect();
+      d.showLine(cardBox.left + 10, cardBox.width - 20, listBox.top, 'hierher');
+     } else {
+      const { side, chain } = target;
+      const refBox = ref.getBoundingClientRect();
+      // 1.8.5: in einem eingerückten Zweig beginnt die Linie auf dessen Höhe
+      const depth = +(ref.style.getPropertyValue('--d') || 0);
+      const left = cardBox.left + 10 + depth * 22 + (chain ? CHAIN_INDENT : 0);
+      let lineY;
+      if (chain) lineY = side === 'before' ? refBox.top : refBox.bottom;
+      else {
+       // Parallel kommt nicht mitten in eine Kette: davor = über ihren Anfang, danach = unter ihr Ende
+       const edge = chainEdgeEl(cardEl, getTask(ref.dataset.id), side, id) || ref;
+       lineY = side === 'before' ? edge.getBoundingClientRect().top : edge.getBoundingClientRect().bottom;
+      }
+      d.showLine(left, cardBox.right - 10 - left, lineY, dropLabel(target), chain);
      }
-     d.showLine(left, width, lineY, chain ? (side === 'before' ? 'Kette · davor' : 'Kette · danach') : 'parallel', chain);
-     target = { cardId: cardEl.dataset.id, refId: refEl.dataset.id, side, chain };
     }
    } else {
     // Zwischen die Karten (Lücke), auf einen Kategorie-Knopf oder eine Bereich-Leiste
     indent = null;
+    clearPreview();
     d.hideLine();
     document.body.classList.toggle('dnd', !!zone);
     setOver(gap.place(zone, y) ? null : zone);
@@ -4531,6 +4644,7 @@ function dragTodo(event, item) {
    document.body.classList.remove('dnd');
    setOver(null);
    gap?.remove();
+   clearPreview();
   },
   drop() {
    if (!target) return;
@@ -5523,19 +5637,21 @@ async function todoActions(id) {
  const task = getTask(id);
  if (!task || isCard(task)) return;
  const card = cardOf(task);
+ const wasDone = !!task.done;  // 1.10.1: auch Erledigte haben Einstellungen (ohne „Machbar“, mit „Wieder öffnen“)
  // 1.6.4: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
  // „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder Modus „Heute“). „Alle Verbindungen“ ist raus,
  // die Abhängigkeiten stellt man unter „Abhängigkeiten …“ ein (hinzufügen und lösen).
  const r = await liveModal(`<h2>To-Do</h2>
   <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
   <label class="opt improw"><input type="checkbox" name="important"${task.important ? ' checked' : ''}><span>Wichtig<small>Roter Kreis, steht ganz oben in der Spalte</small></span></label>
-  <div class="hset readyset"><label class="lbl">Machbar</label><div class="sgrp" role="radiogroup" aria-label="Machbar">${[
+  ${wasDone ? '' : `<div class="hset readyset"><label class="lbl">Machbar</label><div class="sgrp" role="radiogroup" aria-label="Machbar">${[
    ['auto', 'Automatisch', 'Nach den Linien: machbar, wenn alles davor erledigt ist'],
    ['yes', 'Direkt machbar', 'Auch wenn davor noch etwas offen ist'],
    ['no', 'Noch nicht machbar', 'Grau, auch wenn nichts davor steht']
   ].map(([value, label, sub]) => `<label class="srow"><input type="radio" name="ready" value="${value}"${(task.ready || 'auto') === value ? ' checked' : ''}>`
-   + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div></div>
+   + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div></div>`}
   ${actionListHtml([
+   task.done && ['reopen', 'Wieder öffnen'],
    ['rep', isRepeating(task) ? `Wiederholen: ${repText(task.rep)} …` : 'Wiederholen …'],
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
@@ -5547,12 +5663,14 @@ async function todoActions(id) {
    // 1.7.2: „Wichtig“ (optionales Feld, fehlt = nicht wichtig)
    if (vals.important) task.important = true;
    else delete task.important;
-   // 1.8.5: Machbar von Hand (optionales Feld, fehlt = automatisch)
+   // 1.8.5: Machbar von Hand (optionales Feld, fehlt = automatisch). 1.10.1: bei Erledigtem nicht angezeigt, bleibt
+   if (wasDone) return;
    if (vals.ready === 'yes' || vals.ready === 'no') task.ready = vals.ready;
    else delete task.ready;
   });
  if (!getTask(id)) return;
  switch (r.v) {
+  case 'reopen': if (getTask(id).done) toggleDone(id); break;
   case 'rep': repeatDialog(id); break;
   case 'move': moveDialog({ task: id }); break;
   case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
@@ -5650,6 +5768,13 @@ async function dependencyDialog(id) {
   save();
   render();
  }
+}
+// 1.10.1: Einstellungen eines erledigten Eintrags: To-Do → todoActions, erledigte ganze Karte → cardActions
+function doneActions(id) {
+ const task = getTask(id);
+ if (!task) return;
+ if (isCard(task)) cardActions(id);
+ else todoActions(id);
 }
 async function cardActions(cardId) {
  const card = getTask(cardId);
@@ -6629,6 +6754,9 @@ document.addEventListener('click', event => {
    else if (button.closest('.titem')?.querySelector(':scope>.trow .fcount')) toggleFoldSoon(id);
    break;
   case 'lcopy': copyList(id); break;
+  // 1.10.1: Erledigte To-Dos (Kasten „Erledigt“, „Heute geschafft“): ⋯ oder Doppeltipp auf den Text = Einstellungen
+  case 'dmenu': doneActions(id); break;
+  case 'dren': if (secondTap(button)) doneActions(id); break;
   case 'lfold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleListFold(id, 0); break;
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;
