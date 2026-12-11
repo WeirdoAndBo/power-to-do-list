@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.12.1-d';
+const APP_VERSION = '1.13.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1929,7 +1929,7 @@ function heuteViewHtml() {
    + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
    + `<span class="dcount" aria-label="${count} geplant">${count || ''}</span></h3>`
    + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}${repeats.map(t => repeatCard(t, key)).join('')}`
-   + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p></div></section>`;
+   + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p></div>${dayNewHtml(key, title)}</section>`;
  };
  const freeHtml = multi ? days.map(columnHtml).join('')
   : !cards.length ? `<div class="empty">${emptyText}</div>`
@@ -1952,6 +1952,15 @@ function heuteViewHtml() {
  return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${headText}</p>${dayMenu}</div>
  <div class="list${multi ? ' daycols' : ''}" id="daylist">${freeHtml}</div>
  ${doneHtml}</section>`;
+}
+// 1.13.0 (Bo), Desktop: Unter jeder Tagesspalte ein eigenes Eingabefeld, wie „+ Neues To-Do“ in den Spalten der
+// Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
+// ausgeblendet (CSS), dort schreibt die Schnelleingabe unten in den Tag, der gerade zu sehen ist (shownPlanDay).
+function dayNewHtml(key, title) {
+ return `<label class="colnew daynew" style="--c:${GRAY}"><span class="cnplus" aria-hidden="true">+</span>`
+  + `<input class="daynewin" data-day="${key}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done"`
+  + ` aria-label="Neues To-Do im Tagesplan für ${esc(title)}">`
+  + `<button type="button" class="cnok" data-act="dnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
 // 1.6.3: Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
 // Lang (breite Fenster): „Samstag, 6. bis Montag, 8. Dezember“. Kurz (Handy, passt in den Kopf): „Sa 6. – Mo 8.12.“.
@@ -2425,6 +2434,25 @@ const quickAsksBereich = () => !quickOpen && (state.view === 'heute' || state.op
 function quickTargetPlace() {
  return quickOpen ? $('#qopts [name=place]').value : currentPlace();
 }
+// 1.13.0 (Bo): Tag, für den die Schnelleingabe im Tagesplan einträgt. Bei Mehrtagesplanung, wenn immer nur eine
+// Tagesspalte zu sehen ist (Handy), der Tag dieser Spalte, wie in der Übersicht die sichtbare Kategorie. Sonst wie
+// bisher der Standardtag (planDefaultDay).
+function shownPlanDay() {
+ const cols = $('#daylist.daycols');
+ const first = cols && cols.querySelector('.dcol');
+ if (!first || first.offsetWidth < cols.clientWidth * 0.9) return planDefaultDay();
+ const columns = [...cols.querySelectorAll('.dcol')];
+ const index = Math.round(cols.scrollLeft / Math.max(1, columns[1] ? columns[1].offsetLeft - first.offsetLeft : first.offsetWidth));
+ const column = columns[Math.max(0, Math.min(index, columns.length - 1))];
+ return column.dataset.day || planDefaultDay();
+}
+// Beim Blättern durch die Tage den Hinweis im Feld („für morgen“) mitziehen
+let dayScrollTimer = 0;
+document.addEventListener('scroll', event => {
+ if (event.target.id !== 'daylist') return;
+ clearTimeout(dayScrollTimer);
+ dayScrollTimer = setTimeout(updateQuickBar, 60);
+}, true);
 // Name der Ziel-Spalte über der Zeile, Pfeile aus/an
 function updateQuickBar() {
  const bar = $('#qbar');
@@ -2438,10 +2466,10 @@ function updateQuickBar() {
  const where = kategorie ? kategorie.name : placeName(bereichId, kategorieId);
  // 1.0.37: kurz halten, das Feld ist schmal. Für Vorlesehilfen steht es ausführlich im aria-label.
  const asks = quickAsksBereich();
- const hint = heute && !quickOpen ? `für ${dayLabel(planDefaultDay()).replace(/^(Heute|Morgen)$/, w => w.toLowerCase())}` : asks ? 'Neues To-Do' : `in „${where}“${backlog ? ' · Backlog' : ''}`;
+ const hint = heute && !quickOpen ? `für ${dayLabel(shownPlanDay()).replace(/^(Heute|Morgen)$/, w => w.toLowerCase())}` : asks ? 'Neues To-Do' : `in „${where}“${backlog ? ' · Backlog' : ''}`;
  const input = $('#qin');
  input.placeholder = hint;
- input.setAttribute('aria-label', heute && !quickOpen ? `Neues To-Do im Tagesplan für ${dayLabel(planDefaultDay())}` : asks ? 'Neues To-Do (fragt nach dem Bereich)' : `Neues To-Do in ${where}${backlog ? ', Backlog' : ''}`);
+ input.setAttribute('aria-label', heute && !quickOpen ? `Neues To-Do im Tagesplan für ${dayLabel(shownPlanDay())}` : asks ? 'Neues To-Do (fragt nach dem Bereich)' : `Neues To-Do in ${where}${backlog ? ', Backlog' : ''}`);
  // 1.0.53: Ist kein Bereich aufgeklappt (und nichts ausdrücklich gewählt), bleibt das Plus neutral (Anthrazit).
  // 1.0.54: in „Heute“ ebenso.
  const neutral = asks;
@@ -2596,13 +2624,14 @@ function quickAdd(heuteBereichId, asTheme = false) {
   area = bereich ? (bereich.subs.find(k => k.inbox) || bereich.subs[0] || {}).id || '' : '';
  }
  const today = heuteMode;
+ const todayDay = heuteMode ? shownPlanDay() : undefined;
  const backlog = quickOpen && $('#qopts [name=bl]').checked;
  const top = quickOpen && $('#qopts [name=qpos]:checked')?.value === 'top';
  undoSnapshot = snapshot();
  // Reihenfolge in der Spalte: höhere prio zuerst, bei gleicher prio das ältere zuerst
  const prios = allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)).map(c => c.prio);
  const prio = top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog, today, prio }, asTheme);
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog, today, todayDay, prio }, asTheme);
  input.value = '';
  save();
  render();
@@ -3066,7 +3095,7 @@ function createEntry(text, extra, asTheme) {
  let entry;
  if (asTheme || (pick && pick.kind === 'theme')) {
   entry = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
-  if (extra.today) { entry.today = true; entry.todayDay = planDefaultDay(); }
+  if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); }
  } else entry = createTask(pick && pick.kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
  if (pick && pick.rep) setTimeout(() => { if (getTask(entry.id)) repeatDialog(entry.id); }, 60);
  return entry;
@@ -3078,7 +3107,7 @@ function openTodoInsertIfShown(card) {
  return true;
 }
 const SUBMIT_TICKS = '.qok, .fabok, .cnok';
-const tickInputOf = tick => tick.matches('.qok') ? $('#qin') : tick.parentElement.querySelector('.fabin, .colnewin');
+const tickInputOf = tick => tick.matches('.qok') ? $('#qin') : tick.parentElement.querySelector('.fabin, .colnewin, .daynewin');
 let themeSource = null;   // Feld, aus dem „Als Themenkarte erstellen“ eintragen soll
 let entryRepeat = false;  // 1.12.0: Schalter „Wiederholen“ im Menü am Haken
 let tickPress = null;     // { timer, x, y } solange ein Haken gedrückt gehalten wird
@@ -3113,6 +3142,7 @@ function addAsTheme(kind = 'theme') {
  const asTheme = kind === 'theme';
  if (input.id === 'qin') quickAdd(undefined, asTheme);
  else if (input.matches('.fabin')) fabAdd(input, asTheme);
+ else if (input.matches('.daynewin')) dayNewAdd(input, undefined, asTheme);
  else colNewAdd(input, asTheme);
 }
 const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
@@ -3158,7 +3188,7 @@ document.addEventListener('contextmenu', event => {
 // der einzelnen Felder drankommt)
 window.addEventListener('keydown', event => {
  const input = event.target;
- if (event.key !== 'Enter' || !event.shiftKey || !input.matches || !input.matches('#qin, .fabin, .colnewin')) return;
+ if (event.key !== 'Enter' || !event.shiftKey || !input.matches || !input.matches('#qin, .fabin, .colnewin, .daynewin')) return;
  event.preventDefault();
  event.stopImmediatePropagation();
  if (!input.value.trim()) return;
@@ -3182,6 +3212,48 @@ function colNewAdd(input, asTheme = false) {
  const again = document.querySelector(`#acc .colnewin[data-cat="${CSS.escape(cat)}"][data-area="${CSS.escape(area)}"]`);
  if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
 }
+
+// 1.13.0 (Bo), Desktop: Feld unter einer Tagesspalte. Enter = neues To-Do für diesen Tag, unten in der Spalte. Wie die
+// Schnelleingabe im Tagesplan fragt es (bei mehr als einem Bereich) zuerst nach dem Bereich und legt das To-Do in
+// dessen Sammlung (ohne Sammlung: erste Kategorie).
+let dayNewSource = null;  // Feld, für das gerade nach dem Bereich gefragt wird
+function dayNewAdd(input, bereichId, asTheme = false) {
+ const text = input.value.trim();
+ if (!text) { input.focus({ preventScroll: true }); return; }
+ const bereiche = state.cats;
+ if (bereichId === undefined && bereiche.length > 1) {
+  dayNewSource = input;
+  const tick = input.parentElement.querySelector('.cnok');
+  const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="dheute" data-id="${b.id}"${asTheme ? ' data-theme="1"' : ''} style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
+  openPopMenu(tick, items, 'Bereich wählen');
+  document.querySelector('.ctxmenu')?.classList.add('qhmenu');
+  input.focus({ preventScroll: true });
+  return;
+ }
+ closeKatMenu();
+ const bereich = getBereich(bereichId) || (bereiche.length === 1 ? bereiche[0] : null);
+ const cat = bereich ? bereich.id : '';
+ const area = bereich ? (bereich.subs.find(k => k.inbox) || bereich.subs[0] || {}).id || '' : '';
+ const day = input.dataset.day;
+ undoSnapshot = snapshot();
+ const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, today: true, todayDay: day, prio: Math.min(0, ...prios) }, asTheme);
+ save();
+ render();
+ if (asTheme && openTodoInsertIfShown(task)) return;
+ if (isList(task) && focusListInput(task.id)) return;
+ const again = document.querySelector(`#daylist .daynewin[data-day="${CSS.escape(day)}"]`);
+ if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
+}
+document.addEventListener('keydown', event => {
+ const input = event.target;
+ if (!input.matches || !input.matches('.daynewin')) return;
+ event.stopPropagation();
+ if (event.key === 'Escape') { input.value = ''; input.blur(); return; }
+ if (event.key !== 'Enter') return;
+ event.preventDefault();
+ dayNewAdd(input);
+}, true);
 
 /* ---------- Popup & Hinweis ---------- */
 // buttonHtml(wert, beschriftung, art): Knopf für Popups. art 'pri' = Hauptknopf, 'ghost' = unauffällig
@@ -7014,6 +7086,8 @@ document.addEventListener('click', event => {
   case 'qadd': quickAdd(); break;
   case 'fab': setFabOpen(!fabOpen); break;
   case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
+  case 'dnok': dayNewAdd(button.parentElement.querySelector('.daynewin')); break;
+  case 'dheute': if (dayNewSource && dayNewSource.isConnected) dayNewAdd(dayNewSource, button.dataset.id, button.dataset.theme === '1'); dayNewSource = null; break;
   case 'fabok': fabAdd(button.parentElement.querySelector('.fabin')); break;
   case 'qfull': {
    const text = $('#qin').value.trim();

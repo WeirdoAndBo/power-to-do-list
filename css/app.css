@@ -1303,6 +1303,13 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .colnewin{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
  .colnewin::placeholder{color:rgb(255 255 255/.9);font-weight:600}
  .colnew:focus-within .colnewin::placeholder{color:var(--mute);font-weight:500}
+ /* 1.13.0 (Bo): dasselbe Feld unter jeder Tagesspalte des Tagesplans (grauer Grund statt Bereichsfarbe) */
+ .colnew.daynew{margin:10px 0 0;border-color:color-mix(in srgb,var(--mute) 45%,transparent);background:color-mix(in srgb,var(--card) 45%,transparent);color:var(--mute)}
+ .colnew.daynew:hover{background:color-mix(in srgb,var(--card) 75%,transparent)}
+ .colnew.daynew:focus-within{background:var(--card);color:var(--ink);border-color:transparent}
+ .daynewin{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
+ .daynewin::placeholder{color:var(--mute);font-weight:600}
+ .colnew.daynew:focus-within .cnplus{color:var(--ink)}
 
  /* Unten: die Schnelleingabe schwebt ohne Verlauf (der Teaser des nächsten Bereichs bleibt sichtbar).
     Beim Tippen weicht das „+“ links einem Haken rechts, wie am Handy. */
@@ -1396,7 +1403,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .colnew .cnok{display:none;flex:none;width:32px;height:32px;margin-right:-6px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:#fff}
  .colnew .cnok svg{display:block}
  .colnew:focus-within .cnplus,.colnew:has(.colnewin:not(:placeholder-shown)) .cnplus{display:none}
- .colnew:focus-within .cnok,.colnew:has(.colnewin:not(:placeholder-shown)) .cnok{display:flex}
+ .colnew:focus-within .cnok,.colnew:has(.colnewin:not(:placeholder-shown)) .cnok,.colnew:has(.daynewin:not(:placeholder-shown)) .cnok{display:flex}
  .colnew:focus-within .colnewin{padding-left:4px}
 }
 
