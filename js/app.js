@@ -1731,7 +1731,8 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const fold = theme
   ? `<button type="button" class="lchip cfold${closed ? '' : ' lopen'}" data-act="cfold" data-id="${card.id}" aria-expanded="${!closed}"`
    + ` aria-label="Karte ${esc(shownTitle(card) || 'ohne Thema')} ${closed ? 'aufklappen' : 'zuklappen'}" title="${closed ? 'Karte aufklappen' : 'Karte zuklappen'}">`
-   + `${closed && all.length ? `<small class="lcount">${doneCount}/${all.length}</small>` : ''}${ICON_CHEVRON}</button>`
+   // 1.12.0 (Bo): Neben dem Pfeil steht nur, wie viele To-Dos noch offen sind (nichts, wenn alles erledigt ist)
+   + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} offen">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
  const head = theme
   ? `<div class="chd">${headCheck}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}${fold}</div>`
@@ -1897,7 +1898,10 @@ function heuteViewHtml() {
  const repeatCard = (task, key) => {
   const color = colorOf(task);
   const skipped = (task.repSkip || []).includes(key);
-  const rows = isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task];
+  // 1.12.1 (Bo): Heute abgehakt gilt nur für heute. An einem späteren fälligen Tag steht die Wiederholung offen da
+  // (gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt).
+  const fresh = t => t.done && isRepeating(t) && isDueOn(t.rep, key) ? { ...t, done: false, doneAt: null } : t;
+  const rows = (isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task]).map(fresh);
   previewDay = { key, id: task.id, on: !skipped };
   let html;
   try {
@@ -5838,7 +5842,8 @@ async function todoActions(id) {
      Karte zur Themenkarte, sonst kommt eine neue Themenkarte direkt darüber in dieselbe Spalte. Punkte einer Liste
      werden To-Dos auf der Karte (Erledigtes bleibt erledigt). Wiederholung, Wichtig und Tagesplan gehen mit.
    - Themenkarte → Liste: Der Kopf wird eine Liste, die To-Dos der Karte werden ihre Punkte (Verbindungen fallen weg).
-   - Themenkarte → Einzel: nur bei einer leeren Karte (sonst gingen To-Dos verloren; dann als Liste umstellen). */
+   - Themenkarte → Einzel: leer = der Kopf wird ein To-Do; genau ein offenes To-Do = dieses bleibt als Einzel-To-Do,
+     der Kopf fällt weg. Mit mehr offenen To-Dos geht es nicht (dann als Liste umstellen). */
 const KIND_NAMES = { single: 'Einzel-To-Do', list: 'Liste', theme: 'Themenkarte' };
 const KIND_ICONS = {
  single: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>',
@@ -5881,7 +5886,29 @@ function changeKind(id, kind) {
  }
  // Themenkarte → Liste oder Einzel-To-Do (die Karte bleibt an ihrem Platz, ohne Kopf)
  const todos = todosOf(task);
- if (kind === 'single' && todos.length) return null;
+ // Themenkarte mit genau einem offenen To-Do → dieses To-Do ist dann ein Einzel-To-Do (der Kopf fällt weg).
+ // Erledigte To-Dos der Karte kommen je auf eine eigene Karte am selben Ort (bleiben unter „Erledigt“).
+ const openOnCard = todos.filter(t => !t.done);
+ if (kind === 'single' && openOnCard.length > 1) return null;
+ if (kind === 'single' && openOnCard.length === 1) {
+  const only = openOnCard[0];
+  todos.filter(t => t.done).forEach(t => {
+   unhook(t);
+   t.in = newCard({ cat: task.cat, area: task.area, backlog: !!task.backlog, prio: task.prio, done: true, doneAt: t.doneAt }).id;
+   t.ord = 0;
+  });
+  // Wiederholung, Wichtig, Tagesplan der Karte gehen auf das To-Do, wenn es selbst keine eigenen hat
+  KIND_FIELDS.forEach(key => {
+   if (task[key] !== undefined && task[key] !== null && task[key] !== false && (only[key] === undefined || only[key] === null || only[key] === false)) only[key] = task[key];
+   delete task[key];
+  });
+  if (only.today && only.todayBy === task.id) only.todayBy = null;
+  task.t = '';
+  delete task.theme;
+  delete task.closed;
+  delete task.regel;
+  return only;
+ }
  const list = todos.map(t => ({ id: uid(), t: shownTitle(t), done: !!t.done }));
  todos.forEach(t => deleteTask(t.id));
  const title = shownTitle(task) || 'Ohne Titel';
@@ -5898,14 +5925,14 @@ async function kindDialog(id) {
  const task = getTask(id);
  if (!task) return;
  const now = kindOf(task);
- const emptyCard = !isCard(task) || !todosOf(task).length;
+ const emptyCard = !isCard(task) || todosOf(task).filter(t => !t.done).length <= 1;
  const opt = (kind, sub, off = false) => `<button type="button" class="btn kindbtn${kind === now ? ' cur' : ''}" data-v="${kind}"${kind === now || off ? ' disabled' : ''}>`
   + `${KIND_ICONS[kind]}<span>${KIND_NAMES[kind]}${kind === now ? ' (jetzt)' : ''}<small>${sub}</small></span></button>`;
  const r = await modal(`<h2>Art ändern</h2><p>${esc(shownTitle(task) || cardLabel(task))}</p><div class="setacts kindset">`
   + opt('single', 'Ein To-Do zum Abhaken', !emptyCard)
   + opt('list', isCard(task) && todosOf(task).length ? 'Die To-Dos der Karte werden Punkte der Liste' : 'Mit Punkten zum Abhaken')
   + opt('theme', isList(task) && (task.list || []).length ? 'Kopf einer Karte, die Punkte werden To-Dos darauf' : 'Kopf einer Karte, To-Dos kommen darunter')
-  + `</div>${emptyCard ? '' : '<p class="snote">Einzel-To-Do geht nur bei einer leeren Themenkarte.</p>'}`
+  + `</div>${emptyCard ? '' : '<p class="snote">Einzel-To-Do geht nur, wenn höchstens ein offenes To-Do auf der Karte steht.</p>'}`
   + `<p class="snote">Wiederholung, „Wichtig“ und der Tagesplan bleiben, wie sie sind.</p>`);
  if (!KIND_NAMES[r.v] || r.v === now) return;
  const before = snapshot();

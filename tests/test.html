@@ -1033,7 +1033,7 @@ test('Themenkarte einklappen: Pfeil rechts im Kopf, bleibt nach Neuladen', async
   expect(fold() && !fold().nextElementSibling, 'Pfeil steht nicht am rechten Rand des Kopfs');
   expect(!$('.tc[data-id="CP"] .cfold'), 'Karte ohne Kopf hat einen Pfeil');
   await click(fold());
-  expect(saved().tasks.CQ.closed === true && !$('.titem[data-id="q1"]') && fold().textContent.includes('0/2'), 'Karte ist nicht zugeklappt oder die Anzahl fehlt');
+  expect(saved().tasks.CQ.closed === true && !$('.titem[data-id="q1"]') && fold().querySelector('.lcount')?.textContent === '2', 'Karte ist nicht zugeklappt oder die Anzahl fehlt');
   await loadApp();
   expect($('.tc[data-id="CQ"]').classList.contains('cclosed'), 'Nach dem Neuladen ist die Karte wieder offen');
   await click(fold());
@@ -3494,9 +3494,9 @@ test('1.12.0: Art ändern: Einzel → Liste → Themenkarte (Punkte werden To-Do
  expect(card.important && card.rep && card.rep.days.join() === '0', 'Wichtig oder Wiederholung sind nicht mitgekommen');
  const onCard = Object.values(d.tasks).filter(t => t.in === 'K8');
  expect(onCard.length === 2 && onCard.some(t => t.t === 'Posteingang' && t.done) && onCard.some(t => t.t === 'Spam' && !t.done), 'Punkte sind keine To-Dos auf der Karte geworden');
- // Einzel-To-Do ist bei einer Karte mit To-Dos gesperrt
+ // Einzel-To-Do geht bei höchstens einem offenen To-Do (hier: Spam offen, Posteingang erledigt)
  await openKind('K8');
- expect($('#modal .kindbtn[data-v="single"]').disabled, 'Einzel-To-Do ist bei einer Karte mit To-Dos wählbar');
+ expect(!$('#modal .kindbtn[data-v="single"]').disabled, 'Einzel-To-Do ist bei einem offenen To-Do gesperrt');
  await closeModal();
  await kind('K8', 'list');
  d = saved();
@@ -3591,6 +3591,53 @@ test('1.13.0: Mehrtagesplanung: Eingabe landet im Tag der Spalte (Feld je Spalte
   const mobile = findTask('Für morgen');
   expect(mobile && mobile.todayDay === cols[1].dataset.day, 'Schnelleingabe trägt nicht in den sichtbaren Tag ein: ' + (mobile && mobile.todayDay));
  } finally { frame.style.width = ''; await sleep(200); }
+});
+test('1.12.0: Themenkarte mit einem offenen To-Do → Einzel-To-Do; Zähler am Pfeil = nur Offene', async () => {
+ const d = testData();
+ // K3 (Haus): k1 offen, k2 erledigt, g3 offen → zwei offene, also kein Einzel-To-Do
+ d.tasks.K3.t = 'Keller';
+ d.tasks.g3.done = true; d.tasks.g3.doneAt = Date.now();
+ d.tasks.K3.closed = true;
+ d.openCat = 'privat';
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ const count = $('.tc[data-id="K3"] .cfold .lcount');
+ expect(count && count.textContent === '1', 'Zähler am Pfeil zeigt nicht nur die offenen To-Dos: ' + (count && count.textContent));
+ await dblclick($('.tc[data-id="K3"] .chd .t'));
+ await click('.tc[data-id="K3"] .chd .editdots');
+ await click('#modal [data-v="kind"]');
+ await sleep(60);
+ expect(!$('#modal .kindbtn[data-v="single"]').disabled, 'Einzel-To-Do ist bei einem offenen To-Do gesperrt');
+ await click('#modal .kindbtn[data-v="single"]');
+ await sleep(60);
+ const s = saved();
+ expect(s.tasks.k1.in === 'K3' && !s.tasks.K3.t && !s.tasks.K3.theme, 'Karte ist nicht zum Einzel-To-Do geworden');
+ expect(s.tasks.k2.in !== 'K3' && s.tasks.g3.in !== 'K3' && s.tasks.k2.done, 'Erledigte To-Dos stehen noch auf der Karte');
+ await zeige(false);
+ expect($('.tc[data-id="K3"]') && !$('.tc[data-id="K3"] .chd'), 'Karte hat noch einen Kopf');
+ // Alles abgehakt: keine Zahl mehr am Pfeil
+ const d2 = testData(); d2.tasks.K3.t = 'Keller'; d2.tasks.K3.closed = true; d2.openCat = 'privat';
+ ['k1', 'g3'].forEach(id => { d2.tasks[id].done = true; d2.tasks[id].doneAt = Date.now(); });
+ win.localStorage.setItem(KEY, JSON.stringify(d2));
+ await loadApp(); await zeige(false);
+ expect(!$('.tc[data-id="K3"] .cfold .lcount'), 'Bei lauter erledigten To-Dos steht noch eine Zahl am Pfeil');
+});
+test('1.12.1: Heute abgehakte Wiederholung: heute erledigt, an den nächsten Tagen offen', async () => {
+ const d = testData();
+ Object.assign(d, { planDays: '7', view: 'heute' });
+ d.tasks.g8.rep = { days: [0, 1, 2, 3, 4, 5, 6], from: '2000-01-01', end: 'never' };
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const today = $$('#daylist .dcol')[0];
+ await click(today.querySelector('.card .titem[data-id="g8"] .check'));
+ await sleep(450);
+ expect(saved().tasks.g8.done, 'g8 ist nicht abgehakt');
+ const cols = $$('#daylist .dcol');
+ expect(!cols[0].querySelector('.titem[data-id="g8"]'), 'Abgehaktes steht noch in der Heute-Spalte');
+ expect($('.done .drow [data-id="g8"], details.done [data-id="g8"]'), 'Abgehaktes steht nicht unter „Heute geschafft“');
+ const later = cols.slice(1).map(col => col.querySelector('.rnext .titem[data-id="g8"]'));
+ expect(later.every(el => el && !el.classList.contains('tdone') && el.querySelector('.check').getAttribute('aria-checked') === 'false'), 'An späteren Tagen sieht die Wiederholung abgehakt aus');
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
