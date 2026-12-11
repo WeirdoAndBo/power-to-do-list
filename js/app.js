@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.14.0-d';
+const APP_VERSION = '1.14.1-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1916,6 +1916,13 @@ function heuteViewHtml() {
   return `<article class="tc hc rnext dlater${skipped ? ' rskip' : ''}" data-id="${task.id}" style="--c:${color}" aria-label="Wiederholt sich: ${esc(shownTitle(task) || cardLabel(task))}">`
    + `<div class="tlist">${html}</div></article>`;
  };
+ // 1.14.1 (Bo): Bei mehreren Tagen steht „Heute geschafft“ ganz unten in der Heute-Spalte (scrollt mit ihr), damit
+ // die Spalten so hoch wie möglich sein können. Mit nur einem Tag wie bisher unter der Liste.
+ const doneHtml = doneToday.length
+  ? `<details class="done"><summary>Heute geschafft · ${doneToday.length}</summary>`
+   + doneToday.map(t => doneRowHtml(t, colorOf(t))).join('')
+   + '</details>'
+  : '';
  const columnHtml = key => {
   const date = dateOfKey(key);
   const inDay = cards.filter(([t]) => shownDayOf(t) === key);
@@ -1929,18 +1936,13 @@ function heuteViewHtml() {
    + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
    + `<span class="dcount" aria-label="${count} geplant">${count || ''}</span></h3>`
    + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}${repeats.map(t => repeatCard(t, key)).join('')}`
-   + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p></div>${dayNewHtml(key, title)}</section>`;
+   + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p>${key === todayKey() ? doneHtml : ''}</div>${dayNewHtml(key, title)}</section>`;
  };
  const freeHtml = multi ? days.map(columnHtml).join('')
   : !cards.length ? `<div class="empty">${emptyText}</div>`
   : !sectioned ? cards.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')
   : days.map(key => `<p class="dsec">${esc(sectionTitle(key))}</p>`
    + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')).join('');
- const doneHtml = doneToday.length
-  ? `<details class="done"><summary>Heute geschafft · ${doneToday.length}</summary>`
-   + doneToday.map(t => doneRowHtml(t, colorOf(t))).join('')
-   + '</details>'
-  : '';
  // 1.1.7: Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
  // 1.5.0: Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
  const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
@@ -1951,7 +1953,7 @@ function heuteViewHtml() {
  const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${headText}</span>${dayMenu}</div></div>`;
  return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${headText}</p>${dayMenu}</div>
  <div class="list${multi ? ' daycols' : ''}" id="daylist">${freeHtml}</div>
- ${doneHtml}</section>`;
+ ${multi ? '' : doneHtml}</section>`;
 }
 // 1.13.0 (Bo), Desktop: Unter jeder Tagesspalte ein eigenes Eingabefeld, wie „+ Neues To-Do“ in den Spalten der
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
@@ -2518,7 +2520,7 @@ function fitColumns() {
 }
 /* 1.13.1 (Bo): Tagesplan mit mehreren Tagen. Die beiden Leisten oben (Umschalter und Tageskopf) bleiben stehen
    (CSS „1.13.1“), jede Tagesspalte ist höchstens so hoch, dass sie über der Leiste unten endet, und scrollt in sich
-   (.dcards). Ihr Kopf mit dem Datum und das Feld „+ Neues To-Do“ darunter bleiben dabei stehen. So schiebt eine
+   (.dcards), „Heute geschafft“ steht ganz unten in der Heute-Spalte (seit 1.14.1). Ihr Kopf mit dem Datum und das Feld „+ Neues To-Do“ darunter bleiben dabei stehen. So schiebt eine
    lange Spalte die kürzeren nicht mehr aus dem Bild. --daymax = Höhe einer Spalte, --swh = Höhe des Umschalters
    am Handy (dort steht der Tageskopf direkt darunter). */
 function fitDayColumns() {
@@ -2529,11 +2531,9 @@ function fitDayColumns() {
  if (!list) return;
  const dock = document.querySelector('.dock');
  const dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
- const done = list.parentElement.querySelector(':scope > details.done');
- const doneHeight = done ? (done.querySelector('summary')?.offsetHeight || 0) + 18 : 0;
  const top = list.getBoundingClientRect().top + window.scrollY;
  const pad = 16;  // Innenabstand von #daylist unten (Schatten der Spalten)
- const room = window.innerHeight - dockHeight - top - doneHeight - pad + (isNarrow() && !done ? DOCK_OVERLAP : 0);
+ const room = window.innerHeight - dockHeight - top - pad + (isNarrow() ? DOCK_OVERLAP : 0);
  root.setProperty('--daymax', Math.max(240, Math.round(room)) + 'px');
 }
 // Version C 1.0.37: Tastatur. Der Viewport-Tag (interactive-widget=resizes-visual) sorgt dafür, dass die Tastatur
