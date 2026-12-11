@@ -1896,3 +1896,6 @@ body.vheute #daylist.daycols>.dcol{display:flex;flex-direction:column;max-height
 body.vheute #daylist.daycols>.dcol>*{flex:none}
 body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;margin:0 -6px;padding:2px 6px 4px}
 body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
+/* 1.13.2 (Bo): „Heute geschafft“ ganz unten in der Heute-Spalte (nur bei mehreren Tagen), scrollt mit den Karten */
+.dcards>details.done{margin:4px 0 0}
+.dcards:has(>details.done) .dempty{display:none}
