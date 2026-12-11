@@ -1848,7 +1848,7 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
    1.12.0 (Bo): To-Do-Arten und Wiederholung
    .replsvg = Listensymbol im Abhak-Knopf einer wiederholten Liste (Kontur = Pfeile wie bei .check.rep).
    .rmark   = Pfeile am Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist (nur Anzeige).
-   .thmenu .repitem = Schalter „Wiederholen“ im Menü am Haken der Eingabe. .kindset = Overlay „Art ändern“.
+   .thmenu .repitem = Schalter „Wiederholen“ (ab 1.14.0 im Menü am „+“ der Eingabe). .kindset = Overlay „Art ändern“.
    .dlater  = Mehrtagesplanung: Karte eines späteren Tages, gestrichelter Rand (auch kommende Wiederholungen, .rnext).
    .rskip   = kommende Wiederholung, die an diesem Tag ausgelassen wird.
    ============================================================================ */
@@ -1875,3 +1875,41 @@ span.check.rep.rmark:hover{background:transparent}
 .rnext .check{pointer-events:none}
 .rnext.rskip .trow>:not(.today){opacity:.4}
 .rnext .rhead .hlabel{display:block}
+
+/* ============================================================================
+   1.14.0 (Bo): Menü am „+“ der Eingabe
+   .kplus   = das „+“ links in einer Eingabe (Handy .qadd, Desktop .cnplus am Spaltenende und unter den Tagesspalten,
+              .fabplus im runden „+“-Knopf). .kchosen = eine Art ist gewählt, statt „+“ steht ihr Symbol,
+              .krep = kleine Pfeile, wenn sie sich zusätzlich wiederholt.
+   .kindmenu = das Menü daran (wie .thmenu am Haken): Arten mit Häkchen (.kmark), Schalter „Wiederholen“,
+              darunter kompakt Täglich/Wochentage (.kmode) und die sieben Tage (.kdays).
+   ============================================================================ */
+.kplus{position:relative;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.kplus svg{display:block}
+.kplus .krep{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:0 0 0 1.5px var(--c)}
+.kplus .krep svg{width:11px;height:11px}
+@media(min-width:601px){
+ /* Desktop: das „+“ am Spaltenende ist ein dezenter Knopf, gestrichelt wie das Feld */
+ .colnew .cnplus{flex:none;width:30px;height:30px;margin-left:-5px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px dashed currentColor;background:transparent;color:inherit;opacity:.85;cursor:pointer}
+ .colnew .cnplus svg{width:16px;height:16px}
+ .colnew .cnplus:hover{opacity:1;background:rgb(255 255 255/.18)}
+ .colnew.daynew .cnplus:hover{background:color-mix(in srgb,var(--mute) 15%,transparent)}
+ .colnew .cnplus.kchosen{border-style:solid;opacity:1;background:rgb(255 255 255/.22)}
+ .colnew.daynew .cnplus.kchosen{background:color-mix(in srgb,var(--mute) 15%,transparent)}
+ /* Fokus im Feld (nicht auf dem „+“ selbst) lässt das „+“ dem Haken weichen */
+ .colnew:has(.cnplus:focus) .cnplus{display:flex;color:inherit}
+ .colnew:focus-within:has(.cnplus:focus){background:rgb(255 255 255/.2);color:#fff;border:1.5px dashed rgb(255 255 255/.5);box-shadow:none}
+ .colnew:focus-within:has(.cnplus:focus) .cnok{display:none}
+}
+.fabplus.kplus{cursor:pointer}
+.kindmenu{min-width:220px}
+.kindmenu .kmark{margin-left:auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
+.kindmenu [aria-checked=true]>.kmark{border:5px solid var(--c,var(--acc))}
+.kindmenu>button[role=menuitemradio][aria-checked=true]{background:color-mix(in srgb,var(--c,var(--acc)) 12%,var(--card))}
+.krepset{display:grid;gap:6px;padding:2px 8px 6px}
+.kmode{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--soft)}
+.kmode button{flex:1;min-height:30px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--mute)}
+.kmode button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.kdays{display:flex;gap:3px}
+.kdays button{flex:1;min-width:0;height:30px;padding:0;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--mute);background:var(--soft)}
+.kdays button[aria-pressed=true]{background:var(--c,var(--acc));color:#fff}

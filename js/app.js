@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.13.0-d';
+const APP_VERSION = '1.14.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1784,7 +1784,7 @@ function cardColumnHtml(bereich, kategorie) {
 // 1.4.0: Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen weicht das
 // „+“ links einem Haken rechts (der macht dasselbe wie Enter), wie bei der Schnelleingabe.
 function colNewHtml(bereich, kategorie) {
- return `<label class="colnew" style="--c:${bereich.color}"><span class="cnplus" aria-hidden="true">+</span>`
+ return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
   + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done"`
   + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
@@ -1957,7 +1957,7 @@ function heuteViewHtml() {
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
 // ausgeblendet (CSS), dort schreibt die Schnelleingabe unten in den Tag, der gerade zu sehen ist (shownPlanDay).
 function dayNewHtml(key, title) {
- return `<label class="colnew daynew" style="--c:${GRAY}"><span class="cnplus" aria-hidden="true">+</span>`
+ return `<label class="colnew daynew" style="--c:${GRAY}">${kindButtonHtml('cnplus', 'day:' + key)}`
   + `<input class="daynewin" data-day="${key}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done"`
   + ` aria-label="Neues To-Do im Tagesplan für ${esc(title)}">`
   + `<button type="button" class="cnok" data-act="dnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
@@ -2174,6 +2174,7 @@ function render() {
  deskSyncTarget(true);
  updateQuickBar();
  markQuickTarget();
+ syncKindButtons();
 }
 /* Handy (ohne Maus, kein Drüberfahren): Statt aller „+“-Linien ist pro Spalten-Liste nur die unterste
    zu sehen (Klasse .tvis). */
@@ -2613,6 +2614,7 @@ function quickAdd(heuteBereichId, asTheme = false) {
  const input = $('#qin');
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return; }
+ asTheme = asTheme || choiceKindOf(input) === 'theme';
  const heuteMode = state.view === 'heute' && !quickOpen;
  const asks = quickAsksBereich();
  if (asks && heuteBereichId === undefined) { quickAddHeute(undefined, asTheme); return; }
@@ -2631,7 +2633,7 @@ function quickAdd(heuteBereichId, asTheme = false) {
  // Reihenfolge in der Spalte: höhere prio zuerst, bei gleicher prio das ältere zuerst
  const prios = allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)).map(c => c.prio);
  const prio = top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog, today, todayDay, prio }, asTheme);
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog, today, todayDay, prio }, asTheme, input);
  input.value = '';
  save();
  render();
@@ -2664,7 +2666,7 @@ const fabPlaceOf = bereich => bereich.subs.find(k => k.inbox && !k.hidden) || co
 function fabRowsHtml() {
  return state.cats.map(bereich => {
   const kategorie = fabPlaceOf(bereich);
-  return `<div class="fabfield" style="--c:${bereich.color}"><span class="fabplus" aria-hidden="true">${ICON_PLUS_SMALL}</span>`
+  return `<div class="fabfield" style="--c:${bereich.color}">${kindButtonHtml('fabplus', 'fab:' + bereich.id)}`
    + `<input class="fabin" data-cat="${bereich.id}" data-area="${kategorie ? kategorie.id : ''}" placeholder="Neues To-Do ${esc(bereich.name)}"`
    + ` aria-label="Neues To-Do in ${esc(bereich.name)}${kategorie && kategorie.name && kategorie.name !== bereich.name ? ' · ' + esc(kategorie.name) : ''}" autocomplete="off" enterkeyhint="done">`
    + `<button type="button" class="fabok" data-act="fabok" aria-label="In ${esc(bereich.name)} eintragen">${ICON_CHECK_SMALL}</button></div>`;
@@ -2682,6 +2684,7 @@ function setFabOpen(on, focus = true) {
  const panel = $('#fabpanel');
  if (on) {
   panel.innerHTML = fabRowsHtml();
+  syncKindButtons();
   panel.inert = false;
   if (focus) (panel.querySelector(`.fabin[data-cat="${CSS.escape(state.openCat || '')}"]`) || panel.querySelector('.fabin'))?.focus({ preventScroll: true });
  } else {
@@ -2702,11 +2705,12 @@ function fabAdd(input, asTheme = false) {
  if (!input) return;
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return; }
+ asTheme = asTheme || choiceKindOf(input) === 'theme';
  const { cat, area } = input.dataset;
  undoSnapshot = snapshot();
  // Wie die Schnelleingabe: unten in der Spalte (höhere prio steht weiter oben)
  const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, prio: Math.min(0, ...prios) }, asTheme);
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, prio: Math.min(0, ...prios) }, asTheme, input);
  input.value = '';
  save();
  render();
@@ -3088,16 +3092,23 @@ document.addEventListener('pointerdown', event => {
 /* 1.12.0 (Bo): Das Menü am Haken zeigt alle drei Arten (Einzel-To-Do, Liste, Themenkarte) und darunter den Schalter
    „Wiederholen“. pendingEntry merkt sich die Wahl für den Text, der gerade eingetragen wird (auch über die Frage nach
    dem Bereich hinweg). Liste = „Liste: “ vor dem Text. Mit „Wiederholen“ öffnet sich danach gleich „Wiederholen …“. */
-let pendingEntry = null;  // { text, kind: 'single' | 'list' | 'theme', rep: bool }
-function createEntry(text, extra, asTheme) {
+let pendingEntry = null;  // { text, kind: 'single' | 'list' | 'theme' }
+// source = Eingabefeld, aus dem eingetragen wird: Seine Wahl im Menü am „+“ (entryChoice, 1.14.0) gilt, solange
+// nicht das Menü am Haken (pendingEntry) etwas anderes sagt, und ist danach verbraucht.
+function createEntry(text, extra, asTheme, source) {
  const pick = pendingEntry && pendingEntry.text === text ? pendingEntry : null;
  pendingEntry = null;
+ const choice = source ? takeEntryChoice(source) : null;
+ const kind = pick ? pick.kind : asTheme ? 'theme' : choice && choice.kind || 'single';
  let entry;
- if (asTheme || (pick && pick.kind === 'theme')) {
+ if (kind === 'theme') {
   entry = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
   if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); }
- } else entry = createTask(pick && pick.kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
- if (pick && pick.rep) setTimeout(() => { if (getTask(entry.id)) repeatDialog(entry.id); }, 60);
+ } else entry = createTask(kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
+ if (choice && choice.rep) {
+  entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
+  applyRepeats();
+ }
  return entry;
 }
 // Feld für das erste To-Do in der neuen Karte, wenn sie gerade zu sehen ist
@@ -3109,17 +3120,15 @@ function openTodoInsertIfShown(card) {
 const SUBMIT_TICKS = '.qok, .fabok, .cnok';
 const tickInputOf = tick => tick.matches('.qok') ? $('#qin') : tick.parentElement.querySelector('.fabin, .colnewin, .daynewin');
 let themeSource = null;   // Feld, aus dem „Als Themenkarte erstellen“ eintragen soll
-let entryRepeat = false;  // 1.12.0: Schalter „Wiederholen“ im Menü am Haken
 let tickPress = null;     // { timer, x, y } solange ein Haken gedrückt gehalten wird
 function openThemeMenu(tick) {
  const input = tickInputOf(tick);
  if (!input) return;
  if (!input.value.trim()) { toast('Erst das Thema eintippen, dann den Haken lange drücken.'); input.focus({ preventScroll: true }); return; }
  themeSource = input;
- entryRepeat = false;
+ // 1.14.0 (Bo): ohne „Wiederholen“ (ein Tipp auf eine Art trägt sofort ein). Wiederholen geht im Menü am „+“.
  const kind = (k, label) => `<button role="menuitem" data-act="askind" data-kind="${k}">${KIND_ICONS[k]}${label}</button>`;
- openPopMenu(tick, `<p class="qhq">Eintragen als</p>` + kind('single', KIND_NAMES.single) + kind('list', KIND_NAMES.list) + kind('theme', KIND_NAMES.theme)
-  + `<hr><button role="menuitemcheckbox" class="repitem" data-act="askrep" aria-checked="false">${ICON_REPEAT_SMALL}Wiederholen<i></i></button>`, 'Eintragen als');
+ openPopMenu(tick, `<p class="qhq">Eintragen als</p>` + kind('single', KIND_NAMES.single) + kind('list', KIND_NAMES.list) + kind('theme', KIND_NAMES.theme), 'Eintragen als');
  const menu = document.querySelector('.ctxmenu');
  if (!menu) return;
  menu.classList.add('thmenu');
@@ -3137,8 +3146,7 @@ function addAsTheme(kind = 'theme') {
  themeSource = null;
  if (!input || !input.isConnected) return;
  const text = input.value.trim();
- pendingEntry = text ? { text, kind, rep: entryRepeat } : null;
- entryRepeat = false;
+ pendingEntry = text ? { text, kind } : null;
  const asTheme = kind === 'theme';
  if (input.id === 'qin') quickAdd(undefined, asTheme);
  else if (input.matches('.fabin')) fabAdd(input, asTheme);
@@ -3147,6 +3155,115 @@ function addAsTheme(kind = 'theme') {
 }
 const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
  + '<path d="M2.42 8.51A10.2 10.2 0 0 1 21.24 7.69M18.3 5.62L21.24 7.69L21.56 4.1M21.58 15.49A10.2 10.2 0 0 1 2.76 16.31M5.7 18.38L2.76 16.31L2.44 19.9"/></svg>';
+/* ---------- 1.14.0 (Bo): Menü am „+“ der Eingabe ----------
+   Das „+“ links in einer Eingabe (Schnelleingabe unten am Handy, Feld am Spaltenende und unter den Tagesspalten am
+   Desktop, Zeilen des runden „+“-Knopfs) öffnet die Wahl der Art (Einzel-To-Do, Liste, Themenkarte) und darunter
+   kompakt „Wiederholen“ mit Täglich oder Wochentagen. Anders als am Haken trägt ein Tipp auf eine Art nichts ein:
+   Er merkt sich die Wahl für das nächste Eintragen aus diesem Feld (entryChoice), und das Menü bleibt offen, damit
+   man noch die Wiederholung einstellen kann. Zu geht es mit einem weiteren Tipp aufs „+“ (oder daneben, Escape).
+   Solange eine Wahl gilt, steht statt des „+“ das Symbol der Art. createEntry verbraucht die Wahl. */
+let entryChoice = null;   // { key, kind: null | 'single' | 'list' | 'theme', rep: null | { daily: bool, days: [0–6] } }
+const entryKeyOf = input => input.id === 'qin' ? 'q'
+ : input.matches('.fabin') ? 'fab:' + input.dataset.cat
+ : input.matches('.daynewin') ? 'day:' + input.dataset.day
+ : `col:${input.dataset.cat}|${input.dataset.area}`;
+const choiceFor = key => entryChoice && entryChoice.key === key ? entryChoice : null;
+const choiceKindOf = input => (choiceFor(entryKeyOf(input)) || {}).kind || null;
+function takeEntryChoice(input) {
+ const choice = choiceFor(entryKeyOf(input));
+ if (choice) entryChoice = null;
+ return choice;
+}
+const ICON_REPEAT_TINY = ICON_REPEAT_SMALL.replace(/width="18" height="18"/, 'width="11" height="11"').replace('stroke-width="2"', 'stroke-width="3"');
+function kindButtonInner(key) {
+ const choice = choiceFor(key);
+ if (!choice) return ICON_PLUS_SMALL;
+ if (!choice.kind) return ICON_REPEAT_SMALL;
+ return KIND_ICONS[choice.kind] + (choice.rep ? `<i class="krep">${ICON_REPEAT_TINY}</i>` : '');
+}
+function kindButtonLabel(key) {
+ const choice = choiceFor(key);
+ if (!choice) return 'Art des neuen Eintrags wählen';
+ return `Neuer Eintrag: ${choice.kind ? KIND_NAMES[choice.kind] : 'To-Do'}${choice.rep ? ', ' + kindRepText(choice.rep) : ''} (ändern)`;
+}
+const kindRepText = rep => rep.daily ? 'täglich' : 'jede Woche ' + [...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ');
+function kindButtonHtml(cls, key) {
+ return `<button type="button" class="${cls} kplus${choiceFor(key) ? ' kchosen' : ''}" data-act="kindmenu" data-id="${esc(key)}" aria-haspopup="menu"`
+  + ` aria-label="${esc(kindButtonLabel(key))}">${kindButtonInner(key)}</button>`;
+}
+// Alle „+“ auf den Stand der Wahl bringen (nach dem Zeichnen und nach jeder Änderung im Menü)
+function syncKindButtons() {
+ document.querySelectorAll('[data-act="kindmenu"]').forEach(button => {
+  const key = button.dataset.id;
+  const inner = kindButtonInner(key);
+  if (button.dataset.shown !== inner) { button.innerHTML = inner; button.dataset.shown = inner; }
+  button.classList.toggle('kchosen', !!choiceFor(key));
+  button.setAttribute('aria-label', kindButtonLabel(key));
+ });
+}
+const kindAnchorOf = key => [...document.querySelectorAll('[data-act="kindmenu"]')].find(b => b.dataset.id === key && b.offsetParent !== null);
+function kindMenuHtml(key) {
+ const choice = choiceFor(key) || {};
+ const rep = choice.rep;
+ const kind = k => `<button role="menuitemradio" data-act="kindpick" data-kind="${k}" aria-checked="${choice.kind === k}">${KIND_ICONS[k]}${KIND_NAMES[k]}<b class="kmark" aria-hidden="true"></b></button>`;
+ const pressed = (on, attrs, label) => `<button type="button" ${attrs} aria-pressed="${!!on}">${label}</button>`;
+ return `<p class="qhq">Neuer Eintrag als</p>` + kind('single') + kind('list') + kind('theme')
+  + `<hr><button role="menuitemcheckbox" class="repitem" data-act="kindrep" aria-checked="${!!rep}">${ICON_REPEAT_SMALL}Wiederholen<i></i></button>`
+  + (rep ? `<div class="krepset"><div class="kmode" role="group" aria-label="Wie oft">`
+    + pressed(rep.daily, 'data-act="kindmode" data-v="daily"', 'Täglich') + pressed(!rep.daily, 'data-act="kindmode" data-v="weekly"', 'Wochentage') + `</div>`
+    + (rep.daily ? '' : `<div class="kdays" role="group" aria-label="Wochentage">`
+      + WEEKDAY_NAMES.map((name, d) => pressed(rep.days.includes(d), `data-act="kindday" data-d="${d}"`, name)).join('') + `</div>`)
+    + `</div>` : '');
+}
+// Über dem „+“, linksbündig; passt es oben nicht hin, darunter. Bleibt beim Wachsen (Wiederholen) unten stehen.
+function placeKindMenu(menu, anchor) {
+ if (!anchor) return;
+ const r = anchor.getBoundingClientRect();
+ const height = menu.offsetHeight, width = menu.offsetWidth;
+ let top = r.top - height - 8;
+ if (top < 8) top = Math.max(8, Math.min(r.bottom + 8, innerHeight - height - 8));
+ menu.style.top = top + 'px';
+ menu.style.left = Math.max(8, Math.min(r.left - 6, innerWidth - width - 8)) + 'px';
+}
+function openKindMenu(button) {
+ const key = button.dataset.id;
+ openPopMenu(button, kindMenuHtml(key), 'Art des neuen Eintrags');
+ const menu = document.querySelector('.ctxmenu');
+ if (!menu || popMenuKey !== menuKey(button)) return;  // war offen: der Tipp hat es geschlossen
+ menu.classList.add('thmenu', 'kindmenu');
+ menu.dataset.key = key;
+ const color = button.closest('[style*="--c"]')?.style.getPropertyValue('--c');
+ if (color) menu.style.setProperty('--c', color);
+ placeKindMenu(menu, button);
+}
+function changeKindChoice(button) {
+ const menu = button.closest('.kindmenu');
+ if (!menu) return;
+ const key = menu.dataset.key;
+ const old = choiceFor(key);
+ const choice = { key, kind: old ? old.kind : null, rep: old && old.rep ? { daily: old.rep.daily, days: [...old.rep.days] } : null };
+ const act = button.dataset.act;
+ if (act === 'kindpick') choice.kind = choice.kind === button.dataset.kind ? null : button.dataset.kind;
+ else if (act === 'kindrep') choice.rep = choice.rep ? null : { daily: true, days: [weekdayOfKey(todayKey())] };
+ else if (act === 'kindmode' && choice.rep) choice.rep.daily = button.dataset.v === 'daily';
+ else if (act === 'kindday' && choice.rep) {
+  const d = +button.dataset.d;
+  const days = choice.rep.days;
+  // Mindestens ein Wochentag bleibt an (sonst wäre es nie dran)
+  if (days.includes(d)) { if (days.length > 1) days.splice(days.indexOf(d), 1); } else days.push(d);
+ }
+ entryChoice = choice.kind || choice.rep ? choice : (old ? null : entryChoice);
+ const focused = document.activeElement && menu.contains(document.activeElement)
+  ? `[data-act="${act}"]${button.dataset.kind ? `[data-kind="${button.dataset.kind}"]` : ''}${button.dataset.v ? `[data-v="${button.dataset.v}"]` : ''}${button.dataset.d ? `[data-d="${button.dataset.d}"]` : ''}` : null;
+ menu.innerHTML = kindMenuHtml(key);
+ placeKindMenu(menu, kindAnchorOf(key));
+ if (focused) menu.querySelector(focused)?.focus({ preventScroll: true });
+ syncKindButtons();
+}
+// Das „+“ nimmt beim Tippen keinen Fokus (sonst verschwindet es am Desktop wie beim Tippen ins Feld)
+document.addEventListener('pointerdown', event => {
+ if (event.target.closest && event.target.closest('.cnplus, .fabplus, .kindmenu')) event.preventDefault();
+});
 // Der Klick, der beim Loslassen nach dem langen Drücken auf den Haken noch kommt, trägt nichts ein
 let tickHeld = null;
 document.addEventListener('click', event => {
@@ -3198,11 +3315,12 @@ window.addEventListener('keydown', event => {
 function colNewAdd(input, asTheme = false) {
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return; }
+ asTheme = asTheme || choiceKindOf(input) === 'theme';
  const { cat, area } = input.dataset;
  const zone = input.closest('.col')?.querySelector('.list.zone[data-bl="0"]');
  const order = zone ? dropItems(zone, null).map(el => el.dataset.id) : [];
  undoSnapshot = snapshot();
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false }, asTheme);
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false }, asTheme, input);
  order.push(task.id);
  order.forEach((id, i) => { if (getTask(id)) getTask(id).prio = order.length - i; });
  save();
@@ -3220,6 +3338,7 @@ let dayNewSource = null;  // Feld, für das gerade nach dem Bereich gefragt wird
 function dayNewAdd(input, bereichId, asTheme = false) {
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return; }
+ asTheme = asTheme || choiceKindOf(input) === 'theme';
  const bereiche = state.cats;
  if (bereichId === undefined && bereiche.length > 1) {
   dayNewSource = input;
@@ -3237,7 +3356,7 @@ function dayNewAdd(input, bereichId, asTheme = false) {
  const day = input.dataset.day;
  undoSnapshot = snapshot();
  const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, today: true, todayDay: day, prio: Math.min(0, ...prios) }, asTheme);
+ const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, today: true, todayDay: day, prio: Math.min(0, ...prios) }, asTheme, input);
  save();
  render();
  if (asTheme && openTodoInsertIfShown(task)) return;
@@ -7020,7 +7139,7 @@ document.addEventListener('click', event => {
  }
  if (!button) return;
  const id = button.dataset.id;
- if (button.closest('.ctxmenu') && button.dataset.act !== 'anim' && button.dataset.act !== 'askrep') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
+ if (button.closest('.ctxmenu') && button.dataset.act !== 'anim' && !button.closest('.kindmenu')) closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
   case 'check': toggleDone(id, button.closest('.mirror')); break;
   case 'closemenu': break;  // 1.2.1: ⋯ im offenen Menü schließt es (schon oben erledigt)
@@ -7057,7 +7176,8 @@ document.addEventListener('click', event => {
   case 'qheute': quickAdd(button.dataset.id, button.dataset.theme === '1'); break;
   case 'astheme': addAsTheme(); break;
   case 'askind': addAsTheme(button.dataset.kind); break;
-  case 'askrep': entryRepeat = !entryRepeat; button.setAttribute('aria-checked', entryRepeat); break;
+  case 'kindmenu': openKindMenu(button); break;
+  case 'kindpick': case 'kindrep': case 'kindmode': case 'kindday': changeKindChoice(button); break;
   case 'planen': setPlanen(!state.planen); break;
   case 'cfold': toggleCardFold(id); break;
   case 'filter': toggleFilterRow(); break;
