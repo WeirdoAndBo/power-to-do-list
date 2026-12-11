@@ -1912,7 +1912,9 @@ test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nac
  expect(s.tasks.desk.needs.includes('b') && !s.tasks.b.needs.length && !s.tasks.g1.needs.includes('b'), 'b steht nicht in der Kette vor desk');
  // Eingerückt, dann wieder nach links: parallel
  c = $('.titem[data-id="c"]').getBoundingClientRect();
- await dragPath($('.titem[data-id="g1"] .ttext'), [[c.x + 60, c.top + 4], [c.x + 90, c.top + 4], [c.x + 62, c.top + 4]], 'mouse', () => {
+ // 1.14.2: zurück bis c.x + 58 (vorher 62). Der Ausgangspunkt (Anfang des Texts von g1) liegt mit dem kleineren
+ // Abhak-Kreis 2px weiter links, und von dort aus zählt die Bewegung nach links (INDENT_OFF).
+ await dragPath($('.titem[data-id="g1"] .ttext'), [[c.x + 60, c.top + 4], [c.x + 90, c.top + 4], [c.x + 58, c.top + 4]], 'mouse', () => {
   label = dropLabelNow();
  });
  expect(label === 'parallel', 'Nach dem Zurückziehen steht nicht „parallel“: ' + label);

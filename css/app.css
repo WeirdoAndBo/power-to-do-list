@@ -1938,3 +1938,44 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 /* 1.14.1 (Bo): „Heute geschafft“ ganz unten in der Heute-Spalte (nur bei mehreren Tagen), scrollt mit den Karten */
 .dcards>details.done{margin:4px 0 0}
 .dcards:has(>details.done) .dempty{display:none}
+
+/* =====================================================================
+   1.14.2 (Bo)
+   - Desktop: Das Feld am Spaltenende (Übersicht .colnew, Tagesplan .colnew.daynew) sieht wie ein Textfeld aus:
+     links das „+“ (Menü für Art und Wiederholung), rechts daneben ein eigenes, umrandetes Eingabefeld. So sieht man,
+     dass man auch direkt hineinklicken und tippen kann. Beim Tippen wird das Feld weiß, der Haken steht rechts daneben.
+   - Tagesplan mit mehreren Tagen: Karten in einer vollen Spalte schrumpfen nicht mehr (Karten mit overflow:clip
+     durften in der Flex-Spalte .dcards kleiner werden und sahen gestaucht aus), die Spalte scrollt stattdessen.
+   - Alle To-Dos: Abhak-Kreis etwas kleiner (22 statt 24px), Zeilen flacher. Einzeilige To-Dos haben weniger Luft
+     zum Kartenrand oben und unten.
+   ============================================================================ */
+.dcards>*{flex-shrink:0}
+
+.check{width:22px;height:22px}
+.check svg{width:12px;height:12px}
+.trow{min-height:40px;padding-top:4px;padding-bottom:4px}
+@media(max-width:600px){.trow{min-height:36px;padding-top:2px;padding-bottom:2px}}
+@media(min-width:601px){
+ .tc .titem.lku>.trow,.tc .titem.lkd>.trow,.tc .titem.rails>.trow{min-height:38px;padding-top:3px;padding-bottom:3px}
+}
+
+@media(min-width:601px){
+ .colnew.colnew,.colnew.colnew:hover,.colnew.colnew:focus-within,.colnew.colnew.daynew,.colnew.colnew.daynew:hover,
+ .colnew.colnew.daynew:focus-within,.colnew.colnew:focus-within:has(.cnplus:focus){
+  padding:0;min-height:42px;border:0;background:none;box-shadow:none;gap:8px}
+ .colnew.colnew{color:#fff}
+ .colnew.colnew.daynew{color:var(--mute)}
+ .colnew .colnewin,.colnew .daynewin,.colnew:focus-within .colnewin{height:40px;padding:0 12px;border-radius:12px;border:1.5px solid rgb(255 255 255/.6);
+  background:rgb(255 255 255/.14);color:#fff;font-weight:500;cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
+ .colnew .colnewin::placeholder{color:rgb(255 255 255/.85);font-weight:500}
+ .colnew .colnewin:hover{border-color:rgb(255 255 255/.9);background:rgb(255 255 255/.2)}
+ .colnew .daynewin{border-color:color-mix(in srgb,var(--mute) 45%,transparent);background:var(--card);color:var(--ink)}
+ .colnew .daynewin::placeholder{color:var(--mute);font-weight:500}
+ .colnew .daynewin:hover{border-color:color-mix(in srgb,var(--mute) 75%,transparent)}
+ /* Beim Tippen: weißes Feld mit Rand in der Bereichsfarbe, Haken rechts daneben */
+ .colnew .colnewin:focus,.colnew .daynewin:focus{background:var(--card);color:var(--ink);border-color:var(--c);box-shadow:var(--shadow)}
+ .colnew .colnewin:focus::placeholder,.colnew .daynewin:focus::placeholder{color:var(--mute)}
+ .colnew .daynewin:focus{border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+ .colnew .cnok{margin-right:0;background:#fff;color:var(--c)}
+ .colnew.daynew .cnok{background:var(--ink);color:var(--card)}
+}
