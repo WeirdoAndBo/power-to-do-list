@@ -1463,6 +1463,11 @@ test('Tagesplan: Bei „Morgen“ lässt sich auch heute planen, Standard bleibt
  expect(saved().tasks.g8.today && saved().tasks.g8.todayDay === todayKey, 'Für heute planen geht bei „Morgen“ nicht');
  await click('[data-view="heute"]');
  expect($$('#daylist .dcol').length === 2, 'Bei „Morgen“ sollten 2 Spalten (heute, morgen) da sein');
+ // 1.13.0 (Bo): Ist immer nur eine Tagesspalte zu sehen (wie hier im schmalen Rahmen), gilt der sichtbare Tag
+ expect(/heute/.test($('#qin').placeholder), 'Hinweistext nennt nicht den sichtbaren Tag „heute“: ' + $('#qin').placeholder);
+ const cols = $$('#daylist .dcol');
+ $('#daylist').scrollLeft = cols[1].offsetLeft - cols[0].offsetLeft;
+ await sleep(200);
  expect(/morgen/.test($('#qin').placeholder), 'Hinweistext nennt nicht „morgen“: ' + $('#qin').placeholder);
 });
 
@@ -3552,6 +3557,40 @@ test('1.12.0: Mehrtagesplanung: spätere Tage gestrichelt, Wiederholungen mit Sc
  expect(again && again.classList.contains('rskip') && again.querySelector('[aria-checked="false"]'), 'Ausgelassene Wiederholung steht nicht blass mit Schalter aus da');
  await click(again.querySelector('[data-act="repskip"]'));
  expect(!saved().tasks.g8.repSkip, 'Wieder einschalten hat nicht gewirkt');
+});
+test('1.13.0: Mehrtagesplanung: Eingabe landet im Tag der Spalte (Feld je Spalte, Handy: sichtbare Spalte)', async () => {
+ const d = testData();
+ Object.assign(d, { planDays: '3', view: 'heute' });
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const findTask = title => Object.values(saved().tasks).find(t => t.t === title);
+ try {
+  // Desktop: Feld unter jeder Tagesspalte
+  const fields = $$('#daylist .dcol .daynewin');
+  expect(fields.length === 3, 'Nicht unter jeder Tagesspalte ein Feld: ' + fields.length);
+  const day = fields[2].dataset.day;
+  fields[2].value = 'Für übermorgen';
+  await pressKey(fields[2], 'Enter');
+  const choice = $('.ctxmenu [data-act="dheute"]');
+  expect(choice, 'Feld fragt nicht nach dem Bereich');
+  await click(choice);
+  const task = findTask('Für übermorgen');
+  expect(task && task.today && task.todayDay === day, 'To-Do steht nicht für den Tag der Spalte im Plan: ' + (task && task.todayDay));
+  expect($(`#daylist .dcol[data-day="${day}"] .card[data-id="${task.id}"]`), 'To-Do steht nicht in seiner Tagesspalte');
+  // Handy: Schnelleingabe schreibt in die Spalte, die gerade zu sehen ist
+  frame.style.width = '360px';
+  await sleep(200);
+  const list = $('#daylist');
+  const cols = $$('#daylist .dcol');
+  list.scrollLeft = cols[1].offsetLeft - cols[0].offsetLeft;
+  await sleep(200);
+  expect(/morgen/.test($('#qin').placeholder), 'Hinweis im Feld nennt nicht den sichtbaren Tag: ' + $('#qin').placeholder);
+  $('#qin').value = 'Für morgen';
+  await pressKey($('#qin'), 'Enter');
+  await click($('.ctxmenu [data-act="qheute"]'));
+  const mobile = findTask('Für morgen');
+  expect(mobile && mobile.todayDay === cols[1].dataset.day, 'Schnelleingabe trägt nicht in den sichtbaren Tag ein: ' + (mobile && mobile.todayDay));
+ } finally { frame.style.width = ''; await sleep(200); }
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
