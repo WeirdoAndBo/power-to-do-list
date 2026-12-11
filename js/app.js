@@ -207,8 +207,9 @@ function lastDueOnOrBefore(rep, key) {
  return null;
 }
 // Wiederholt sich das To-Do (noch)? Nach dem letzten Tag nicht mehr.
+// 1.12.0: Auch Themenkarten können sich wiederholen (card.rep, gleiches Format)
 function isRepeating(task) {
- if (!task || isCard(task) || !validRep(task.rep)) return false;
+ if (!task || !validRep(task.rep)) return false;
  const last = repLastDay(task.rep);
  return !last || todayKey() <= last;
 }
@@ -225,10 +226,16 @@ function repText(rep, long = false) {
 const repSummary = rep => repText(rep, true).replace(/\.?$/, '.');
 // Öffnet wiederholte To-Dos am nächsten fälligen Tag wieder und legt sie an fälligen Tagen in den Tagesplan.
 // Gibt true zurück, wenn sich etwas geändert hat (dann speichern und neu zeichnen).
+// 1.12.0 (Bo): Wiederholte Themenkarten (card.rep) kommen danach dran: Am fälligen Tag ist die Karte wieder offen und
+// steht mit allen ihren offenen To-Dos im Tagesplan (über den Schalter am Kopf, setToday). Die To-Dos darin sind
+// normale To-Dos (einmal erledigt = erledigt) oder haben eine eigene Wiederholung (dann zuerst die To-Dos, damit
+// die heute fälligen schon wieder offen sind, wenn die Karte sie mitnimmt).
+// task.repSkip = Tage ('JJJJ-MM-TT'), an denen es nicht von selbst in den Tagesplan kommt (Schalter in der
+// Mehrtagesplanung ausgeschaltet). Vergangene Tage fallen wieder heraus.
 function applyRepeats() {
  const today = todayKey();
  let changed = false;
- allTasks().forEach(task => {
+ [...allTasks(), ...allCards()].forEach(task => {
   if (task.rep === undefined) return;
   if (!validRep(task.rep)) { delete task.rep; changed = true; return; }
   const due = lastDueOnOrBefore(task.rep, today);
@@ -237,9 +244,15 @@ function applyRepeats() {
    task.doneAt = null;
    changed = true;
   }
+  if (Array.isArray(task.repSkip)) {
+   const keep = task.repSkip.filter(day => DAY_KEY_PATTERN.test(day) && day >= today);
+   if (keep.length !== task.repSkip.length) { changed = true; if (keep.length) task.repSkip = keep; else delete task.repSkip; }
+  }
   if (isDueOn(task.rep, today) && !task.done && task.repAuto !== today) {
    task.repAuto = today;
-   if (!task.today) setToday(task.id, true, today);
+   if ((task.repSkip || []).includes(today)) { changed = true; return; }
+   if (isCard(task)) setToday(task.id, true, today);
+   else if (!task.today) setToday(task.id, true, today);
    else task.todayDay = today;
    changed = true;
   }
@@ -733,6 +746,9 @@ function sortRegular() {
  };
  allCards().forEach(card => {
   const todos = todosOf(card);
+  // 1.12.0 (Bo): Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
+  // (normale und wiederholte To-Dos). Nichts rutscht heraus.
+  if (isRepeating(card)) { card.regel = true; card.backlog = false; return; }
   const reps = todos.filter(isRepeating);
   const others = todos.filter(t => !isRepeating(t) && !t.done);
   if (!reps.length) { if (card.regel) delete card.regel; return; }
@@ -1165,14 +1181,20 @@ const ICON_REPEAT_RING = '<svg class="repsvg" viewBox="0 0 24 24" aria-hidden="t
 // 1.7.2: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
  // 1.7.5: Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
- if (isList(task) && !isCard(task) && !task.done) return listRingHtml(task, color, (task.list || []).length, (task.list || []).filter(item => item.done).length);
+ // 1.12.0 (Bo): Wiederholte Listen: Kontur wie beim wiederholten To-Do (zwei Pfeile), innen das Listensymbol
+ const repList = isList(task) && !isCard(task) && isRepeating(task);
+ if (isList(task) && !isCard(task) && !task.done && !repList) return listRingHtml(task, color, (task.list || []).length, (task.list || []).filter(item => item.done).length);
  const imp = task.important && !task.done;
  // 1.10.0: Wiederholte To-Dos: Statt der Kreislinie zwei halbrunde Pfeile (Symbol für Wiederholung)
  const rep = isRepeating(task);
  return `<button class="check${imp ? ' imp' : ''}${rep ? ' rep' : ''}" role="checkbox" aria-checked="${!!task.done}"`
   + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${rep ? `Wiederholt (${repText(task.rep)}): ` : ''}${esc(task.t)}"`
-  + ` data-act="check" data-id="${task.id}" style="--c:${color}">${rep ? ICON_REPEAT_RING : ''}${ICON_TICK}</button>`;
+  + ` data-act="check" data-id="${task.id}" style="--c:${color}">${rep ? ICON_REPEAT_RING : ''}${repList ? ICON_REPEAT_LIST : ''}${ICON_TICK}</button>`;
 }
+const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
+// 1.12.0: Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist: die Pfeile als Anzeige (abhaken geht
+// erst, wenn nichts mehr offen ist, wie bei jeder Themenkarte)
+const repeatMarkHtml = (card, color) => `<span class="check rep rmark" role="img" style="--c:${color}" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${ICON_REPEAT_RING}</span>`;
 /* 1.7.5: Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
    Liste Punkte hat; abgehakte Punkte sind farbig gefüllt, im Uhrzeigersinn ab oben. In der Mitte steht leicht
    durchsichtig ein Listensymbol. Ab RING_MAX_DASHES Punkten wären die Striche zu kurz: dann ein durchgehender Ring,
@@ -1215,7 +1237,17 @@ function listRingHtml(task, color, total, done, asButton = true) {
 // 1.1.4: Nur zu sehen, wenn der Schalter „Planen“ an ist (state.planen), und ohne das Wort „Heute“.
 // 1.5.0: Umfasst der Planungszeitraum mehrere Tage, steht am eingeschalteten Schalter klein der Tag („Mo“).
 // Antippen klappt dann die Tagesschalter auf (openDayPicker).
+// 1.12.0: previewDay = { key, id, on } solange eine kommende Wiederholung im Mehrtagesplan gezeichnet wird. Ihre
+// Schalter zeigen dann diesen Tag und schalten nur ihn (data-act="repskip", siehe toggleRepeatSkip).
+let previewDay = null;
 function todaySwitchHtml(task, mini) {
+ if (previewDay) {
+  if (task.id !== previewDay.id) return '';  // To-Dos einer wiederholten Themenkarte: Schalter nur am Kopf
+  const { key, on } = previewDay;
+  return `<button class="today hasday" role="switch" aria-checked="${on}" data-act="repskip" data-id="${previewDay.id}" data-day="${key}"`
+   + ` aria-label="${esc(task.t)}: ${on ? `kommt ${dayLabel(key)} von selbst` : `${dayLabel(key)} ausgelassen`}" title="${on ? 'Diesmal auslassen' : 'Doch einplanen'}">`
+   + `<span>${esc(dayLabel(key, true))}</span><i></i></button>`;
+ }
  // 1.1.7: In „Heute“ stehen die Schalter immer da (dort gibt es kein „Planen“)
  if (!state.planen && state.view !== 'heute') return '';
  const day = task.today ? shownDayOf(task) : '';
@@ -1685,7 +1717,8 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // 1.7.5: Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
  // Abhaken lässt er sich erst, wenn nichts mehr offen ist (wie das Kästchen sonst).
  const listHead = theme && isList(card) && !card.done;
- const headCheck = listHead ? listRingHtml(card, color, all.length, doneCount, !open.length) : open.length ? '' : checkButtonHtml(card, color);
+ const headCheck = listHead && !isRepeating(card) ? listRingHtml(card, color, all.length, doneCount, !open.length)
+  : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : '';
  // 1.1.12: Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(shownTitle(card))}</span>`
@@ -1824,7 +1857,9 @@ function heuteViewHtml() {
   const shown = [task, ...(foldOpen.has(task.id) ? after : [])];
   const fol = new Map([[task.id, after]]);
   const num = numbers && n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
-  return `<article class="card tc hc${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}" data-id="${task.id}" style="--c:${color}">`
+  // 1.12.0 (Bo): Mehrtagesplanung: alles, was für einen späteren Tag geplant ist, hat einen gestrichelten Rand (.dlater)
+  const later = multi && shownDayOf(task) > todayKey();
+  return `<article class="card tc hc${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${task.id}" style="--c:${color}">`
    + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
    + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true, num)}</div></article>`;
  };
@@ -1846,19 +1881,36 @@ function heuteViewHtml() {
   return label === 'Heute' || label === 'Morgen' ? `${label} · ${weekday} ${date.getDate()}.${date.getMonth() + 1}.` : label;
  };
  // 1.10.1 (Bo): Wiederholte To-Dos stehen bei Mehrtagesplanung an jedem späteren Tag des Zeitraums, an dem sie dran
- // sind, als blasse Karte (.rnext, nur Anzeige, Doppeltipp = Einstellungen). In den Plan kommen sie wie bisher erst
- // an dem Tag selbst (applyRepeats). Wer es für diesen Tag schon von Hand eingeplant hat, sieht nur die echte Karte.
- const repeating = multi ? allTasks().filter(isRepeating) : [];
- const repeatsOn = key => key <= todayKey() || !planWindow().includes(key) ? []
-  : repeating.filter(t => isDueOn(t.rep, key) && !(t.today && !t.done && shownDayOf(t) === key));
- const repeatCard = task => {
+ // sind. In den Plan kommen sie wie bisher erst an dem Tag selbst (applyRepeats). Wer es für diesen Tag schon von Hand
+ // eingeplant hat, sieht nur die echte Karte.
+ // 1.12.0 (Bo): Sie sehen aus wie die anderen Karten späterer Tage (gestrichelt, .dlater), mit Tagesschalter. Ihn
+ // ausschalten = an diesem Tag nicht von selbst einplanen (task.repSkip), die Karte bleibt blass stehen (.rskip),
+ // einschalten = doch. Wiederholte Themenkarten stehen dort mit allen To-Dos, die an dem Tag mitkämen.
+ const repeating = multi ? [...allTasks(), ...allCards()].filter(isRepeating) : [];
+ const dueCards = key => repeating.filter(t => isCard(t) && isDueOn(t.rep, key));
+ const repeatsOn = key => {
+  if (key <= todayKey() || !planWindow().includes(key)) return [];
+  const cardsDue = new Set(dueCards(key));
+  return repeating.filter(t => isDueOn(t.rep, key) && !(t.today && !t.done && shownDayOf(t) === key)
+   && !(!isCard(t) && cardsDue.has(cardOf(t))));
+ };
+ const repeatCard = (task, key) => {
   const color = colorOf(task);
-  const card = cardOf(task);
-  const theme = card && hasHead(card) && card !== task ? ` · ${esc(card.t)}` : '';
-  return `<article class="rnext" style="--c:${color}" aria-label="Wiederholt sich: ${esc(shownTitle(task))}">`
-   + `<span class="check rep" aria-hidden="true" style="--c:${color}">${ICON_REPEAT_RING}</span>`
-   + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${task.id}" title="Doppelt tippen: Einstellungen">${esc(shownTitle(task))}</span></h3>`
-   + `<small class="hlabel">${esc(repText(task.rep))}${theme}</small></div></article>`;
+  const skipped = (task.repSkip || []).includes(key);
+  const rows = isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task];
+  previewDay = { key, id: task.id, on: !skipped };
+  let html;
+  try {
+   html = rows.map((t, i) => todoItemHtml(t, color, { headLabel: i === 0 && !isCard(task) ? headLabelHtml(t, null) : '' })).join('');
+   if (isCard(task)) {
+    // Kopf der Karte als eigene Zeile (mit Pfeilen und Schalter für die ganze Karte), darunter ihre To-Dos
+    html = `<div class="titem rhead" data-id="${task.id}" style="--c:${color}"><div class="trow">${repeatMarkHtml(task, color)}`
+     + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${task.id}" title="Doppelt tippen: Einstellungen">${esc(shownTitle(task) || cardLabel(task))}</span></h3>`
+     + `<small class="hlabel">Themenkarte · ${esc(repText(task.rep))}</small></div>${todaySwitchHtml(task)}</div></div>` + html;
+   }
+  } finally { previewDay = null; }
+  return `<article class="tc hc rnext dlater${skipped ? ' rskip' : ''}" data-id="${task.id}" style="--c:${color}" aria-label="Wiederholt sich: ${esc(shownTitle(task) || cardLabel(task))}">`
+   + `<div class="tlist">${html}</div></article>`;
  };
  const columnHtml = key => {
   const date = dateOfKey(key);
@@ -1872,7 +1924,7 @@ function heuteViewHtml() {
   return `<section class="dcol${key === todayKey() ? ' dnow' : ''}${outside ? ' dout' : ''}" data-day="${key}" aria-label="${esc(title)}, ${date.getDate()}.${date.getMonth() + 1}.">`
    + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
    + `<span class="dcount" aria-label="${count} geplant">${count || ''}</span></h3>`
-   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}${repeats.map(repeatCard).join('')}`
+   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}${repeats.map(t => repeatCard(t, key)).join('')}`
    + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p></div></section>`;
  };
  const freeHtml = multi ? days.map(columnHtml).join('')
@@ -3000,11 +3052,20 @@ document.addEventListener('pointerdown', event => {
    am Spaltenende) zeigt „Als Themenkarte erstellen“. Der getippte Text wird dann nicht zum To-Do, sondern zum Kopf
    einer neuen, leeren Themenkarte; darin öffnet sich gleich das Feld für das erste To-Do.
    Am Desktop geht dasselbe mit Umschalt+Enter im Feld. */
+/* 1.12.0 (Bo): Das Menü am Haken zeigt alle drei Arten (Einzel-To-Do, Liste, Themenkarte) und darunter den Schalter
+   „Wiederholen“. pendingEntry merkt sich die Wahl für den Text, der gerade eingetragen wird (auch über die Frage nach
+   dem Bereich hinweg). Liste = „Liste: “ vor dem Text. Mit „Wiederholen“ öffnet sich danach gleich „Wiederholen …“. */
+let pendingEntry = null;  // { text, kind: 'single' | 'list' | 'theme', rep: bool }
 function createEntry(text, extra, asTheme) {
- if (!asTheme) return createTask(text, extra);
- const card = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
- if (extra.today) { card.today = true; card.todayDay = planDefaultDay(); }
- return card;
+ const pick = pendingEntry && pendingEntry.text === text ? pendingEntry : null;
+ pendingEntry = null;
+ let entry;
+ if (asTheme || (pick && pick.kind === 'theme')) {
+  entry = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
+  if (extra.today) { entry.today = true; entry.todayDay = planDefaultDay(); }
+ } else entry = createTask(pick && pick.kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
+ if (pick && pick.rep) setTimeout(() => { if (getTask(entry.id)) repeatDialog(entry.id); }, 60);
+ return entry;
 }
 // Feld für das erste To-Do in der neuen Karte, wenn sie gerade zu sehen ist
 function openTodoInsertIfShown(card) {
@@ -3015,13 +3076,17 @@ function openTodoInsertIfShown(card) {
 const SUBMIT_TICKS = '.qok, .fabok, .cnok';
 const tickInputOf = tick => tick.matches('.qok') ? $('#qin') : tick.parentElement.querySelector('.fabin, .colnewin');
 let themeSource = null;   // Feld, aus dem „Als Themenkarte erstellen“ eintragen soll
+let entryRepeat = false;  // 1.12.0: Schalter „Wiederholen“ im Menü am Haken
 let tickPress = null;     // { timer, x, y } solange ein Haken gedrückt gehalten wird
 function openThemeMenu(tick) {
  const input = tickInputOf(tick);
  if (!input) return;
  if (!input.value.trim()) { toast('Erst das Thema eintippen, dann den Haken lange drücken.'); input.focus({ preventScroll: true }); return; }
  themeSource = input;
- openPopMenu(tick, `<button role="menuitem" data-act="astheme">${ICON_CARD_SMALL}Als Themenkarte erstellen</button>`, 'Eintragen als');
+ entryRepeat = false;
+ const kind = (k, label) => `<button role="menuitem" data-act="askind" data-kind="${k}">${KIND_ICONS[k]}${label}</button>`;
+ openPopMenu(tick, `<p class="qhq">Eintragen als</p>` + kind('single', KIND_NAMES.single) + kind('list', KIND_NAMES.list) + kind('theme', KIND_NAMES.theme)
+  + `<hr><button role="menuitemcheckbox" class="repitem" data-act="askrep" aria-checked="false">${ICON_REPEAT_SMALL}Wiederholen<i></i></button>`, 'Eintragen als');
  const menu = document.querySelector('.ctxmenu');
  if (!menu) return;
  menu.classList.add('thmenu');
@@ -3034,14 +3099,20 @@ function openThemeMenu(tick) {
  // Das Feld behält den Fokus (die Tastatur bleibt offen)
  input.focus({ preventScroll: true });
 }
-function addAsTheme() {
+function addAsTheme(kind = 'theme') {
  const input = themeSource;
  themeSource = null;
  if (!input || !input.isConnected) return;
- if (input.id === 'qin') quickAdd(undefined, true);
- else if (input.matches('.fabin')) fabAdd(input, true);
- else colNewAdd(input, true);
+ const text = input.value.trim();
+ pendingEntry = text ? { text, kind, rep: entryRepeat } : null;
+ entryRepeat = false;
+ const asTheme = kind === 'theme';
+ if (input.id === 'qin') quickAdd(undefined, asTheme);
+ else if (input.matches('.fabin')) fabAdd(input, asTheme);
+ else colNewAdd(input, asTheme);
 }
+const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+ + '<path d="M2.42 8.51A10.2 10.2 0 0 1 21.24 7.69M18.3 5.62L21.24 7.69L21.56 4.1M21.58 15.49A10.2 10.2 0 0 1 2.76 16.31M5.7 18.38L2.76 16.31L2.44 19.9"/></svg>';
 // Der Klick, der beim Loslassen nach dem langen Drücken auf den Haken noch kommt, trägt nichts ein
 let tickHeld = null;
 document.addEventListener('click', event => {
@@ -5189,7 +5260,12 @@ function cardMenuItemsHtml(card) {
  const bl = `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>`;
  // 1.7.5: ganze Karte als wichtig markieren
  const imp = `<button role="menuitem" data-act="cardimp" data-id="${card.id}">${card.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren'}</button>`;
- return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + bl + head + imp
+ // 1.12.0: Wiederholen und Art ändern (nur Themenkarten, also Karten mit Kopf)
+ const theme = isTheme(card)
+  ? `<button role="menuitem" data-act="trep" data-id="${card.id}">${isRepeating(card) ? 'Wiederholung …' : 'Wiederholen …'}</button>`
+   + (card.done ? '' : `<button role="menuitem" data-act="tkind" data-id="${card.id}">Art ändern …</button>`)
+  : '';
+ return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + (card.regel ? '' : bl) + head + imp + theme
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
 // 1.7.5: Ganze Karte wichtig an/aus (Rechtsklick-Menü der Karte; im Overlay ⋯ ist es ein Haken)
@@ -5653,6 +5729,7 @@ async function todoActions(id) {
   ${actionListHtml([
    task.done && ['reopen', 'Wieder öffnen'],
    ['rep', isRepeating(task) ? `Wiederholen: ${repText(task.rep)} …` : 'Wiederholen …'],
+   !task.done && ['kind', `Art: ${KIND_NAMES[kindOf(task)]} …`],
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
    isList(task) && ['lcopy', 'Liste kopieren'],
@@ -5672,6 +5749,7 @@ async function todoActions(id) {
  switch (r.v) {
   case 'reopen': if (getTask(id).done) toggleDone(id); break;
   case 'rep': repeatDialog(id); break;
+  case 'kind': kindDialog(id); break;
   case 'move': moveDialog({ task: id }); break;
   case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
   case 'dep': dependencyDialog(id); break;
@@ -5679,12 +5757,100 @@ async function todoActions(id) {
   case 'del': deleteWithUndo(id); break;
  }
 }
+/* ---------- 1.12.0 (Bo): Art eines To-Dos ----------
+   Es gibt drei Arten: Einzel-To-Do, Liste (Text beginnt mit „Liste:“, Punkte in task.list) und Themenkarte (Karte
+   mit Kopf). Wiederholen ist ein Zusatz, den jede Art haben kann (task.rep bzw. card.rep).
+   Umstellen (⋯ → „Art: … “ bzw. Rechtsklick → „Art ändern …“):
+   - Einzel ↔ Liste: nur „Liste:“ vorn dazu oder weg. Die Punkte bleiben gespeichert (wie bisher beim Umbenennen).
+   - Einzel/Liste → Themenkarte: Der Text wird der Kopf. Stand das To-Do allein auf seiner Karte, wird genau diese
+     Karte zur Themenkarte, sonst kommt eine neue Themenkarte direkt darüber in dieselbe Spalte. Punkte einer Liste
+     werden To-Dos auf der Karte (Erledigtes bleibt erledigt). Wiederholung, Wichtig und Tagesplan gehen mit.
+   - Themenkarte → Liste: Der Kopf wird eine Liste, die To-Dos der Karte werden ihre Punkte (Verbindungen fallen weg).
+   - Themenkarte → Einzel: nur bei einer leeren Karte (sonst gingen To-Dos verloren; dann als Liste umstellen). */
+const KIND_NAMES = { single: 'Einzel-To-Do', list: 'Liste', theme: 'Themenkarte' };
+const KIND_ICONS = {
+ single: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>',
+ list: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.6 7.5h8M9.6 12h8M9.6 16.5h8M5.5 7.5h.01M5.5 12h.01M5.5 16.5h.01"/></svg>',
+ theme: ICON_CARD_SMALL
+};
+const kindOf = task => isCard(task) ? 'theme' : isList(task) ? 'list' : 'single';
+const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'important', 'today', 'todayDay', 'todayOrder'];
+// Wiederholung, Wichtig und Tagesplan von from auf to übertragen (bei from danach weg)
+function passKindFields(from, to) {
+ KIND_FIELDS.forEach(key => {
+  if (from[key] === undefined || from[key] === null || from[key] === false) delete to[key];
+  else to[key] = from[key];
+  delete from[key];
+ });
+ to.todayBy = null;
+ if (!to.today) { to.today = false; to.todayDay = null; }
+}
+function changeKind(id, kind) {
+ const task = getTask(id);
+ if (!task || task.done || kindOf(task) === kind) return null;
+ if (!isCard(task)) {
+  if (kind === 'list') { task.t = 'Liste: ' + task.t; ensureList(task); return task; }
+  if (kind === 'single') { task.t = shownTitle(task); return task; }
+  // → Themenkarte
+  const old = cardOf(task);
+  const alone = old && !isTheme(old) && todosOf(old).length === 1;
+  const card = alone ? old : newCard({ cat: old ? old.cat : task.cat || null, area: old ? old.area : task.area || null,
+   backlog: !!(old ? old.backlog : task.backlog), prio: (old ? old.prio : task.prio || 0) + 0.5 });
+  card.t = shownTitle(task);
+  card.theme = true;
+  passKindFields(task, card);
+  const items = isList(task) ? task.list || [] : [];
+  deleteTask(task.id);
+  items.forEach((item, i) => {
+   const todo = createTask(item.t, { in: card.id, ord: i, backlog: !!card.backlog, done: !!item.done, doneAt: item.done ? Date.now() : null });
+   if (card.today && !todo.done) Object.assign(todo, { today: true, todayBy: card.id, todayDay: card.todayDay, todayOrder: card.todayOrder });
+  });
+  return card;
+ }
+ // Themenkarte → Liste oder Einzel-To-Do (die Karte bleibt an ihrem Platz, ohne Kopf)
+ const todos = todosOf(task);
+ if (kind === 'single' && todos.length) return null;
+ const list = todos.map(t => ({ id: uid(), t: shownTitle(t), done: !!t.done }));
+ todos.forEach(t => deleteTask(t.id));
+ const title = shownTitle(task) || 'Ohne Titel';
+ const todo = createTask(kind === 'list' ? 'Liste: ' + title : title, { in: task.id, ord: 0, backlog: !!task.backlog });
+ if (kind === 'list') todo.list = list;
+ passKindFields(task, todo);
+ task.t = '';
+ delete task.theme;
+ delete task.closed;
+ delete task.regel;
+ return todo;
+}
+async function kindDialog(id) {
+ const task = getTask(id);
+ if (!task) return;
+ const now = kindOf(task);
+ const emptyCard = !isCard(task) || !todosOf(task).length;
+ const opt = (kind, sub, off = false) => `<button type="button" class="btn kindbtn${kind === now ? ' cur' : ''}" data-v="${kind}"${kind === now || off ? ' disabled' : ''}>`
+  + `${KIND_ICONS[kind]}<span>${KIND_NAMES[kind]}${kind === now ? ' (jetzt)' : ''}<small>${sub}</small></span></button>`;
+ const r = await modal(`<h2>Art ändern</h2><p>${esc(shownTitle(task) || cardLabel(task))}</p><div class="setacts kindset">`
+  + opt('single', 'Ein To-Do zum Abhaken', !emptyCard)
+  + opt('list', isCard(task) && todosOf(task).length ? 'Die To-Dos der Karte werden Punkte der Liste' : 'Mit Punkten zum Abhaken')
+  + opt('theme', isList(task) && (task.list || []).length ? 'Kopf einer Karte, die Punkte werden To-Dos darauf' : 'Kopf einer Karte, To-Dos kommen darunter')
+  + `</div>${emptyCard ? '' : '<p class="snote">Einzel-To-Do geht nur bei einer leeren Themenkarte.</p>'}`
+  + `<p class="snote">Wiederholung, „Wichtig“ und der Tagesplan bleiben, wie sie sind.</p>`);
+ if (!KIND_NAMES[r.v] || r.v === now) return;
+ const before = snapshot();
+ const result = changeKind(id, r.v);
+ if (!result) return;
+ undoSnapshot = before;
+ save();
+ render();
+ toast(`Jetzt ${r.v === 'single' ? 'ein Einzel-To-Do' : r.v === 'list' ? 'eine Liste' : 'eine Themenkarte'}.`, true);
+}
 /* 1.10.0 (Bo): Wiederholung eines To-Dos einstellen (⋯ im Bearbeitungsmodus → „Wiederholen …“).
    Wie oft: Nie / Täglich / An bestimmten Wochentagen. Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
    Gilt sofort; jede Änderung zählt ab heute (rep.from). Ist heute ein fälliger Tag, steht es gleich im Tagesplan. */
 async function repeatDialog(id) {
  const task = getTask(id);
- if (!task || isCard(task)) return;
+ if (!task) return;
+ const asCard = isCard(task);
  const before = snapshot();
  const today = todayKey();
  const rep = validRep(task.rep) ? task.rep : null;
@@ -5696,7 +5862,7 @@ async function repeatDialog(id) {
  const radio = (name, value, label, sub, checked) => `<label class="srow"><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}>`
   + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
  const weekdays = WEEKDAY_NAMES.map((name, d) => `<label><input type="checkbox" name="wd${d}"${days.includes(d) ? ' checked' : ''}><b>${name}</b></label>`).join('');
- const pending = modal(`<h2>Wiederholen</h2><div class="hset repset"><p class="rtodo">${esc(shownTitle(task))}</p>`
+ const pending = modal(`<h2>Wiederholen</h2><div class="hset repset"><p class="rtodo">${asCard ? 'Themenkarte ' : ''}${esc(shownTitle(task) || cardLabel(task))}</p>`
   + `<h3 class="shd">Wie oft</h3><div class="sgrp">`
   + radio('every', 'none', 'Nicht wiederholen', '', every === 'none')
   + radio('every', 'daily', 'Täglich', '', every === 'daily')
@@ -5709,7 +5875,8 @@ async function repeatDialog(id) {
   + radio('end', 'date', 'Bis zu einem Datum', 'einschließlich', end === 'date')
   + `<div class="repn rdate"><input class="field" type="date" name="until" min="${today}" value="${until}" aria-label="Letzter Tag"></div>`
   + `</div></div><p class="snote rsum" role="status"></p>`
-  + `<p class="snote">Gilt sofort. Abgehakt gilt nur für den Tag: Am nächsten fälligen Tag ist es wieder offen und steht von selbst im Tagesplan.</p></div>`);
+  + (asCard ? `<p class="snote">Gilt sofort. An jedem fälligen Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan. Die To-Dos darauf wiederholen sich nur, wenn sie selbst eine Wiederholung haben.</p></div>`
+   : `<p class="snote">Gilt sofort. Abgehakt gilt nur für den Tag: Am nächsten fälligen Tag ist es wieder offen und steht von selbst im Tagesplan.</p></div>`));
  const box = $('#modal .box');
  const apply = () => {
   const vals = readModalValues(box);
@@ -5719,6 +5886,7 @@ async function repeatDialog(id) {
    delete t.rep;
    delete t.repDone;
    delete t.repAuto;
+   delete t.repSkip;
   } else {
    let picked = WEEKDAY_NAMES.map((_, d) => d).filter(d => vals[`wd${d}`]);
    if (vals.every === 'weekly' && !picked.length) {
@@ -5736,11 +5904,11 @@ async function repeatDialog(id) {
    applyRepeats();
   }
   box.querySelector('.rhow').hidden = !validRep(t.rep);
-  box.querySelector('.rsum').textContent = validRep(t.rep) ? repSummary(t.rep) : 'Einmaliges To-Do.';
+  box.querySelector('.rsum').textContent = validRep(t.rep) ? repSummary(t.rep) : asCard ? 'Einmalige Karte.' : 'Einmaliges To-Do.';
   save();
   render();
  };
- box.querySelector('.rsum').textContent = rep ? repSummary(rep) : 'Einmaliges To-Do.';
+ box.querySelector('.rsum').textContent = rep ? repSummary(rep) : asCard ? 'Einmalige Karte.' : 'Einmaliges To-Do.';
  const listening = new AbortController();
  box.addEventListener('change', apply, { signal: listening.signal });
  box.addEventListener('input', event => { if (event.target.name === 'n') apply(); }, { signal: listening.signal });
@@ -5783,8 +5951,10 @@ async function cardActions(cardId) {
   <label class="lbl" for="a-head">Thema</label><input class="field" id="a-head" name="head" value="${esc(card.t || '')}" placeholder="Kartenthema" autocomplete="off" aria-label="Thema der Karte">
   <label class="opt improw"><input type="checkbox" name="important"${card.important ? ' checked' : ''}><span>Wichtig<small>Rote Linie am linken Rand, Karte steht ganz oben in der Spalte</small></span></label>
   ${actionListHtml([
+   ['rep', isRepeating(card) ? `Wiederholen: ${repText(card.rep)} …` : 'Wiederholen …'],
+   !card.done && ['kind', `Art: ${KIND_NAMES.theme} …`],
    ['move', 'Verschieben …'],
-   ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
+   !card.regel && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
    hasHead(card) && ['headdel', 'Themenkopf entfernen'],
    ['del', 'Karte löschen', 'danger']
   ])}`, vals => {
@@ -5795,6 +5965,8 @@ async function cardActions(cardId) {
   });
  if (!getTask(cardId)) return;
  switch (r.v) {
+  case 'rep': repeatDialog(cardId); break;
+  case 'kind': kindDialog(cardId); break;
   case 'move': moveDialog({ task: cardId }); break;
   case 'bl': moveTo(cardId, { bl: !card.backlog }); break;
   case 'headdel': removeHead(cardId); break;
@@ -6521,6 +6693,18 @@ document.addEventListener('toggle', event => {
 }, true);
 // Heute-Schalter geklickt
 // 1.5.0: Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
+// 1.12.0: Kommende Wiederholung an einem Tag auslassen oder doch einplanen (Schalter im Mehrtagesplan)
+function toggleRepeatSkip(id, day) {
+ const task = getTask(id);
+ if (!task || !DAY_KEY_PATTERN.test(day || '')) return;
+ undoSnapshot = snapshot();
+ const skip = new Set(task.repSkip || []);
+ if (skip.has(day)) skip.delete(day); else skip.add(day);
+ if (skip.size) task.repSkip = [...skip].sort(); else delete task.repSkip;
+ save();
+ render();
+ toast(skip.has(day) ? `${dayLabel(day)} ausgelassen.` : `${dayLabel(day)} wieder eingeplant.`, true);
+}
 function toggleToday(id, button, day) {
  const task = getTask(id);
  if (!task) return;
@@ -6737,12 +6921,13 @@ document.addEventListener('click', event => {
  }
  if (!button) return;
  const id = button.dataset.id;
- if (button.closest('.ctxmenu') && button.dataset.act !== 'anim') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
+ if (button.closest('.ctxmenu') && button.dataset.act !== 'anim' && button.dataset.act !== 'askrep') closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
   case 'check': toggleDone(id, button.closest('.mirror')); break;
   case 'closemenu': break;  // 1.2.1: ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'block': askBefore(id); break;
   case 'today': toggleToday(id, button); break;
+  case 'repskip': toggleRepeatSkip(id, button.dataset.day); break;
   case 'del': deleteWithUndo(id); break;
   case 'add': addTask(); break;
   case 'rename':
@@ -6772,6 +6957,8 @@ document.addEventListener('click', event => {
   case 'anim': toggleAnim(button); break;
   case 'qheute': quickAdd(button.dataset.id, button.dataset.theme === '1'); break;
   case 'astheme': addAsTheme(); break;
+  case 'askind': addAsTheme(button.dataset.kind); break;
+  case 'askrep': entryRepeat = !entryRepeat; button.setAttribute('aria-checked', entryRepeat); break;
   case 'planen': setPlanen(!state.planen); break;
   case 'cfold': toggleCardFold(id); break;
   case 'filter': toggleFilterRow(); break;
@@ -6847,6 +7034,8 @@ document.addEventListener('click', event => {
   case 'cardimp': toggleCardImportant(id); break;
   case 'cardbl': { const card = getTask(id); if (isCard(card)) moveTo(id, { bl: !card.backlog }); break; }
   case 'tmove': moveDialog({ task: id }); break;
+  case 'trep': repeatDialog(id); break;
+  case 'tkind': kindDialog(id); break;
   case 'tdep': {
    const task = getTask(id);
    if (!task) break;
@@ -6918,6 +7107,7 @@ function todoContextMenuHtml(task, inHeute) {
   + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
   + '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute')
   + item('tmove', 'Verschieben …') + item('tdep', 'Abhängigkeit hinzufügen …') + item('tlinks', 'Alle Verbindungen …')
+  + item('trep', isRepeating(task) ? 'Wiederholung …' : 'Wiederholen …') + (task.done ? '' : item('tkind', 'Art ändern …'))
   + (isList(task) ? item('lcopy', 'Liste kopieren') : '')
   + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
 }
