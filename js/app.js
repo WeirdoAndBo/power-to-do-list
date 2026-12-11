@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.9.0-d';
+const APP_VERSION = '1.10.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -163,6 +163,89 @@ function dayLabel(key, short = false) {
  const weekday = date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
  return short ? weekday : `${weekday} ${date.getDate()}.${date.getMonth() + 1}.`;
 }
+/* ---------- 1.10.0 (Bo): Wiederholte To-Dos ----------
+   Optionales Feld task.rep (fehlt = einmaliges To-Do), wird wie alle Felder auf andere Geräte mitgenommen:
+     rep = { days: [0 … 6]   Wochentage, an denen es dran ist (0 = Montag … 6 = Sonntag; alle sieben = täglich),
+             from: 'JJJJ-MM-TT'  erster Tag (der Tag, an dem die Wiederholung eingestellt wurde),
+             end: 'never' | 'count' | 'date'   dauerhaft / für n Tage (ab from mitgezählt) / bis einschließlich until,
+             n: Anzahl Tage (bei 'count'), until: 'JJJJ-MM-TT' (bei 'date') }
+   task.repDone = Tag, an dem es zuletzt abgehakt wurde. Am nächsten fälligen Tag danach ist es wieder offen.
+   task.repAuto = Tag, an dem es zuletzt von selbst in den Tagesplan kam. Das passiert einmal pro fälligem Tag;
+                  wer es an dem Tag wieder herausnimmt, bekommt es erst am nächsten fälligen Tag wieder.
+   Beides erledigt applyRepeats() beim Öffnen, beim Zurückkehren zur App und nach dem Einstellen.
+   Abhaken (toggleDone) nimmt ein wiederholtes To-Do nicht aus seiner Kette: Am nächsten fälligen Tag wartet, was
+   danach kommt, wieder darauf. Nach dem letzten Tag ist es ein ganz normales To-Do (bleibt so, wie es ist). */
+const WEEKDAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+function addDaysToKey(key, days) {
+ const date = dateOfKey(key);
+ date.setDate(date.getDate() + days);
+ return dayKeyOf(date);
+}
+const weekdayOfKey = key => (dateOfKey(key).getDay() + 6) % 7;  // 0 = Montag … 6 = Sonntag
+function validRep(rep) {
+ return !!rep && typeof rep === 'object' && Array.isArray(rep.days) && rep.days.length > 0
+  && rep.days.every(d => Number.isInteger(d) && d >= 0 && d <= 6) && DAY_KEY_PATTERN.test(rep.from || '');
+}
+// Letzter Tag der Wiederholung ('JJJJ-MM-TT') oder null = dauerhaft
+function repLastDay(rep) {
+ if (rep.end === 'count' && Number.isInteger(rep.n) && rep.n > 0) return addDaysToKey(rep.from, rep.n - 1);
+ if (rep.end === 'date' && DAY_KEY_PATTERN.test(rep.until || '')) return rep.until;
+ return null;
+}
+function isDueOn(rep, key) {
+ const last = repLastDay(rep);
+ return key >= rep.from && (!last || key <= last) && rep.days.includes(weekdayOfKey(key));
+}
+// Der letzte fällige Tag bis einschließlich key (null = keiner)
+function lastDueOnOrBefore(rep, key) {
+ for (let back = 0; back < 7; back++) {
+  const day = addDaysToKey(key, -back);
+  if (day < rep.from) return null;
+  if (isDueOn(rep, day)) return day;
+ }
+ return null;
+}
+// Wiederholt sich das To-Do (noch)? Nach dem letzten Tag nicht mehr.
+function isRepeating(task) {
+ if (!task || isCard(task) || !validRep(task.rep)) return false;
+ const last = repLastDay(task.rep);
+ return !last || todayKey() <= last;
+}
+const isDaily = rep => rep.days.length === 7;
+// „Täglich“, „Jede Woche Mo, Do“; mit long zusätzlich das Ende („, bis Fr 18.12.“)
+function repText(rep, long = false) {
+ const what = isDaily(rep) ? 'Täglich' : `Jede Woche ${[...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ')}`;
+ if (!long) return what;
+ const last = repLastDay(rep);
+ if (!last) return `${what}, dauerhaft`;
+ const date = dateOfKey(last);
+ return `${what}, bis ${WEEKDAY_NAMES[weekdayOfKey(last)]} ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear() === planDate(0).getFullYear() ? '' : date.getFullYear()}`;
+}
+const repSummary = rep => repText(rep, true).replace(/\.?$/, '.');
+// Öffnet wiederholte To-Dos am nächsten fälligen Tag wieder und legt sie an fälligen Tagen in den Tagesplan.
+// Gibt true zurück, wenn sich etwas geändert hat (dann speichern und neu zeichnen).
+function applyRepeats() {
+ const today = todayKey();
+ let changed = false;
+ allTasks().forEach(task => {
+  if (task.rep === undefined) return;
+  if (!validRep(task.rep)) { delete task.rep; changed = true; return; }
+  const due = lastDueOnOrBefore(task.rep, today);
+  if (task.done && due && (task.repDone || '') < due) {
+   task.done = false;
+   task.doneAt = null;
+   changed = true;
+  }
+  if (isDueOn(task.rep, today) && !task.done && task.repAuto !== today) {
+   task.repAuto = today;
+   if (!task.today) setToday(task.id, true, today);
+   else task.todayDay = today;
+   changed = true;
+  }
+ });
+ return changed;
+}
 // Letzter Zeitpunkt (bis jetzt), an dem laut Einstellung geleert wird. null = nie.
 function lastClearMoment(now = Date.now()) {
  const mode = heuteClear();
@@ -196,7 +279,16 @@ function carryClearMoment(now = Date.now()) {
 }
 // Ist seit der letzten Prüfung ein Zeitpunkt zum Leeren vorbeigekommen? Dann kommen alle To-Dos aus „Heute“,
 // deren Tag vorbei ist. Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
+// 1.10.0: Danach kommen wiederholte To-Dos, die heute dran sind, wieder (offen) in den Tagesplan (applyRepeats).
+// repeatedOnNewDay = true, wenn sich dabei etwas geändert hat (dann neu zeichnen).
+let repeatedOnNewDay = false;
 function startNewDayIfNeeded() {
+ const hadOpenToday = clearPastDays();
+ repeatedOnNewDay = applyRepeats();
+ if (repeatedOnNewDay) save();
+ return hadOpenToday;
+}
+function clearPastDays() {
  const now = Date.now();
  if (state.clearCheck === undefined) state.clearCheck = typeof state.day === 'number' ? state.day : now;
  const moment = carryOver() ? carryClearMoment(now) : lastClearMoment(now);
@@ -1044,15 +1136,20 @@ function kindChoiceHtml(preselected = 'hard') {
    Jede Funktion hier gibt ein Stück HTML als Text zurück. Die Variable `color` ist
    die Farbe des Bereichs; sie landet als CSS-Variable --c im HTML. */
 
+// 1.10.0: Kontur eines wiederholten To-Dos: zwei halbkreisförmige Pfeile im Uhrzeigersinn, Lücken links und rechts
+const ICON_REPEAT_RING = '<svg class="repsvg" viewBox="0 0 24 24" aria-hidden="true"><circle class="rfill" cx="12" cy="12" r="8"/>'
+ + '<path class="rarrows" d="M2.42 8.51A10.2 10.2 0 0 1 21.24 7.69M18.3 5.62L21.24 7.69L21.56 4.1M21.58 15.49A10.2 10.2 0 0 1 2.76 16.31M5.7 18.38L2.76 16.31L2.44 19.9"/></svg>';
 // Runder Abhak-Knopf
 // 1.7.2: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
  // 1.7.5: Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
  if (isList(task) && !isCard(task) && !task.done) return listRingHtml(task, color, (task.list || []).length, (task.list || []).filter(item => item.done).length);
  const imp = task.important && !task.done;
- return `<button class="check${imp ? ' imp' : ''}" role="checkbox" aria-checked="${!!task.done}"`
-  + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${esc(task.t)}"`
-  + ` data-act="check" data-id="${task.id}" style="--c:${color}">${ICON_TICK}</button>`;
+ // 1.10.0: Wiederholte To-Dos: Statt der Kreislinie zwei halbrunde Pfeile (Symbol für Wiederholung)
+ const rep = isRepeating(task);
+ return `<button class="check${imp ? ' imp' : ''}${rep ? ' rep' : ''}" role="checkbox" aria-checked="${!!task.done}"`
+  + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${rep ? `Wiederholt (${repText(task.rep)}): ` : ''}${esc(task.t)}"`
+  + ` data-act="check" data-id="${task.id}" style="--c:${color}">${rep ? ICON_REPEAT_RING : ''}${ICON_TICK}</button>`;
 }
 /* 1.7.5: Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
    Liste Punkte hat; abgehakte Punkte sind farbig gefüllt, im Uhrzeigersinn ab oben. In der Mitte steht leicht
@@ -4989,6 +5086,7 @@ async function toggleDone(id, mirrorEl = null) {
  if (task.done) {
   task.done = false;
   task.doneAt = null;
+  delete task.repDone;
   save();
   render();
   return;
@@ -5004,7 +5102,10 @@ async function toggleDone(id, mirrorEl = null) {
  // 1.2.1: Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
  // die Kette drumherum bleibt bestehen (A → B → C, B abhaken = A → C, C bleibt gesperrt).
  passDayPosition(task);
- spliceOutOfChain(task);
+ // 1.10.0: Ein wiederholtes To-Do bleibt in seiner Kette (am nächsten fälligen Tag ist es wieder offen) und merkt
+ // sich den Tag, an dem es abgehakt wurde (applyRepeats)
+ if (isRepeating(task)) task.repDone = todayKey();
+ else spliceOutOfChain(task);
  task.done = true;
  task.doneAt = Date.now();
  save();
@@ -5409,6 +5510,7 @@ async function todoActions(id) {
   ].map(([value, label, sub]) => `<label class="srow"><input type="radio" name="ready" value="${value}"${(task.ready || 'auto') === value ? ' checked' : ''}>`
    + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div></div>
   ${actionListHtml([
+   ['rep', isRepeating(task) ? `Wiederholen: ${repText(task.rep)} …` : 'Wiederholen …'],
    ['move', 'Verschieben …'],
    card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
    isList(task) && ['lcopy', 'Liste kopieren'],
@@ -5425,12 +5527,82 @@ async function todoActions(id) {
   });
  if (!getTask(id)) return;
  switch (r.v) {
+  case 'rep': repeatDialog(id); break;
   case 'move': moveDialog({ task: id }); break;
   case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
   case 'dep': dependencyDialog(id); break;
   case 'lcopy': copyList(id); break;
   case 'del': deleteWithUndo(id); break;
  }
+}
+/* 1.10.0 (Bo): Wiederholung eines To-Dos einstellen (⋯ im Bearbeitungsmodus → „Wiederholen …“).
+   Wie oft: Nie / Täglich / An bestimmten Wochentagen. Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
+   Gilt sofort; jede Änderung zählt ab heute (rep.from). Ist heute ein fälliger Tag, steht es gleich im Tagesplan. */
+async function repeatDialog(id) {
+ const task = getTask(id);
+ if (!task || isCard(task)) return;
+ const before = snapshot();
+ const today = todayKey();
+ const rep = validRep(task.rep) ? task.rep : null;
+ const every = !rep ? 'none' : isDaily(rep) ? 'daily' : 'weekly';
+ const days = rep && !isDaily(rep) ? rep.days : [weekdayOfKey(today)];
+ const end = rep && ['count', 'date'].includes(rep.end) ? rep.end : 'never';
+ const n = rep && Number.isInteger(rep.n) && rep.n > 0 ? rep.n : 30;
+ const until = rep && DAY_KEY_PATTERN.test(rep.until || '') ? rep.until : addDaysToKey(today, 30);
+ const radio = (name, value, label, sub, checked) => `<label class="srow"><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}>`
+  + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
+ const weekdays = WEEKDAY_NAMES.map((name, d) => `<label><input type="checkbox" name="wd${d}"${days.includes(d) ? ' checked' : ''}><b>${name}</b></label>`).join('');
+ const pending = modal(`<h2>Wiederholen</h2><div class="hset repset"><p class="rtodo">${esc(shownTitle(task))}</p>`
+  + `<h3 class="shd">Wie oft</h3><div class="sgrp">`
+  + radio('every', 'none', 'Nicht wiederholen', '', every === 'none')
+  + radio('every', 'daily', 'Täglich', '', every === 'daily')
+  + radio('every', 'weekly', 'An bestimmten Tagen jede Woche', '', every === 'weekly')
+  + `<div class="wdays" role="group" aria-label="Wochentage">${weekdays}</div>`
+  + `</div><div class="rhow"${every === 'none' ? ' hidden' : ''}><h3 class="shd">Wie lange</h3><div class="sgrp">`
+  + radio('end', 'never', 'Dauerhaft', '', end === 'never')
+  + radio('end', 'count', 'Für eine Anzahl Tage', 'ab heute mitgezählt', end === 'count')
+  + `<div class="repn rcount"><input class="field" type="number" name="n" min="1" max="3650" inputmode="numeric" value="${n}" aria-label="Anzahl Tage"><span>Tage</span></div>`
+  + radio('end', 'date', 'Bis zu einem Datum', 'einschließlich', end === 'date')
+  + `<div class="repn rdate"><input class="field" type="date" name="until" min="${today}" value="${until}" aria-label="Letzter Tag"></div>`
+  + `</div></div><p class="snote rsum" role="status"></p>`
+  + `<p class="snote">Gilt sofort. Abgehakt gilt nur für den Tag: Am nächsten fälligen Tag ist es wieder offen und steht von selbst im Tagesplan.</p></div>`);
+ const box = $('#modal .box');
+ const apply = () => {
+  const vals = readModalValues(box);
+  const t = getTask(id);
+  if (!t) return;
+  if (vals.every === 'none' || !vals.every) {
+   delete t.rep;
+   delete t.repDone;
+   delete t.repAuto;
+  } else {
+   let picked = WEEKDAY_NAMES.map((_, d) => d).filter(d => vals[`wd${d}`]);
+   if (vals.every === 'weekly' && !picked.length) {
+    // Ohne Wochentag wäre es nie dran: den heutigen Tag wieder anhaken
+    picked = [weekdayOfKey(today)];
+    box.querySelector(`input[name=wd${picked[0]}]`).checked = true;
+   }
+   const next = { days: vals.every === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : picked, from: today, end: vals.end || 'never' };
+   const count = Math.round(Number(vals.n));
+   if (next.end === 'count') next.n = count > 0 ? Math.min(count, 3650) : 1;
+   if (next.end === 'date') next.until = DAY_KEY_PATTERN.test(vals.until || '') && vals.until >= today ? vals.until : today;
+   t.rep = next;
+   // Neu eingestellt: heute darf es (wieder) von selbst in den Tagesplan
+   delete t.repAuto;
+   applyRepeats();
+  }
+  box.querySelector('.rhow').hidden = !validRep(t.rep);
+  box.querySelector('.rsum').textContent = validRep(t.rep) ? repSummary(t.rep) : 'Einmaliges To-Do.';
+  save();
+  render();
+ };
+ box.querySelector('.rsum').textContent = rep ? repSummary(rep) : 'Einmaliges To-Do.';
+ const listening = new AbortController();
+ box.addEventListener('change', apply, { signal: listening.signal });
+ box.addEventListener('input', event => { if (event.target.name === 'n') apply(); }, { signal: listening.signal });
+ await pending;
+ listening.abort();
+ if (snapshot() !== before) { undoSnapshot = before; toast('Wiederholung eingestellt.', true); }
 }
 // 1.6.4: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
 // Jede Änderung gilt sofort; „Rückgängig“ nimmt danach alles aus diesem Overlay auf einmal zurück.
@@ -6839,10 +7011,11 @@ if (neuLink !== null) openNeuFromLink(neuLink);
 if (hadOpenToday) toast('Guten Morgen. Der Tagesplan ist wieder leer – Offenes steht weiter in der Übersicht.', false, true);
 // Beim Zurückkehren zur App (z. B. am nächsten Morgen) prüfen, ob ein neuer Tag begonnen hat
 document.addEventListener('visibilitychange', () => {
- if (document.visibilityState === 'visible' && startNewDayIfNeeded()) {
+ if (document.visibilityState !== 'visible') return;
+ if (startNewDayIfNeeded()) {
   render();
   toast('Neuer Tag. Der Tagesplan ist wieder leer.', false, true);
- }
+ } else if (repeatedOnNewDay) render();
 });
 // Offline-Betrieb und Updates: Der Service Worker legt alle Dateien der App lokal ab. Er greift nur über http(s), nicht bei file://.
 // Updates: Beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt, fragt sie nach einer neuen Fassung.

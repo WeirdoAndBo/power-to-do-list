@@ -1713,7 +1713,7 @@ test('1.6.4: To-Do-Overlay schlank: Verschieben, Backlog, Abhängigkeiten, Lösc
  await dblclick('.titem[data-id="g8"] h3 .t');
  await click('.titem[data-id="g8"] h3 .t.editing .editpen');
  const acts = $$('#modal .setacts button').map(b => b.dataset.v);
- expect(acts.join() === 'move,bl,dep,del', 'Aktionen im Overlay sind nicht Verschieben, Backlog, Abhängigkeiten, Löschen: ' + acts.join());
+ expect(acts.join() === 'rep,move,bl,dep,del', 'Aktionen im Overlay sind nicht Wiederholen, Verschieben, Backlog, Abhängigkeiten, Löschen: ' + acts.join());
  expect(!$('#modal [data-v="today"], #modal [data-v="before"], #modal [data-v="after"], #modal [data-v="parallel"], #modal [data-v="links"]'),
   'Heute, + To-Do oder „Alle Verbindungen“ stehen noch im Overlay');
  await click('#modal [data-v="dep"]');
@@ -3251,6 +3251,66 @@ test('1.8.6: Kurzbefehl ?neu=<Bereich> öffnet die Schnelleingabe für dessen Sa
  const links = $$('#modal [data-copy]').map(b => b.dataset.copy);
  expect(links.length === saved().cats.length && links.every(l => /\?neu=/.test(l)), 'Popup „Kurzbefehle“ zeigt nicht je Bereich einen Link');
  await closeModal();
+});
+test('1.10.0: Wiederholte To-Dos: Einstellen im ⋯, Pfeil-Kreis, Abhaken nur für den Tag, von selbst im Tagesplan', async () => {
+ await freshApp();
+ await zeige(false);
+ await todoActionsOf('g8');
+ await click('#modal button[data-v="rep"]');
+ expect($('#modal input[name=every][value=none]')?.checked, 'Popup „Wiederholen“ fehlt oder steht nicht auf „Nicht wiederholen“');
+ const every = $('#modal input[name=every][value=daily]');
+ every.checked = true;
+ every.dispatchEvent(new Event('change', { bubbles: true }));
+ await sleep(60);
+ let g8 = saved().tasks.g8;
+ const today = g8.rep && g8.rep.from;
+ expect(g8.rep && g8.rep.days.length === 7 && /^\d{4}-\d\d-\d\d$/.test(today) && g8.rep.end === 'never', 'Täglich wird nicht gespeichert');
+ expect(g8.today && g8.todayDay === today, 'Wiederholtes To-Do steht nicht von selbst im Tagesplan');
+ // Für eine Anzahl Tage
+ const count = $('#modal input[name=end][value=count]');
+ count.checked = true;
+ count.dispatchEvent(new Event('change', { bubbles: true }));
+ await setField('#modal input[name=n]', '5');
+ expect(saved().tasks.g8.rep.end === 'count' && saved().tasks.g8.rep.n === 5, '„Für 5 Tage“ wird nicht gespeichert');
+ await closeModal();
+ expect($(`.titem[data-id="g8"] .check.rep .repsvg`), 'Kreis aus zwei Pfeilen fehlt');
+ // Abhaken: gilt für heute
+ await click(`.titem[data-id="g8"] .check`);
+ await sleep(400);
+ g8 = saved().tasks.g8;
+ expect(g8.done && g8.repDone === today, 'Abhaken merkt sich den Tag nicht');
+ // Nächster Tag: wieder offen und wieder im Tagesplan
+ const [yy, mm, dd] = today.split('-').map(Number);
+ const y = new Date(yy, mm - 1, dd - 1, 12);
+ const yesterday = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+ let d = saved();
+ Object.assign(d.tasks.g8, { repDone: yesterday, repAuto: yesterday, todayDay: yesterday, doneAt: Date.now() - 86400000 });
+ d.tasks.g8.rep.from = yesterday;
+ d.clearCheck = 0;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ g8 = saved().tasks.g8;
+ expect(!g8.done && g8.today && g8.todayDay === today, 'Am nächsten Tag nicht wieder offen bzw. nicht im Tagesplan');
+ // Nach dem letzten Tag: normales To-Do, kein Pfeil-Kreis mehr
+ d = saved();
+ Object.assign(d.tasks.g8.rep, { from: '2000-01-01', end: 'date', until: '2000-01-31' });
+ Object.assign(d.tasks.g8, { done: true, repDone: '2000-01-31', today: false, todayDay: null });
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(saved().tasks.g8.done && !saved().tasks.g8.today, 'Abgelaufene Wiederholung öffnet das To-Do wieder');
+ // Nicht wiederholen: Felder weg
+ d = saved(); d.tasks.g8.done = false; win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ expect(!$(`.titem[data-id="g8"] .check.rep`), 'Abgelaufene Wiederholung zeigt noch Pfeile');
+ await todoActionsOf('g8');
+ await click('#modal button[data-v="rep"]');
+ const none = $('#modal input[name=every][value=none]');
+ none.checked = true;
+ none.dispatchEvent(new Event('change', { bubbles: true }));
+ await sleep(60);
+ await closeModal();
+ expect(!('rep' in saved().tasks.g8), '„Nicht wiederholen“ löscht die Einstellung nicht');
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
