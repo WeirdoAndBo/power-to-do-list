@@ -1814,8 +1814,7 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .hset .wdays input[type=checkbox]{position:absolute;opacity:0;pointer-events:none}
 .repset .rtodo{font-weight:600;margin:0 6px 6px}
 
-/* ============================================================================
-   1.10.1: Vorschau beim Ziehen eines To-Dos auf eine Karte (dropPreview in app.js)
+/* =====================================================================   1.10.1: Vorschau beim Ziehen eines To-Dos auf eine Karte (dropPreview in app.js)
    Die echte Liste der Karte ist ausgeblendet (.simhide), an ihrer Stelle steht die Liste, wie sie nach dem
    Loslassen aussähe (.dropsim). Das gezogene To-Do ist dort eine blasse, gestrichelt umrandete Zeile (.dropph);
    seine Verbindungslinien und sein Kreis bleiben kräftig, damit man sieht, wo es andockt. .phtag = Hinweis rechts.
@@ -1837,3 +1836,6 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .rnext .ttext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .rnext h3{margin:0;font-size:15px;font-weight:500;line-height:1.3;color:color-mix(in srgb,var(--ink) 65%,transparent);overflow-wrap:anywhere}
 .rnext .hlabel{color:color-mix(in srgb,var(--c) 75%,var(--mute));font-size:12px;font-weight:600}
+=======
+/* ---------- Version D 1.11.0: Abschnitt „Regelmäßig“ über dem Backlog ---------- */
+.zlabel.zreg{margin-top:16px}

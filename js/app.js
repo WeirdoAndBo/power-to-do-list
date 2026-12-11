@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.10.1-d';
+const APP_VERSION = '1.12.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -705,6 +705,7 @@ function todoToNewCard(id, { cat, area, bl }, order) {
 function normalizeCards() {
  adoptLoose();
  migrateFree();
+ sortRegular();
  allCards().forEach(card => {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
@@ -718,6 +719,27 @@ function normalizeCards() {
  });
  // 1.7.7: „Würde nur helfen“ gibt es nicht mehr (wurde seit Version D nirgends mehr angezeigt). Reste aus alten Daten weg.
  allTasks().forEach(t => { if (t.soft && t.soft.length) t.soft = []; });
+}
+/* 1.11.0 (Bo): Abschnitt „Regelmäßig“ (über dem Backlog). Karten, auf denen nur wiederholte To-Dos stehen, haben
+   karte.regel = true und stehen dort (nie im Backlog). Wiederholte To-Dos dürfen überall hin (einfügen, ziehen,
+   „Wiederholen …“), rutschen aber beim Speichern von selbst dorthin: Steht ein wiederholtes To-Do auf einer Karte mit
+   offenen normalen To-Dos, kommt jedes wiederholte To-Do dieser Karte auf eine eigene Karte in derselben Spalte.
+   Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah.
+   Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale. */
+function sortRegular() {
+ const split = (card, list, extra) => {
+  list.forEach(t => { unhook(t); });
+  list.forEach(t => { t.in = newCard({ cat: card.cat, area: card.area, prio: card.prio, ...extra }).id; t.ord = 0; });
+ };
+ allCards().forEach(card => {
+  const todos = todosOf(card);
+  const reps = todos.filter(isRepeating);
+  const others = todos.filter(t => !isRepeating(t) && !t.done);
+  if (!reps.length) { if (card.regel) delete card.regel; return; }
+  if (!others.length) { card.regel = true; card.backlog = false; return; }
+  if (card.regel) split(card, others, { backlog: false });
+  else split(card, reps, { regel: true, backlog: false });
+ });
 }
 /* 1.8.5: „Direkt machbar“ (task.free, 1.7.7 bis 1.8.4) wird zur Zusammenführung. Ein freies Glied F wartete nicht
    auf das To-Do darüber, wer darunter hing, wartete aber auf beide. Jetzt: F wartet auf nichts, das nächste normale
@@ -1708,16 +1730,20 @@ function cardColumnHtml(bereich, kategorie) {
   const empty = shownCards.length ? '' : `<div class="empty" style="--c:${bereich.color}">Jetzt notieren, später sortieren!</div>`;
   return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(shownCards, false)}${empty}</div>${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color)}`;
  }
- const soon = shownCards.filter(c => !c.backlog);
- const backlog = shownCards.filter(c => c.backlog);
+ const regular = shownCards.filter(c => c.regel);
+ const soon = shownCards.filter(c => !c.backlog && !c.regel);
+ const backlog = shownCards.filter(c => c.backlog && !c.regel);
  const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}"`;
- const emptyText = backlog.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts in ${esc(kategorie.name || bereich.name)}.`;
+ const emptyText = backlog.length || regular.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts in ${esc(kategorie.name || bereich.name)}.`;
  const soonHtml = soon.length ? cardsHtml(soon, false)
   : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
  const backlogHtml = `<div class="list">${backlog.length ? cardsHtml(backlog, true)
   : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
+ // 1.11.0 (Bo): „Regelmäßig“ über dem Backlog, nur wenn es dort etwas gibt (siehe sortRegular)
+ const regularHtml = regular.length ? `<p class="zlabel zreg">Regelmäßig · ${regular.length}</p>`
+  + `<div class="list zone regsec" ${dropTarget} data-bl="0">${regular.map(c => todoCardHtml(c, bereich.color, { collapse })).join('')}</div>` : '';
  return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${soonHtml}</div>${colNewHtml(bereich, kategorie)}
- ${backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)}${doneBoxHtml(doneItems, bereich.color)}`;
+ ${regularHtml}${backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)}${doneBoxHtml(doneItems, bereich.color)}`;
 }
 // 1.3.0, Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).
