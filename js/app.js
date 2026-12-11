@@ -1898,7 +1898,10 @@ function heuteViewHtml() {
  const repeatCard = (task, key) => {
   const color = colorOf(task);
   const skipped = (task.repSkip || []).includes(key);
-  const rows = isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task];
+  // 1.12.1 (Bo): Heute abgehakt gilt nur für heute. An einem späteren fälligen Tag steht die Wiederholung offen da
+  // (gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt).
+  const fresh = t => t.done && isRepeating(t) && isDueOn(t.rep, key) ? { ...t, done: false, doneAt: null } : t;
+  const rows = (isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task]).map(fresh);
   previewDay = { key, id: task.id, on: !skipped };
   let html;
   try {

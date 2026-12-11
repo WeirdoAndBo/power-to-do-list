@@ -3584,6 +3584,22 @@ test('1.12.0: Themenkarte mit einem offenen To-Do → Einzel-To-Do; Zähler am P
  await loadApp(); await zeige(false);
  expect(!$('.tc[data-id="K3"] .cfold .lcount'), 'Bei lauter erledigten To-Dos steht noch eine Zahl am Pfeil');
 });
+test('1.12.1: Heute abgehakte Wiederholung: heute erledigt, an den nächsten Tagen offen', async () => {
+ const d = testData();
+ Object.assign(d, { planDays: '7', view: 'heute' });
+ d.tasks.g8.rep = { days: [0, 1, 2, 3, 4, 5, 6], from: '2000-01-01', end: 'never' };
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const today = $$('#daylist .dcol')[0];
+ await click(today.querySelector('.card .titem[data-id="g8"] .check'));
+ await sleep(450);
+ expect(saved().tasks.g8.done, 'g8 ist nicht abgehakt');
+ const cols = $$('#daylist .dcol');
+ expect(!cols[0].querySelector('.titem[data-id="g8"]'), 'Abgehaktes steht noch in der Heute-Spalte');
+ expect($('.done .drow [data-id="g8"], details.done [data-id="g8"]'), 'Abgehaktes steht nicht unter „Heute geschafft“');
+ const later = cols.slice(1).map(col => col.querySelector('.rnext .titem[data-id="g8"]'));
+ expect(later.every(el => el && !el.classList.contains('tdone') && el.querySelector('.check').getAttribute('aria-checked') === 'false'), 'An späteren Tagen sieht die Wiederholung abgehakt aus');
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';
