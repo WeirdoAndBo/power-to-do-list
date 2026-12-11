@@ -1813,3 +1813,5 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .hset .sgrp:not(:has(input[name=every][value=weekly]:checked)) .wdays{display:none}
 .hset .wdays input[type=checkbox]{position:absolute;opacity:0;pointer-events:none}
 .repset .rtodo{font-weight:600;margin:0 6px 6px}
+/* ---------- Version D 1.11.0: Abschnitt „Regelmäßig“ über dem Backlog ---------- */
+.zlabel.zreg{margin-top:16px}
