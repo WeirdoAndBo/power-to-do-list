@@ -533,7 +533,7 @@ test('Handy: In „Heute“ ohne Pfeile, das „+“ fragt nach dem Bereich und 
   await sleep(100);
   expect(!$$('.qarrow').some(a => a.offsetParent !== null), 'Pfeile stehen in „Heute“ noch neben dem Feld');
   $('#qin').value = 'Heute-Test';
-  await click('.qadd');
+  await click('.qok');
   const choices = $$('.ctxmenu [data-act="qheute"]');
   expect(choices.length === saved().cats.length, 'Beim „+“ erscheint keine Auswahl der Bereiche');
   const target = saved().cats[0];
@@ -574,7 +574,7 @@ test('Handy: Schnelleingabe legt in der sichtbaren Spalte an, ausgefahren auch w
   qin.value = 'Schnell 1';
   await pressKey(qin, 'Enter');
   qin.value = 'Schnell 2';
-  await click('.qadd'); // „+“ links im Feld statt Enter
+  await click('.qok'); // Haken rechts im Feld statt Enter
   const tasks = todos();
   const s1 = tasks.find(t => t.t === 'Schnell 1'), s2 = tasks.find(t => t.t === 'Schnell 2');
   expect(s1 && s2 && where(s1).cat === 'arbeit' && where(s1).area === 'fin' && !where(s1).backlog, 'To-Do liegt nicht in Arbeit · Finanzen');
@@ -1743,7 +1743,7 @@ test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für 
   expect(saved().openCat === null, 'Bereich ließ sich nicht zuklappen');
   expect($('#qbar').classList.contains('qneutral'), 'Plus ist nicht neutral');
   $('#qin').value = 'Ohne-Bereich-Test';
-  await click('.qadd');
+  await click('.qok');
   const choices = $$('.ctxmenu [data-act="qheute"]');
   expect(choices.length === saved().cats.length, 'Beim „+“ erscheint keine Auswahl der Bereiche');
   const target = saved().cats[1];
@@ -2390,8 +2390,8 @@ test('1.3.0, Desktop: Feld „+ Neues To-Do“ am Spaltenende, neue Kategorie zw
  const input = $('.col[data-area="fin"] .colnewin');
  expect(input && input.offsetParent !== null, 'Feld „+ Neues To-Do“ am Ende der Spalte fehlt');
  const plus = input.parentElement.querySelector('.cnplus');
- await click(plus);
- expect(doc.activeElement === input, 'Klick auf das „+“ setzt den Cursor nicht ins Feld');
+ input.focus();
+ await sleep(60);
  const ok = input.parentElement.querySelector('.cnok');
  expect(ok.offsetParent !== null && plus.offsetParent === null, 'Beim Tippen steht nicht der Haken rechts statt des „+“ links');
  input.value = 'Mit Haken';
@@ -3433,7 +3433,7 @@ test('1.11.0: Abschnitt „Regelmäßig“: wiederholte To-Dos rutschen von selb
  await loadApp(); win.eval('save()'); await sleep(30);
  expect(!saved().tasks[reg.id].regel, 'Nach dem Ende der Wiederholung bleibt die Karte in „Regelmäßig“');
 });
-test('1.12.0: Haken lange drücken: drei Arten und „Wiederholen“ (Liste, die sich wiederholt)', async () => {
+test('1.12.0/1.14.0: Haken lange drücken: drei Arten ohne „Wiederholen“, ein Tipp trägt ein', async () => {
  await freshApp();
  const input = $('.colnewin[data-area="fin"]');
  input.value = 'Wocheneinkauf';
@@ -3447,21 +3447,54 @@ test('1.12.0: Haken lange drücken: drei Arten und „Wiederholen“ (Liste, die
  await sleep(60);
  const kinds = $$('.thmenu [data-act="askind"]').map(b => b.dataset.kind).join();
  expect(kinds === 'single,list,theme', 'Arten im Menü: ' + kinds);
- const sw = $('.thmenu [data-act="askrep"]');
- expect(sw && sw.getAttribute('aria-checked') === 'false', 'Schalter „Wiederholen“ fehlt');
- await click(sw);
- expect($('.thmenu [data-act="askrep"]')?.getAttribute('aria-checked') === 'true', 'Schalter „Wiederholen“ schaltet nicht oder das Menü geht zu');
+ expect(!$('.thmenu [data-act="askrep"], .thmenu .repitem'), '„Wiederholen“ steht noch im Menü am Haken');
  await click('.thmenu [data-act="askind"][data-kind="list"]');
  await sleep(150);
  const task = todos().find(t => t.t === 'Liste: Wocheneinkauf');
  expect(task && Array.isArray(task.list), 'Keine Liste angelegt');
- expect(modalOpen() && $('#modal .repset'), '„Wiederholen“ öffnet sich nicht gleich');
- await click('#modal input[name=every][value=daily]');
- await closeModal();
- expect(saved().tasks[task.id].rep && saved().tasks[task.id].rep.days.length === 7, 'Wiederholung nicht gespeichert');
- await zeige(false);
- const check = $(`.titem[data-id="${task.id}"] .check`);
- expect(check && check.classList.contains('rep') && check.querySelector('.repsvg') && check.querySelector('.replsvg'), 'Wiederholte Liste hat nicht Pfeile mit Listensymbol');
+ expect(!modalOpen(), 'Nach dem Eintragen geht ein Overlay auf');
+});
+test('1.14.0: Menü am „+“: Art und Wiederholung wählen, Menü bleibt offen, „+“ zeigt die Art', async () => {
+ await freshApp();
+ const input = () => $('.colnewin[data-area="fin"]');
+ const plus = () => input().parentElement.querySelector('.cnplus');
+ await click(plus());
+ expect($('.kindmenu'), 'Klick auf das „+“ öffnet kein Menü');
+ const kinds = $$('.kindmenu [data-act="kindpick"]').map(b => b.dataset.kind).join();
+ expect(kinds === 'single,list,theme', 'Arten im Menü: ' + kinds);
+ await click('.kindmenu [data-kind="list"]');
+ expect($('.kindmenu'), 'Tipp auf eine Art schließt das Menü');
+ expect(plus().classList.contains('kchosen') && plus().querySelector('svg path[d^="M9.6"]'), 'Das „+“ zeigt nicht das Listensymbol');
+ await click('.kindmenu [data-act="kindrep"]');
+ expect($('.kindmenu [data-act="kindrep"]')?.getAttribute('aria-checked') === 'true', '„Wiederholen“ schaltet nicht');
+ await click('.kindmenu [data-act="kindmode"][data-v="weekly"]');
+ const days = $$('.kindmenu [data-act="kindday"]');
+ expect(days.length === 7, 'Keine Wochentage nach „Wochentage“');
+ const on = days.findIndex(b => b.getAttribute('aria-pressed') === 'true');
+ const other = (on + 2) % 7;
+ await click(days[other]);
+ // Erneuter Tipp aufs „+“ schließt
+ const p = plus(), r = p.getBoundingClientRect();
+ pointer(p, 'pointerdown', r.x + 5, r.y + 5);
+ p.click();
+ await sleep(60);
+ expect(!$('.kindmenu'), 'Zweiter Tipp aufs „+“ schließt das Menü nicht');
+ expect(plus().querySelector('.krep'), 'Wiederholung ist am „+“ nicht zu sehen');
+ const field = input();
+ field.value = 'Gießen';
+ await pressKey(field, 'Enter');
+ const task = todos().find(t => t.t === 'Liste: Gießen');
+ expect(task && Array.isArray(task.list), 'Nicht als Liste angelegt');
+ const rep = task && saved().tasks[task.id].rep;
+ expect(rep && rep.days.length === 2 && rep.days.includes(other) && rep.end === 'never', 'Wiederholung nicht übernommen: ' + JSON.stringify(rep));
+ expect(!plus().classList.contains('kchosen') && !$('.kindmenu'), 'Nach dem Eintragen ist die Wahl nicht zurückgesetzt');
+ // Themenkarte über das „+“
+ await click(plus());
+ await click('.kindmenu [data-kind="theme"]');
+ input().value = 'Umzug';
+ await pressKey(input(), 'Enter');
+ await sleep(100);
+ expect(Object.values(saved().tasks).some(c => c.kind === 'card' && c.t === 'Umzug'), 'Themenkarte über das „+“ nicht angelegt');
 });
 test('1.12.0: Art ändern: Einzel → Liste → Themenkarte (Punkte werden To-Dos) → Liste → Einzel', async () => {
  await freshApp();
