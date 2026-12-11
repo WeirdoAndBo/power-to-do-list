@@ -2117,9 +2117,13 @@ function render() {
  if (state.view === 'heute') {
   // 1.7.2: Tagesspalten bleiben seitlich, wo sie waren (z. B. nach dem Ziehen auf den dritten Tag am Handy)
   const dayScroll = $('#daylist.daycols')?.scrollLeft || 0;
+  // 1.13.1 (Bo): Jede Tagesspalte scrollt in sich. Senkrechte Position jeder Spalte (nach Tag) merken
+  const dayTops = new Map([...document.querySelectorAll('#daylist.daycols .dcards')].map(el => [el.dataset.day, el.scrollTop]));
   $('#acc').innerHTML = heuteViewHtml();
   const dayCols = $('#daylist.daycols');
   if (dayCols && dayScroll) dayCols.scrollLeft = dayScroll;
+  fitDayColumns();
+  document.querySelectorAll('#daylist.daycols .dcards').forEach(el => { if (dayTops.get(el.dataset.day)) el.scrollTop = dayTops.get(el.dataset.day); });
   lastRenderedBereich = undefined;
   updateQuickBar();
   return;
@@ -2497,7 +2501,7 @@ function syncDockHeight() {
  const dock = document.querySelector('.dock');
  if (dock) document.documentElement.style.setProperty('--dockh', dock.offsetHeight + 'px');
 }
-addEventListener('resize', () => { syncDockHeight(); fitColumns(); });
+addEventListener('resize', () => { syncDockHeight(); fitColumns(); fitDayColumns(); });
 /* 1.1.1: Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
    ihrer Oberkante auf der Seite (nicht im Fenster). So sieht man das Ende der Spalte, ohne die Seite zu schieben.
    Steht der Bereich weit unten, ist die Spalte mindestens 300 px hoch; dann schiebt man die Seite ein Stück. */
@@ -2511,6 +2515,26 @@ function fitColumns() {
  // 1.1.2, Handy: Die Spalte reicht ohne Lücke bis an die Leiste unten, sogar etwas unter ihre runden Ecken
  const room = window.innerHeight - dockHeight - top + (isNarrow() ? DOCK_OVERLAP : -10);
  document.documentElement.style.setProperty('--colmax', Math.max(300, Math.round(room)) + 'px');
+}
+/* 1.13.1 (Bo): Tagesplan mit mehreren Tagen. Die beiden Leisten oben (Umschalter und Tageskopf) bleiben stehen
+   (CSS „1.13.1“), jede Tagesspalte ist höchstens so hoch, dass sie über der Leiste unten endet, und scrollt in sich
+   (.dcards). Ihr Kopf mit dem Datum und das Feld „+ Neues To-Do“ darunter bleiben dabei stehen. So schiebt eine
+   lange Spalte die kürzeren nicht mehr aus dem Bild. --daymax = Höhe einer Spalte, --swh = Höhe des Umschalters
+   am Handy (dort steht der Tageskopf direkt darunter). */
+function fitDayColumns() {
+ const root = document.documentElement.style;
+ const bar = document.querySelector('.wrap>.switch');
+ root.setProperty('--swh', (bar && isNarrow() ? bar.offsetHeight : 0) + 'px');
+ const list = $('#daylist.daycols');
+ if (!list) return;
+ const dock = document.querySelector('.dock');
+ const dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
+ const done = list.parentElement.querySelector(':scope > details.done');
+ const doneHeight = done ? (done.querySelector('summary')?.offsetHeight || 0) + 18 : 0;
+ const top = list.getBoundingClientRect().top + window.scrollY;
+ const pad = 16;  // Innenabstand von #daylist unten (Schatten der Spalten)
+ const room = window.innerHeight - dockHeight - top - doneHeight - pad + (isNarrow() && !done ? DOCK_OVERLAP : 0);
+ root.setProperty('--daymax', Math.max(240, Math.round(room)) + 'px');
 }
 // Version C 1.0.37: Tastatur. Der Viewport-Tag (interactive-widget=resizes-visual) sorgt dafür, dass die Tastatur
 // die Seite nicht neu anordnet (Spalten bleiben, wie sie sind), aber der sichtbare Teil (visualViewport) kleiner
@@ -3105,10 +3129,10 @@ function createEntry(text, extra, asTheme, source) {
   entry = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
   if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); }
  } else entry = createTask(kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
- if (choice && choice.rep) {
-  entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
-  applyRepeats();
- }
+ if (choice && choice.rep) entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
+ // 1.13.1 (Bo): Wird ein To-Do gleich mit Wiederholung angelegt und ist es heute dran, steht es sofort im Tagesplan
+ // (nicht erst am nächsten fälligen Tag). applyRepeats ändert innerhalb eines Tages nur, was noch nicht dran war.
+ if (validRep(entry.rep)) applyRepeats();
  return entry;
 }
 // Feld für das erste To-Do in der neuen Karte, wenn sie gerade zu sehen ist
@@ -5087,7 +5111,8 @@ function startRename(titleEl) {
  // und über die ganze Breite „+ To-Do parallel“. Antippen speichert den Text und öffnet dort ein Eingabefeld.
  const item = titleEl.closest('.titem');
  const card = cardOf(task);
- if (item && card && !item.closest('.hc')) {
+ // 1.13.1 (Bo): auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
+ if (item && card && !item.closest('.rnext')) {
   item.classList.add('editing');
   const line = (kind, label) => {
    const b = document.createElement('button');
@@ -5162,9 +5187,14 @@ function openTodoInsert(cardId, kind, refId) {
  // Mit „Nur Startklares“ die Karte ganz aufklappen, sonst wäre das neue To-Do gleich wieder eingeklappt
  todosOf(card).forEach(t => foldOpen.add(t.id));
  render();
- const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
+ // 1.13.1 (Bo): Im Tagesplan gibt es die Themenkarte nicht als Ganzes. Das Feld kommt dort an das To-Do, an dem man
+ // bearbeitet hat (in dessen Tageskarte .hc), und das neue To-Do kommt an denselben Tag (planInsertedLikeRef).
+ const inHeute = state.view === 'heute';
+ const dayItem = inHeute && refId ? document.querySelector(`#acc .hc:not(.rnext) .titem:not(.mirror)[data-id="${CSS.escape(refId)}"]`)
+  || document.querySelector(`#acc .hc:not(.rnext) .titem[data-id="${CSS.escape(refId)}"]`) : null;
+ const cardEl = inHeute ? dayItem && dayItem.closest('.hc') : document.querySelector(`#acc .tc[data-id="${cardId}"]`);
  if (!cardEl) return;
- const itemOf = id => id ? cardEl.querySelector(`.titem[data-id="${id}"]`) : null;
+ const itemOf = id => !id ? null : inHeute ? (id === refId ? dayItem : null) : cardEl.querySelector(`.titem[data-id="${id}"]`);
  const box = document.createElement('div');
  box.className = 'insrow tinsrow';
  box.style.setProperty('--c', cardEl.style.getPropertyValue('--c'));
@@ -5185,6 +5215,7 @@ function openTodoInsert(cardId, kind, refId) {
   if (!keep || !text || !isCard(getTask(cardId))) { render(); return; }
   undoSnapshot = snapshot();
   const task = insertTodo(text, getTask(cardId), kind, refId);
+  if (inHeute) planInsertedLikeRef(task, getTask(refId), kind, getTask(cardEl.dataset.id));
   save();
   if (isList(task)) { render(); focusListInput(task.id); return; }
   // 1.1.2: Das nächste Feld „davor“ kommt vor das eben angelegte To-Do (vorher landete es dahinter)
@@ -5198,6 +5229,22 @@ function openTodoInsert(cardId, kind, refId) {
  });
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
+}
+// 1.13.1 (Bo): Neues To-Do aus dem Bearbeitungsmodus im Tagesplan kommt an denselben Tag wie das To-Do, an dem es
+// angelegt wurde, und an dieselbe Stelle: davor = übernimmt den Platz der Tageskarte (das bisherige hängt jetzt
+// darunter), danach = hängt in derselben Tageskarte, parallel = eigene Tageskarte direkt hinter dieser (dayCardTask).
+function planInsertedLikeRef(task, ref, kind, dayCardTask) {
+ if (!task || !ref || !ref.today || ref.done) return;
+ task.today = true;
+ task.todayDay = ref.todayDay || null;
+ task.backlog = false;
+ if (kind === 'before') {
+  // insertTodo hat es schon eingeplant (mit todayBy, damit es beim Ausschalten von ref mit herausgeht)
+  task.todayOrder = (dayCardTask || ref).todayOrder ?? nextTodayOrder();
+ } else {
+  task.todayBy = null;
+  task.todayOrder = kind === 'parallel' ? ((dayCardTask || ref).todayOrder ?? 0) + 0.5 : (ref.todayOrder ?? nextTodayOrder());
+ }
 }
 // Version D: Kopf einer Karte bearbeiten (oder neu anlegen). Leer = kein Kopf.
 function startHeadEdit(cardId) {
@@ -7455,7 +7502,7 @@ function todoKey(event, title) {
   return true;
  }
  if (key === 'Enter' && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) {
-  if (!card || inHeute) return true;
+  if (!card || item.closest('.rnext')) return true;
   openTodoInsert(card.id, event.shiftKey ? 'before' : event.altKey ? 'parallel' : 'after', id);
   return true;
  }
