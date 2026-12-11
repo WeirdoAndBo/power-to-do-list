@@ -1875,3 +1875,24 @@ span.check.rep.rmark:hover{background:transparent}
 .rnext .check{pointer-events:none}
 .rnext.rskip .trow>:not(.today){opacity:.4}
 .rnext .rhead .hlabel{display:block}
+
+/* =====================================================================
+   1.13.1 (Bo): Tagesplan – Leisten oben bleiben stehen, jede Tagesspalte scrollt einzeln
+   Umschalter (Übersicht/Tagesplan) und Tageskopf (Zeitraum, ⋯) bleiben beim Scrollen oben stehen. Bei mehreren Tagen
+   ist jede Spalte höchstens --daymax hoch (fitDayColumns): Kopf mit Datum oben und „+ Neues To-Do“ unten stehen fest,
+   dazwischen scrollen die Karten (.dcards) in sich, unabhängig von den anderen Spalten.
+   ============================================================================ */
+body.vheute .dayview{position:sticky;z-index:20}
+@media(max-width:600px){
+ body.vheute .wrap>.switch{position:sticky;top:0;z-index:21}
+ body.vheute .dayview{top:var(--swh,0px)}
+}
+@media(min-width:601px){
+ body.vheute .dayview{top:52px;margin-top:0;margin-bottom:0;padding:10px 0 14px;background:var(--bg)}
+}
+body.vheute:has(.daywrap.multi) #acc{padding-bottom:0}
+body.vheute .daywrap.multi{padding-bottom:var(--dockh,96px)}
+body.vheute #daylist.daycols>.dcol{display:flex;flex-direction:column;max-height:var(--daymax,none);padding-bottom:8px}
+body.vheute #daylist.daycols>.dcol>*{flex:none}
+body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;margin:0 -6px;padding:2px 6px 4px}
+body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
