@@ -1837,3 +1837,5 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .rnext .ttext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .rnext h3{margin:0;font-size:15px;font-weight:500;line-height:1.3;color:color-mix(in srgb,var(--ink) 65%,transparent);overflow-wrap:anywhere}
 .rnext .hlabel{color:color-mix(in srgb,var(--c) 75%,var(--mute));font-size:12px;font-weight:600}
+/* ---------- Version D 1.11.0: Abschnitt „Regelmäßig“ über dem Backlog ---------- */
+.zlabel.zreg{margin-top:16px}

@@ -3394,6 +3394,40 @@ test('1.10.1: Mehrtagesplanung: wiederholte To-Dos stehen an allen fälligen Tag
  await loadApp();
  expect(!$('.rnext'), 'Ohne Mehrtagesplanung stehen Wiederholungen der nächsten Tage da');
 });
+test('1.11.0: Abschnitt „Regelmäßig“: wiederholte To-Dos rutschen von selbst dorthin', async () => {
+ await freshApp();
+ await zeige(false);
+ // „ex“ steht mitten auf der Karte K1 (Akquise) und wird wiederholt
+ let d = saved();
+ d.tasks.ex.rep = { days: [0, 1, 2, 3, 4, 5, 6], from: '2000-01-01', end: 'never' };
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ win.eval('save(); render()');
+ await sleep(60);
+ await zeige(false);
+ d = saved();
+ const reg = d.tasks[d.tasks.ex.in];
+ expect(reg && reg.id !== 'K1' && reg.regel && reg.cat === 'arbeit' && reg.area === 'akq' && !reg.backlog, 'Wiederholtes To-Do steht nicht auf einer eigenen Regelmäßig-Karte in derselben Spalte');
+ expect(d.tasks.b.in === 'K1' && !d.tasks.K1.regel, 'Die übrigen To-Dos sind nicht auf ihrer Karte geblieben');
+ expect($(`.regsec .titem[data-id="ex"]`), 'Das To-Do steht nicht im Abschnitt „Regelmäßig“');
+ const label = $('.zreg');
+ expect(label && /Regelmäßig/.test(label.textContent), 'Überschrift „Regelmäßig“ fehlt');
+ const blsec = label.parentElement.querySelector('.blsec');
+ expect(blsec && (label.compareDocumentPosition(blsec) & 4), '„Regelmäßig“ steht nicht über dem Backlog');
+ // Auch im Backlog abgelegt: kommt zurück nach „Regelmäßig“
+ d = saved(); d.tasks[reg.id].backlog = true; win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp(); win.eval('save()'); await sleep(30);
+ expect(!saved().tasks[reg.id].backlog, 'Regelmäßig-Karte bleibt im Backlog');
+ // Ein normales To-Do auf der Regelmäßig-Karte rutscht auf eine eigene Karte
+ d = saved(); d.tasks.f1.in = reg.id; d.tasks.f1.ord = 1; d.tasks.g4.needs = ['desk']; win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp(); win.eval('save()'); await sleep(30);
+ d = saved();
+ expect(d.tasks.ex.in === reg.id && d.tasks.f1.in !== reg.id && !d.tasks[d.tasks.f1.in].regel, 'Normales To-Do bleibt auf der Regelmäßig-Karte');
+ // Wiederholung beendet: wieder eine normale Karte
+ d = saved(); d.tasks.ex.rep.end = 'date'; d.tasks.ex.rep.until = '2000-01-31'; win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp(); win.eval('save()'); await sleep(30);
+ expect(!saved().tasks[reg.id].regel, 'Nach dem Ende der Wiederholung bleibt die Karte in „Regelmäßig“');
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';
