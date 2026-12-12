@@ -1998,7 +1998,7 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .ovkmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:10px;font-size:15px;text-align:left}
 .ovkmenu button:hover{background:var(--soft)}
 .ovkmenu button[aria-selected=true]{font-weight:600;background:var(--soft)}
-.ovin{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px}
+.ovin{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:16px 0 4px}
 .ovinl{font-size:13px;color:var(--mute);margin-right:2px}
 .ovin .ovinl:not(:first-child){margin-left:8px}
 .ovsel{min-height:36px;max-width:100%;padding:0 28px 0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7178' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;font-size:14px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
@@ -2020,6 +2020,8 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .ovhint{font-size:13px!important;margin:8px 0 0!important;padding:8px 12px;border-radius:12px;background:var(--soft)}
 .ovhint[hidden]{display:none}
 .ov .lbl{margin-top:14px}
+/* 1.15.8: Name und Beschreibung direkt unter der Art, deshalb kein großer Abstand vor dem ersten Feld */
+.ovmain>.lbl:first-child,.ovmain>.ovhint[hidden]:first-child+.lbl{margin-top:2px}
 .ovnamerow{display:flex;align-items:center;gap:8px}
 .ovnamerow .field{flex:1}
 .ovsym,.ovcol{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--mute)) 14%,var(--bg));border:1.5px solid var(--line)}
@@ -2035,7 +2037,6 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .ovacc{display:grid;gap:6px}
 .acc{border-radius:16px;background:var(--bg)}
 .acch{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:16px;text-align:left;font-size:16px;font-weight:600}
-.acch:hover{background:color-mix(in srgb,var(--ink) 4%,var(--bg))}
 .acch>svg{flex:none;color:var(--mute)}
 .acct{flex:1;min-width:0}
 .accv{flex:0 1 auto;max-width:45%;color:var(--mute);font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
