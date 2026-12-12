@@ -298,7 +298,24 @@ function normalizeCards() {
    „Wiederholen …“), rutschen aber beim Speichern von selbst dorthin: Steht ein wiederholtes To-Do auf einer Karte mit
    offenen normalen To-Dos, kommt jedes wiederholte To-Do dieser Karte auf eine eigene Karte in derselben Spalte.
    Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah.
-   Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale. */
+   Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale.
+   Ausnahme: Wartet ein wiederholtes To-Do noch auf ein normales To-Do davor (repWaitsOnNormal), bleibt es an seiner
+   Stelle auf der Karte (ausgegraut, nicht im Tagesplan) und zählt wie ein normales To-Do. Erst wenn alles davor
+   erledigt ist, rutscht es nach „Regelmäßig“ und kommt in den Tagesplan (applyRepeats). */
+function repWaitsOnNormal(task) {
+ if (!isRepeating(task)) return false;
+ const seen = new Set();
+ const toVisit = [...openNeeds(task)];
+ while (toVisit.length) {
+  const id = toVisit.pop();
+  if (seen.has(id) || !isOpen(id)) continue;
+  seen.add(id);
+  const before = getTask(id);
+  if (!isRepeating(before)) return true;
+  toVisit.push(...openNeeds(before));   // über andere wiederholte To-Dos hinweg
+ }
+ return false;
+}
 function sortRegular() {
  const split = (card, list, extra) => {
   list.forEach(t => { unhook(t); });
@@ -309,8 +326,8 @@ function sortRegular() {
   // Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
   // (normale und wiederholte To-Dos). Nichts rutscht heraus.
   if (isRepeating(card)) { card.regel = true; card.backlog = false; return; }
-  const reps = todos.filter(isRepeating);
-  const others = todos.filter(t => !isRepeating(t) && !t.done);
+  const reps = todos.filter(t => isRepeating(t) && !repWaitsOnNormal(t));
+  const others = todos.filter(t => !reps.includes(t) && (!t.done || isRepeating(t)));
   if (!reps.length) { if (card.regel) delete card.regel; return; }
   if (!others.length) { card.regel = true; card.backlog = false; return; }
   if (card.regel) split(card, others, { backlog: false });

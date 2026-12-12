@@ -194,7 +194,7 @@ function listHtml(task, color) {
   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>`
   + `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`).join('');
  const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off"></textarea>`;
- return `<div class="llist" data-act="none" style="--c:${color}">${itemsHtml}${add}</div>`;
+ return `<div class="llist" data-act="none" data-list="${task.id}" style="--c:${color}">${itemsHtml}${add}</div>`;
 }
 // Liste als Text, z. B. „Baumarkt“ und darunter „- Schrauben“. Erledigte Punkte stehen mit „✓“ unten,
 // in derselben Reihenfolge wie auf der Karte.
@@ -720,7 +720,7 @@ function heuteViewHtml() {
  const repeatsOn = key => {
   if (key <= todayKey() || !planWindow().includes(key)) return [];
   const cardsDue = new Set(dueCards(key));
-  return repeating.filter(t => isDueOn(t.rep, key) && !(t.today && !t.done && shownDayOf(t) === key)
+  return repeating.filter(t => isDueOn(t.rep, key) && !(t.today && !t.done && shownDayOf(t) === key) && !repWaitsOnNormal(t)
    && !(!isCard(t) && cardsDue.has(cardOf(t))));
  };
  const repeatCard = (task, key) => {

@@ -3912,6 +3912,94 @@ test('1.15.1: Nachträglich davor verknüpftes To-Do wird mitgeplant, bewusst Au
  s = saved();
  expect(s.tasks.a.today && !s.tasks.desk.today, 'Bewusst ausgeplantes To-Do davor wurde wieder eingeplant');
 });
+test('1.16.4: Listenpunkt in eine andere Liste ziehen', async () => {
+ const d = testData();
+ d.view = 'baum';
+ d.tasks.g8.t = 'Liste: Einkauf';
+ d.tasks.g8.list = [{ id: 'p1', t: 'Äpfel', done: false }, { id: 'p2', t: 'Brot', done: false }];
+ d.tasks.K9 = { id: 'K9', kind: 'card', t: '', needs: [], soft: [], done: false, doneAt: null, goal: false, cat: 'arbeit', area: 'orga', backlog: false, prio: 0, created: Date.now() };
+ d.tasks.l2 = { id: 'l2', t: 'Liste: Baumarkt', in: 'K9', ord: 0, needs: [], soft: [], done: false, goal: false, cat: null, prio: 0, created: Date.now(), doneAt: null,
+  list: [{ id: 'q1', t: 'Schrauben', done: false }, { id: 'q2', t: 'Dübel', done: false }] };
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const row = (task, id) => $(`.llist[data-list="${task}"] .litem[data-i="${id}"]`);
+ expect(row('g8', 'p1') && row('l2', 'q2'), 'Beide Listen müssen zu sehen sein');
+ const from = row('g8', 'p1').querySelector('.lt');
+ const to = row('l2', 'q2').getBoundingClientRect();
+ await dragPath(from, [[to.left + 10, to.top + 2]]);
+ const s = saved();
+ expect(s.tasks.g8.list.map(i => i.t).join(',') === 'Brot', 'Punkt ist noch in der alten Liste: ' + s.tasks.g8.list.map(i => i.t).join(','));
+ expect(s.tasks.l2.list.map(i => i.t).join(',') === 'Schrauben,Äpfel,Dübel', 'Punkt steht nicht an der Stelle in der anderen Liste: ' + s.tasks.l2.list.map(i => i.t).join(','));
+ await undoLast();
+ expect(saved().tasks.g8.list.length === 2 && saved().tasks.l2.list.length === 2, 'Rückgängig stellt die Listen nicht wieder her');
+});
+test('1.16.4: Zugeklappten Bereich per Doppelklick auf den Namen bearbeiten', async () => {
+ const d = testData();
+ d.openCat = null;
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const name = () => $('#acc .catbar[data-cat="privat"] > b');
+ expect(name(), 'Leiste des zugeklappten Bereichs fehlt');
+ name().click();
+ await sleep(60);
+ name().click();
+ await sleep(400);
+ const input = $('#acc .catbar[data-cat="privat"] .renin');
+ expect(input, 'Doppelklick auf den Namen öffnet keinen Bearbeitungsmodus');
+ expect(!$('.cat.open[data-cat="privat"]'), 'Bereich ist dabei aufgeklappt');
+ input.value = 'Zuhause';
+ // Leertaste im Feld löst den Knopf drumherum aus: darf nichts aufklappen
+ input.closest('.catbar').click();
+ await sleep(400);
+ expect($('#acc .catbar[data-cat="privat"] .renin'), 'Klick ins Feld beendet das Bearbeiten');
+ await pressKey($('#acc .catbar[data-cat="privat"] .renin'), 'Enter');
+ await sleep(100);
+ expect(saved().cats.find(c => c.id === 'privat').name === 'Zuhause', 'Name wurde nicht gespeichert');
+});
+test('1.16.4: Wiederholtes To-Do mit Vorher-To-Do wartet ausgegraut auf der Karte', async () => {
+ await freshApp();
+ await zeige(false);
+ // a hängt in K1 an desk (normales To-Do davor)
+ win.eval("getTask('a').rep = { days: [0,1,2,3,4,5,6], from: todayKey(), end: 'never' }; save(); applyRepeats(); save(); render();");
+ let s = saved();
+ expect(s.tasks.a.in === 'K1' && !s.tasks.K1.regel, 'Wartendes wiederholtes To-Do ist aus der Karte gerutscht');
+ expect(!s.tasks.a.today, 'Wartendes wiederholtes To-Do steht schon im Tagesplan');
+ expect($('.titem[data-id="a"]')?.classList.contains('wait'), 'Wartendes wiederholtes To-Do ist nicht ausgegraut');
+ win.eval("toggleDone('desk')");
+ await sleep(500);
+ s = saved();
+ expect(s.tasks.a.in !== 'K1' && s.tasks[s.tasks.a.in].regel, 'Nach dem Erledigen ist es nicht in „Regelmäßig“');
+ expect(s.tasks.a.today, 'Nach dem Erledigen steht es nicht im Tagesplan');
+});
+test('1.16.4: Wiederholung jeden zweiten und dritten Tag', async () => {
+ await freshApp();
+ await zeige(false);
+ await todoActionsOf('g8');
+ await ovSec('rep');
+ const every = $('#modal input[name=every][value=every2]');
+ expect(every && $('#modal input[name=every][value=every3]'), 'Optionen „Jeden zweiten/dritten Tag“ fehlen');
+ every.checked = true;
+ every.dispatchEvent(new Event('change', { bubbles: true }));
+ await sleep(60);
+ expect($('#modal [data-sec="rep"] .accv').textContent === 'Jeden 2. Tag', 'Kopf zeigt nicht „Jeden 2. Tag“');
+ await ovOk();
+ const g8 = saved().tasks.g8;
+ expect(g8.rep && g8.rep.every === 2 && g8.rep.days.length === 7, 'Jeden 2. Tag wird nicht gespeichert: ' + JSON.stringify(g8.rep));
+ expect(g8.today, 'Am ersten Tag steht es nicht im Tagesplan');
+ const due = win.eval(`[0,1,2,3,4,5,6].map(i => isDueOn({ days: [0,1,2,3,4,5,6], from: todayKey(), end: 'never', every: 3 }, addDaysToKey(todayKey(), i)) ? 1 : 0).join('')`);
+ expect(due === '1001001', 'Jeden 3. Tag ist falsch fällig: ' + due);
+ // Menü am „+“
+ const plus = () => $('.colnewin[data-area="fin"]').parentElement.querySelector('.cnplus');
+ await click(plus());
+ await click('.kindmenu [data-act="kindrep"]');
+ await click('.kindmenu [data-act="kindmode"][data-v="every3"]');
+ const field = $('.colnewin[data-area="fin"]');
+ await click(plus());
+ field.value = 'Blumen gießen';
+ await pressKey(field, 'Enter');
+ const task = todos().find(t => t.t === 'Blumen gießen');
+ expect(task && task.rep && task.rep.every === 3, 'Jeden 3. Tag aus dem Menü am „+“ nicht übernommen: ' + JSON.stringify(task && task.rep));
+});
 // 1.17.0 (Bo): Getimte To-Dos: Datum, eigener Abschnitt, am Tag im Tagesplan, Uhr als Abhak-Knopf
 test('1.17.0: Getimt über das „+“ anlegen: Abschnitt „Getimt“, Uhr, am Tag im Tagesplan', async () => {
  await freshApp();
