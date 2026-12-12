@@ -54,6 +54,8 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Notiz (1.15.0) | `task.note` | |
 | Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |
 | Später einsortieren | `state.inbox`                           |                          |
+| Getimt (1.17.0): Datum, eingeplant für | `task.due` / `card.due` ('JJJJ-MM-TT'), `task.dueAuto` | |
+| Abschnitt „Getimt“ der Spalte | `karte.zeit` (wie `karte.regel` für „Regelmäßig“) | |
 
 Achtung: `area` heißt auf Englisch zwar „Bereich“, steht hier aber für die **Kategorie**. Deshalb benutzt der Code für Bereich und Kategorie die deutschen Wörter.
 
@@ -122,7 +124,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | Datei | Inhalt | Wichtige Funktionen |
 |---|---|---|
 | `01-grundlagen.js` | Einstellungen (Version, Farben, Symbole), kleine Hilfen, `state`, wann ein Tag beginnt | `$`, `esc`, `uid`, `dayStart`, `planWindow`, `planDefaultDay`, `shownDayOf` |
-| `02-wiederholung.js` | Wiederholte To-Dos, neuer Tag, Leeren des Tagesplans | `isDueOn`, `repText`, `applyRepeats`, `startNewDayIfNeeded`, `clearPastDays` |
+| `02-wiederholung.js` | Wiederholte und getimte To-Dos, neuer Tag, Leeren des Tagesplans | `isDueOn`, `repText`, `applyRepeats`, `isTimed`, `setDue`, `applyTimed`, `startNewDayIfNeeded`, `clearPastDays` |
 | `03-speichern.js` | Beispieldaten, alte Daten umstellen, Laden und Speichern | `seed`, `migrate`, `load`, `save` |
 | `04-daten.js` | Wer gehört zu wem, Karten und Ketten, Heute-Schalter, Ort (Bereich und Kategorie) | `openNeeds`, `taskAndAllBefore`, `cardOf`, `chainPreds`, `chainNext`, `hookTodo`, `unhook`, `placeTodo`, `normalizeCards`, `treeifyCard`, `setToday`, `kategorieIn`, `isIn`, `columnsOf`, `eingangOf` |
 | `05-ansichten.js` | Alles, was HTML baut: To-Do-Zeile, Karte, Spiegel, Spalte, Tagesplan, Bereich, dazu `render()` | `todoItemHtml`, `todoRowsHtml`, `todoCardHtml`, `mirrorIds`, `cardColumnHtml`, `heuteViewHtml`, `bereichOpenHtml`, `render` |

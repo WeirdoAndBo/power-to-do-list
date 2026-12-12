@@ -368,7 +368,7 @@ document.addEventListener('click', event => {
   case 'astheme': addAsTheme(); break;
   case 'askind': addAsTheme(button.dataset.kind); break;
   case 'kindmenu': openKindMenu(button); break;
-  case 'kindpick': case 'kindrep': case 'kindmode': case 'kindday': changeKindChoice(button); break;
+  case 'kindpick': case 'kindrep': case 'kinddue': case 'kindmode': case 'kindday': changeKindChoice(button); break;
   case 'planen': setPlanen(!state.planen); break;
   case 'cfold': toggleCardFold(id); break;
   case 'filter': toggleFilterRow(); break;
@@ -443,6 +443,7 @@ document.addEventListener('click', event => {
   case 'tset': itemOverlay(id); break;
   case 'tmark': itemOverlay(id, 'mark'); break;
   case 'trep': itemOverlay(id, 'rep'); break;
+  case 'tdue': itemOverlay(id, 'due'); break;
   case 'tkind': itemOverlay(id); break;
   case 'tdep': itemOverlay(id, 'dep'); break;
   case 'tlinks': itemOverlay(id, 'dep'); break;
@@ -509,7 +510,7 @@ function todoContextMenuHtml(task, inHeute) {
  return item('tedit', 'Bearbeiten')
   + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
   + (task.done ? '' : '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute'))
-  + '<hr>' + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …')
+  + '<hr>' + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …') + item('tdue', 'Getimt einstellen …')
   + (task.done ? '' : item('tdep', 'Freischaltung und Abhängigkeit …'))
   + (isList(task) ? item('lcopy', 'Liste kopieren') : '')
   + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;

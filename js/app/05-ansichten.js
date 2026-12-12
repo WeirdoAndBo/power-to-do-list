@@ -50,10 +50,20 @@ function checkButtonHtml(task, color) {
  const imp = task.important && !task.done;
  // Wiederholte To-Dos: Statt der Kreislinie zwei halbrunde Pfeile (Symbol für Wiederholung)
  const rep = isRepeating(task);
- return `<button class="check${imp ? ' imp' : ''}${rep ? ' rep' : ''}" role="checkbox" aria-checked="${!!task.done}"`
-  + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${rep ? `Wiederholt (${repText(task.rep)}): ` : ''}${esc(task.t)}"`
-  + ` data-act="check" data-id="${task.id}" style="--c:${color}">${rep ? ICON_REPEAT_RING : ''}${repList ? ICON_REPEAT_LIST : ''}${ICON_TICK}</button>`;
+ // Getimte To-Dos: Kreis mit Uhrzeigern (abgehakt verschwinden die Zeiger, das Häkchen erscheint)
+ const timed = !rep && hasDue(task);
+ return `<button class="check${imp ? ' imp' : ''}${rep ? ' rep' : ''}${timed ? ' due' : ''}" role="checkbox" aria-checked="${!!task.done}"`
+  + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${rep ? `Wiederholt (${repText(task.rep)}): ` : ''}${timed ? `Getimt (${dueText(task.due)}): ` : ''}${esc(task.t)}"`
+  + ` data-act="check" data-id="${task.id}" style="--c:${color}">${rep ? ICON_REPEAT_RING : ''}${repList ? ICON_REPEAT_LIST : ''}${timed ? ICON_CLOCK_HANDS : ''}${ICON_TICK}</button>`;
 }
+// Zeiger der Uhr im Abhak-Knopf eines getimten To-Dos (der Kreis ist die normale Kreislinie)
+const ICON_CLOCK_HANDS = '<svg class="duesvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.8V12l3.4 2.2"/></svg>';
+// Kopf einer getimten Themenkarte, auf der noch etwas offen ist: die Uhr als Anzeige
+const clockMarkHtml = (card, color) => `<span class="check due rmark" role="img" style="--c:${color}" aria-label="Getimt: ${esc(dueText(card.due))}" title="Getimt: ${esc(dueText(card.due))}">${ICON_CLOCK_HANDS}</span>`;
+// Datum klein unter dem Titel eines getimten To-Dos (nicht im Tagesplan, dort steht es schon in seiner Tagesspalte)
+const dueLabelHtml = task => isTimed(task) && state.view !== 'heute'
+ ? `<small class="duelbl${task.due <= todayKey() ? ' duenow' : ''}">${ICON_CLOCK_TINY}${esc(dueText(task.due))}</small>` : '';
+const ICON_CLOCK_TINY = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>';
 const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
 // Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist: die Pfeile als Anzeige (abhaken geht
 // erst, wenn nichts mehr offen ist, wie bei jeder Themenkarte)
@@ -314,8 +324,19 @@ document.addEventListener('focusout', event => {
 // Karten lassen sich zwischen Zeitnah und Backlog hin und her ziehen (auch auf die zugeklappte Überschrift).
 function backlogSectionHtml(bereich, kategorie, count, inner) {
  const key = bereich.id + '|' + kategorie.id;
- return `<details class="blsec zone" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="1" data-k="${esc(key)}"${openBacklogs.has(key) ? ' open' : ''}>`
+ return `<details class="blsec zsec zone" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="1" data-k="${esc(key)}"${openBacklogs.has(key) ? ' open' : ''}>`
   + `<summary class="zlabel">Backlog · ${count}</summary>${inner}</details>`;
+}
+/* Abschnitte „Regelmäßig“ und „Getimt“ unter Zeitnah, über dem Backlog: genauso einklappbar wie der Backlog
+   (zugeklappt stehen die drei Überschriften dicht untereinander). Auf- und zugeklappt merkt sich openBacklogs
+   (Schlüssel mit Vorsilbe, z. B. „regel:arbeit|akq“). Ziehen auf die Überschrift legt eine Karte nach Zeitnah. */
+function zoneSectionHtml(bereich, kategorie, which, label, cls, cards, emptyText, collapse) {
+ const key = `${which}:${bereich.id}|${kategorie.id}`;
+ const inner = cards.length ? cards.map(c => todoCardHtml(c, bereich.color, { collapse })).join('')
+  : `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
+ return `<details class="blsec zsec ${cls}" data-k="${esc(key)}"${openBacklogs.has(key) ? ' open' : ''}>`
+  + `<summary class="zlabel">${label} · ${cards.length}</summary>`
+  + `<div class="list zone" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0">${inner}</div></details>`;
 }
 // Unsichtbarer Streifen zwischen den Karten einer Spalte: neues To-Do ganz oben (eigene Karte) an dieser Stelle.
 // Die Frage aus dem Eingabefeld steht beim Drüberfahren klein neben dem „+“ (insertLabelHtml).
@@ -345,9 +366,13 @@ function doneRowHtml(task, color) {
  return `<div class="drow dcard" style="--c:${color}">${checkButtonHtml(task, color)}<div class="dtext"><span class="dt" data-act="dren" data-id="${task.id}">${esc(shownTitle(task))}</span>${label}</div>`
   + `${menu}${deleteMiniHtml(task)}</div>`;
 }
-function doneBoxHtml(tasks, color) {
- if (!tasks.length) return '';
+// In den Spalten (asSection) sieht „Erledigt“ aus wie Regelmäßig, Getimt und Backlog, nur ausgegraut,
+// und steht auch leer da. Auf- und zugeklappt merkt sich openBacklogs („done:…“).
+function doneBoxHtml(tasks, color, sectionKey = '') {
+ if (!tasks.length && !sectionKey) return '';
  const rows = tasks.map(task => doneRowHtml(task, color)).join('');
+ if (sectionKey) return `<details class="done blsec zsec zdone" data-k="${esc(sectionKey)}"${openBacklogs.has(sectionKey) ? ' open' : ''}>`
+  + `<summary class="zlabel">Erledigt · ${tasks.length}</summary>${rows || `<div class="empty" style="--c:${color}">Noch nichts erledigt.</div>`}</details>`;
  return `<details class="done"><summary>Erledigt · ${tasks.length}</summary>${rows}</details>`;
 }
 /* ---------- Karte mit To-Dos ----------
@@ -369,7 +394,7 @@ function todoItemHtml(task, color, o = {}) {
  // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
  const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${list}</div>`;
 }
 /* ---------- Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
@@ -517,7 +542,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // Abhaken lässt er sich erst, wenn nichts mehr offen ist (wie das Kästchen sonst).
  const listHead = theme && isList(card) && !card.done;
  const headCheck = listHead && !isRepeating(card) ? listRingHtml(card, color, all.length, doneCount, !open.length)
-  : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : '';
+  : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : isTimed(card) ? clockMarkHtml(card, color) : '';
  // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(shownTitle(card))}</span>`
@@ -534,7 +559,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
    + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} offen">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
  const head = theme
-  ? `<div class="chd">${headCheck}<h3 class="ht">${title}</h3>${card.done ? '' : todaySwitchHtml(card)}${fold}</div>`
+  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${dueLabelHtml(card)}</h3>${card.done ? '' : todaySwitchHtml(card)}${fold}</div>`
   : '';
  const { shown, followers } = closed ? { shown: [], followers: new Map() } : visibleTodos(open, collapse);
  // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
@@ -564,19 +589,24 @@ function cardColumnHtml(bereich, kategorie) {
   return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(shownCards, false)}${empty}</div>${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color)}`;
  }
  const regular = shownCards.filter(c => c.regel);
- const soon = shownCards.filter(c => !c.backlog && !c.regel);
- const backlog = shownCards.filter(c => c.backlog && !c.regel);
+ // Getimt: das nächste Datum zuerst
+ const dueOf = c => isTimed(c) ? c.due : todosOf(c).filter(isTimed).map(t => t.due).sort()[0] || '9999';
+ const timed = shownCards.filter(c => c.zeit && !c.regel).sort((a, b) => dueOf(a).localeCompare(dueOf(b)) || byImportantThenPrio(a, b));
+ const soon = shownCards.filter(c => !c.backlog && !c.regel && !c.zeit);
+ const backlog = shownCards.filter(c => c.backlog && !c.regel && !c.zeit);
  const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}"`;
- const emptyText = backlog.length || regular.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts in ${esc(kategorie.name || bereich.name)}.`;
+ const emptyText = backlog.length || regular.length || timed.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts in ${esc(kategorie.name || bereich.name)}.`;
  const soonHtml = soon.length ? cardsHtml(soon, false)
   : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
  const backlogHtml = `<div class="list">${backlog.length ? cardsHtml(backlog, true)
   : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
- // „Regelmäßig“ über dem Backlog, nur wenn es dort etwas gibt (siehe sortRegular)
- const regularHtml = regular.length ? `<p class="zlabel zreg">Regelmäßig · ${regular.length}</p>`
-  + `<div class="list zone regsec" ${dropTarget} data-bl="0">${regular.map(c => todoCardHtml(c, bereich.color, { collapse })).join('')}</div>` : '';
+ // Unter Zeitnah: Regelmäßig, Getimt, Backlog, Erledigt (siehe sortRegular, sortTimed)
+ const sections = zoneSectionHtml(bereich, kategorie, 'regel', 'Regelmäßig', 'regsec', regular, 'Nichts Wiederkehrendes.', collapse)
+  + zoneSectionHtml(bereich, kategorie, 'zeit', 'Getimt', 'zeitsec', timed, 'Nichts mit Datum.', collapse)
+  + backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)
+  + doneBoxHtml(doneItems, bereich.color, `done:${bereich.id}|${kategorie.id}`);
  return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${soonHtml}</div>${colNewHtml(bereich, kategorie)}
- ${regularHtml}${backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)}${doneBoxHtml(doneItems, bereich.color)}`;
+ <div class="zsecs">${sections}</div>`;
 }
 // Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).

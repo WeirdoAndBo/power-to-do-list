@@ -278,6 +278,7 @@ function normalizeCards() {
  adoptLoose();
  migrateFree();
  sortRegular();
+ sortTimed();
  allCards().forEach(card => {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
@@ -314,6 +315,28 @@ function sortRegular() {
   if (!others.length) { card.regel = true; card.backlog = false; return; }
   if (card.regel) split(card, others, { backlog: false });
   else split(card, reps, { regel: true, backlog: false });
+ });
+}
+/* Abschnitt „Getimt“ (zwischen Regelmäßig und Backlog), genauso wie „Regelmäßig“: Karten, auf denen nur offene
+   getimte To-Dos stehen (isTimed), haben karte.zeit = true und stehen dort (nie im Backlog). Steht ein getimtes To-Do
+   auf einer Karte mit anderen offenen To-Dos, kommt es auf eine eigene Karte in derselben Spalte; ein normales To-Do
+   auf einer Getimt-Karte rutscht auf eine eigene Karte in Zeitnah. Eine getimte Themenkarte (card.due) steht als
+   Ganzes dort. Erledigt oder ohne Datum wird die Karte wieder eine normale. Läuft nach sortRegular. */
+function sortTimed() {
+ const split = (card, list, extra) => {
+  list.forEach(t => { unhook(t); });
+  list.forEach(t => { t.in = newCard({ cat: card.cat, area: card.area, prio: card.prio, ...extra }).id; t.ord = 0; });
+ };
+ allCards().forEach(card => {
+  if (card.regel) { if (card.zeit) delete card.zeit; return; }
+  if (isTimed(card)) { card.zeit = true; card.backlog = false; return; }
+  const todos = todosOf(card);
+  const timed = todos.filter(isTimed);
+  const others = todos.filter(t => !isTimed(t) && !t.done);
+  if (!timed.length) { if (card.zeit) delete card.zeit; return; }
+  if (!others.length) { card.zeit = true; card.backlog = false; return; }
+  if (card.zeit) split(card, others, { backlog: false });
+  else split(card, timed, { zeit: true, backlog: false });
  });
 }
 /* „Direkt machbar“ (task.free, aus älteren Ständen) wird zur Zusammenführung. Ein freies Glied F wartete nicht

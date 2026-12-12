@@ -84,7 +84,8 @@ function createEntry(text, extra, asTheme, source) {
  if (choice && choice.rep) entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
  // Wird ein To-Do gleich mit Wiederholung angelegt und ist es heute dran, steht es sofort im Tagesplan
  // (nicht erst am nächsten fälligen Tag). applyRepeats ändert innerhalb eines Tages nur, was noch nicht dran war.
- if (validRep(entry.rep)) applyRepeats();
+ if (choice && choice.due) setDue(entry, choice.due);
+ if (validRep(entry.rep) || hasDue(entry)) applyRepeats();
  return entry;
 }
 // Feld für das erste To-Do in der neuen Karte, wenn sie gerade zu sehen ist
@@ -138,7 +139,8 @@ const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill=
    Er merkt sich die Wahl für das nächste Eintragen aus diesem Feld (entryChoice), und das Menü bleibt offen, damit
    man noch die Wiederholung einstellen kann. Zu geht es mit einem weiteren Tipp aufs „+“ (oder daneben, Escape).
    Solange eine Wahl gilt, steht statt des „+“ das Symbol der Art. createEntry verbraucht die Wahl. */
-let entryChoice = null;   // { key, kind: null | 'single' | 'list' | 'theme', rep: null | { daily: bool, days: [0–6] } }
+// Unter „Wiederkehrend“ steht „Getimt“ mit einem Datum (choice.due, 'JJJJ-MM-TT'); beides zugleich geht nicht.
+let entryChoice = null;   // { key, kind: null | 'single' | 'list' | 'theme', rep: null | { daily: bool, days: [0–6] }, due: null | 'JJJJ-MM-TT' }
 const entryKeyOf = input => input.id === 'qin' ? 'q'
  : input.matches('.fabin') ? 'fab:' + input.dataset.cat
  : input.matches('.daynewin') ? 'day:' + input.dataset.day
@@ -150,17 +152,18 @@ function takeEntryChoice(input) {
  if (choice) entryChoice = null;
  return choice;
 }
+const ICON_CLOCK_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.2 2.1"/></svg>';
 const ICON_REPEAT_TINY = ICON_REPEAT_SMALL.replace(/width="18" height="18"/, 'width="11" height="11"').replace('stroke-width="2"', 'stroke-width="3"');
 function kindButtonInner(key) {
  const choice = choiceFor(key);
  if (!choice) return ICON_PLUS_SMALL;
- if (!choice.kind) return ICON_REPEAT_SMALL;
- return KIND_ICONS[choice.kind] + (choice.rep ? `<i class="krep">${ICON_REPEAT_TINY}</i>` : '');
+ if (!choice.kind) return choice.due ? ICON_CLOCK_SMALL : ICON_REPEAT_SMALL;
+ return KIND_ICONS[choice.kind] + (choice.rep ? `<i class="krep">${ICON_REPEAT_TINY}</i>` : choice.due ? `<i class="krep">${ICON_CLOCK_TINY}</i>` : '');
 }
 function kindButtonLabel(key) {
  const choice = choiceFor(key);
  if (!choice) return 'Art des neuen Eintrags wählen';
- return `Neuer Eintrag: ${choice.kind ? KIND_NAMES[choice.kind] : 'To-Do'}${choice.rep ? ', ' + kindRepText(choice.rep) : ''} (ändern)`;
+ return `Neuer Eintrag: ${choice.kind ? KIND_NAMES[choice.kind] : 'To-Do'}${choice.rep ? ', ' + kindRepText(choice.rep) : ''}${choice.due ? ', getimt auf ' + dueText(choice.due) : ''} (ändern)`;
 }
 const kindRepText = rep => rep.daily ? 'täglich' : 'jede Woche ' + [...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ');
 function kindButtonHtml(cls, key) {
@@ -189,7 +192,9 @@ function kindMenuHtml(key) {
     + pressed(rep.daily, 'data-act="kindmode" data-v="daily"', 'Täglich') + pressed(!rep.daily, 'data-act="kindmode" data-v="weekly"', 'Wochentage') + `</div>`
     + (rep.daily ? '' : `<div class="kdays" role="group" aria-label="Wochentage">`
       + WEEKDAY_NAMES.map((name, d) => pressed(rep.days.includes(d), `data-act="kindday" data-d="${d}"`, name)).join('') + `</div>`)
-    + `</div>` : '');
+    + `</div>` : '')
+  + `<button role="menuitemcheckbox" class="repitem dueitem" data-act="kinddue" aria-checked="${!!choice.due}">${ICON_CLOCK_SMALL}Getimt<i></i></button>`
+  + (choice.due ? `<div class="krepset"><input class="field kdate" type="date" min="${todayKey()}" value="${choice.due}" aria-label="An welchem Tag"></div>` : '');
 }
 // Über dem „+“, linksbündig; passt es oben nicht hin, darunter. Bleibt beim Wachsen (Wiederholen) unten stehen.
 function placeKindMenu(menu, anchor) {
@@ -217,10 +222,11 @@ function changeKindChoice(button) {
  if (!menu) return;
  const key = menu.dataset.key;
  const old = choiceFor(key);
- const choice = { key, kind: old ? old.kind : null, rep: old && old.rep ? { daily: old.rep.daily, days: [...old.rep.days] } : null };
+ const choice = { key, kind: old ? old.kind : null, rep: old && old.rep ? { daily: old.rep.daily, days: [...old.rep.days] } : null, due: old ? old.due || null : null };
  const act = button.dataset.act;
  if (act === 'kindpick') choice.kind = choice.kind === button.dataset.kind ? null : button.dataset.kind;
- else if (act === 'kindrep') choice.rep = choice.rep ? null : { daily: true, days: [weekdayOfKey(todayKey())] };
+ else if (act === 'kindrep') { choice.rep = choice.rep ? null : { daily: true, days: [weekdayOfKey(todayKey())] }; if (choice.rep) choice.due = null; }
+ else if (act === 'kinddue') { choice.due = choice.due ? null : addDaysToKey(todayKey(), 1); if (choice.due) choice.rep = null; }
  else if (act === 'kindmode' && choice.rep) choice.rep.daily = button.dataset.v === 'daily';
  else if (act === 'kindday' && choice.rep) {
   const d = +button.dataset.d;
@@ -228,7 +234,7 @@ function changeKindChoice(button) {
   // Mindestens ein Wochentag bleibt an (sonst wäre es nie dran)
   if (days.includes(d)) { if (days.length > 1) days.splice(days.indexOf(d), 1); } else days.push(d);
  }
- entryChoice = choice.kind || choice.rep ? choice : (old ? null : entryChoice);
+ entryChoice = choice.kind || choice.rep || choice.due ? choice : (old ? null : entryChoice);
  const focused = document.activeElement && menu.contains(document.activeElement)
   ? `[data-act="${act}"]${button.dataset.kind ? `[data-kind="${button.dataset.kind}"]` : ''}${button.dataset.v ? `[data-v="${button.dataset.v}"]` : ''}${button.dataset.d ? `[data-d="${button.dataset.d}"]` : ''}` : null;
  menu.innerHTML = kindMenuHtml(key);
@@ -236,6 +242,15 @@ function changeKindChoice(button) {
  if (focused) menu.querySelector(focused)?.focus({ preventScroll: true });
  syncKindButtons();
 }
+// Datum von „Getimt“ im Menü am „+“: nur merken, das Menü bleibt, wie es ist (sonst ginge die Datumswahl zu)
+document.addEventListener('change', event => {
+ const field = event.target;
+ if (!field.matches || !field.matches('.kindmenu .kdate')) return;
+ const choice = choiceFor(field.closest('.kindmenu').dataset.key);
+ if (!choice || !DAY_KEY_PATTERN.test(field.value)) return;
+ choice.due = field.value < todayKey() ? todayKey() : field.value;
+ syncKindButtons();
+});
 // Der Klick, der beim Loslassen nach dem langen Drücken auf den Haken noch kommt, trägt nichts ein
 let tickHeld = null;
 document.addEventListener('click', event => {
