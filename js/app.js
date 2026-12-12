@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.15.5-d';
+const APP_VERSION = '1.15.6-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1508,36 +1508,90 @@ function fitEditField(field) {
  field.style.height = 'auto';
  field.style.height = field.scrollHeight + 'px';
 }
-function startItemEdit(el) {
- const task = getTask(el.dataset.id);
- const item = listItem(task, el.dataset.i);
- if (!item || el.querySelector('.tinput')) return;
- const input = editField(item.t, 'Punkt bearbeiten');
+/* ---------- 1.15.6: Text an Ort und Stelle bearbeiten (gemeinsamer Kern) ----------
+   editInPlace gilt für To-Do-Text, Listenpunkt, Kartenthema sowie Bereichs- und Kategorienamen. Überall gleich:
+   - Enter oder woanders hintippen speichert, Escape bricht ab
+   - gespeichert wird nur, was sich geändert hat (mit Rückgängig), danach wird neu angezeigt
+   - neben dem Feld optional ⋯ (speichert erst, dann öffnet es das Menü) und Mülleimer (löscht, ohne zu speichern)
+   - Tippen ins Feld löst nichts dahinter aus (kein Auf-/Zuklappen, kein Ziehen)
+   Was „leer“ bedeutet, sagt jede Stelle selbst (empty): 'keep' = alter Text bleibt, 'allow' = leer speichern
+   (Listenpunkt: weg, Kartenthema: kein Kopf mehr).
+   o = { value, label, save(text), empty, after(text), name, placeholder, selectAll, editClass,
+         menu: { run, title, label, cls }, trash: { run, title } }
+   name = true: einzeiliges Namensfeld (.renin), sonst das mitwachsende Textfeld (editField).
+   Gibt { field, commit() } zurück: commit speichert ohne neu anzuzeigen und beendet die Bearbeitung (für eigene Knöpfe). */
+function editInPlace(el, o) {
+ let field;
+ if (o.name) {
+  field = document.createElement('input');
+  field.className = 'renin';
+  field.value = o.value;
+  field.setAttribute('aria-label', o.label);
+  field.setAttribute('autocomplete', 'off');
+  field.setAttribute('enterkeyhint', 'done');
+ } else field = editField(o.value, o.label);
+ if (o.placeholder) field.placeholder = o.placeholder;
  el.textContent = '';
- el.append(input);
- fitEditField(input);
- input.focus();
- input.setSelectionRange(input.value.length, input.value.length);
+ el.append(field);
  let finished = false;
+ const store = () => {
+  const text = field.value.trim();
+  if (text === o.value || (!text && o.empty !== 'allow')) return null;
+  undoSnapshot = snapshot();
+  o.save(text);
+  save();
+  return text;
+ };
+ const commit = () => {
+  if (finished) return null;
+  finished = true;
+  return store();
+ };
  const finish = keep => {
   if (finished) return;
   finished = true;
-  const text = input.value.trim();
-  if (keep && text !== item.t) {
-   undoSnapshot = snapshot();
-   if (text) item.t = text;
-   else task.list = task.list.filter(x => x !== item);
-   save();
-  }
+  const text = keep ? store() : null;
   render();
+  if (text !== null && o.after) o.after(text);
  };
- input.addEventListener('keydown', event => {
+ // Knöpfe neben dem Feld: Fokus bleibt im Feld (sonst würde es schon beim Antippen schließen)
+ const button = (cls, icon, title, label, onClick) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = title; b.setAttribute('aria-label', label || title);
+  b.addEventListener('mousedown', event => event.preventDefault());
+  b.addEventListener('pointerdown', event => event.stopPropagation());
+  b.addEventListener('click', event => { event.stopPropagation(); onClick(); });
+  el.append(b);
+  return b;
+ };
+ if (o.menu) {
+  const m = o.menu;
+  button(m.cls || 'mini linkbtn editpen editdots', ICON_DOTS, m.title || 'Alle Aktionen', m.label, () => { commit(); render(); m.run(); })
+   .setAttribute('aria-haspopup', 'menu');
+ }
+ if (o.trash) button('mini del editdel', ICON_TRASH, o.trash.title || 'Löschen', o.trash.label, () => { finished = true; o.trash.run(); });
+ el.classList.add(o.editClass || 'editing');
+ if (!o.name) fitEditField(field);
+ field.focus();
+ if (o.selectAll) field.select();
+ else field.setSelectionRange(field.value.length, field.value.length);
+ field.addEventListener('keydown', event => {
   event.stopPropagation();
   if (event.key === 'Enter') { event.preventDefault(); finish(true); }
   if (event.key === 'Escape') { event.preventDefault(); finish(false); }
  });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
+ field.addEventListener('blur', () => finish(true));
+ ['click', 'pointerdown', 'dblclick'].forEach(type => field.addEventListener(type, event => event.stopPropagation()));
+ return { field, commit };
+}
+function startItemEdit(el) {
+ const task = getTask(el.dataset.id);
+ const item = listItem(task, el.dataset.i);
+ if (!item || el.querySelector('.tinput')) return;
+ editInPlace(el, {
+  value: item.t, label: 'Punkt bearbeiten', empty: 'allow',
+  save: text => { if (text) item.t = text; else task.list = task.list.filter(x => x !== item); }
+ });
 }
 // 1.7.2: Feld „+ Punkt“ ist ein mehrzeiliges Textfeld (textarea), das mit dem Text wächst. So bleibt ein langer
 // Punkt beim Tippen ganz lesbar. Zeilenumbrüche gibt es nicht (Enter fügt hinzu, eingefügte Umbrüche = Leerzeichen).
@@ -2807,53 +2861,14 @@ document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.fabok')) event.preventDefault();
 });
 /* ---------- 1.6.0: Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
-   Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen. Wie beim To-Do-Text:
-   Enter oder woanders hintippen speichert, Escape bricht ab, leer = alter Name bleibt. */
+   Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen (editInPlace, leer = alter Name). */
 function renameInPlace(el, value, label, commit, { onMenu, onDelete } = {}) {
  if (!el || el.querySelector('.renin')) return;
- const input = document.createElement('input');
- input.className = 'renin';
- input.value = value;
- input.setAttribute('aria-label', label);
- input.setAttribute('autocomplete', 'off');
- input.setAttribute('enterkeyhint', 'done');
- el.textContent = '';
- el.append(input);
- // 1.6.0: Bearbeitungsmodus wie beim To-Do: ⋯ (Overlay mit allen Aktionen) und Mülleimer neben dem Feld
- const extra = (cls, icon, title, run) => {
-  if (!run) return;
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = title; b.setAttribute('aria-label', title);
-  b.addEventListener('mousedown', event => event.preventDefault());
-  b.addEventListener('pointerdown', event => event.stopPropagation());
-  b.addEventListener('click', event => { event.stopPropagation(); finish(true); run(); });
-  el.append(b);
- };
- extra('mini linkbtn editdots', ICON_DOTS, 'Alle Aktionen', onMenu);
- extra('mini del editdel', ICON_TRASH, 'Löschen', onDelete);
- el.classList.add('renaming');
- input.focus();
- input.select();
- let finished = false;
- const finish = keep => {
-  if (finished) return;
-  finished = true;
-  const text = input.value.trim();
-  if (keep && text && text !== value) {
-   undoSnapshot = snapshot();
-   commit(text);
-   save();
-  }
-  render();
- };
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+ editInPlace(el, {
+  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit,
+  menu: onMenu && { run: onMenu, cls: 'mini linkbtn editdots' },
+  trash: onDelete && { run: onDelete }
  });
- input.addEventListener('blur', () => finish(true));
- // Tippen ins Feld klappt nichts auf oder zu und startet kein Ziehen
- ['click', 'pointerdown', 'dblclick'].forEach(type => input.addEventListener(type, event => event.stopPropagation()));
 }
 // Name eines Bereichs: im offenen Kopf (sichtbarer Name) oder in der Leiste des zugeklappten Bereichs
 function startBereichRename(id) {
@@ -5160,108 +5175,45 @@ function startInsertRoot(button) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
-// Text eines To-Dos direkt an Ort und Stelle bearbeiten. Enter (oder woanders hintippen) speichert, Escape bricht ab.
+// Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace). Daneben ⋯ (Overlay todoActions) und Mülleimer.
+// Version D: Auf der Karte zusätzlich „+ To-Do davor“ (über dem To-Do), „+ To-Do danach“ und „+ To-Do parallel“
+// (darunter). Antippen speichert den Text und öffnet dort ein Eingabefeld (openTodoInsert).
 function startRename(titleEl) {
  const task = getTask(titleEl.dataset.id);
  if (!task || titleEl.querySelector('.tinput')) return;
- const input = editField(task.t, 'Text bearbeiten');
- titleEl.textContent = '';
- titleEl.append(input);
- // 1.0.54: Stift im Bearbeitungsfeld (vorher 🔗) öffnet „Ordnen“: wohin (Bereich, Kategorie, Zeitnah/Backlog)
- // und Abhängigkeiten (kommt erst nach … / gehört auch zu …). Ersetzt das Menü beim langen Drücken.
- const linkButton = document.createElement('button');
- linkButton.type = 'button';
- // 1.1.7: drei Punkte statt Stift. Seit 1.6.0 öffnen sie das Overlay todoActions.
- linkButton.className = 'mini linkbtn editpen editdots';
- linkButton.innerHTML = ICON_DOTS;
- linkButton.title = 'Verschieben, Abhängigkeit';
- linkButton.setAttribute('aria-label', 'Menü: Verschieben, Abhängigkeit');
- linkButton.setAttribute('aria-haspopup', 'menu');
- titleEl.append(linkButton);
- // 1.0.48: Mülleimer im Bearbeitungsfeld, ganz rechts: gelöscht wird dort, wo man bearbeitet
- const deleteButton = document.createElement('button');
- deleteButton.type = 'button';
- deleteButton.className = 'mini del editdel';
- deleteButton.innerHTML = ICON_TRASH;
- deleteButton.title = 'Löschen';
- deleteButton.setAttribute('aria-label', `${task.t} löschen`);
- titleEl.append(deleteButton);
- titleEl.classList.add('editing');
- fitEditField(input);
- input.focus();
- input.setSelectionRange(input.value.length, input.value.length);
- let finished = false;
- // Version D: kleiner Bearbeitungsmodus auf der Karte. Über dem To-Do „+ To-Do davor“, darunter „+ To-Do danach“
- // und über die ganze Breite „+ To-Do parallel“. Antippen speichert den Text und öffnet dort ein Eingabefeld.
+ let becameList = false;
+ const edit = editInPlace(titleEl, {
+  value: task.t, label: 'Text bearbeiten', empty: 'keep',
+  save: text => { becameList = !isList(task) && LIST_PATTERN.test(text); task.t = text; ensureList(task); },
+  after: () => {
+   toast(becameList ? 'Jetzt eine Liste. Punkte unten eintippen.' : 'Gespeichert.', true);
+   if (becameList) focusListInput(task.id);
+  },
+  menu: { run: () => todoActions(task.id), title: 'Verschieben, Abhängigkeit', label: 'Menü: Verschieben, Abhängigkeit' },
+  trash: { run: () => deleteWithUndo(task.id), label: `${task.t} löschen` }
+ });
  const item = titleEl.closest('.titem');
  const card = cardOf(task);
  // 1.13.1 (Bo): auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
- if (item && card && !item.closest('.rnext')) {
-  item.classList.add('editing');
-  const line = (kind, label) => {
-   const b = document.createElement('button');
-   b.type = 'button';
-   b.className = 'eline e' + kind;
-   b.style.setProperty('--c', item.style.getPropertyValue('--c'));
-   // 1.7.2: gestrichelte Linie mit „+ …“ darauf statt Kasten (CSS .eline)
-   b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
-   b.addEventListener('mousedown', event => event.preventDefault());
-   b.addEventListener('pointerdown', event => event.stopPropagation());
-   b.addEventListener('click', event => {
-    event.stopPropagation();
-    finished = true;
-    const text = input.value.trim();
-    if (text && text !== task.t) { undoSnapshot = snapshot(); task.t = text; ensureList(task); save(); }
-    openTodoInsert(card.id, kind, task.id);
-   });
-   return b;
-  };
-  item.before(line('before', 'To-Do davor'));
-  item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
- }
- // Fokus im Feld lassen, damit das Antippen des Stifts nicht erst das Feld schließt
- linkButton.addEventListener('mousedown', event => event.preventDefault());
- linkButton.addEventListener('pointerdown', event => event.stopPropagation());
- deleteButton.addEventListener('mousedown', event => event.preventDefault());
- deleteButton.addEventListener('pointerdown', event => event.stopPropagation());
- deleteButton.addEventListener('click', event => {
-  event.stopPropagation();
-  finished = true;            // nichts speichern, das To-Do kommt weg (mit Rückgängig)
-  deleteWithUndo(task.id);
- });
- linkButton.addEventListener('click', event => {
-  event.stopPropagation();
-  finished = true;
-  const text = input.value.trim();
-  const before = snapshot();
-  if (text && text !== task.t) { undoSnapshot = before; task.t = text; ensureList(task); save(); }
-  render();
-  todoActions(task.id);  // 1.6.0: Overlay statt kleinem Menü
- });
- const finish = keep => {
-  if (finished) return;
-  finished = true;
-  const text = input.value.trim();
-  if (keep && text && text !== task.t) {
-   undoSnapshot = snapshot();
-   const becameList = !isList(task) && LIST_PATTERN.test(text);
-   task.t = text;
-   ensureList(task);
-   save();
-   render();
-   toast(becameList ? 'Jetzt eine Liste. Punkte unten eintippen.' : 'Gespeichert.', true);
-   if (becameList) focusListInput(task.id);
-  } else {
-   render();
-  }
+ if (!item || !card || item.closest('.rnext')) return;
+ item.classList.add('editing');
+ const line = (kind, label) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'eline e' + kind;
+  b.style.setProperty('--c', item.style.getPropertyValue('--c'));
+  b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
+  b.addEventListener('mousedown', event => event.preventDefault());
+  b.addEventListener('pointerdown', event => event.stopPropagation());
+  b.addEventListener('click', event => {
+   event.stopPropagation();
+   edit.commit();
+   openTodoInsert(card.id, kind, task.id);
+  });
+  return b;
  };
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
- });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
+ item.before(line('before', 'To-Do davor'));
+ item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
 }
 // Version D: Eingabefeld für ein neues To-Do auf der Karte cardId. kind/refId wie bei hookTodo.
 // Enter legt an und öffnet gleich das nächste Feld (davor: wieder davor, sonst hinter dem neuen).
@@ -5330,7 +5282,8 @@ function planInsertedLikeRef(task, ref, kind, dayCardTask) {
   task.todayOrder = kind === 'parallel' ? ((dayCardTask || ref).todayOrder ?? 0) + 0.5 : (ref.todayOrder ?? nextTodayOrder());
  }
 }
-// Version D: Kopf einer Karte bearbeiten (oder neu anlegen). Leer = kein Kopf.
+// Version D: Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
+// Daneben ⋯ (Overlay der Karte) und Mülleimer (ganze Karte löschen).
 function startHeadEdit(cardId) {
  const card = getTask(cardId);
  const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
@@ -5342,56 +5295,12 @@ function startHeadEdit(cardId) {
   cardEl.prepend(head);
   cardEl.classList.add('hashead');
  }
- const input = editField(card.t || '', 'Kartenthema');
- input.placeholder = 'Kartenthema';
- head.textContent = '';
- head.append(input);
- // 1.1.12: Wie beim To-Do: drei Punkte (Karte verschieben) und Mülleimer (ganze Karte löschen)
- const mk = (cls, icon, label) => {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = label; b.setAttribute('aria-label', label);
-  b.addEventListener('mousedown', event => event.preventDefault());
-  b.addEventListener('pointerdown', event => event.stopPropagation());
-  head.append(b);
-  return b;
- };
- const dots = mk('mini linkbtn editpen editdots', ICON_DOTS, 'Menü der Karte');
- dots.setAttribute('aria-haspopup', 'menu');
- const trash = mk('mini del editdel', ICON_TRASH, 'Ganze Karte löschen');
- head.classList.add('editing');
- fitEditField(input);
- input.focus();
- input.setSelectionRange(input.value.length, input.value.length);
- let finished = false;
- const finish = keep => {
-  if (finished) return;
-  finished = true;
-  const text = input.value.trim();
-  if (keep && text !== (card.t || '')) {
-   undoSnapshot = snapshot();
-   card.t = text;
-   card.theme = true;
-   save();
-  }
-  render();
- };
- trash.addEventListener('click', event => {
-  event.stopPropagation();
-  finished = true;
-  deleteWithUndo(cardId);
+ editInPlace(head, {
+  value: card.t || '', label: 'Kartenthema', placeholder: 'Kartenthema', empty: 'allow',
+  save: text => { card.t = text; card.theme = true; },
+  menu: { run: () => cardActions(cardId), title: 'Menü der Karte' },
+  trash: { run: () => deleteWithUndo(cardId), title: 'Ganze Karte löschen' }
  });
- dots.addEventListener('click', event => {
-  event.stopPropagation();
-  finish(true);
-  cardActions(cardId);  // 1.6.0: Overlay mit allem zur Karte (vorher nur „Karte verschieben …“)
- });
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
- });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
 }
 // 1.4.3, Desktop: offenes Textfeld im leeren Kopf. Enter (oder Feld verlassen) macht den Text zum Kartentitel,
 // Escape leert es wieder.

@@ -130,7 +130,7 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Schalter „Machbar“                     | `machbarSwitchHtml`, `setMachbar`; Spalten: `machbarColumnHtml`, `cardHtml`, `backlogRowHtml` |
 | Karten ziehen (Reihenfolge, andere Kategorie) | Abschnitt „Ziehen“ Nr. 3 (`dragCard`, `dropItems`), `dropCard` speichert die Reihenfolge über `prio` |
 | Ziehen, wo man anfasst (ohne Griffe)   | Abschnitt „Ziehen“ Nr. 6: `dragTargetAt` wählt `dragTodo`/`dragDayCard`/`dragCard`/`dragColumn`; Handy: `HOLD_MS` halten. Griffe (`.cgrip`, `.colgrip`) nur noch für die Tastatur |
-| Text direkt bearbeiten, Mülleimer | `titleHtml` (`data-act="rename"` → `startRename`), Mülleimer im Bearbeitungsfeld |
+| Text direkt bearbeiten, Mülleimer | Gemeinsamer Kern `editInPlace` (Enter/Escape/Tippen daneben, ⋯ und Mülleimer). Benutzt von `startRename` (To-Do), `startItemEdit` (Listenpunkt), `startHeadEdit` (Kartenthema) und `renameInPlace` (Bereich, Kategorie) |
 | Bereiche und Kategorien (Akkordeon)    | `bereichBarHtml`, `bereichOpenHtml`, `bereichDialog`, `kategorieDialog` |
 | Reihenfolge der Bereiche (offener oben, Ziehen) | `displayedBereiche`, `moveBereich`, `dragBereich` (Abschnitt „Ziehen“ Nr. 4b), langes Drücken über `headPress` |
 | Kategorie-Navigation (Knöpfe über den Spalten) | `subtabs` in `bereichOpenHtml`, `goToColumn` (Sprung + Aufleuchten), `markCurrentTab`; am Handy (bis 600 px) stattdessen die runden Pfeile `.qarrow` der Schnelleingabe: kurz = `quickStep`, lang = `openKatMenu` (Menü `.ctxmenu`). Die alten Pfeile `.colarrow` sind am Handy ausgeblendet |
