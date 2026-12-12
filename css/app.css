@@ -735,16 +735,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .linkbtn.editpen svg{width:17px;height:17px}
 .card h3 .t.editing>.editpen+.editdel{margin-left:0}
 /* Popup „Ordnen“ */
-.arrange h2{font-size:18px;line-height:1.3;margin-bottom:2px}
-.achips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-.achip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--soft);font-size:14px;color:var(--ink)}
-.achip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
-.achip.on{background:color-mix(in srgb,var(--c,var(--acc)) 16%,var(--card));box-shadow:inset 0 0 0 1.5px var(--c,var(--acc));font-weight:600}
-.aseg{display:flex;gap:4px;background:var(--soft);border-radius:14px;padding:4px;margin-top:4px}
-.aseg button{flex:1;min-height:38px;border-radius:10px;font-size:14px;color:var(--mute)}
-.aseg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
-.arrange .link{display:block;width:100%;text-align:left;text-decoration:none;color:var(--acc);font-size:14px;padding:6px 0;margin:0}
-.arrange .prehint{color:var(--mute)}
 
 /* ============================================================================
    Version D: Karte mit To-Dos (todoCardHtml in app.js). Kein festes Haupt-To-Do mehr: eine Karte hat einen
@@ -1446,7 +1436,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
      Gilt auf Handy und Desktop gleich (Desktop: höchstens 640 px breit, mittig).
    - Ja/Nein-Fragen (#modal.ask) bleiben ein kleines Kästchen in der Mitte, ohne X.
    - Doppeltipp auf einen Namen = Bearbeitungsmodus an Ort und Stelle (.renin, auch bei Bereich und Kategorie),
-     rechts daneben ⋯ (öffnet das Aktions-Overlay, .setacts) und Mülleimer. „Löschen“ ist dort immer ganz unten, rot.
+     rechts daneben ⋯ (öffnet das Overlay) und Mülleimer. „Löschen“ ist dort immer ganz unten, rot.
    ============================================================================ */
 #modal,#modal[style]{align-items:stretch;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
 #modal .box{width:min(640px,100%);height:100%;max-height:none;border-radius:22px;padding:22px 20px 24px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
@@ -1463,13 +1453,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 #modal.ask .box{width:min(400px,100%);height:auto;max-height:90vh;border-radius:22px;padding:22px 20px 18px}
 #modal.ask .btns{flex-wrap:wrap}
 /* Hinweis unter dem Titel eines Overlays, das sofort speichert */
-.box .live{font-size:13px;margin-top:18px}
 /* Verschieben: zweite Ebene bei To-Dos (davor / danach / parallel) */
-.box .mhow[hidden],.box .mkat[hidden],.box .mbl[hidden]{display:none}
-.box .mhow .seg{margin-top:6px}
 /* Einstellungen einer Kategorie bzw. eines Bereichs: Aktionen als Liste */
-.box .setacts{display:flex;flex-direction:column;gap:8px;margin-top:22px}
-.box .setacts .btn{text-align:left;justify-content:flex-start}
 
 .ctxmenu .danger{color:#b8392e}
 /* Umbenennen an Ort und Stelle */
@@ -1482,7 +1467,6 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .renaming>.mini{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:none;color:#fff;opacity:.95;margin:0}
 .renaming>.mini svg{width:18px;height:18px}
 .catbar .renaming>.mini{color:var(--ink)}
-.box .setacts .btn.danger{color:#b8392e;background:color-mix(in srgb,#c8463b 10%,var(--soft));margin-top:10px}
 .cname.renaming,.cname.renaming *{pointer-events:auto}
 .cname.renaming{overflow:visible}
 .cat .col>.colhead h2.renaming{flex:1;width:100%;min-width:0;font-size:14px;letter-spacing:0;text-transform:none}
@@ -1593,11 +1577,6 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 }
 .thmenu>button{gap:10px;font-weight:600}
 .thmenu>button svg{flex:none;color:color-mix(in srgb,var(--c,var(--ink)) 80%,var(--ink))}
-.improw{gap:10px}
-.improw span{flex:1;min-width:0}
-.improw small{display:block;color:var(--mute);font-size:13px;font-weight:400}
-.improw:has(input:checked){color:#c7221a;font-weight:600}
-.improw input{accent-color:#e5261c}
 /* 1.7.2: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
 .eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0}
 .eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed color-mix(in srgb,var(--c) 55%,transparent)}
@@ -1819,7 +1798,6 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .hset .sgrp:not(:has(input[name=end][value=date]:checked)) .repn.rdate,
 .hset .sgrp:not(:has(input[name=every][value=weekly]:checked)) .wdays{display:none}
 .hset .wdays input[type=checkbox]{position:absolute;opacity:0;pointer-events:none}
-.repset .rtodo{font-weight:600;margin:0 6px 6px}
 
 /* ============================================================================
    1.10.1: Vorschau beim Ziehen eines To-Dos auf eine Karte (dropPreview in app.js)
@@ -1848,7 +1826,7 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
    1.12.0 (Bo): To-Do-Arten und Wiederholung
    .replsvg = Listensymbol im Abhak-Knopf einer wiederholten Liste (Kontur = Pfeile wie bei .check.rep).
    .rmark   = Pfeile am Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist (nur Anzeige).
-   .thmenu .repitem = Schalter „Wiederholen“ (ab 1.14.0 im Menü am „+“ der Eingabe). .kindset = Overlay „Art ändern“.
+   .thmenu .repitem = Schalter „Wiederholen“ (ab 1.14.0 im Menü am „+“ der Eingabe).
    .dlater  = Mehrtagesplanung: Karte eines späteren Tages, gestrichelter Rand (auch kommende Wiederholungen, .rnext).
    .rskip   = kommende Wiederholung, die an diesem Tag ausgelassen wird.
    ============================================================================ */
@@ -1864,12 +1842,6 @@ span.check.rep.rmark:hover{background:transparent}
 .thmenu .repitem[aria-checked=true] i{background:var(--c,var(--acc))}
 .thmenu .repitem[aria-checked=true] i::after{transform:translateX(14px)}
 .thmenu hr{margin:4px 0}
-.box .kindset .kindbtn{display:flex;align-items:center;gap:12px}
-.box .kindset .kindbtn>svg{flex:none}
-.box .kindset .kindbtn span{display:flex;flex-direction:column;gap:1px}
-.box .kindset .kindbtn small{font-weight:400;color:var(--mute);font-size:12px}
-.box .kindset .kindbtn.cur{opacity:.55}
-.box .kindset .kindbtn:disabled:not(.cur){opacity:.4}
 .dcards>.tc.hc.dlater{border:2px dashed color-mix(in srgb,var(--c) 45%,transparent);border-left:4px dashed color-mix(in srgb,var(--c) 70%,transparent);box-shadow:none;background:color-mix(in srgb,var(--card) 70%,transparent)}
 .dcards>.rnext{display:block;padding:0;border-radius:16px;position:relative;overflow:hidden}
 .rnext .check{pointer-events:none}

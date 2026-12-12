@@ -286,6 +286,10 @@ Einen neuen Test ergänzen: in `tests/test.html` einen Block `test('Name', async
 7. Offline: Seite laden, dann in den Entwicklertools unter „Netzwerk“ auf „Offline“ stellen und neu laden. Die App muss erscheinen.
 8. Entwicklertools → „Konsole“: Es dürfen keine roten Fehler stehen.
 
+## Kommentare
+
+Kommentare im Code beschreiben, wie es **jetzt** ist und warum. Versionsnummern („1.4.1:“) und Geschichte („vorher war es …“) gehören nicht hinein, die stehen in den Commits und Pull Requests auf GitHub. Wer etwas ändert, passt den Kommentar daneben an, statt einen neuen dazuzuschreiben.
+
 ## Nach jeder Änderung: Versionsnummer erhöhen
 
 Installierte Apps holen sich neue Dateien erst, wenn sich der Service Worker ändert. Deshalb bei jeder Änderung an App-Dateien:
