@@ -124,12 +124,15 @@ function dueText(key) {
 }
 // Neues Datum setzen (null = nicht mehr getimt). War es für das alte Datum schon von selbst eingeplant,
 // kommt es dort wieder heraus; applyTimed plant es dann für das neue Datum ein.
+// Neu getimt kommt es erst einmal in den Abschnitt „Getimt“ (frei fällt weg). Nur das Datum ändern lässt es dort,
+// wo es von Hand hingezogen wurde.
 function setDue(task, key) {
  const old = hasDue(task) ? task.due : null;
  const next = DAY_KEY_PATTERN.test(key || '') ? key : null;
  if (old === next) return false;
  if (old && task.dueAuto === old && task.today && !task.done) setToday(task.id, false);
  delete task.dueAuto;
+ if (!old || !next) delete task.frei;
  if (next) {
   task.due = next;
   delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip;

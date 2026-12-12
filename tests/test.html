@@ -4137,6 +4137,108 @@ test('1.17.0: Getimtes To-Do auf einer Karte mit anderen bekommt eine eigene Kar
  s = saved();
  expect(!s.tasks.ex.due && !s.tasks[s.tasks.ex.in].zeit, 'Ohne Datum bleibt es in „Getimt“');
 });
+// 1.17.1 (Bo): Getimt auf einen späteren Tag, dann den Planungszeitraum auf 7 Tage stellen: steht in seiner Tagesspalte
+test('1.17.1: Getimt, dann Planungszeitraum umstellen: steht sofort in der Spalte seines Tages', async () => {
+ await freshApp();
+ const day = win.eval('addDaysToKey(todayKey(), 2)');
+ // Einzel-To-Do und getimte Themenkarte, angelegt bei „Nur heute“
+ win.eval(`setDue(getTask('ex'), '${day}'); setDue(getTask('K1'), '${day}'); applyRepeats(); save(); render();`);
+ expect(!saved().tasks.ex.today && !saved().tasks.K1.today, 'Steht schon vor dem Umstellen im Tagesplan');
+ await click('.wrap>.switch [data-view="heute"]');
+ win.eval("heuteSettingsDialog('plan')");
+ await sleep(80);
+ const seven = $('#modal [name=plan][value="7"]');
+ seven.checked = true;
+ seven.dispatchEvent(new win.Event('change', { bubbles: true }));
+ await sleep(40);
+ await ovOk();
+ const s = saved();
+ expect(s.tasks.ex.today && s.tasks.ex.todayDay === day, 'Getimtes To-Do steht nicht in der Spalte seines Tages: ' + s.tasks.ex.todayDay);
+ expect(s.tasks.K1.today && s.tasks.K1.todayDay === day, 'Getimte Themenkarte steht nicht in der Spalte ihres Tages: ' + s.tasks.K1.todayDay);
+ const col = [...doc.querySelectorAll('#acc .hday')].find(c => (c.dataset.day || c.getAttribute('data-day')) === day) || null;
+ expect($(`#acc [data-day="${day}"] [data-id="ex"]`) || $(`#acc [data-day="${day}"] .titem[data-id="ex"]`), 'Nicht in der Tagesspalte zu sehen');
+});
+// 1.17.1 (Bo): Getimtes/Wiederkehrendes von Hand aus dem Abschnitt ziehen: bleibt dort; zurückziehen sortiert ein
+test('1.17.1: Getimt aus dem Abschnitt nach Zeitnah gezogen bleibt dort, zurückgezogen wieder in „Getimt“', async () => {
+ await freshApp();
+ await zeige(false);
+ const later = win.eval('addDaysToKey(todayKey(), 5)');
+ win.eval(`setDue(getTask('ex'), '${later}'); save(); render();`);
+ await sleep(60);
+ const col = () => $('.col[aria-label="Akquise"]');
+ const sec = () => col().querySelector('details.zeitsec');
+ if (!sec().open) await click(sec().querySelector('summary'));
+ expect(sec().querySelector('.titem[data-id="ex"]'), 'ex steht nicht in „Getimt“');
+ // Nach Zeitnah (ganz oben)
+ let zone = col().querySelector('.list.zone[data-bl="0"]:not([data-sec])').getBoundingClientRect();
+ await dragTo(sec().querySelector('.titem[data-id="ex"] .ttext'), zone.x + 40, zone.y + 6);
+ let s = saved();
+ let card = s.tasks[s.tasks.ex.in];
+ expect(s.tasks.ex.frei && !card.zeit && !card.backlog, 'Herausgezogenes getimtes To-Do ist nicht in Zeitnah geblieben: ' + JSON.stringify({ frei: s.tasks.ex.frei, zeit: card.zeit }));
+ expect(!sec().querySelector('.titem[data-id="ex"]') && col().querySelector('.list.zone[data-bl="0"]:not([data-sec]) .titem[data-id="ex"]'), 'ex steht nicht in Zeitnah');
+ // Datum ändern lässt es, wo es ist
+ win.eval(`setDue(getTask('ex'), addDaysToKey(todayKey(), 6)); save(); render();`);
+ expect(saved().tasks.ex.frei && !saved().tasks[saved().tasks.ex.in].zeit, 'Datum ändern holt es zurück in „Getimt“');
+ // Zurück in den Abschnitt ziehen
+ await sleep(60);
+ if (!sec().open) await click(sec().querySelector('summary'));
+ zone = sec().querySelector('.list.zone').getBoundingClientRect();
+ await dragTo(col().querySelector('.titem[data-id="ex"] .ttext'), zone.x + 40, zone.y + 6);
+ s = saved();
+ expect(!s.tasks.ex.frei && s.tasks[s.tasks.ex.in].zeit, 'Zurückgezogen ist es nicht wieder in „Getimt“');
+ // Auf eine normale Karte mit anderen To-Dos gezogen: bleibt dort (keine eigene Karte)
+ win.eval(`placeTodo('ex', 'K1', 'c', 'after', false); save(); render();`);
+ s = saved();
+ expect(s.tasks.ex.in === 'K1' && s.tasks.ex.frei && !s.tasks.K1.zeit, 'Auf eine andere Karte gezogen rutscht es wieder heraus');
+ // Neu getimt (Datum weg, dann wieder an): erst einmal wieder in „Getimt“
+ win.eval(`setDue(getTask('ex'), null); setDue(getTask('ex'), '${later}'); save(); render();`);
+ s = saved();
+ expect(!s.tasks.ex.frei && s.tasks.ex.in !== 'K1' && s.tasks[s.tasks.ex.in].zeit, 'Neu getimt landet es nicht in „Getimt“');
+});
+test('1.17.1: Wiederkehrend aus „Regelmäßig“ ins Zeitnah gezogen bleibt dort und kommt trotzdem in den Tagesplan', async () => {
+ await freshApp();
+ await zeige(false);
+ win.eval(`getTask('ex').rep = { days: [0, 1, 2, 3, 4, 5, 6], from: todayKey(), end: 'never' }; save(); applyRepeats(); save(); render();`);
+ let s = saved();
+ const regCard = s.tasks.ex.in;
+ expect(s.tasks[regCard].regel, 'ex liegt nicht in „Regelmäßig“');
+ win.eval(`dropCard('${regCard}', { cat: 'arbeit', area: 'akq', bl: false, sec: '' }, null)`);
+ await sleep(80);
+ s = saved();
+ expect(s.tasks.ex.frei && !s.tasks[s.tasks.ex.in].regel, 'Herausgezogen ist es wieder in „Regelmäßig“');
+ win.eval(`setToday('ex', false); getTask('ex').repAuto = null; save(); applyRepeats(); save();`);
+ expect(saved().tasks.ex.today, 'Frei liegendes wiederholtes To-Do kommt nicht mehr in den Tagesplan');
+ win.eval(`dropCard('${s.tasks.ex.in}', { cat: 'arbeit', area: 'akq', bl: false, sec: 'regel' }, null)`);
+ await sleep(80);
+ s = saved();
+ expect(!s.tasks.ex.frei && s.tasks[s.tasks.ex.in].regel, 'Zurückgezogen ist es nicht wieder in „Regelmäßig“');
+});
+test('1.17.1: Getimt und vorher abgehakt: steht an seinem Tag nicht im Tagesplan', async () => {
+ await freshApp();
+ const day = win.eval('addDaysToKey(todayKey(), 2)');
+ let d = saved(); d.planDays = '7'; win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ win.eval(`setDue(getTask('ex'), '${day}'); applyRepeats(); save(); render();`);
+ expect(saved().tasks.ex.todayDay === day, 'Nicht eingeplant');
+ await click('.wrap>.switch [data-view="heute"]');
+ expect($(`#acc .dcol[data-day="${day}"] [data-id="ex"]`), 'Steht nicht in seiner Tagesspalte');
+ win.eval(`toggleDone('ex')`);
+ await sleep(500);
+ win.eval('render()');
+ expect(!$(`#acc .dcol[data-day="${day}"] [data-id="ex"]`), 'Abgehakt steht es noch in seiner Tagesspalte');
+ // Und wird auch nicht neu eingeplant
+ win.eval('applyRepeats(); save(); render();');
+ expect(!$(`#acc .dcol[data-day="${day}"] [data-id="ex"]`), 'Abgehakt wird es wieder eingeplant');
+});
+test('1.17.1: To-Do-Overlay: Symbole bei Markierung, Wiederkehren, Getimt und Freischaltung', async () => {
+ await freshApp();
+ win.eval("itemOverlay('b')");
+ await sleep(80);
+ ['mark', 'rep', 'due', 'dep'].forEach(sec => {
+  expect($(`#modal [data-sec="${sec}"] > .acch > svg`), `Punkt „${sec}“ hat kein Symbol`);
+ });
+ await ovCancel();
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';

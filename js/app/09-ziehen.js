@@ -650,7 +650,7 @@ function dragCard(event, grip) {
    } else if (drop.bl !== undefined) {
     // In Zeitnah, Backlog oder Sammlung einer Spalte: an die Stelle der Lücke
     const order = dropOrder(gap, zone, id, source);
-    if (!sameOrder(zone, order, id, id)) dropCard(id, { cat: drop.cat, area: drop.area, bl: drop.bl === '1' }, order);
+    if (!sameOrder(zone, order, id, id)) dropCard(id, { cat: drop.cat, area: drop.area, bl: drop.bl === '1', sec: drop.sec || '' }, order);
    } else {
     moveToPlace(id, { cat: drop.cat, area: drop.area });
    }
@@ -992,10 +992,12 @@ function dragTodo(event, item) {
    if (alone) {
     // Die Karte selbst zieht um (gleiche Karte, nur anderer Platz)
     if (!order) moveToPlace(srcCard.id, { cat: drop.cat, area });
-    else if (!sameOrder(target.zone, order, id, srcCard.id)) dropCard(srcCard.id, { cat: drop.cat, area, bl }, order.map(x => x === id ? srcCard.id : x));
+    else if (!sameOrder(target.zone, order, id, srcCard.id)) dropCard(srcCard.id, { cat: drop.cat, area, bl, sec: drop.sec || '' }, order.map(x => x === id ? srcCard.id : x));
     return;
    }
-   todoToNewCard(id, { cat: drop.cat, area, bl }, order);
+   const card = todoToNewCard(id, { cat: drop.cat, area, bl }, order);
+   // Wiederholt oder getimt: in Zeitnah oder Backlog gezogen bleibt es dort, in seinen Abschnitt gezogen wird es einsortiert
+   if (card && order && (isRepeating(task) || hasDue(task))) { if (drop.sec) delete task.frei; else task.frei = true; }
    undoSnapshot = before;
    save();
    render();
