@@ -2139,19 +2139,29 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .ttext h3 .lchip{vertical-align:top;margin-top:1px}
 
 /* =====================================================================
-   1.16.2 (Bo): Feld „Neues To-Do“ am Spaltenende (Desktop, .colnewin / .daynewin)
-   - Rand gestrichelt wie der „+“-Kreis daneben, ohne Füllung.
-   - Solange das Feld leer ist und nicht angeklickt: ein stehender (nicht blinkender) Strich vor „Neues To-Do“,
-     damit man sieht, dass man hineinklicken und tippen kann. Gezeichnet als Hintergrund des Felds.
-   - Beim Tippen bleibt es wie bisher (weißes Feld, durchgezogener Rand in der Bereichsfarbe).
+   1.16.3 (Bo): Feld „Neues To-Do“ am Spaltenende (Desktop, Übersicht .colnew und Tagesplan .colnew.daynew)
+   - Ein einziges großes, gestricheltes Feld, so breit wie die To-Dos der Spalte. Der „+“-Kreis steht links IM Feld,
+     das eigentliche Eingabefeld hat keinen eigenen Rand mehr. Kein stehender Strich (Cursor) mehr vor „Neues To-Do“.
+   - Beim Tippen: weißes Feld mit durchgezogenem Rand in der Bereichsfarbe, das „+“ weicht dem Haken rechts im Feld.
+   - Text steht drin, Feld nicht angeklickt: Rand durchgezogen, sonst wie im Ruhezustand.
+   Die Selektoren sind absichtlich so lang, damit sie die älteren Regeln (1.14.2 und das „+“ mit Fokus) sicher schlagen.
    ===================================================================== */
 @media(min-width:601px){
- .colnew .colnewin,.colnew .daynewin{border-style:dashed;background-color:transparent;padding-left:20px;
-  background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-size:1.5px 18px;background-position:12px center}
- .colnew .colnewin{border-color:rgb(255 255 255/.7)}
- .colnew .colnewin:hover{background-color:rgb(255 255 255/.08)}
- .colnew .daynewin:hover{background-color:color-mix(in srgb,var(--mute) 8%,transparent)}
- .colnew .colnewin:focus,.colnew .daynewin:focus,.colnew .colnewin:not(:placeholder-shown),.colnew .daynewin:not(:placeholder-shown){
-  border-style:solid;background-image:none;padding-left:12px}
- .colnew .colnewin:focus,.colnew .daynewin:focus{background-color:var(--card)}
+ .colnew.colnew.colnew,.colnew.colnew.colnew:focus-within:has(.cnplus:focus){
+  padding:0 6px;min-height:42px;gap:6px;border-radius:12px;border:1.5px dashed rgb(255 255 255/.7);
+  background:transparent;box-shadow:none;color:#fff;cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
+ .colnew.colnew.colnew:hover{background:rgb(255 255 255/.08)}
+ .colnew.colnew.colnew.daynew,.colnew.colnew.colnew.daynew:focus-within:has(.cnplus:focus){
+  border-color:color-mix(in srgb,var(--mute) 45%,transparent);color:var(--mute)}
+ .colnew.colnew.colnew.daynew:hover{background:color-mix(in srgb,var(--mute) 8%,transparent)}
+ .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid}
+ .colnew.colnew.colnew:has(input:focus){background:var(--card);color:var(--ink);border:1.5px solid var(--c);box-shadow:var(--shadow)}
+ .colnew.colnew.colnew.daynew:has(input:focus){border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+ .colnew .colnewin.colnewin,.colnew .daynewin.daynewin{height:40px;padding:0 4px;border:0;border-radius:0;
+  background:none;color:inherit;box-shadow:none;cursor:text}
+ .colnew .colnewin.colnewin:focus::placeholder,.colnew .daynewin.daynewin:focus::placeholder{color:var(--mute)}
+ .colnew .cnplus{margin-left:0}
+ .colnew .cnok{margin-right:-2px}
+ .colnew.colnew:has(input:focus) .cnok{background:var(--c);color:#fff}
+ .colnew.colnew.daynew:has(input:focus) .cnok{background:var(--ink);color:var(--card)}
 }
