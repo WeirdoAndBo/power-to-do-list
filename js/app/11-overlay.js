@@ -4,8 +4,9 @@
    Grundaufbau, für jedes Ding gleich, nur verschieden „bestückt“ (ovShellHtml):
      1. oben klein in Großbuchstaben die Art: Bereich, Kategorie, Themenkarte, Einzel-To-Do, Liste, Tagesplan.
         Bei To-Dos und Themenkarten ist das ein Auswahlmenü (mit Symbol): Art umstellen.
-     2. „In: …“ bzw. „Position“ (Ort mit Auswahlmenüs, Reihenfolge per Ziehen)
-     3. Name (bei Kategorie mit Symbol davor, bei Bereich mit Farbe davor), darunter Notiz bzw. Beschreibung
+     2. Name (bei Kategorie mit Symbol davor, bei Bereich mit Farbe davor), darunter Notiz bzw. Beschreibung
+     3. „In: …“ bzw. „Position“ (Ort mit Auswahlmenüs, Reihenfolge per Ziehen), darunter inAfter (z. B. die
+        aufklappbare Positionsliste). 1.16.1 (Bo): Name und Beschreibung stehen direkt unter der Art, der Ort danach.
      4. „Einstellungen“ als Akkordeon. Aktionen ohne Aufklappen (Liste kopieren, Neu erstellen) sind einfache Zeilen.
         Löschen steht immer ganz unten, rot, mit Mülleimer und kurzer Rückfrage im aufgeklappten Punkt.
      5. unten „Abbrechen“ und „Fertig“, oben rechts das X.
@@ -54,9 +55,10 @@ const ovDeleteHtml = (title, question, buttons, open) => ovAccHtml('del', title,
  `<p class="ovq">${question}</p><div class="ovqbtns"><button type="button" class="btn ghost" data-ov="accclose">Abbrechen</button>`
  + buttons.map(([act, label, cls]) => `<button type="button" class="btn ${cls || ''}" data-ov="${act}">${label}</button>`).join('') + '</div>',
  { cls: 'danger', icon: ICON_TRASH, open });
-function ovShellHtml({ kind, kindHtml = '', inHtml = '', mainHtml = '', accHtml = '', afterAcc = '' }) {
+function ovShellHtml({ kind, kindHtml = '', inHtml = '', inAfter = '', mainHtml = '', accHtml = '', afterAcc = '' }) {
  return `<div class="ov" data-kind="${kind}"><div class="ovkind">${kindHtml || `<span class="ovklbl">${OV_KIND_LABELS[kind]}</span>`}</div>`
-  + (inHtml ? `<div class="ovin">${inHtml}</div>` : '') + mainHtml
+  + `<div class="ovmain">${mainHtml}</div>`
+  + (inHtml ? `<div class="ovin">${inHtml}</div>` : '') + inAfter
   + `<h3 class="ovsec">Einstellungen</h3><div class="ovacc">${accHtml}</div>${afterAcc}`
   + `<div class="btns ovbtns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div></div>`;
 }
@@ -587,9 +589,9 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  };
  const inHtml = `<span class="ovinl">In</span>${ovSelect('ob', 'Bereich', state.cats.map(b => ovOption(b.id, b.name, b.id === bereichId)).join(''), kategorie.inbox ? 'ovlock' : '')}`
   + ovPosRowHtml(posList(bereichId), kategorie.id, kategorie.name);
- const mainHtml = `<ol class="ovpos" hidden aria-label="Reihenfolge der Kategorien">${ovPosHtml(posList(bereichId), kategorie.id)}</ol>`
-  + (kategorie.inbox ? '<p class="ovhint">Die Sammlung gehört fest zu ihrem Bereich.</p>' : '')
-  + `<label class="lbl" for="k-name">Name</label><div class="ovnamerow" style="--c:${bereich.color}"><button type="button" class="ovsym" data-ov="sym" aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">${symbolHtml(iconKey(kategorie))}</button>`
+ const inAfter = `<ol class="ovpos" hidden aria-label="Reihenfolge der Kategorien">${ovPosHtml(posList(bereichId), kategorie.id)}</ol>`
+  + (kategorie.inbox ? '<p class="ovhint">Die Sammlung gehört fest zu ihrem Bereich.</p>' : '');
+ const mainHtml = `<label class="lbl" for="k-name">Name</label><div class="ovnamerow" style="--c:${bereich.color}"><button type="button" class="ovsym" data-ov="sym" aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">${symbolHtml(iconKey(kategorie))}</button>`
   + `<input class="field ovname" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off"></div>`
   + `<div class="ovsyms" hidden>${iconPickerHtml(kategorie.icon, bereich.color)}</div>`
   + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`;
@@ -600,7 +602,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
   + ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
    count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ...(kategorie.inbox ? [] : [['delkeep', 'Löschen und To-Dos in die Sammlung', '']])] : [['delall', 'Löschen', 'danger']],
    openSec === 'del');
- const html = ovShellHtml({ kind: 'kategorie', inHtml, mainHtml, accHtml });
+ const html = ovShellHtml({ kind: 'kategorie', inHtml, inAfter, mainHtml, accHtml });
  const handlers = {
   ...ovPosHandlers,
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
@@ -687,8 +689,8 @@ async function bereichActions(id, openSec = '') {
  const before = snapshot();
  const list = state.cats.map(b => ({ id: b.id, name: b.name }));
  const inHtml = ovPosRowHtml(list, bereich.id, bereich.name);
- const mainHtml = `<ol class="ovpos" hidden aria-label="Reihenfolge der Bereiche">${ovPosHtml(list, bereich.id)}</ol>`
-  + `<label class="lbl" for="b-name">Name</label><div class="ovnamerow"><button type="button" class="ovcol" data-ov="col" style="--c:${bereich.color}" aria-expanded="false" aria-label="Farbe wählen" title="Farbe wählen"></button>`
+ const inAfter = `<ol class="ovpos" hidden aria-label="Reihenfolge der Bereiche">${ovPosHtml(list, bereich.id)}</ol>`;
+ const mainHtml = `<label class="lbl" for="b-name">Name</label><div class="ovnamerow"><button type="button" class="ovcol" data-ov="col" style="--c:${bereich.color}" aria-expanded="false" aria-label="Farbe wählen" title="Farbe wählen"></button>`
   + `<input class="field ovname" id="b-name" name="name" value="${esc(bereich.name)}" autocomplete="off"></div>`
   + `<div class="ovcols" hidden><p class="ovsub">Kräftig</p><div class="swatches">${colorChoicesHtml(bereich.color, COLORS)}</div>`
   + `<p class="ovsub">Blass <small>für weniger Farbe und Reiz</small></p><div class="swatches pale">${colorChoicesHtml(bereich.color, PALE_COLORS)}</div></div>`
@@ -700,7 +702,7 @@ async function bereichActions(id, openSec = '') {
   + ovDeleteHtml('Bereich löschen', `Bist du sicher? Der Bereich „${esc(bereich.name)}“ wird mit allen ${bereich.subs.length} Kategorien komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ''}`,
    count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos ohne Bereich behalten', '']] : [['delall', 'Löschen', 'danger']],
    openSec === 'del');
- const html = ovShellHtml({ kind: 'bereich', inHtml, mainHtml, accHtml });
+ const html = ovShellHtml({ kind: 'bereich', inHtml, inAfter, mainHtml, accHtml });
  const handlers = {
   ...ovPosHandlers,
   col: (button, box) => { const p = box.querySelector('.ovcols'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
@@ -1140,7 +1142,7 @@ const HEUTE_CLEAR_CHOICES = [
  ['never', 'Nie', 'Du nimmst To-Dos selbst heraus']
 ];
 const PLAN_DAY_CHOICES = [
- ['today', 'Nur heute'], ['tomorrow', 'Morgen (heute geht auch)'], ['3', '3 Tage ab heute'], ['7', '7 Tage ab heute'],
+ ['today', 'Nur heute'], ['tomorrow', 'Heute und morgen'], ['3', '3 Tage ab heute'], ['7', '7 Tage ab heute'],
  ['week', 'Diese Woche (Mo–So)'], ['workweek', 'Arbeitswoche (Mo–Fr)']
 ];
 // „Sa 5. – Mo 7.12.“ usw. unter jeder Wahl des Planungszeitraums
