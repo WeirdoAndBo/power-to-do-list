@@ -224,7 +224,7 @@ function clearPastDays() {
  const keep = heuteClear() === 'weekly' ? dayKeyOf(next) : todayKey(moment);
  const past = task => task.today && (task.todayDay || '') < keep;
  const hadOpenToday = allTasks().some(task => past(task) && !task.done);
- // auch der Heute-Schalter am Kopf einer Karte
+ // auch der Planungsschalter am Kopf einer Karte
  Object.values(state.tasks).forEach(task => { if (past(task)) { task.today = false; task.todayDay = null; } });
  // Übertragen: Was danach noch von vergangenen Tagen übrig ist (in diesem Zeitraum), wandert auf heute
  if (carryOver()) {

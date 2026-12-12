@@ -102,7 +102,7 @@ document.addEventListener('toggle', event => {
   else openBacklogs.delete(details.dataset.k);
  }
 }, true);
-// Heute-Schalter geklickt
+// Planungsschalter geklickt
 // Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
 // Kommende Wiederholung an einem Tag auslassen oder doch einplanen (Schalter im Mehrtagesplan)
 function toggleRepeatSkip(id, day) {

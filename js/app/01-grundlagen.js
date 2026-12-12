@@ -19,7 +19,7 @@
      task.soft            = Vorher-To-Dos „würde nur helfen“ (sperren nicht)
      state.view           = 'baum' (Übersicht, Filter „Alles“), 'jetzt' (Übersicht, Filter „Nur Startklares“), 'heute' (Heute)
      state.machbar        = merkt sich den Filter der Übersicht (true = Nur Startklares), auch während „Heute“
-     state.planen         = Schalter „Planen“ an/aus: nur wenn an, stehen hinter To-Dos und Kartenköpfen die Heute-Schalter
+     state.planen         = Schalter „Planen“ an/aus: nur wenn an, stehen hinter To-Dos und Kartenköpfen die Planungsschalter
      state.openCat        = ID des aufgeklappten Bereichs
 
    Die Teile (in dieser Reihenfolge geladen, siehe index.html):
@@ -38,7 +38,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.20.0-d';
+const APP_VERSION = '1.21.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';

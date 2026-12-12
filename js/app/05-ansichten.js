@@ -383,7 +383,7 @@ function doneBoxHtml(tasks, color, sectionKey = '', place = null) {
    ein Kästchen erst, wenn keine offenen To-Dos mehr auf der Karte stehen). Dann die offenen To-Dos, das erste
    oben. Hängt ein To-Do am To-Do darüber, verbindet sie eine senkrechte Linie zwischen den Häkchen, und es ist
    ausgegraut, bis das darüber erledigt ist. ⋯ oben rechts: Kopf, Verschieben, Karte löschen.
-   „Nur Startklares“ (collapse): ausgegraute To-Dos sind eingeklappt; der Pfeil neben dem Heute-Schalter des
+   „Nur Startklares“ (collapse): ausgegraute To-Dos sind eingeklappt; der Pfeil neben dem Planungsschalter des
    To-Dos davor klappt sie auf (foldOpen, gilt nur für diese Sitzung). */
 const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
@@ -405,7 +405,7 @@ function todoItemHtml(task, color, o = {}) {
    über ihm wie ein ganz normales Kettenglied, mit Linie. Ist X selbst noch ausgegraut (in seiner Kette oder mit
    eigener Abhängigkeit), stehen auch alle noch offenen To-Dos davor dabei, das Erste zuerst.
    kein eigenes Aussehen, keine Einrückung. Der Spiegel ist ein normales .titem mit der Klasse .mirror.
-   Er ist keine Kopie: dieselbe ID, Abhaken, Heute-Schalter und Bearbeiten (Doppeltipp) wirken auf dasselbe To-Do,
+   Er ist keine Kopie: dieselbe ID, Abhaken, Planungsschalter und Bearbeiten (Doppeltipp) wirken auf dasselbe To-Do,
    also an beiden Stellen. Gespeichert wird nichts, der Spiegel entsteht beim Zeichnen aus needs: Datenformat,
    Sicherung und Synchronisation bleiben gleich, Löschen (deleteTask nimmt X aus allen needs) lässt ihn verschwinden.
    Nicht gespiegelt werden die eigene Kettenlinie (aboveId) und To-Dos derselben Karte (die stehen schon da).
@@ -433,7 +433,7 @@ function mirrorIds(task, aboveId, present = null) {
  return ids;
 }
 // Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
-// Kein Knopf mehr rechts neben dem Heute-Schalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
+// Kein Knopf mehr rechts neben dem Planungsschalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
 // der Anzahl der eingeklappten Glieder. Einmal auf das To-Do tippen klappt die Kette auf und zu (toggleFoldSoon),
 // wie bei einer Liste; doppelt tippen bearbeitet weiter den Text.
 const foldButtonHtml = (task, count) => {
@@ -649,7 +649,7 @@ function dayPlanOrder(entries) {
  return result;
 }
 // Tab „Heute“: To-Dos, mit denen man anfangen kann, als Karten (ziehbar). Was in derselben Kette danach wartet
-// (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Heute-Schalter klappt es auf.
+// (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Planungsschalter klappt es auf.
 function heuteViewHtml() {
  const today = allTasks().filter(t => t.today && !t.done);
  // To-Dos derselben Karte stehen in der Reihenfolge der Karte (über dayPlanOrder, ohne Zwang,
@@ -834,7 +834,7 @@ function bereichBarHtml(bereich) {
   + `<span class="cball" aria-hidden="true">${ICON_CHEVRON}</span><b>${esc(bereich.name)}</b><small>${bereichCountsText(bereich)}</small>${ICON_CHEVRON}</button>`;
 }
 // Schalter „Planen“ im Kopf eines aufgeklappten Bereichs (und oben in „Heute“). An = hinter allen To-Dos und Kartenköpfen
-// stehen die Heute-Schalter. Aus = keine Heute-Schalter. Gilt überall gleich, gemerkt nur auf diesem Gerät.
+// stehen die Planungsschalter. Aus = keine Planungsschalter. Gilt überall gleich, gemerkt nur auf diesem Gerät.
 function planenSwitchHtml(color) {
  const on = !!state.planen;
  return `<button class="mswitch planen" role="switch" aria-checked="${on}" data-act="planen" style="--c:${color}"`
