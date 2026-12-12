@@ -2130,3 +2130,21 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .tc .tlist{padding:3px 0}
 .trow,.tc .titem.lku>.trow,.tc .titem.lkd>.trow,.tc .titem.rails>.trow{min-height:36px;padding-top:3px;padding-bottom:3px}
 .ttext h3 .lchip{vertical-align:top;margin-top:1px}
+
+/* =====================================================================
+   1.16.2 (Bo): Feld „Neues To-Do“ am Spaltenende (Desktop, .colnewin / .daynewin)
+   - Rand gestrichelt wie der „+“-Kreis daneben, ohne Füllung.
+   - Solange das Feld leer ist und nicht angeklickt: ein stehender (nicht blinkender) Strich vor „Neues To-Do“,
+     damit man sieht, dass man hineinklicken und tippen kann. Gezeichnet als Hintergrund des Felds.
+   - Beim Tippen bleibt es wie bisher (weißes Feld, durchgezogener Rand in der Bereichsfarbe).
+   ===================================================================== */
+@media(min-width:601px){
+ .colnew .colnewin,.colnew .daynewin{border-style:dashed;background-color:transparent;padding-left:20px;
+  background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;background-size:1.5px 18px;background-position:12px center}
+ .colnew .colnewin{border-color:rgb(255 255 255/.7)}
+ .colnew .colnewin:hover{background-color:rgb(255 255 255/.08)}
+ .colnew .daynewin:hover{background-color:color-mix(in srgb,var(--mute) 8%,transparent)}
+ .colnew .colnewin:focus,.colnew .daynewin:focus,.colnew .colnewin:not(:placeholder-shown),.colnew .daynewin:not(:placeholder-shown){
+  border-style:solid;background-image:none;padding-left:12px}
+ .colnew .colnewin:focus,.colnew .daynewin:focus{background-color:var(--card)}
+}
