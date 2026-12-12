@@ -76,7 +76,7 @@ const todoCount = () => todos().length;
 // Ort eines To-Dos = Ort seiner Karte ({cat, area, backlog, prio})
 const where = t => { const s = saved(); const task = typeof t === 'string' ? s.tasks[t] : t; return (task && s.tasks[task.in]) || task || {}; };
 const cardIdOf = id => saved().tasks[id] && saved().tasks[id].in;
-// Doppelt antippen öffnet den kleinen Bearbeitungsmodus eines To-Dos auf der Karte
+// 1.15.2-d: Einmal antippen öffnet den kleinen Bearbeitungsmodus eines To-Dos auf der Karte
 const titleOf = id => $(`.titem[data-id="${id}"] .t`);
 // 1.6.0: Doppeltipp auf einen Namen = Bearbeitungsmodus mit ⋯ und Mülleimer. Das ⋯ öffnet das Aktions-Overlay.
 async function katEdit(s) {
@@ -837,8 +837,7 @@ test('Löschen in „Heute geschafft“', async () => {
 test('Text direkt bearbeiten: antippen, tippen, Enter', async () => {
  const title = $('.titem[data-id="g8"] h3 .t');
  expect(title, 'Titel zum Antippen fehlt');
- await click(title);
- expect(!$('.titem[data-id="g8"] .tinput'), 'Einmal antippen soll noch nicht bearbeiten');
+ // 1.15.2-d: Einmal antippen öffnet sofort den Bearbeitungsmodus
  await click(title);
  const input = $('.titem[data-id="g8"] .tinput');
  expect(input && doc.activeElement === input, 'Eingabefeld erscheint nicht');
@@ -1853,10 +1852,8 @@ test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letz
  expect($('.titem[data-id="g1"] .today'), 'Heute-Schalter fehlt');
  await freshApp();
 });
-test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel, ein Tipp genügt', async () => {
+test('Antippen: kleiner Bearbeitungsmodus mit + davor / danach / parallel, ein Tipp genügt', async () => {
  await zeige(false);
- await click(titleOf('b'));
- expect(!$('.eline'), 'Einmal antippen öffnet schon den Bearbeitungsmodus');
  await click(titleOf('b'));
  expect($('.eline.ebefore') && $('.eline.eafter') && $('.eline.eparallel'), '„+“-Linien fehlen');
  expect($('.titem[data-id="b"] .editpen') && $('.titem[data-id="b"] .editdel'), 'Stift oder Mülleimer fehlt');
@@ -2303,7 +2300,7 @@ test('1.1.2: zweimal „davor“ hintereinander kommt jeweils vor das eben angel
  expect(v2.ord < v1.ord && v1.ord < s.tasks.b.ord, 'Reihenfolge ist nicht Davor 2, Davor 1, b');
  expect(s.tasks.b.needs.includes(v1.id) && v1.needs.includes(v2.id), 'Kette Davor 2 → Davor 1 → b stimmt nicht');
 });
-test('1.1.2/1.7.2: Kette über den Pfeil mit Anzahl auf- und zuklappen (Pfeil sofort, Klick auf den Text kurz danach)', async () => {
+test('1.1.2/1.7.2: Kette über den Pfeil mit Anzahl auf- und zuklappen (nur über den Pfeil, Klick auf den Text bearbeitet)', async () => {
  await freshApp();
  await zeige(true);
  const count = $('.titem .ttext h3 .fcount');
@@ -2311,13 +2308,12 @@ test('1.1.2/1.7.2: Kette über den Pfeil mit Anzahl auf- und zuklappen (Pfeil so
  expect(!$('.trow>.fold'), 'Alter Pfeil-Knopf rechts ist noch da');
  const id = count.dataset.id;
  const before = $$('.titem').length;
- // 1.7.2: Ein Klick auf den Text klappt die Kette jetzt auch mit der Maus auf und zu (nach kurzer Wartezeit)
+ // 1.15.2-d: Ein Klick auf den Text klappt nicht mehr, sondern öffnet den Bearbeitungsmodus
  await click(titleOf(id));
  await sleep(550);
- expect($$('.titem').length > before, 'Mit der Maus klappt ein Klick auf den Text die Kette nicht auf');
- await click(titleOf(id));
- await sleep(550);
- expect($$('.titem').length === before, 'Zweiter Klick auf den Text klappt die Kette nicht zu');
+ expect($$('.titem').length === before, 'Klick auf den Text klappt die Kette noch auf');
+ expect($(`.titem[data-id="${id}"] .tinput`), 'Klick auf den Text öffnet den Bearbeitungsmodus nicht');
+ await pressKey($(`.titem[data-id="${id}"] .tinput`), 'Escape');
  await click(`.fcount[data-id="${id}"]`);
  expect($$('.titem').length > before, 'Pfeil klappt die Kette nicht sofort auf');
  await click(`.fcount[data-id="${id}"]`);
