@@ -50,6 +50,9 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Filter der Übersicht, gemerkt auch während „Heute“ (true = Nur Startklares) | `state.machbar` | |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
 | Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
+| Markierungen (1.15.0) | `state.tags` (Liste `{id, name, color}`), am To-Do bzw. an der Themenkarte `task.tags` (IDs) | Anrufen, Fristen |
+| Notiz (1.15.0) | `task.note` | |
+| Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |
 | Später einsortieren | `state.inbox`                           |                          |
 
 Achtung: `area` heißt auf Englisch zwar „Bereich“, steht hier aber für die **Kategorie**. Deshalb benutzt der Code für Bereich und Kategorie die deutschen Wörter.
