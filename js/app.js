@@ -34,13 +34,18 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.14.2-d';
+const APP_VERSION = '1.15.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
 // Farben, die beim Anlegen eines Bereichs zur Auswahl stehen.
 // 1.1.11: Bereichsfarben dunkler und ruhiger: als große Fläche blenden sie nicht, weiße Schrift hat mindestens 4,8 : 1.
-const COLORS = ['#4b70b9', '#8f6c35', '#7b67a5', '#3f7d6a', '#a45f57', '#367b8a', '#966184', '#69727e'];
+const COLORS = ['#4b70b9', '#8f6c35', '#7b67a5', '#3f7d6a', '#a45f57', '#367b8a', '#966184', '#69727e',
+ // 1.15.0 (Bo): ein paar mehr in derselben Reihe, dazu Grau als unbunte Farbe
+ '#5a7f3a', '#b07a2e', '#5b5fae', '#ad5a7a', '#7a7a7a'];
+// 1.15.0 (Bo): Blasse Reihe für weniger Farbe und Reiz: dieselben Farben, halb durchsichtig (Hex mit Alpha), damit
+// sie im hellen und im dunklen Modus passen (der Hintergrund scheint durch)
+const PALE_COLORS = COLORS.map(c => c + '80');
 // Die hellen Farben bis 1.1.10 werden beim Laden auf die neuen umgestellt (migrate).
 const OLD_COLORS = { '#5b8def': '#4b70b9', '#e0a03a': '#8f6c35', '#9b7fd1': '#7b67a5', '#4fae8c': '#3f7d6a', '#e07a6a': '#a45f57', '#3fa3b5': '#367b8a', '#d27fb0': '#966184', '#8a96a3': '#69727e' };
 // Grau für alles ohne Bereich
@@ -116,7 +121,10 @@ const heuteClear = () => ['morning', 'midnight', 'weekly', 'never'].includes(sta
 const planDaysSetting = () => ['today', 'tomorrow', '3', '7', 'week', 'workweek'].includes(state.planDays) ? state.planDays : 'today';
 // 1.6.0: Mehrtagesplanung = jeder Planungszeitraum außer „Nur heute“ (auch am Sonntag in „Diese Woche“)
 const isMultiDay = () => planDaysSetting() !== 'today';
-const carryOver = () => isMultiDay() && state.heuteCarry === 'carry';
+// 1.15.0 (Bo): Übertragen geht bei jedem Planungszeitraum, auch bei „Nur heute“ (Häkchen unter dem Zeitraum)
+const carryOver = () => state.heuteCarry === 'carry';
+// Hinweis unter „Liste leeren“, solange Übertragen an ist
+const CARRY_CLEAR_NOTE = 'Übertragen ist an: Nicht Erledigtes wandert jeden Tag weiter und wird dabei nicht geleert. „Liste leeren“ räumt Erledigtes weg und leert den Rest erst am Ende des Zeitraums (bei „Diese Woche“ und „Arbeitswoche“) bzw. am gewählten Wochentag.';
 // Ab wann ein Kalendertag als „heute“ gilt: um 0 Uhr, wenn um Mitternacht geleert wird, sonst um 4 Uhr
 const dayShiftHours = () => heuteClear() === 'midnight' ? 0 : DAY_STARTS_AT_HOUR;
 const dayKeyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -1094,13 +1102,37 @@ const KATEGORIE_ICONS = {
  music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
  camera: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/>',
  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
- inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'
+ inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
+ // 1.15.0 (Bo): mehr Symbole für Lebens-, Hobby- und Alltagsbereiche
+ broom: '<path d="M19 3l-7.5 7.5"/><path d="M11.5 10.5l2 2c-.5 3-2.5 6-5.5 8.5L3 15.5c2.5-3 5.5-5 8.5-5z"/><path d="M6.5 18l2-2M9 20l1.5-1.5"/>',
+ paw: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12.5 11.5c-3 0-5.5 3.5-5.5 6 0 1.5 1 2.5 2.5 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.5 0 2.5-1 2.5-2.5 0-2.5-2.5-6-5.5-6z"/>',
+ dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+ ball: '<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/><path d="M12 3v4M16 10l4.5-1.5M14.5 14.5l2.5 4M9.5 14.5l-2.5 4M8 10L3.5 8.5"/>',
+ bike: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-7h5l3 7M10 9l3 7h-7M14 6h3"/>',
+ car: '<path d="M4 16V12l2-5h12l2 5v4"/><path d="M3 16h18v2H3zM4 12h16"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>',
+ plane: '<path d="M10.5 21l1.5-6 6 2 1-2-6.5-4V5a1.5 1.5 0 0 0-3 0v6L3 15l1 2 6-2-1.5 6z"/>',
+ sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+ umbrella: '<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6.5a2 2 0 0 0 4 0M12 3V2"/>',
+ gamepad: '<path d="M7 8h10a5 5 0 0 1 5 5v1.5a3 3 0 0 1-5.4 1.8L15 14H9l-1.6 2.3A3 3 0 0 1 2 14.5V13a5 5 0 0 1 5-5z"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
+ film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/>',
+ coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+ bed: '<path d="M3 19V6M3 14h18v5M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+ shirt: '<path d="M8 3l-5 3 2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+ baby: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="11" r=".6"/><circle cx="15" cy="11" r=".6"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0M12 3c1 1.5.5 3-1 3"/>',
+ school: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6"/>',
+ piggy: '<path d="M5 11a7 6 0 0 1 12-3l3-1v4l1 1v3l-2 .5-1.5 2.5V20h-3v-1.5h-4V20h-3v-2.5A6 6 0 0 1 5 11z"/><path d="M10 7.5h3"/><circle cx="15.5" cy="11" r=".6"/>',
+ trash: '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/>',
+ flower: '<circle cx="12" cy="9" r="2"/><path d="M12 7a2.5 2.5 0 1 1 2 -3.5A2.5 2.5 0 1 1 15.5 8 2.5 2.5 0 1 1 13.5 11.5 2.5 2.5 0 1 1 10.5 11.5 2.5 2.5 0 1 1 8.5 8 2.5 2.5 0 1 1 10 3.5 2.5 2.5 0 0 1 12 7z"/><path d="M12 11v10M12 17c-2 0-4-1.5-4-3.5 2 0 4 1.5 4 3.5zM12 19c2 0 4-1.5 4-3.5-2 0-4 1.5-4 3.5z"/>',
+ tree: '<path d="M12 3l6 8h-3l4 5H5l4-5H6z"/><path d="M12 16v5"/>',
+ mountain: '<path d="M2 20l7-12 4 6 3-4 6 10z"/><path d="M7.5 10.5l1.5 1.5 1.5-1.5"/>',
+ tooth: '<path d="M7 3c-2.5 0-4 2-4 4.5 0 3 2 4 2.5 7S6.5 21 8 21s1.5-5 4-5 2.5 5 4 5 2-3.5 2.5-6.5S21 10.5 21 7.5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3z"/>',
+ globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/>'
 };
 // Früher gewählte Emojis zeigen das passende Linien-Symbol (gespeichert bleibt, was da ist)
 const EMOJI_ICONS = { '💼': 'briefcase', '📞': 'phone', '💰': 'money', '📊': 'chart', '📝': 'pen', '📅': 'calendar', '📣': 'megaphone',
- '💡': 'bulb', '🛠️': 'wrench', '💻': 'laptop', '🏠': 'home', '🧹': 'sparkle', '🛒': 'cart', '🍳': 'pot', '🌱': 'leaf', '🐾': 'heart',
- '❤️': 'heart', '🏃': 'activity', '🧘': 'heart', '💊': 'pill', '👨‍👩‍👧': 'people', '🎉': 'gift', '✈️': 'pin', '🚗': 'pin', '📚': 'book',
- '🎨': 'palette', '🎵': 'music', '📷': 'camera', '⚽': 'activity', '🧾': 'receipt', '📦': 'box', '📥': 'inbox' };
+ '💡': 'bulb', '🛠️': 'wrench', '💻': 'laptop', '🏠': 'home', '🧹': 'broom', '🛒': 'cart', '🍳': 'pot', '🌱': 'leaf', '🐾': 'paw',
+ '❤️': 'heart', '🏃': 'activity', '🧘': 'heart', '💊': 'pill', '👨‍👩‍👧': 'people', '🎉': 'gift', '✈️': 'plane', '🚗': 'car', '📚': 'book',
+ '🎨': 'palette', '🎵': 'music', '📷': 'camera', '⚽': 'ball', '🧾': 'receipt', '📦': 'box', '📥': 'inbox' };
 const iconKey = kategorie => kategorie && kategorie.icon ? (KATEGORIE_ICONS[kategorie.icon] ? kategorie.icon : EMOJI_ICONS[kategorie.icon] || '') : '';
 const iconSvg = key => `<svg class="kico" viewBox="0 0 24 24" aria-hidden="true">${KATEGORIE_ICONS[key]}</svg>`;
 const katName = kategorie => kategorie.name;
@@ -1569,7 +1601,7 @@ function todoItemHtml(task, color, o = {}) {
  const railHtml = rails.map(([col, kind]) => `<i class="rl r${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('');
  // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
  const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
- return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}"><div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
+ return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${list}</div>`;
 }
@@ -1742,7 +1774,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
- return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">`
+ return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
   // 1.1.7: Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
   + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
 }
@@ -3522,7 +3554,9 @@ async function askLeave() {
 //     das X schließt. Nur beim Neu anlegen bzw. Verschieben gibt es zusätzlich einen Hauptknopf (X = verwerfen).
 //   Frage ({ ask: true }): kleines Kästchen in der Mitte für Ja/Nein-Fragen wie „Löschen?“, ohne X.
 // Die Tastatur geht nie von selbst auf: Der Cursor kommt erst, wenn man ins Feld tippt (Handy und Desktop).
-function modal(html, { ask = false } = {}) {
+// 1.15.0: sticky = true: Klick daneben schließt nicht (Overlay mit Entwurf, sonst wäre alles weg).
+// data-enter="selektor" an einem Feld: Enter drückt diesen Knopf statt des Hauptknopfs.
+function modal(html, { ask = false, sticky = false } = {}) {
  return new Promise(resolve => {
   const modalEl = $('#modal');
   const previousFocus = document.activeElement;
@@ -3555,6 +3589,7 @@ function modal(html, { ask = false } = {}) {
    if (event.key === 'Escape') close(null);
    if (event.key !== 'Enter' || !event.target.matches('input.field')) return;
    event.preventDefault();
+   if (event.target.dataset.enter) { modalEl.querySelector(event.target.dataset.enter)?.click(); return; }
    const preList = modalEl.querySelector('.prelist');
    if (preList && event.target.name === 'text') { addPreRow(preList, null, 0); return; }
    if (preList && event.target.matches('.pre') && event.target.value.trim()) {
@@ -3575,7 +3610,7 @@ function modal(html, { ask = false } = {}) {
    if (event.target.closest('.mclose')) { close(null); return; }
    const button = event.target.closest('[data-v]');
    if (button) close(button.dataset.v);
-   else if (event.target === modalEl) close(null);
+   else if (event.target === modalEl && !sticky) close(null);
   };
  });
 }
@@ -5332,193 +5367,12 @@ document.addEventListener('keydown', event => {
 document.addEventListener('focusout', event => {
  if (event.target.matches && event.target.matches('.hin') && event.target.value.trim()) setTimeout(() => commitHeadInput(event.target), 0);
 });
-function removeHead(cardId) {
- const card = getTask(cardId);
- if (!isCard(card) || !hasHead(card)) return;
- undoSnapshot = snapshot();
- const title = card.t;
- card.t = '';
- card.done = false;
- save();
- render();
- toast(`Kopf „${esc(title)}“ entfernt.`, true);
-}
-/* ---------- 1.6.0: Ein Verschieben-Overlay für To-Do, Karte und Kategorie ----------
-   Überall dieselben Felder von oben nach unten, je nach Ding mehr oder weniger:
-     Kategorie: Bereich → Position (zwischen den Kategorien). Mit dup: duplizieren statt verschieben.
-     Karte:     Bereich → Kategorie → Zeitnah/Backlog → Position (zwischen den Karten)
-     To-Do:     wie Karte; Position = eigene Karte (ganz oben/unten) oder neben einem To-Do, und dann eine Ebene
-                mehr: davor / danach (in der Kette, mit Linie) oder parallel (ohne Linie).
-   what = { task: id } (To-Do oder Karte) oder { bereich, kategorie, dup }. X = nichts ändern. */
-async function moveDialog(what) {
- const task = what.task ? getTask(what.task) : null;
- const fromBereich = what.bereich ? getBereich(what.bereich) : null;
- const kategorie = fromBereich ? fromBereich.subs.find(k => k.id === what.kategorie) : null;
- if (!task && !kategorie) return;
- const kind = kategorie ? 'kategorie' : isCard(task) ? 'card' : 'todo';
- const dup = kind === 'kategorie' && !!what.dup;
- const option = (value, text, selected) => `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(text)}</option>`;
- const label = kind === 'kategorie' ? katName(kategorie) : kind === 'card' ? cardLabel(task) : shownTitle(task);
- const card = kind === 'todo' ? cardOf(task) : kind === 'card' ? task : null;
- const pending = modal(`<h2>${dup ? 'Duplizieren' : 'Verschieben'}</h2><p>${esc(label)}</p>
-  <label class="lbl" for="mv-b">Bereich</label><select class="field" id="mv-b" name="mb"></select>
-  ${kind === 'kategorie' ? '' : `<div class="mkat"><label class="lbl" for="mv-k">Kategorie</label><select class="field" id="mv-k" name="mk"></select></div>
-  <div class="mbl"><div class="seg" role="radiogroup" aria-label="Zeitnah oder Backlog"><label><input type="radio" name="bl" value="0"${card && card.backlog ? '' : ' checked'}>${wideNarrow('Zeitnah', 'Aktuell')}</label><label><input type="radio" name="bl" value="1"${card && card.backlog ? ' checked' : ''}>Backlog</label></div></div>`}
-  <label class="lbl" for="mv-p">Position</label><select class="field" id="mv-p" name="mp"></select>
-  ${kind === 'todo' ? `<div class="mhow"><div class="seg" role="radiogroup" aria-label="Wie">`
-   + [['before', 'Davor'], ['after', 'Danach'], ['parallel', 'Parallel']].map(([v, t]) => `<label><input type="radio" name="how" value="${v}">${t}</label>`).join('')
-   + `</div><p class="prehint">Davor und danach: in der Kette, mit Linie. Parallel: ohne Linie.</p></div>` : ''}
-  <div class="btns">${buttonHtml('ok', dup ? 'Hierhin duplizieren' : 'Hierhin verschieben', 'pri')}</div>`);
- const m = $('#modal');
- const field = name => m.querySelector(`[name=${name}]`);
- const bSel = field('mb'), kSel = field('mk'), pSel = field('mp');
- const blValue = () => (m.querySelector('[name=bl]:checked') || {}).value === '1';
- const setHow = value => { const r = m.querySelector(`[name=how][value=${value}]`); if (r) r.checked = true; };
- const [ownBereich, ownKategorie] = kind === 'kategorie' ? [fromBereich.id, kategorie.id] : placeOf(task).split('|');
- // Wo steht es gerade? (Vorauswahl der Position)
- let currentPos = 'top', currentHow = 'after';
- if (kind === 'card') {
-  const others = allCards().filter(c => !c.done && c.id !== task.id && isIn(c, ownBereich, ownKategorie) && !!c.backlog === !!task.backlog && (isTheme(c) || openTodosOf(c).length)).sort(byPrio);
-  const above = others.filter(c => byPrio(c, task) < 0).at(-1);
-  if (above) currentPos = above.id;
- } else if (kind === 'todo' && card) {
-  const open = todosOf(card).filter(t => !t.done);
-  const i = open.indexOf(task);
-  if (open[i - 1]) { currentPos = open[i - 1].id; currentHow = task.needs.includes(open[i - 1].id) ? 'after' : 'parallel'; }
-  else if (open[i + 1]) { currentPos = open[i + 1].id; currentHow = open[i + 1].needs.includes(task.id) ? 'before' : 'parallel'; }
- }
- const fillPos = () => {
-  const bereich = getBereich(bSel.value);
-  if (kind === 'kategorie') {
-   const same = bSel.value === fromBereich.id;
-   const index = fromBereich.subs.indexOf(kategorie);
-   pSel.innerHTML = kategoriePositionOptions(bSel.value, dup ? '' : kategorie.id, same ? (dup ? index + 1 : index) : null);
-   return;
-  }
-  const katId = bereich && bereich.subs.length ? kSel.value : '';
-  const kat = bereich && bereich.subs.find(k => k.id === katId);
-  m.querySelector('.mbl').hidden = !kat || !!kat.inbox;
-  const bl = kat && !kat.inbox ? blValue() : false;
-  const here = bSel.value === ownBereich && katId === ownKategorie;
-  const cards = allCards().filter(c => !c.done && isIn(c, bSel.value, katId) && (kat && kat.inbox || !!c.backlog === bl) && (isTheme(c) || openTodosOf(c).length)).sort(byPrio);
-  const rows = [];
-  if (kind === 'card') {
-   rows.push(option('top', 'Ganz oben', here && currentPos === 'top'));
-   cards.filter(c => c.id !== task.id).forEach(c => rows.push(option(c.id, `nach: ${cardLabel(c)}`, here && currentPos === c.id)));
-  } else {
-   rows.push(option('top', 'Ganz oben (eigene Karte)', false));
-   cards.forEach(c => {
-    const head = hasHead(c) ? `${c.t}: ` : '';
-    todosOf(c).filter(t => !t.done && t.id !== task.id).forEach(t => rows.push(option(t.id, `${head}${shownTitle(t)}`, here && currentPos === t.id)));
-   });
-   rows.push(option('bottom', 'Ganz unten (eigene Karte)', false));
-  }
-  pSel.innerHTML = rows.join('');
-  fillHow();
- };
- const fillHow = () => {
-  const how = m.querySelector('.mhow');
-  if (how) how.hidden = !getTask(pSel.value);
- };
- const fillKat = preferred => {
-  const bereich = getBereich(bSel.value);
-  const kats = bereich ? bereich.subs : [];
-  const chosen = kats.find(k => k.id === preferred) || kats.find(k => !k.inbox) || kats[0];
-  kSel.innerHTML = kats.map(k => option(k.id, katName(k), k === chosen)).join('');
-  m.querySelector('.mkat').hidden = !kats.length;
-  fillPos();
- };
- const bereiche = kind === 'kategorie' ? state.cats.filter(b => b.id) : visibleBereiche().filter(b => b.id);
- bSel.innerHTML = bereiche.map(b => option(b.id, b.name, b.id === ownBereich)).join('');
- setHow(currentHow);
- if (kind === 'kategorie') fillPos();
- else {
-  fillKat(ownKategorie);
-  kSel.addEventListener('change', fillPos);
-  m.querySelectorAll('[name=bl]').forEach(r => r.addEventListener('change', fillPos));
- }
- bSel.addEventListener('change', () => kind === 'kategorie' ? fillPos() : fillKat(''));
- pSel.addEventListener('change', fillHow);
- const start = JSON.stringify(readModalValues(m));
- const r = await pending;
- if (r.v !== 'ok' || !getBereich(r.vals.mb)) return;
- const v = r.vals;
- if (JSON.stringify(v) === start && !dup) return;  // nichts geändert
- const bereich = getBereich(v.mb);
-
- if (kind === 'kategorie') {
-  if (dup) duplicateKategorie(fromBereich.id, kategorie.id, bereich.id, +v.mp || 0);
-  else moveKategorieTo(fromBereich.id, kategorie.id, bereich.id, +v.mp || 0);
-  return;
- }
- const area = bereich.subs.length ? v.mk : '';
- const kat = bereich.subs.find(k => k.id === area);
- const bl = kat && !kat.inbox ? v.bl === '1' : false;
- const zoneCards = () => allCards().filter(c => !c.done && isIn(c, bereich.id, area) && !!c.backlog === bl && (isTheme(c) || openTodosOf(c).length)).sort(byPrio).map(c => c.id);
- const showPlace = () => {
-  state.openCat = bereich.id;
-  if (kat) currentColumn = Math.max(0, columnsOf(bereich).indexOf(kat));
- };
- if (kind === 'card') {
-  const order = zoneCards().filter(x => x !== task.id);
-  const at = v.mp === 'top' ? 0 : order.indexOf(v.mp) + 1;
-  order.splice(at, 0, task.id);
-  await dropCard(task.id, { cat: bereich.id, area, bl }, order);
-  showPlace();
-  save();
-  render();
-  if (kat) goToColumn(currentColumn);
-  return;
- }
- // To-Do
- const before = snapshot();
- const ref = getTask(v.mp);
- if (ref && cardOf(ref)) {
-  const result = placeTodo(task.id, cardOf(ref).id, ref.id, v.how === 'before' ? 'before' : 'after', v.how !== 'parallel');
-  if (result !== true) {
-   state = JSON.parse(before);
-   render();
-   toast('Das geht nicht: Es würde auf sich selbst warten.', false, true);
-   return;
-  }
- } else {
-  const others = zoneCards().filter(x => !card || x !== card.id || todosOf(card).length > 1);
-  todoToNewCard(task.id, { cat: bereich.id, area, bl }, v.mp === 'bottom' ? [...others, task.id] : [task.id, ...others]);
- }
- undoSnapshot = before;
- showPlace();
- save();
- render();
- if (kat) goToColumn(currentColumn);
- toast(`Verschoben nach ${esc(bereich.name)}${kat ? ' · ' + esc(katName(kat)) : ''}.`, true);
-}
 // Einträge im Menü ⋯ einer Karte (auch beim Rechtsklick auf die Karte, 1.2.0)
+// 1.15.0 (Bo): wie das Akkordeon im Overlay der Themenkarte
 function cardMenuItemsHtml(card) {
- // 1.1.7: Umbenennen geht per Doppeltipp auf den Themenkopf, deshalb nicht mehr im Menü
- const head = hasHead(card)
-  ? `<button role="menuitem" data-act="headdel" data-id="${card.id}">Themenkopf entfernen</button>`
-  : `<button role="menuitem" data-act="headadd" data-id="${card.id}">Themenkopf hinzufügen</button>`;
- // 1.6.0: feste Reihenfolge wie überall: Verschieben, Sonstiges, ganz unten rot Löschen
- const bl = `<button role="menuitem" data-act="cardbl" data-id="${card.id}">${card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'}</button>`;
- // 1.7.5: ganze Karte als wichtig markieren
- const imp = `<button role="menuitem" data-act="cardimp" data-id="${card.id}">${card.important ? 'Nicht mehr wichtig' : 'Als wichtig markieren'}</button>`;
- // 1.12.0: Wiederholen und Art ändern (nur Themenkarten, also Karten mit Kopf)
- const theme = isTheme(card)
-  ? `<button role="menuitem" data-act="trep" data-id="${card.id}">${isRepeating(card) ? 'Wiederholung …' : 'Wiederholen …'}</button>`
-   + (card.done ? '' : `<button role="menuitem" data-act="tkind" data-id="${card.id}">Art ändern …</button>`)
-  : '';
- return `<button role="menuitem" data-act="move" data-id="${card.id}">Verschieben …</button>` + (card.regel ? '' : bl) + head + imp + theme
+ const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${card.id}">${label}</button>`;
+ return item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …')
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
-}
-// 1.7.5: Ganze Karte wichtig an/aus (Rechtsklick-Menü der Karte; im Overlay ⋯ ist es ein Haken)
-function toggleCardImportant(id) {
- const card = getTask(id);
- if (!isCard(card)) return;
- undoSnapshot = snapshot();
- if (card.important) delete card.important;
- else card.important = true;
- save();
- render();
 }
 // 1.1.2: Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
 let foldTimer = null;
@@ -5708,86 +5562,6 @@ async function sortInbox() {
   }
  }
 }
-// Version D: Nur noch „Erst freischalten nach …“ (needs). „Hilft nur“ und „Gehört auch zu“ sind raus.
-// Die Kette auf der Karte steht hier mit: Löst man die Verbindung zum To-Do darüber, ist es parallel.
-function connectionsBodyHtml(task) {
- const beforeList = task.needs.filter(x => getTask(x));
- const row = (title, buttons) => `<div class="lrow"><span>${esc(title)}</span>${buttons}</div>`;
- const preds = chainPreds(task);
- const beforeRows = beforeList.length
-  ? beforeList.map(x => row(shownTitle(getTask(x)) + (preds.some(p => p.id === x) ? ' (Kette)' : ''),
-   `<button class="mini" data-v="rmk:${x}" aria-label="Verbindung lösen">×</button>`)).join('')
-  : '<p class="prehint">An nichts gebunden, startklar.</p>';
- return `<label class="lbl">Erst freischalten nach …</label>${beforeRows}
-  <button class="link" data-v="addk">+ Erst freischalten, wenn ein anderes To-Do erledigt ist</button>`;
-}
-/* 1.0.54: Popup „Ordnen“ hinter dem Stift im Bearbeitungsfeld. Oben „Wohin“ (nur für eigene Karten, nicht für
-   Unter-To-Dos, die ihren Ort vom Haupt-To-Do erben): Bereich und Kategorie als Knöpfe, darunter Zeitnah/Backlog.
-   Unten die Abhängigkeiten wie im Popup „Verbindungen“. Jede Änderung gilt sofort; „Fertig“ schließt,
-   „Rückgängig“ nimmt danach alles aus diesem Popup auf einmal zurück. */
-function arrangeHtml(task) {
- let where = '';
- if (cardOf(task) || !parentsOf(task.id).length) {
-  const [bereichId, kategorieId] = placeOf(task).split('|');
-  const bereich = getBereich(bereichId);
-  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
-  const chip = (v, label, on, color) => `<button type="button" class="achip${on ? ' on' : ''}" data-v="${v}" aria-pressed="${on}"`
-   + `${color ? ` style="--c:${color}"` : ''}>${color ? '<i></i>' : ''}${esc(label)}</button>`;
-  const bereichChips = visibleBereiche().map(b => chip('pc:' + b.id, b.name, b.id === bereichId, b.color)).join('');
-  const kategorieChips = bereich ? bereich.subs.map(k => chip('pk:' + k.id, k.name, k.id === kategorieId)).join('') : '';
-  // Die Sammlung kennt kein Zeitnah/Backlog
-  const inBacklog = !!(cardOf(task) || task).backlog;
-  const seg = kategorie && kategorie.inbox ? ''
-   : `<div class="aseg" role="group" aria-label="Zeitnah oder Backlog">`
-    + `<button type="button" data-v="bl:0" aria-pressed="${!inBacklog}">${wideNarrow('Zeitnah', 'Aktuell')}</button>`
-    + `<button type="button" data-v="bl:1" aria-pressed="${inBacklog}">Backlog</button><small class="ahint">gilt für die ganze Karte</small></div>`;
-  where = `<label class="lbl">Wohin</label><div class="achips">${bereichChips}</div>`
-   + (kategorieChips ? `<div class="achips" style="--c:${bereich.color}">${kategorieChips}</div>` : '') + seg;
- }
- return `<div class="arrange"><h2>${esc(shownTitle(task))}</h2>${where}${connectionsBodyHtml(task)}
-</div>`;
-}
-async function arrangeDialog(id, before = snapshot()) {
- for (;;) {
-  const task = getTask(id);
-  if (!task) return;
-  const r = await modal(arrangeHtml(task));
-  const [action, otherId] = (r.v || '').split(':');
-  if (action === 'pc') {
-   const bereich = getBereich(otherId);
-   if (bereich && !isIn(task, bereich.id)) {
-    // Neuer Bereich: in die erste Kategorie außer der Sammlung (gibt es keine, dann die Sammlung)
-    const kategorie = bereich.subs.find(k => !k.inbox) || bereich.subs[0];
-    await moveTo(id, { cat: bereich.id, area: kategorie ? kategorie.id : '' });
-   }
-  } else if (action === 'pk') {
-   await moveTo(id, { cat: placeOf(task).split('|')[0], area: otherId });
-  } else if (action === 'bl') {
-   await moveTo(id, { bl: otherId === '1' });
-  } else if (action === 'kind') toggleKind(task, otherId);
-  else if (action === 'rmk') unlinkBefore(task, otherId);
-  else if (action === 'rmp') { unlinkBefore(getTask(otherId), id); if (!parentsOf(id).length) task.goal = true; }
-  else if (action === 'addk' || action === 'addp') await linkExisting(task, action === 'addk');
-  else {
-   save();
-   render();
-   if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
-   return;
-  }
-  save();
-  render();
- }
-}
-// Schaltet ein Vorher-To-Do zwischen „geht sonst nicht“ und „hilft nur“ um
-function toggleKind(task, beforeId) {
- if (task.needs.includes(beforeId)) {
-  task.needs = task.needs.filter(id => id !== beforeId);
-  task.soft.push(beforeId);
- } else {
-  task.soft = task.soft.filter(id => id !== beforeId);
-  task.needs.push(beforeId);
- }
-}
 // Löst die Verbindung „beforeId kommt vor task“. Gehört das Vorher-To-Do danach
 // zu nichts mehr, wird es zu einem eigenen Ziel.
 function unlinkBefore(task, beforeId) {
@@ -5879,61 +5653,18 @@ function deleteTask(id) {
 }
 // Bereich löschen, nach Sicherheitsfrage. Die To-Dos bleiben und stehen danach unter „Ohne Bereich“.
 // Gibt true zurück, wenn gelöscht wurde.
-async function deleteBereich(id) {
- const bereich = getBereich(id);
- if (!bereich) return false;
- const count = allTasks().filter(t => !t.done && isIn(t, id)).length;
- if (!await confirmDelete(`Ganzen Bereich „${esc(bereich.name)}“ löschen?`,
-  `Der Bereich und alle Kategorien darin sind dann weg.${count === 1 ? ' Das offene To-Do bleibt und steht danach unter „Ohne Bereich“.' : count ? ` Die ${count} offenen To-Dos bleiben und stehen danach unter „Ohne Bereich“.` : ''}`)) return false;
- // Die To-Dos bleiben, sie stehen danach unter „Ohne Bereich“ (oder erben vom Ziel)
- undoSnapshot = snapshot();
- state.cats = state.cats.filter(b => b !== bereich);
- if (state.openCat === id) state.openCat = state.cats[0] ? state.cats[0].id : null;
- Object.values(state.tasks).forEach(t => { if (t.cat === id) t.cat = null; });
- save();
- render();
- toast('Bereich gelöscht. Die To-Dos sind noch da.', true);
- return true;
-}
-// 1.6.0: Overlay, dessen Änderungen sofort gelten (Einstellungen). onChange(vals) läuft bei jeder Eingabe;
-// vor der ersten Änderung wird der Stand für „Rückgängig“ gemerkt. Das X schließt.
-async function liveModal(html, onChange) {
- const before = snapshot();
- const pending = modal(html);
- const modalEl = $('#modal');
- const apply = () => { onChange(readModalValues(modalEl)); save(); render(); };
- // 1.7.4: Die Zuhörer gelten nur für dieses Overlay. Vorher blieben sie am (immer gleichen) #modal hängen: Beim
- // nächsten Overlay liefen die alten mit und schrieben Text und „Wichtig“ des neuen To-Dos auch in früher geöffnete
- // To-Dos. So tauchte ein To-Do nach dem Markieren scheinbar zusätzlich in anderen Bereichen auf.
- const listening = new AbortController();
- const only = { signal: listening.signal };
- modalEl.addEventListener('input', event => { if (event.target.matches('input.field, textarea.field')) apply(); }, only);
- modalEl.addEventListener('change', event => { if (!event.target.matches('input.field, textarea.field')) apply(); }, only);
- const r = await pending;
- listening.abort();
- if (snapshot() !== before) undoSnapshot = before;
- return r;
-}
-const colorChoicesHtml = currentColor => COLORS.map((color, i) => `<label style="--c:${color}" aria-label="Farbe ${i + 1}">`
+const colorChoicesHtml = (currentColor, list = COLORS) => list.map((color, i) => `<label style="--c:${color}" aria-label="${list === PALE_COLORS ? 'Blasse ' : ''}Farbe ${i + 1}">`
  + `<input type="radio" name="color" value="${color}"${currentColor === color ? ' checked' : ''}></label>`).join('');
 // Bereich anlegen (ohne id) oder seine Einstellungen (mit id): Name und Farbe.
 // 1.6.0: Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
 async function bereichDialog(id) {
  const bereich = id ? getBereich(id) : null;
  if (id && !bereich) return;
- if (bereich) {
-  await liveModal(`<h2>Bereich</h2>
-   <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" value="${esc(bereich.name)}" aria-label="Name" autocomplete="off">
-   <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(bereich.color)}</div>
-   <p class="live">Änderungen gelten sofort.</p>`, vals => {
-   if (vals.name) bereich.name = vals.name;
-   if (vals.color) bereich.color = vals.color;
-  });
-  return;
- }
+ if (bereich) { await bereichActions(id); return; }  // 1.15.0: Einstellungen = Overlay des Bereichs
  const r = await modal(`<h2>Neuer Bereich</h2>
   <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" placeholder="z. B. Freund*innen" aria-label="Name" autocomplete="off">
   <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(COLORS[state.cats.length % COLORS.length])}</div>
+  <p class="ovsub">Blass</p><div class="swatches pale">${colorChoicesHtml('', PALE_COLORS)}</div>
   <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
  if (r.v !== 'ok' || !r.vals.name) return;
  undoSnapshot = snapshot();
@@ -5944,60 +5675,6 @@ async function bereichDialog(id) {
  currentColumn = 0;
  save();
  render();
-}
-/* ---------- 1.6.0: Aktions-Overlay eines Elements ----------
-   Doppeltipp auf einen Namen (To-Do, Kartenkopf, Kategorie, Bereich) = Bearbeitungsmodus an Ort und Stelle: Textfeld,
-   daneben ⋯ und Mülleimer. Das ⋯ öffnet dieses Overlay mit allem, was man mit dem Element tun kann. Immer dieselbe
-   Reihenfolge: oben der Name (und Einstellungen wie Farbe oder Symbol; gelten sofort), darunter die Aktionen,
-   ganz unten rot „Löschen“. Der Mülleimer ist die Abkürzung zum Löschen. */
-const actionListHtml = actions => `<div class="setacts">${actions.filter(Boolean).map(([v, label, cls]) => buttonHtml(v, label, cls || '')).join('')}</div>`;
-async function todoActions(id) {
- const task = getTask(id);
- if (!task || isCard(task)) return;
- const card = cardOf(task);
- const wasDone = !!task.done;  // 1.10.1: auch Erledigte haben Einstellungen (ohne „Machbar“, mit „Wieder öffnen“)
- // 1.6.4: verschlankt. Neue To-Dos davor/danach/parallel gibt es über die „+“-Linien im Bearbeitungsmodus,
- // „Heute“ über den Tagesschalter am To-Do (Schalter „Planen“ oder Modus „Heute“). „Alle Verbindungen“ ist raus,
- // die Abhängigkeiten stellt man unter „Abhängigkeiten …“ ein (hinzufügen und lösen).
- const r = await liveModal(`<h2>To-Do</h2>
-  <label class="lbl" for="a-text">Text</label><input class="field" id="a-text" name="text" value="${esc(task.t)}" autocomplete="off" aria-label="Text">
-  <label class="opt improw"><input type="checkbox" name="important"${task.important ? ' checked' : ''}><span>Wichtig<small>Roter Kreis, steht ganz oben in der Spalte</small></span></label>
-  ${wasDone ? '' : `<div class="hset readyset"><label class="lbl">Machbar</label><div class="sgrp" role="radiogroup" aria-label="Machbar">${[
-   ['auto', 'Automatisch', 'Nach den Linien: machbar, wenn alles davor erledigt ist'],
-   ['yes', 'Direkt machbar', 'Auch wenn davor noch etwas offen ist'],
-   ['no', 'Noch nicht machbar', 'Grau, auch wenn nichts davor steht']
-  ].map(([value, label, sub]) => `<label class="srow"><input type="radio" name="ready" value="${value}"${(task.ready || 'auto') === value ? ' checked' : ''}>`
-   + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div></div>`}
-  ${actionListHtml([
-   task.done && ['reopen', 'Wieder öffnen'],
-   ['rep', isRepeating(task) ? `Wiederholen: ${repText(task.rep)} …` : 'Wiederholen …'],
-   !task.done && ['kind', `Art: ${KIND_NAMES[kindOf(task)]} …`],
-   ['move', 'Verschieben …'],
-   card && !isTheme(card) && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
-   isList(task) && ['lcopy', 'Liste kopieren'],
-   ['dep', 'Abhängigkeiten …'],
-   ['del', 'Löschen', 'danger']
-  ])}`, vals => {
-   if (vals.text) { task.t = vals.text; ensureList(task); }
-   // 1.7.2: „Wichtig“ (optionales Feld, fehlt = nicht wichtig)
-   if (vals.important) task.important = true;
-   else delete task.important;
-   // 1.8.5: Machbar von Hand (optionales Feld, fehlt = automatisch). 1.10.1: bei Erledigtem nicht angezeigt, bleibt
-   if (wasDone) return;
-   if (vals.ready === 'yes' || vals.ready === 'no') task.ready = vals.ready;
-   else delete task.ready;
-  });
- if (!getTask(id)) return;
- switch (r.v) {
-  case 'reopen': if (getTask(id).done) toggleDone(id); break;
-  case 'rep': repeatDialog(id); break;
-  case 'kind': kindDialog(id); break;
-  case 'move': moveDialog({ task: id }); break;
-  case 'bl': moveTo(card.id, { bl: !card.backlog }); break;
-  case 'dep': dependencyDialog(id); break;
-  case 'lcopy': copyList(id); break;
-  case 'del': deleteWithUndo(id); break;
- }
 }
 /* ---------- 1.12.0 (Bo): Art eines To-Dos ----------
    Es gibt drei Arten: Einzel-To-Do, Liste (Text beginnt mit „Liste:“, Punkte in task.list) und Themenkarte (Karte
@@ -6017,7 +5694,7 @@ const KIND_ICONS = {
  theme: ICON_CARD_SMALL
 };
 const kindOf = task => isCard(task) ? 'theme' : isList(task) ? 'list' : 'single';
-const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'important', 'today', 'todayDay', 'todayOrder'];
+const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
 // Wiederholung, Wichtig und Tagesplan von from auf to übertragen (bei from danach weg)
 function passKindFields(from, to) {
  KIND_FIELDS.forEach(key => {
@@ -6055,7 +5732,20 @@ function changeKind(id, kind) {
  // Themenkarte mit genau einem offenen To-Do → dieses To-Do ist dann ein Einzel-To-Do (der Kopf fällt weg).
  // Erledigte To-Dos der Karte kommen je auf eine eigene Karte am selben Ort (bleiben unter „Erledigt“).
  const openOnCard = todos.filter(t => !t.done);
- if (kind === 'single' && openOnCard.length > 1) return null;
+ // 1.15.0 (Bo): Mit mehreren offenen To-Dos zerfällt die Karte in Einzel-To-Dos, jedes auf einer eigenen Karte direkt
+ // darunter (das Overlay sagt es vorher). Die Verbindungen zwischen ihnen fallen weg, das erste bleibt auf dieser Karte.
+ if (kind === 'single' && openOnCard.length > 1) {
+  const ids = new Set(todos.map(t => t.id));
+  todos.forEach(t => { t.needs = t.needs.filter(x => !ids.has(x)); });
+  openOnCard.slice(1).forEach((t, i) => {
+   const own = newCard({ cat: task.cat, area: task.area, backlog: !!task.backlog, prio: (task.prio || 0) - (i + 1) * 0.01 });
+   t.in = own.id;
+   t.ord = 0;
+   if (task.important && !t.important) t.important = true;
+   if (Array.isArray(task.tags) && !t.tags) t.tags = [...task.tags];
+  });
+  openOnCard.splice(1);
+ }
  if (kind === 'single' && openOnCard.length === 1) {
   const only = openOnCard[0];
   todos.filter(t => t.done).forEach(t => {
@@ -6087,36 +5777,171 @@ function changeKind(id, kind) {
  delete task.regel;
  return todo;
 }
-async function kindDialog(id) {
- const task = getTask(id);
- if (!task) return;
- const now = kindOf(task);
- const emptyCard = !isCard(task) || todosOf(task).filter(t => !t.done).length <= 1;
- const opt = (kind, sub, off = false) => `<button type="button" class="btn kindbtn${kind === now ? ' cur' : ''}" data-v="${kind}"${kind === now || off ? ' disabled' : ''}>`
-  + `${KIND_ICONS[kind]}<span>${KIND_NAMES[kind]}${kind === now ? ' (jetzt)' : ''}<small>${sub}</small></span></button>`;
- const r = await modal(`<h2>Art ändern</h2><p>${esc(shownTitle(task) || cardLabel(task))}</p><div class="setacts kindset">`
-  + opt('single', 'Ein To-Do zum Abhaken', !emptyCard)
-  + opt('list', isCard(task) && todosOf(task).length ? 'Die To-Dos der Karte werden Punkte der Liste' : 'Mit Punkten zum Abhaken')
-  + opt('theme', isList(task) && (task.list || []).length ? 'Kopf einer Karte, die Punkte werden To-Dos darauf' : 'Kopf einer Karte, To-Dos kommen darunter')
-  + `</div>${emptyCard ? '' : '<p class="snote">Einzel-To-Do geht nur, wenn höchstens ein offenes To-Do auf der Karte steht.</p>'}`
-  + `<p class="snote">Wiederholung, „Wichtig“ und der Tagesplan bleiben, wie sie sind.</p>`);
- if (!KIND_NAMES[r.v] || r.v === now) return;
- const before = snapshot();
- const result = changeKind(id, r.v);
- if (!result) return;
- undoSnapshot = before;
+/* ---------- 1.15.0 (Bo): Ein Overlay für alles. Das ⋯ öffnet es direkt (kein Zwischenmenü). ----------
+   Grundaufbau, für jedes Ding gleich, nur verschieden „bestückt“ (ovShellHtml):
+     1. oben klein in Großbuchstaben die Art: Bereich, Kategorie, Themenkarte, Einzel-To-Do, Liste, Tagesplan.
+        Bei To-Dos und Themenkarten ist das ein Auswahlmenü (mit Symbol): Art umstellen.
+     2. „In: …“ bzw. „Position“ (Ort mit Auswahlmenüs, Reihenfolge per Ziehen)
+     3. Name (bei Kategorie mit Symbol davor, bei Bereich mit Farbe davor), darunter Notiz bzw. Beschreibung
+     4. „Einstellungen“ als Akkordeon. Aktionen ohne Aufklappen (Liste kopieren, Neu erstellen) sind einfache Zeilen.
+        Löschen steht immer ganz unten, rot, mit Mülleimer und kurzer Rückfrage im aufgeklappten Punkt.
+     5. unten „Abbrechen“ und „Fertig“, oben rechts das X.
+   Entwurf: Erst „Fertig“ übernimmt die Änderungen. „Abbrechen“, X und Esc verwerfen sie (state zurück auf den
+   Stand vor dem Öffnen). Klick daneben schließt nicht. Ausnahmen, die sofort gelten:
+     - Markierungen anlegen und löschen (sie gelten für alle To-Dos, state.tags)
+     - Aktionen (Duplizieren, Neu erstellen, Löschen, Liste kopieren). Duplizieren und Neu erstellen übernehmen
+       vorher, was im Overlay geändert wurde, und schließen es.
+   Freischaltung und Abhängigkeiten ändern state gleich (damit die Kette im Overlay stimmt), werden bei „Abbrechen“
+   aber mit verworfen. Art und Ort werden erst bei „Fertig“ umgestellt. */
+const ICON_COPY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+const ICON_PLUS_ROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const OV_KIND_LABELS = { bereich: 'Bereich', kategorie: 'Kategorie', theme: 'Themenkarte', single: 'Einzel-To-Do', list: 'Liste', heute: 'Tagesplan' };
+// Markierungen (Tags): state.tags = [{ id, name, color }], am To-Do bzw. an der Themenkarte task.tags = [IDs].
+// Knallige Farben, damit sie sich von den gedeckten Bereichsfarben abheben. Rot bleibt „Wichtig!“ vorbehalten.
+const TAG_COLORS = ['#ff2d95', '#ff7a00', '#ffc400', '#19c26b', '#00bcd4', '#2f6bff', '#a033ff'];
+const allTags = () => Array.isArray(state.tags) ? state.tags : [];
+const tagsOf = task => (task && Array.isArray(task.tags) ? task.tags : []).map(id => allTags().find(g => g.id === id)).filter(Boolean);
+// Linien am linken Rand (To-Do-Zeile bzw. ganze Themenkarte). Der Name steht im Tooltip und für Screenreader.
+function tagLinesHtml(task, cls) {
+ const tags = tagsOf(task);
+ if (!tags.length || task.done) return '';
+ return `<span class="${cls}" role="img" aria-label="Markierung: ${esc(tags.map(g => g.name).join(', '))}" title="${esc(tags.map(g => g.name).join(', '))}">`
+  + tags.map(g => `<i style="--tg:${g.color}"></i>`).join('') + '</span>';
+}
+// Verweise auf gelöschte Markierungen entfernen
+function cleanTagRefs() {
+ const ids = new Set(allTags().map(g => g.id));
+ Object.values(state.tasks).forEach(t => {
+  if (!Array.isArray(t.tags)) return;
+  const keep = t.tags.filter(id => ids.has(id));
+  if (keep.length) t.tags = keep; else delete t.tags;
+ });
+}
+
+// ---- Bausteine ----
+const ovAccHtml = (sec, title, body, { value = '', open = false, cls = '', icon = '' } = {}) =>
+ `<section class="acc${cls ? ' ' + cls : ''}" data-sec="${sec}"><button type="button" class="acch" data-ov="acc" aria-expanded="${open}">${icon}<span class="acct">${title}</span>`
+ + `<small class="accv">${value}</small>${ICON_CHEVRON}</button><div class="accb"${open ? '' : ' hidden'}>${body}</div></section>`;
+const ovActHtml = (act, title, icon, cls = '') => `<button type="button" class="acch accact${cls ? ' ' + cls : ''}" data-ov="${act}">${icon}<span class="acct">${title}</span></button>`;
+// Löschen: ganz unten, rot, Mülleimer. Aufgeklappt die Rückfrage mit den Knöpfen (buttons = [[act, label, cls]])
+const ovDeleteHtml = (title, question, buttons, open) => ovAccHtml('del', title,
+ `<p class="ovq">${question}</p><div class="ovqbtns"><button type="button" class="btn ghost" data-ov="accclose">Abbrechen</button>`
+ + buttons.map(([act, label, cls]) => `<button type="button" class="btn ${cls || ''}" data-ov="${act}">${label}</button>`).join('') + '</div>',
+ { cls: 'danger', icon: ICON_TRASH, open });
+function ovShellHtml({ kind, kindHtml = '', inHtml = '', mainHtml = '', accHtml = '', afterAcc = '' }) {
+ return `<div class="ov" data-kind="${kind}"><div class="ovkind">${kindHtml || `<span class="ovklbl">${OV_KIND_LABELS[kind]}</span>`}</div>`
+  + (inHtml ? `<div class="ovin">${inHtml}</div>` : '') + mainHtml
+  + `<h3 class="ovsec">Einstellungen</h3><div class="ovacc">${accHtml}</div>${afterAcc}`
+  + `<div class="btns ovbtns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div></div>`;
+}
+// Öffnet das Overlay. handlers: { [data-ov]: (button, box) => … } für die Knöpfe im Overlay, onChange(event, box).
+// Gibt { v, vals } zurück (v = 'ok' bei „Fertig“, sonst eine Aktion oder null/'' = verwerfen).
+async function ovRun(html, handlers = {}, onChange = null, setup = null) {
+ const pending = modal(html, { sticky: true });
+ const box = $('#modal .box');
+ const listening = new AbortController();
+ const only = { signal: listening.signal };
+ box.addEventListener('click', event => {
+  const button = event.target.closest('[data-ov]');
+  if (!button || !box.contains(button)) return;
+  const act = button.dataset.ov;
+  if (act === 'acc') {
+   const open = button.getAttribute('aria-expanded') !== 'true';
+   button.setAttribute('aria-expanded', open);
+   button.nextElementSibling.hidden = !open;
+   return;
+  }
+  if (act === 'accclose') {
+   const head = button.closest('.acc').querySelector('.acch');
+   head.setAttribute('aria-expanded', 'false');
+   head.nextElementSibling.hidden = true;
+   return;
+  }
+  if (handlers[act]) handlers[act](button, box, event);
+ }, only);
+ if (onChange) {
+  box.addEventListener('change', event => onChange(event, box), only);
+  box.addEventListener('input', event => onChange(event, box), only);
+ }
+ if (setup) setup(box, only);
+ const r = await pending;
+ listening.abort();
+ return r;
+}
+const ovClose = value => { if (closeOpenModal) closeOpenModal(value); };
+// Verwerfen: state zurück. Markierungen (global) bleiben, wie sie jetzt sind.
+function ovDiscard(before) {
+ const tags = allTags();
+ state = JSON.parse(before);
+ if (tags.length) state.tags = tags; else delete state.tags;
+ cleanTagRefs();
  save();
  render();
- toast(`Jetzt ${r.v === 'single' ? 'ein Einzel-To-Do' : r.v === 'list' ? 'eine Liste' : 'eine Themenkarte'}.`, true);
 }
-/* 1.10.0 (Bo): Wiederholung eines To-Dos einstellen (⋯ im Bearbeitungsmodus → „Wiederholen …“).
+const ovOption = (value, text, selected, disabled = false) => `<option value="${esc(value)}"${selected ? ' selected' : ''}${disabled ? ' disabled' : ''}>${esc(text)}</option>`;
+const ovSelect = (name, label, options, cls = '') => `<select class="ovsel${cls ? ' ' + cls : ''}" name="${name}" aria-label="${label}">${options}</select>`;
+
+/* ---- Position per Ziehen (Kategorie in ihrem Bereich, Bereich in der Liste der Bereiche) ----
+   Ein kleines Auswahlmenü „Position 2“ klappt die Liste mit Nummern auf. Die eigene Zeile ist hervorgehoben und
+   lässt sich am Griff ziehen (oder mit den Pfeilen eine Stelle hoch/runter). list = [{ id, name }], ownId. */
+function ovPosHtml(list, ownId) {
+ return list.map((x, i) => x.id === ownId
+  ? `<li class="cur" data-id="${esc(x.id)}"><b class="ovpnum">${i + 1}</b><span class="ovpgrip" aria-hidden="true">${ICON_GRIP}</span><span class="ovpname">${esc(x.name)}</span>`
+   + `<button type="button" class="mini" data-ov="posup" aria-label="Eine Stelle nach oben">↑</button><button type="button" class="mini" data-ov="posdown" aria-label="Eine Stelle nach unten">↓</button></li>`
+  : `<li data-id="${esc(x.id)}"><b class="ovpnum">${i + 1}</b><span class="ovpname">${esc(x.name)}</span></li>`).join('');
+}
+function ovPosRenumber(box) {
+ const items = [...box.querySelectorAll('.ovpos li')];
+ items.forEach((li, i) => { li.querySelector('.ovpnum').textContent = i + 1; });
+ const cur = items.findIndex(li => li.classList.contains('cur'));
+ const button = box.querySelector('.ovposbtn b');
+ if (button) button.textContent = cur + 1;
+ return cur;
+}
+const ovPosIndex = box => [...box.querySelectorAll('.ovpos li')].findIndex(li => li.classList.contains('cur'));
+const ovPosHandlers = {
+ pos: (button, box) => {
+  const list = box.querySelector('.ovpos');
+  list.hidden = !list.hidden;
+  button.setAttribute('aria-expanded', !list.hidden);
+ },
+ posup: (button, box) => { const li = button.closest('li'); if (li.previousElementSibling) li.previousElementSibling.before(li); ovPosRenumber(box); button.focus(); },
+ posdown: (button, box) => { const li = button.closest('li'); if (li.nextElementSibling) li.nextElementSibling.after(li); ovPosRenumber(box); button.focus(); }
+};
+// Ziehen am Griff (Maus und Finger)
+function ovPosSetup(box, only) {
+ box.addEventListener('pointerdown', event => {
+  const li = event.target.closest('.ovpos li.cur');
+  if (!li || event.target.closest('button')) return;
+  event.preventDefault();
+  li.setPointerCapture?.(event.pointerId);
+  li.classList.add('drag');
+  const move = e => {
+   const others = [...li.parentElement.children].filter(x => x !== li);
+   const below = others.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+   if (below) below.before(li); else li.parentElement.append(li);
+   ovPosRenumber(box);
+  };
+  const up = () => {
+   li.classList.remove('drag');
+   li.removeEventListener('pointermove', move);
+   li.removeEventListener('pointerup', up);
+   li.removeEventListener('pointercancel', up);
+  };
+  li.addEventListener('pointermove', move);
+  li.addEventListener('pointerup', up);
+  li.addEventListener('pointercancel', up);
+ }, only);
+}
+const ovPosRowHtml = (list, ownId, label) => {
+ const index = list.findIndex(x => x.id === ownId);
+ return `<span class="ovinl">Position</span><button type="button" class="ovposbtn" data-ov="pos" aria-expanded="false" aria-label="${label}: Position ändern"><b>${index + 1}</b>${ICON_CHEVRON}</button>`;
+};
+
+/* ---- Wiederkehren (Wiederholung, 1.10.0) im Akkordeon ----
    Wie oft: Nie / Täglich / An bestimmten Wochentagen. Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
-   Gilt sofort; jede Änderung zählt ab heute (rep.from). Ist heute ein fälliger Tag, steht es gleich im Tagesplan. */
-async function repeatDialog(id) {
- const task = getTask(id);
- if (!task) return;
- const asCard = isCard(task);
- const before = snapshot();
+   Übernommen wird es erst mit „Fertig“; nur eine echte Änderung zählt ab heute (rep.from). */
+function repBodyHtml(task) {
  const today = todayKey();
  const rep = validRep(task.rep) ? task.rep : null;
  const every = !rep ? 'none' : isDaily(rep) ? 'daily' : 'weekly';
@@ -6127,8 +5952,7 @@ async function repeatDialog(id) {
  const radio = (name, value, label, sub, checked) => `<label class="srow"><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}>`
   + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
  const weekdays = WEEKDAY_NAMES.map((name, d) => `<label><input type="checkbox" name="wd${d}"${days.includes(d) ? ' checked' : ''}><b>${name}</b></label>`).join('');
- const pending = modal(`<h2>Wiederholen</h2><div class="hset repset"><p class="rtodo">${asCard ? 'Themenkarte ' : ''}${esc(shownTitle(task) || cardLabel(task))}</p>`
-  + `<h3 class="shd">Wie oft</h3><div class="sgrp">`
+ return `<div class="hset repset"><h3 class="shd">Wie oft</h3><div class="sgrp">`
   + radio('every', 'none', 'Nicht wiederholen', '', every === 'none')
   + radio('every', 'daily', 'Täglich', '', every === 'daily')
   + radio('every', 'weekly', 'An bestimmten Tagen jede Woche', '', every === 'weekly')
@@ -6139,160 +5963,653 @@ async function repeatDialog(id) {
   + `<div class="repn rcount"><input class="field" type="number" name="n" min="1" max="3650" inputmode="numeric" value="${n}" aria-label="Anzahl Tage"><span>Tage</span></div>`
   + radio('end', 'date', 'Bis zu einem Datum', 'einschließlich', end === 'date')
   + `<div class="repn rdate"><input class="field" type="date" name="until" min="${today}" value="${until}" aria-label="Letzter Tag"></div>`
-  + `</div></div><p class="snote rsum" role="status"></p>`
-  + (asCard ? `<p class="snote">Gilt sofort. An jedem fälligen Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan. Die To-Dos darauf wiederholen sich nur, wenn sie selbst eine Wiederholung haben.</p></div>`
-   : `<p class="snote">Gilt sofort. Abgehakt gilt nur für den Tag: Am nächsten fälligen Tag ist es wieder offen und steht von selbst im Tagesplan.</p></div>`));
- const box = $('#modal .box');
- const apply = () => {
-  const vals = readModalValues(box);
-  const t = getTask(id);
-  if (!t) return;
-  if (vals.every === 'none' || !vals.every) {
-   delete t.rep;
-   delete t.repDone;
-   delete t.repAuto;
-   delete t.repSkip;
-  } else {
-   let picked = WEEKDAY_NAMES.map((_, d) => d).filter(d => vals[`wd${d}`]);
-   if (vals.every === 'weekly' && !picked.length) {
-    // Ohne Wochentag wäre es nie dran: den heutigen Tag wieder anhaken
-    picked = [weekdayOfKey(today)];
-    box.querySelector(`input[name=wd${picked[0]}]`).checked = true;
-   }
-   const next = { days: vals.every === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : picked, from: today, end: vals.end || 'never' };
-   const count = Math.round(Number(vals.n));
-   if (next.end === 'count') next.n = count > 0 ? Math.min(count, 3650) : 1;
-   if (next.end === 'date') next.until = DAY_KEY_PATTERN.test(vals.until || '') && vals.until >= today ? vals.until : today;
-   t.rep = next;
-   // Neu eingestellt: heute darf es (wieder) von selbst in den Tagesplan
-   delete t.repAuto;
-   applyRepeats();
-  }
-  box.querySelector('.rhow').hidden = !validRep(t.rep);
-  box.querySelector('.rsum').textContent = validRep(t.rep) ? repSummary(t.rep) : asCard ? 'Einmalige Karte.' : 'Einmaliges To-Do.';
-  save();
-  render();
- };
- box.querySelector('.rsum').textContent = rep ? repSummary(rep) : asCard ? 'Einmalige Karte.' : 'Einmaliges To-Do.';
- const listening = new AbortController();
- box.addEventListener('change', apply, { signal: listening.signal });
- box.addEventListener('input', event => { if (event.target.name === 'n') apply(); }, { signal: listening.signal });
- await pending;
- listening.abort();
- if (snapshot() !== before) { undoSnapshot = before; toast('Wiederholung eingestellt.', true); }
+  + `</div></div><p class="snote">${isCard(task) ? 'An jedem fälligen Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan.'
+   : 'Abgehakt gilt nur für den Tag: Am nächsten fälligen Tag ist es wieder offen und steht von selbst im Tagesplan.'}</p></div>`;
 }
-// 1.6.4: Abhängigkeiten eines To-Dos einstellen: „Erst freischalten nach …“ hinzufügen und lösen (×).
-// Jede Änderung gilt sofort; „Rückgängig“ nimmt danach alles aus diesem Overlay auf einmal zurück.
-async function dependencyDialog(id) {
- const before = snapshot();
- for (;;) {
-  const task = getTask(id);
-  if (!task) return;
-  const r = await modal(`<h2>Abhängigkeiten</h2><p>${esc(shownTitle(task))}</p>${connectionsBodyHtml(task)}`);
-  const [action, otherId] = (r.v || '').split(':');
-  if (action === 'rmk') unlinkBefore(task, otherId);
-  else if (action === 'addk') await linkExisting(task, true);
-  else {
-   save();
-   render();
-   if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
-   return;
-  }
-  save();
-  render();
+// Wiederholung aus den Feldern (null = keine). Ohne Wochentag wäre es nie dran: dann der heutige Tag.
+function repFromVals(vals) {
+ if (!vals.every || vals.every === 'none') return null;
+ const today = todayKey();
+ let days = WEEKDAY_NAMES.map((_, d) => d).filter(d => vals[`wd${d}`]);
+ if (vals.every === 'daily') days = [0, 1, 2, 3, 4, 5, 6];
+ if (!days.length) days = [weekdayOfKey(today)];
+ const rep = { days, from: today, end: vals.end || 'never' };
+ const count = Math.round(Number(vals.n));
+ if (rep.end === 'count') rep.n = count > 0 ? Math.min(count, 3650) : 1;
+ if (rep.end === 'date') rep.until = DAY_KEY_PATTERN.test(vals.until || '') && vals.until >= today ? vals.until : today;
+ return rep;
+}
+const repSame = (a, b) => (!a && !b) || (!!a && !!b && a.days.join() === b.days.join() && (a.end || 'never') === b.end
+ && (b.end !== 'count' || a.n === b.n) && (b.end !== 'date' || a.until === b.until));
+function applyRep(task, vals) {
+ const old = validRep(task.rep) ? task.rep : null;
+ const next = repFromVals(vals);
+ if (repSame(old, next)) return;
+ if (!next) { delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; return; }
+ task.rep = next;
+ delete task.repAuto;   // neu eingestellt: heute darf es (wieder) von selbst in den Tagesplan
+}
+const repValueText = rep => rep ? repText(rep) : 'Nie';
+
+/* ---- Markierung setzen ----
+   „Wichtig!“ (wie bisher: roter Kreis, steht ganz oben; bei der Themenkarte rote Linie) und eigene Markierungen.
+   Eigene Markierungen sind eine schmale Linie am linken Rand: an der To-Do-Zeile, bei einer Themenkarte am ganzen
+   Kartenrand (neben einer schon vorhandenen Linie). „+ Markierung“ legt eine neue an (gilt dann für alle To-Dos),
+   der Mülleimer daneben löscht sie überall. checked = Set der angehakten IDs ('imp' = Wichtig). */
+function markBodyHtml(checked) {
+ const chip = (name, label, color, on) => `<label class="tagchip${color ? '' : ' imp'}"${color ? ` style="--tg:${color}"` : ''}>`
+  + `<input type="checkbox" name="${name}"${on ? ' checked' : ''}><i aria-hidden="true"></i><span>${label}</span></label>`;
+ return `<div class="tags"><div class="tagrow">${chip('important', 'Wichtig!', '', checked.has('imp'))}</div>`
+  + allTags().map(g => `<div class="tagrow" data-tag="${g.id}">${chip('tag_' + g.id, esc(g.name), g.color, checked.has(g.id))}`
+   + `<button type="button" class="mini tagdel" data-ov="tagdel" data-tag="${g.id}" aria-label="Markierung „${esc(g.name)}“ löschen" title="Löschen">${ICON_TRASH}</button></div>`).join('')
+  + `</div><button type="button" class="link tagadd" data-ov="tagnew">+ Markierung</button>`
+  + `<div class="tagnew" hidden><input class="field" name="_tagname" placeholder="Name, z. B. Anrufen" autocomplete="off" aria-label="Name der Markierung" data-enter=".tagnew [data-ov=tagok]">`
+  + `<div class="tagcols" role="radiogroup" aria-label="Farbe">${TAG_COLORS.map((c, i) => `<label style="--tg:${c}" aria-label="Farbe ${i + 1}"><input type="radio" name="_tagcolor" value="${c}"${i === 0 ? ' checked' : ''}></label>`).join('')}</div>`
+  + `<div class="ovqbtns"><button type="button" class="btn ghost" data-ov="tagno">Abbrechen</button><button type="button" class="btn" data-ov="tagok">Anlegen</button></div></div>`
+  + `<p class="snote">Eigene Markierungen gelten für alle To-Dos. Sie erscheinen als schmale Linie am linken Rand.</p>`;
+}
+const markChecked = box => new Set([...box.querySelectorAll('.tags input[type=checkbox]:checked')].map(i => i.name === 'important' ? 'imp' : i.name.slice(4)));
+const markValueText = checked => [checked.has('imp') ? 'Wichtig!' : '', ...allTags().filter(g => checked.has(g.id)).map(g => g.name)].filter(Boolean).join(', ') || 'Keine';
+function markRefresh(box, checked) {
+ const body = box.querySelector('[data-sec=mark] .accb');
+ body.innerHTML = markBodyHtml(checked);
+ box.querySelector('[data-sec=mark] .accv').textContent = markValueText(checked);
+}
+const markHandlers = {
+ tagnew: (button, box) => { box.querySelector('.tagnew').hidden = false; button.hidden = true; box.querySelector('[name=_tagname]').focus(); },
+ tagno: (button, box) => markRefresh(box, markChecked(box)),
+ tagok: (button, box) => {
+  const name = box.querySelector('[name=_tagname]').value.trim();
+  if (!name) { box.querySelector('[name=_tagname]').focus(); return; }
+  const color = (box.querySelector('[name=_tagcolor]:checked') || {}).value || TAG_COLORS[0];
+  const tag = { id: uid(), name, color };
+  state.tags = [...allTags(), tag];
+  const checked = markChecked(box);
+  checked.add(tag.id);   // neu angelegt = gleich für dieses To-Do gesetzt
+  markRefresh(box, checked);
+ },
+ tagdel: (button, box) => {
+  const row = button.closest('.tagrow');
+  const tag = allTags().find(g => g.id === button.dataset.tag);
+  if (!tag) return;
+  row.innerHTML = `<span class="tagask">„${esc(tag.name)}“ überall entfernen?</span><button type="button" class="btn ghost" data-ov="tagkeep">Nein</button>`
+   + `<button type="button" class="btn danger" data-ov="tagkill" data-tag="${tag.id}">Entfernen</button>`;
+ },
+ tagkeep: (button, box) => markRefresh(box, markChecked(box)),
+ tagkill: (button, box) => {
+  const id = button.dataset.tag;
+  const checked = markChecked(box);
+  state.tags = allTags().filter(g => g.id !== id);
+  if (!state.tags.length) delete state.tags;
+  cleanTagRefs();
+  checked.delete(id);
+  markRefresh(box, checked);
  }
+};
+function applyMarks(task, vals) {
+ if (vals.important) task.important = true; else delete task.important;
+ const ids = allTags().filter(g => vals['tag_' + g.id]).map(g => g.id);
+ if (ids.length) task.tags = ids; else delete task.tags;
 }
-// 1.10.1: Einstellungen eines erledigten Eintrags: To-Do → todoActions, erledigte ganze Karte → cardActions
-function doneActions(id) {
+
+/* ---- Freischaltung und Abhängigkeit ----
+   Davor (worauf das To-Do wartet), das To-Do selbst und danach (was auf es wartet), untereinander wie die Kette auf
+   der Karte. Hinter jedem To-Do ein Schalter mit Auge: weiß = startklar, grau durchgestrichen = ausgegraut.
+   Voreingestellt ist er automatisch (nach den Linien). Von Hand umgestellt steht „↺ automatisch“ daneben.
+   × löst eine Verbindung. Darunter „+ Erst freischalten nach …“ (Bereich → Kategorie → To-Do). */
+function eyeSwitchHtml(t) {
+ if (t.done) return '<span class="eyedone">erledigt</span>';
+ const ready = !isWaiting(t);
+ return (t.ready ? `<button type="button" class="eyeauto" data-ov="eyeauto" data-id="${t.id}" title="Wieder automatisch (nach den Linien)">↺ automatisch</button>` : '')
+  + `<button type="button" class="eyesw" data-ov="eye" data-id="${t.id}" role="switch" aria-checked="${ready}"`
+  + ` aria-label="${esc(shownTitle(t))}: ${ready ? 'startklar' : 'ausgegraut'}" title="${ready ? 'Startklar. Antippen: ausgrauen' : 'Ausgegraut. Antippen: startklar machen'}"><i>${ready ? ICON_EYE : ICON_EYE_OFF}</i></button>`;
+}
+function unlockBodyHtml(task) {
+ const befores = [...new Set(task.needs)].map(getTask).filter(t => t && !isCard(t));
+ const afters = allTasks().filter(t => t.needs.includes(task.id));
+ const home = cardOf(task);
+ const where = t => cardOf(t) !== home ? `<small>${esc(placeName(...placeOf(t).split('|')))}</small>` : '';
+ const row = (t, cls, unlink) => `<li class="${cls}${t.done ? ' udone' : isWaiting(t) ? ' uwait' : ''}"><span class="udot" aria-hidden="true"></span>`
+  + `<span class="utx">${esc(shownTitle(t))}${where(t)}</span>${unlink ? `<button type="button" class="mini" data-ov="${unlink}" data-id="${t.id}" aria-label="Verbindung zu „${esc(shownTitle(t))}“ lösen" title="Verbindung lösen">×</button>` : ''}${eyeSwitchHtml(t)}</li>`;
+ return `<p class="ulbl">Davor</p>${befores.length ? `<ol class="uchain">${befores.map(t => row(t, '', 'unbefore')).join('')}</ol>` : '<p class="snote">Nichts. Es wartet auf nichts.</p>'}`
+  + `<ol class="uchain uself">${row(task, 'self', '')}</ol>`
+  + `<p class="ulbl">Danach</p>${afters.length ? `<ol class="uchain">${afters.map(t => row(t, '', 'unafter')).join('')}</ol>` : '<p class="snote">Nichts wartet darauf.</p>'}`
+  + `<button type="button" class="link" data-ov="linknew">+ Erst freischalten nach …</button>`
+  + `<div class="ulink" hidden><select class="ovsel" name="_lb" aria-label="Bereich"></select><select class="ovsel" name="_lk" aria-label="Kategorie"></select>`
+  + `<select class="ovsel" name="_lo" aria-label="To-Do"></select><div class="ovqbtns"><button type="button" class="btn ghost" data-ov="linkno">Abbrechen</button>`
+  + `<button type="button" class="btn" data-ov="linkok">Verknüpfen</button></div></div>`
+  + `<p class="snote">Das Auge zeigt, ob ein To-Do startklar ist (weiß) oder ausgegraut (grau). Antippen stellt es von Hand um.</p>`;
+}
+const unlockValueText = task => {
+ const n = openNeeds(task).length;
+ return task.ready === 'yes' ? 'von Hand startklar' : task.ready === 'no' ? 'von Hand ausgegraut' : n ? `wartet auf ${n}` : 'startklar';
+};
+function unlockRefresh(box, id) {
  const task = getTask(id);
- if (!task) return;
- if (isCard(task)) cardActions(id);
- else todoActions(id);
+ const sec = box.querySelector('[data-sec=dep]');
+ if (!task || !sec) return;
+ sec.querySelector('.accb').innerHTML = unlockBodyHtml(task);
+ sec.querySelector('.accv').textContent = unlockValueText(task);
+ render();
 }
-async function cardActions(cardId) {
- const card = getTask(cardId);
- if (!isCard(card)) return;
- const r = await liveModal(`<h2>Karte</h2>
-  <label class="lbl" for="a-head">Thema</label><input class="field" id="a-head" name="head" value="${esc(card.t || '')}" placeholder="Kartenthema" autocomplete="off" aria-label="Thema der Karte">
-  <label class="opt improw"><input type="checkbox" name="important"${card.important ? ' checked' : ''}><span>Wichtig<small>Rote Linie am linken Rand, Karte steht ganz oben in der Spalte</small></span></label>
-  ${actionListHtml([
-   ['rep', isRepeating(card) ? `Wiederholen: ${repText(card.rep)} …` : 'Wiederholen …'],
-   !card.done && ['kind', `Art: ${KIND_NAMES.theme} …`],
-   ['move', 'Verschieben …'],
-   !card.regel && ['bl', card.backlog ? 'Zurück nach Zeitnah' : 'Ins Backlog'],
-   hasHead(card) && ['headdel', 'Themenkopf entfernen'],
-   ['del', 'Karte löschen', 'danger']
-  ])}`, vals => {
-   if (vals.head) { card.t = vals.head; card.theme = true; }
-   // 1.7.5: „Wichtig“ für die ganze Karte (optionales Feld, fehlt = nicht wichtig)
-   if (vals.important) card.important = true;
-   else delete card.important;
-  });
- if (!getTask(cardId)) return;
- switch (r.v) {
-  case 'rep': repeatDialog(cardId); break;
-  case 'kind': kindDialog(cardId); break;
-  case 'move': moveDialog({ task: cardId }); break;
-  case 'bl': moveTo(cardId, { bl: !card.backlog }); break;
-  case 'headdel': removeHead(cardId); break;
-  case 'del': deleteWithUndo(cardId); break;
+// Schalter: zeigt den tatsächlichen Zustand. Stimmt die Wahl mit „automatisch“ überein, fällt task.ready weg.
+function toggleReady(t) {
+ const makeReady = isWaiting(t);
+ t.ready = makeReady ? 'yes' : 'no';
+ const auto = openNeeds(t).length > 0;   // automatisch ausgegraut?
+ if (makeReady === !auto) delete t.ready;
+}
+function unlockHandlers(id) {
+ return {
+  eye: (button, box) => { const t = getTask(button.dataset.id); if (t) toggleReady(t); unlockRefresh(box, id); box.querySelector(`[data-ov=eye][data-id="${CSS.escape(button.dataset.id)}"]`)?.focus(); },
+  eyeauto: (button, box) => { const t = getTask(button.dataset.id); if (t) delete t.ready; unlockRefresh(box, id); },
+  unbefore: (button, box) => { unlinkBefore(getTask(id), button.dataset.id); unlockRefresh(box, id); },
+  unafter: (button, box) => { const other = getTask(button.dataset.id); if (other) unlinkBefore(other, id); unlockRefresh(box, id); },
+  linknew: (button, box) => {
+   const task = getTask(id);
+   const choices = canPrecede(id);
+   const panel = box.querySelector('.ulink');
+   if (!choices.length) { panel.innerHTML = '<p class="snote">Gerade passt nichts.</p>'; panel.hidden = false; button.hidden = true; return; }
+   const lb = panel.querySelector('[name=_lb]'), lk = panel.querySelector('[name=_lk]'), lo = panel.querySelector('[name=_lo]');
+   const [ownB, ownK] = placeOf(task).split('|');
+   const bereiche = visibleBereiche().filter(b => choices.some(t => isIn(t, b.id)));
+   const fillTasks = () => {
+    const bereich = getBereich(lb.value);
+    lo.innerHTML = taskOptionsHtml(choices.filter(t => isIn(t, lb.value, bereich && bereich.subs.length ? lk.value : '')));
+   };
+   const fillKat = preferred => {
+    const bereich = getBereich(lb.value);
+    const kats = bereich ? bereich.subs.filter(k => choices.some(t => isIn(t, bereich.id, k.id))) : [];
+    const chosen = kats.find(k => k.id === preferred) || kats[0];
+    lk.innerHTML = kats.map(k => ovOption(k.id, k.name, k === chosen)).join('');
+    lk.hidden = !kats.length;
+    fillTasks();
+   };
+   const start = bereiche.find(b => b.id === ownB) || bereiche[0];
+   lb.innerHTML = bereiche.map(b => ovOption(b.id, b.name, b === start)).join('');
+   fillKat(ownK);
+   lb.onchange = () => fillKat('');
+   lk.onchange = fillTasks;
+   panel.hidden = false;
+   button.hidden = true;
+  },
+  linkno: (button, box) => unlockRefresh(box, id),
+  linkok: (button, box) => {
+   const other = getTask(box.querySelector('[name=_lo]').value);
+   if (other) unlockAfter(getTask(id), other);
+   unlockRefresh(box, id);
+  }
+ };
+}
+
+/* ---- Overlay eines To-Dos oder einer Themenkarte ----
+   openSec = Akkordeon-Punkt, der gleich offen ist ('mark', 'rep', 'dep', 'del'; vom Rechtsklick-Menü). */
+async function itemOverlay(id, openSec = '') {
+ let item = getTask(id);
+ if (!item) return;
+ // Karte ohne Kopf = Einzel-To-Do darauf
+ if (isCard(item) && !isTheme(item)) { const first = todosOf(item)[0]; if (first) itemOverlay(first.id, openSec); return; }
+ const before = snapshot();
+ const asCard = isCard(item);
+ const card = cardOf(item);
+ const kindNow = kindOf(item);
+ const [ownB, ownK] = placeOf(item).split('|');
+ const ownC = !asCard && card && isTheme(card) ? card.id : '';
+ const statusNow = item.done ? 'done' : (card || item).backlog ? 'bl' : 'now';
+ const openTodos = asCard ? openTodosOf(item) : [];
+ // Art: Auswahlmenü mit Symbol
+ const kinds = ['single', 'list', 'theme'];
+ const kindHtml = item.done
+  ? `<span class="ovklbl">${KIND_ICONS[kindNow]}${KIND_NAMES[kindNow]}</span>`
+  : `<button type="button" class="ovkbtn" data-ov="kindmenu" aria-haspopup="listbox" aria-expanded="false" aria-label="Art: ${KIND_NAMES[kindNow]}. Ändern">`
+   + `<span class="ovkic">${KIND_ICONS[kindNow]}</span><span class="ovkname">${KIND_NAMES[kindNow]}</span>${ICON_CHEVRON}</button>`
+   + `<div class="ovkmenu" role="listbox" aria-label="Art" hidden>${kinds.map(k => `<button type="button" role="option" data-ov="kindpick" data-kind="${k}" aria-selected="${k === kindNow}">`
+    + `${KIND_ICONS[k]}<span>${KIND_NAMES[k]}</span></button>`).join('')}</div><input type="hidden" name="kind" value="${kindNow}">`;
+ const inHtml = `<span class="ovinl">In</span>${ovSelect('ob', 'Bereich', '')}${ovSelect('ok', 'Kategorie', '')}`
+  + (asCard ? '' : ovSelect('oc', 'Themenkarte', ''))
+  + ovSelect('os', 'Zeitnah, Backlog oder Erledigt', '', 'ovstat');
+ const text = asCard ? (item.t || '') : shownTitle(item);
+ const mainHtml = `<p class="ovhint ovkhint" role="status" hidden></p>`
+  + `<label class="lbl" for="o-text">${asCard ? 'Thema' : 'Text'}</label><input class="field ovname" id="o-text" name="text" value="${esc(text)}" autocomplete="off"${asCard ? ' placeholder="Kartenthema"' : ''}>`
+  + `<label class="lbl" for="o-note">Notizen</label><textarea class="field ovnote" id="o-note" name="note" rows="3" placeholder="Details, Links, Gedanken …">${esc(item.note || '')}</textarea>`;
+ const checked = new Set([...(item.important ? ['imp'] : []), ...tagsOf(item).map(g => g.id)]);
+ const rep = validRep(item.rep) ? item.rep : null;
+ const accHtml = ovAccHtml('mark', 'Markierung setzen', markBodyHtml(checked), { value: esc(markValueText(checked)), open: openSec === 'mark' })
+  + ovAccHtml('rep', 'Wiederkehren einstellen', repBodyHtml(item), { value: repValueText(rep), open: openSec === 'rep' })
+  + (asCard || item.done ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep' }))
+  + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
+  + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
+   asCard ? `Die Themenkarte${openTodos.length ? ` mit ${todosOf(item).length} To-Do${pluralS(todosOf(item).length)}` : ''} löschen?` : 'Dieses To-Do löschen?',
+   [['delok', 'Löschen', 'danger']], openSec === 'del');
+ const html = ovShellHtml({ kind: kindNow, kindHtml, inHtml, mainHtml, accHtml });
+
+ // „In“: Bereich → Kategorie → Themenkarte → Zeitnah/Backlog/Erledigt
+ const fillIn = (box, keep = {}) => {
+  const ob = box.querySelector('[name=ob]'), ok = box.querySelector('[name=ok]'), oc = box.querySelector('[name=oc]'), os = box.querySelector('[name=os]');
+  const b = keep.b ?? ob.value;
+  ob.innerHTML = visibleBereiche().map(x => ovOption(x.id, x.name, x.id === b)).join('');
+  const bereich = getBereich(ob.value);
+  const kats = bereich ? bereich.subs : [];
+  const k = kats.find(x => x.id === (keep.k ?? ok.value)) || kats.find(x => !x.inbox) || kats[0];
+  ok.innerHTML = kats.map(x => ovOption(x.id, katName(x), x === k)).join('');
+  ok.hidden = !kats.length;
+  const kat = k || null;
+  const themeKind = box.querySelector('[name=kind]')?.value === 'theme';
+  if (oc) {
+   const cards = allCards().filter(c => !c.done && isTheme(c) && isIn(c, ob.value, kat ? kat.id : '')).sort(byImportantThenPrio);
+   const c = keep.c ?? oc.value;
+   oc.innerHTML = ovOption('', 'Ohne Themenkarte', !c) + cards.map(x => ovOption(x.id, 'Themenkarte: ' + (shownTitle(x) || 'ohne Thema'), x.id === c)).join('');
+   oc.hidden = themeKind;
+  }
+  const s = keep.s ?? os.value;
+  const inbox = !!(kat && kat.inbox);
+  const cantFinish = asCard && openTodosOf(item).length > 0;
+  os.innerHTML = ovOption('now', inbox ? 'Offen' : 'Zeitnah', s === 'now' || (inbox && s === 'bl'))
+   + (inbox ? '' : ovOption('bl', 'Backlog', s === 'bl'))
+   + ovOption('done', cantFinish ? 'Erledigt (erst wenn alles darauf erledigt ist)' : 'Erledigt', s === 'done', cantFinish);
+  // Auf eine Themenkarte: Zeitnah/Backlog gilt für die ganze Karte, also wie die Karte
+  const target = oc && !oc.hidden && getTask(oc.value);
+  if (target && os.value !== 'done') os.value = target.backlog && !inbox ? 'bl' : 'now';
+ };
+ const kindHint = (box, k) => {
+  const hint = box.querySelector('.ovkhint');
+  let textHint = '';
+  if (k !== kindNow) {
+   if (asCard && k === 'single' && openTodos.length > 1) textHint = `Die Themenkarte wird in ${openTodos.length} einzelne To-Dos zerlegt, jedes auf einer eigenen Karte. Das Thema${hasHead(item) ? ` „${esc(item.t)}“` : ''} und die Verbindungen zwischen ihnen fallen weg.`;
+   else if (asCard && k === 'single') textHint = openTodos.length ? 'Das To-Do auf der Karte bleibt als Einzel-To-Do, das Thema fällt weg.' : 'Das Thema wird ein Einzel-To-Do.';
+   else if (asCard && k === 'list') textHint = todosOf(item).length ? 'Die To-Dos der Karte werden Punkte der Liste. Verbindungen fallen weg.' : 'Das Thema wird eine Liste.';
+   else if (k === 'theme') textHint = isList(item) && (item.list || []).length ? 'Der Text wird das Thema einer Karte, die Punkte werden To-Dos darauf.' : 'Der Text wird das Thema einer Karte, To-Dos kommen darunter.';
+   else if (k === 'list') textHint = 'Wird eine Liste mit Punkten zum Abhaken.';
+   else textHint = 'Wird ein Einzel-To-Do. Die Punkte der Liste bleiben gespeichert.';
+   textHint += ' Gilt mit „Fertig“.';
+  }
+  hint.innerHTML = textHint;
+  hint.hidden = !textHint;
+ };
+ const handlers = {
+  ...markHandlers,
+  ...(asCard ? {} : unlockHandlers(item.id)),
+  kindmenu: (button, box) => {
+   const menu = box.querySelector('.ovkmenu');
+   menu.hidden = !menu.hidden;
+   button.setAttribute('aria-expanded', !menu.hidden);
+   if (!menu.hidden) menu.querySelector('[aria-selected=true]')?.focus();
+  },
+  kindpick: (button, box) => {
+   const k = button.dataset.kind;
+   box.querySelector('[name=kind]').value = k;
+   box.querySelectorAll('.ovkmenu [role=option]').forEach(o => o.setAttribute('aria-selected', o === button));
+   const head = box.querySelector('.ovkbtn');
+   head.querySelector('.ovkic').innerHTML = KIND_ICONS[k];
+   head.querySelector('.ovkname').textContent = KIND_NAMES[k];
+   head.setAttribute('aria-expanded', 'false');
+   box.querySelector('.ovkmenu').hidden = true;
+   box.querySelector('.ov').dataset.kind = k;
+   kindHint(box, k);
+   fillIn(box);
+   head.focus();
+  },
+  lcopy: async (button, box) => {
+   const t = getTask(item.id);
+   if (!t || !isList(t)) return;
+   const text = listAsText(t);
+   const count = (t.list || []).length;
+   if (await copyText(text)) { toast(`Liste kopiert (${count} ${count === 1 ? 'Punkt' : 'Punkte'}).`, false, true); return; }
+   // Notlösung: Text markiert zeigen, dann geht „Kopieren“ über das Menü des Handys
+   if (!box.querySelector('.copyarea')) {
+    button.insertAdjacentHTML('afterend', `<div class="copywrap"><p class="snote">Automatisch ging es hier nicht. Der Text ist markiert: gedrückt halten und „Kopieren“ wählen.</p>`
+     + `<textarea class="field copyarea" readonly rows="${Math.min(10, count + 2)}" aria-label="Liste als Text">${esc(text)}</textarea></div>`);
+   }
+   const area = box.querySelector('.copyarea');
+   area.focus({ preventScroll: true });
+   area.select();
+   area.setSelectionRange(0, text.length);
+  },
+  delok: () => ovClose('del')
+ };
+ const onChange = (event, box) => {
+  const name = event.target.name;
+  if (event.type === 'change' && (name === 'ob' || name === 'ok' || name === 'oc')) fillIn(box);
+  if (name === 'every' || name === 'end' || /^wd\d$/.test(name) || name === 'n' || name === 'until') {
+   const vals = readModalValues(box);
+   box.querySelector('.rhow').hidden = !vals.every || vals.every === 'none';
+   box.querySelector('[data-sec=rep] .accv').textContent = repValueText(repFromVals(vals));
+  }
+  if (event.target.closest('.tags')) box.querySelector('[data-sec=mark] .accv').textContent = markValueText(markChecked(box));
+ };
+ const r = await ovRun(html, handlers, onChange, box => {
+  fillIn(box, { b: ownB, k: ownK, c: ownC, s: statusNow });
+ });
+ if (r.v === 'del') {
+  ovDiscard(before);
+  deleteWithUndo(item.id);
+  return;
  }
+ if (r.v !== 'ok' || !getTask(item.id)) { ovDiscard(before); return; }
+ const v = r.vals;
+ item = getTask(item.id);
+ // Text, Notiz, Markierung, Wiederholung
+ if (asCard) {
+  item.t = v.text;
+  item.theme = true;
+ } else if (v.text) {
+  item.t = isList(item) ? 'Liste: ' + v.text : v.text;
+  ensureList(item);
+ }
+ if (v.note) item.note = v.note; else delete item.note;
+ applyMarks(item, v);
+ applyRep(item, v);
+ // Art (Einzel-To-Do, Liste, Themenkarte)
+ if (v.kind && v.kind !== kindNow && !item.done) {
+  const result = changeKind(item.id, v.kind);
+  if (result) item = result;
+ }
+ // Ort, Zeitnah/Backlog, Erledigt
+ await applyPlace(item, { b: v.ob || '', k: getBereich(v.ob) && getBereich(v.ob).subs.length ? v.ok : '', c: isCard(item) ? '' : v.oc || '', s: v.os || 'now' }, ownC);
+ applyRepeats();
+ save();
+ render();
+ if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
 }
-async function kategorieActions(bereichId, kategorieId) {
+// Ort eines To-Dos bzw. einer Themenkarte nach dem Overlay einstellen (d = { b, k, c, s })
+async function applyPlace(item, d, ownC) {
+ const id = item.id;
+ const wantDone = d.s === 'done';
+ const kat = getBereich(d.b) && getBereich(d.b).subs.find(k => k.id === d.k);
+ const bl = d.s === 'bl' && !(kat && kat.inbox);
+ // Wieder öffnen (z. B. ein Erledigtes zurück nach Zeitnah)
+ if (item.done && !wantDone) { item.done = false; item.doneAt = null; delete item.repDone; }
+ const home = cardOf(item);
+ const zoneTop = () => Math.max(0, ...allCards().filter(c => !c.done && isIn(c, d.b, d.k)).map(c => c.prio || 0)) + 1;
+ if (!isCard(item) && d.c && getTask(d.c) && d.c !== (home && home.id)) {
+  // Auf eine (andere) Themenkarte, ans Ende
+  const target = getTask(d.c);
+  const last = todosOf(target).filter(t => t.id !== id).at(-1);
+  moveTodo(id, target.id, last ? last.id : '');
+ } else if (!isCard(item) && !d.c && ownC && home && home.id === ownC) {
+  // Von der Themenkarte herunter: eigene Karte, oben am gewählten Ort
+  const fresh = todoToNewCard(id, { cat: d.b, area: d.k, bl }, null);
+  if (fresh) fresh.prio = zoneTop();
+ } else if (placeOf(getTask(id)) !== d.b + '|' + d.k) {
+  await moveTo(id, { cat: d.b, area: d.k });
+ }
+ const t = getTask(id);
+ const c = t && (isCard(t) ? t : cardOf(t));
+ if (c && !wantDone && !c.done && !!c.backlog !== bl && !(d.c && d.c === c.id && d.c !== ownC)) await moveTo(c.id, { bl });
+ if (wantDone && getTask(id) && !getTask(id).done && !(isCard(getTask(id)) && openTodosOf(getTask(id)).length)) await toggleDone(id);
+}
+// Seit 1.15.0 öffnen ⋯ und Doppeltipp auf Erledigtes direkt das Overlay
+const todoActions = (id, openSec) => itemOverlay(id, openSec);
+const cardActions = (id, openSec) => itemOverlay(id, openSec);
+const doneActions = id => itemOverlay(id);
+
+/* ---- Overlay einer Kategorie ----
+   In: Bereich (Auswahl) · Position (Liste mit Nummern, eigene Zeile ziehen). Symbol (antippen = Auswahl) und Name,
+   Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Neue Kategorie, Löschen
+   (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos in die Sammlung). */
+async function kategorieActions(bereichId, kategorieId, openSec = '') {
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  if (!kategorie) return;
- const r = await liveModal(`<h2>Kategorie</h2><p>in ${esc(bereich.name)}</p>
-  <label class="lbl" for="k-name">Name</label><input class="field" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off" aria-label="Name">
-  <label class="lbl">Symbol</label>${iconPickerHtml(kategorie.icon, bereich.color)}
-  ${actionListHtml([
-   ['move', 'Verschieben …'],
-   ['dup', 'Duplizieren …'],
-   ['new', 'Neue Kategorie …'],
-   ['del', 'Kategorie löschen', 'danger']
-  ])}`, vals => { if (vals.name) kategorie.name = vals.name; setIcon(kategorie, vals.icon); });
- switch (r.v) {
-  case 'move': moveDialog({ kategorie: kategorieId, bereich: bereichId }); break;
-  case 'dup': moveDialog({ kategorie: kategorieId, bereich: bereichId, dup: true }); break;
-  case 'new': kategorieDialog(bereichId, null, kategorieId); break;
-  case 'del': deleteKategorie(bereichId, kategorieId); break;
+ const before = snapshot();
+ const symbolHtml = icon => icon && KATEGORIE_ICONS[icon] ? iconSvg(icon) : '<span class="nosym">–</span>';
+ const posList = bId => {
+  const subs = getBereich(bId).subs.filter(k => k.id !== kategorie.id).map(k => ({ id: k.id, name: k.name + (k.hidden ? ' (ausgeblendet)' : '') }));
+  const index = bId === bereichId ? bereich.subs.indexOf(kategorie) : subs.length;
+  subs.splice(index, 0, { id: kategorie.id, name: kategorie.name });
+  return subs;
+ };
+ const inHtml = `<span class="ovinl">In</span>${ovSelect('ob', 'Bereich', state.cats.map(b => ovOption(b.id, b.name, b.id === bereichId)).join(''), kategorie.inbox ? 'ovlock' : '')}`
+  + ovPosRowHtml(posList(bereichId), kategorie.id, kategorie.name);
+ const mainHtml = `<ol class="ovpos" hidden aria-label="Reihenfolge der Kategorien">${ovPosHtml(posList(bereichId), kategorie.id)}</ol>`
+  + (kategorie.inbox ? '<p class="ovhint">Die Sammlung gehört fest zu ihrem Bereich.</p>' : '')
+  + `<label class="lbl" for="k-name">Name</label><div class="ovnamerow" style="--c:${bereich.color}"><button type="button" class="ovsym" data-ov="sym" aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">${symbolHtml(iconKey(kategorie))}</button>`
+  + `<input class="field ovname" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off"></div>`
+  + `<div class="ovsyms" hidden>${iconPickerHtml(kategorie.icon, bereich.color)}</div>`
+  + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`;
+ const count = allTasks().filter(t => isIn(t, bereichId, kategorie.id)).length;
+ const accHtml = ovAccHtml('dup', 'Kategorie duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diese Kategorie.</p><div class="ovqbtns">`
+   + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup' })
+  + ovActHtml('new', 'Neue Kategorie erstellen', ICON_PLUS_ROW)
+  + ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
+   count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ...(kategorie.inbox ? [] : [['delkeep', 'Löschen und To-Dos in die Sammlung', '']])] : [['delall', 'Löschen', 'danger']],
+   openSec === 'del');
+ const html = ovShellHtml({ kind: 'kategorie', inHtml, mainHtml, accHtml });
+ const handlers = {
+  ...ovPosHandlers,
+  sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
+  dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
+  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep')
+ };
+ const onChange = (event, box) => {
+  if (event.target.name === 'icon') {
+   box.querySelector('.ovsym').innerHTML = symbolHtml(event.target.value);
+   box.querySelector('.ovsyms').hidden = true;
+   box.querySelector('.ovsym').setAttribute('aria-expanded', 'false');
+  }
+  if (event.type === 'change' && event.target.name === 'ob') {
+   const b = getBereich(event.target.value);
+   box.querySelector('.ovpos').innerHTML = ovPosHtml(posList(b.id), kategorie.id);
+   box.querySelector('.ovnamerow').style.setProperty('--c', b.color);
+   box.querySelector('.icons').style.setProperty('--c', b.color);
+   ovPosRenumber(box);
+  }
+  if (event.target.name === 'name') { const cur = box.querySelector('.ovpos li.cur .ovpname'); if (cur) cur.textContent = event.target.value; }
+ };
+ let index = bereich.subs.indexOf(kategorie);
+ const r = await ovRun(html, handlers, onChange, (box, only) => {
+  ovPosSetup(box, only);
+  if (kategorie.inbox) box.querySelector('[name=ob]').disabled = true;
+  ['pointerup', 'click', 'change'].forEach(type => box.addEventListener(type, () => { index = ovPosIndex(box); }, only));
+ });
+ if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeKategorie(bereichId, kategorie.id, r.v === 'delkeep'); return; }
+ if (!r.v || (r.v !== 'ok' && r.v !== 'new' && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
+ const v = r.vals;
+ if (v.name) kategorie.name = v.name;
+ setIcon(kategorie, v.icon);
+ if (v.desc) kategorie.desc = v.desc; else delete kategorie.desc;
+ const toId = kategorie.inbox ? bereichId : v.ob || bereichId;
+ let target = getBereich(toId);
+ if (toId !== bereichId) moveKategorieTo(bereichId, kategorie.id, toId, index);
+ else if (index !== bereich.subs.indexOf(kategorie)) {
+  bereich.subs.splice(bereich.subs.indexOf(kategorie), 1);
+  bereich.subs.splice(index, 0, kategorie);
  }
+ if (r.v.startsWith('dup:')) {
+  duplicateKategorie(target.id, kategorie.id, target.id, target.subs.indexOf(kategorie) + 1, r.v === 'dup:1');
+ }
+ save();
+ render();
+ if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Kategorie dupliziert.' : 'Gespeichert.', true); }
+ if (r.v === 'new') kategorieDialog(target.id, null, kategorie.id);
 }
-async function bereichActions(id) {
+// Kategorie löschen (nach der Rückfrage im Overlay). keep = To-Dos in die Sammlung des Bereichs, sonst mit weg.
+function removeKategorie(bereichId, kategorieId, keep) {
+ const bereich = getBereich(bereichId);
+ const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
+ if (!kategorie) return;
+ undoSnapshot = snapshot();
+ let sammlung = bereich.subs.find(k => k.inbox && k !== kategorie);
+ if (keep && !sammlung) {
+  // Sammlung wurde früher gelöscht: neu anlegen, damit die To-Dos einen Platz haben
+  sammlung = newSammlung();
+  bereich.subs.unshift(sammlung);
+  bereich.sammlung = true;
+ }
+ const here = t => t.cat === bereichId && t.area === kategorieId;
+ Object.values(state.tasks).filter(here).forEach(t => {
+  if (!getTask(t.id)) return;
+  if (keep) { t.cat = bereichId; t.area = sammlung.id; } else deleteTask(t.id);
+ });
+ bereich.subs.splice(bereich.subs.indexOf(kategorie), 1);
+ Object.values(state.tasks).forEach(t => { if (t.area === kategorieId) t.area = null; });
+ currentColumn = 0;
+ save();
+ render();
+ toast(keep ? `Kategorie gelöscht. Die To-Dos liegen jetzt in der Sammlung.` : 'Kategorie mit allen To-Dos gelöscht.', true, true);
+}
+// Bisherige Aufrufe (Mülleimer im Bearbeitungsmodus): öffnen das Overlay mit der Rückfrage
+const deleteKategorie = (bereichId, kategorieId) => kategorieActions(bereichId, kategorieId, 'del');
+
+/* ---- Overlay eines Bereichs ----
+   Position (Liste mit Nummern, eigene Zeile ziehen). Farbe (antippen = Auswahl: kräftige und blasse Reihe) und
+   Name, Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Neuer Bereich, Löschen
+   (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos ohne Bereich behalten). */
+async function bereichActions(id, openSec = '') {
  const bereich = getBereich(id);
  if (!bereich || !id) return;
- const r = await liveModal(`<h2>Bereich</h2>
-  <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" value="${esc(bereich.name)}" aria-label="Name" autocomplete="off">
-  <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(bereich.color)}</div>
-  ${actionListHtml([
-   ['newsub', 'Neue Kategorie …'],
-   ['del', 'Bereich löschen', 'danger']
-  ])}`, vals => { if (vals.name) bereich.name = vals.name; if (vals.color) bereich.color = vals.color; });
- if (r.v === 'newsub') kategorieDialog(id);
- if (r.v === 'del') deleteBereich(id);
+ const before = snapshot();
+ const list = state.cats.map(b => ({ id: b.id, name: b.name }));
+ const inHtml = ovPosRowHtml(list, bereich.id, bereich.name);
+ const mainHtml = `<ol class="ovpos" hidden aria-label="Reihenfolge der Bereiche">${ovPosHtml(list, bereich.id)}</ol>`
+  + `<label class="lbl" for="b-name">Name</label><div class="ovnamerow"><button type="button" class="ovcol" data-ov="col" style="--c:${bereich.color}" aria-expanded="false" aria-label="Farbe wählen" title="Farbe wählen"></button>`
+  + `<input class="field ovname" id="b-name" name="name" value="${esc(bereich.name)}" autocomplete="off"></div>`
+  + `<div class="ovcols" hidden><p class="ovsub">Kräftig</p><div class="swatches">${colorChoicesHtml(bereich.color, COLORS)}</div>`
+  + `<p class="ovsub">Blass <small>für weniger Farbe und Reiz</small></p><div class="swatches pale">${colorChoicesHtml(bereich.color, PALE_COLORS)}</div></div>`
+  + `<label class="lbl" for="b-desc">Beschreibung</label><textarea class="field ovnote" id="b-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(bereich.desc || '')}</textarea>`;
+ const count = allTasks().filter(t => isIn(t, id)).length;
+ const accHtml = ovAccHtml('dup', 'Bereich duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diesen Bereich, mit allen Kategorien.</p><div class="ovqbtns">`
+   + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup' })
+  + ovActHtml('new', 'Neuen Bereich erstellen', ICON_PLUS_ROW)
+  + ovDeleteHtml('Bereich löschen', `Bist du sicher? Der Bereich „${esc(bereich.name)}“ wird mit allen ${bereich.subs.length} Kategorien komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ''}`,
+   count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos ohne Bereich behalten', '']] : [['delall', 'Löschen', 'danger']],
+   openSec === 'del');
+ const html = ovShellHtml({ kind: 'bereich', inHtml, mainHtml, accHtml });
+ const handlers = {
+  ...ovPosHandlers,
+  col: (button, box) => { const p = box.querySelector('.ovcols'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
+  dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
+  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep')
+ };
+ const onChange = (event, box) => {
+  if (event.target.name === 'color') {
+   box.querySelector('.ovcol').style.setProperty('--c', event.target.value);
+   box.querySelector('.ovcols').hidden = true;
+   box.querySelector('.ovcol').setAttribute('aria-expanded', 'false');
+  }
+  if (event.target.name === 'name') { const cur = box.querySelector('.ovpos li.cur .ovpname'); if (cur) cur.textContent = event.target.value; }
+ };
+ let index = state.cats.indexOf(bereich);
+ const r = await ovRun(html, handlers, onChange, (box, only) => {
+  ovPosSetup(box, only);
+  ['pointerup', 'click', 'change'].forEach(type => box.addEventListener(type, () => { index = ovPosIndex(box); }, only));
+ });
+ if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeBereich(id, r.v === 'delkeep'); return; }
+ if (!r.v || (r.v !== 'ok' && r.v !== 'new' && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
+ const v = r.vals;
+ if (v.name) bereich.name = v.name;
+ if (v.color) bereich.color = v.color;
+ if (v.desc) bereich.desc = v.desc; else delete bereich.desc;
+ if (index >= 0 && index !== state.cats.indexOf(bereich)) {
+  state.cats.splice(state.cats.indexOf(bereich), 1);
+  state.cats.splice(index, 0, bereich);
+ }
+ if (r.v.startsWith('dup:')) duplicateBereich(id, r.v === 'dup:1');
+ save();
+ render();
+ if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Bereich dupliziert.' : 'Gespeichert.', true); }
+ if (r.v === 'new') bereichDialog();
 }
+// Bereich löschen (nach der Rückfrage im Overlay). keep = To-Dos bleiben und stehen unter „Ohne Bereich“.
+function removeBereich(id, keep) {
+ const bereich = getBereich(id);
+ if (!bereich) return;
+ undoSnapshot = snapshot();
+ Object.values(state.tasks).filter(t => t.cat === id).forEach(t => {
+  if (!getTask(t.id)) return;
+  if (keep) { t.cat = null; t.area = null; } else deleteTask(t.id);
+ });
+ state.cats = state.cats.filter(b => b !== bereich);
+ if (state.openCat === id) state.openCat = state.cats[0] ? state.cats[0].id : null;
+ save();
+ render();
+ toast(keep ? 'Bereich gelöscht. Die To-Dos stehen jetzt unter „Ohne Bereich“.' : 'Bereich mit allen To-Dos gelöscht.', true, true);
+ return true;
+}
+const deleteBereich = id => bereichActions(id, 'del');
+// Bereich duplizieren: „Name (Kopie)“ direkt dahinter, mit allen Kategorien (withTodos: auch mit den offenen To-Dos)
+function duplicateBereich(id, withTodos) {
+ const from = getBereich(id);
+ if (!from) return;
+ const copy = { id: uid(), name: `${from.name} (Kopie)`, color: from.color, subs: [], ...(from.desc ? { desc: from.desc } : {}), ...(from.sammlung ? { sammlung: true } : {}) };
+ state.cats.splice(state.cats.indexOf(from) + 1, 0, copy);
+ from.subs.forEach(k => {
+  const sub = { ...JSON.parse(JSON.stringify(k)), id: uid() };
+  copy.subs.push(sub);
+  if (withTodos) copyCardsInto(id, k.id, copy.id, sub.id);
+ });
+}
+
+/* ---- Tagesplan: Einstellungen als Akkordeon ----
+   Positionsnummerierung, Planungszeitraum (darunter: Nicht Erledigtes auf den nächsten Tag übertragen, für jeden
+   Zeitraum), Liste leeren. Die Auswahl gilt zur Vorschau gleich (der Tagesplan dahinter zeigt es), „Abbrechen“ nimmt
+   alles zurück, „Fertig“ behält es. */
+async function heuteSettingsDialog(openSec = '') {
+ const before = snapshot();
+ const radio = (name, value, label, sub, checked) => `<label class="srow"><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}>`
+  + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
+ const clearDay = Number.isInteger(state.heuteClearDay) ? state.heuteClearDay : 0;
+ const weekdays = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="radio" name="clearday" value="${d}"${d === clearDay ? ' checked' : ''}>`
+  + `<b>${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d]}</b></label>`).join('');
+ const numText = () => state.heuteNumbers === true ? 'Mit Zahlen' : 'Ohne Zahlen';
+ const planText = () => (PLAN_DAY_CHOICES.find(([v]) => v === planDaysSetting()) || [, ''])[1] + (carryOver() ? ', mit Übertrag' : '');
+ const clearText = () => (HEUTE_CLEAR_CHOICES.find(([v]) => v === heuteClear()) || [, ''])[1];
+ const accHtml = ovAccHtml('num', 'Positionsnummerierung', `<div class="hset"><div class="sgrp">`
+   + radio('numbers', 'off', 'Ohne Zahlen', '', state.heuteNumbers !== true)
+   + radio('numbers', 'on', 'Mit Positionszahlen', '1, 2, 3 … vor den To-Dos, in der Reihenfolge des Tagesplans', state.heuteNumbers === true) + '</div></div>',
+   { value: numText(), open: openSec === 'num' })
+  + ovAccHtml('plan', 'Planungszeitraum', `<div class="hset"><div class="sgrp">`
+   + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
+   + `</div><label class="opt carryopt"><input type="checkbox" name="carry"${state.heuteCarry === 'carry' ? ' checked' : ''}>`
+   + `<span>Nicht Erledigtes auf den nächsten Tag übertragen<small>Bis es erledigt ist. Sonst fliegt es beim Leeren heraus.</small></span></label></div>`,
+   { value: esc(planText()), open: openSec === 'plan' || !openSec })
+  + ovAccHtml('clear', 'Liste leeren', `<div class="hset"><div class="sgrp">`
+   + HEUTE_CLEAR_CHOICES.map(([value, label, sub]) => radio('clear', value, label, sub, heuteClear() === value)
+    + (value === 'weekly' ? `<div class="wdays" role="radiogroup" aria-label="Wochentag">${weekdays}</div>` : '')).join('')
+   + `</div><p class="snote hcarrynote" role="note"${carryOver() ? '' : ' hidden'}>${CARRY_CLEAR_NOTE}</p></div>`,
+   { value: esc(clearText()), open: openSec === 'clear' });
+ const afterAcc = `<p class="snote hsum ovsum" role="status"><b>So wirkt es:</b> <span>${esc(heuteSummaryText())}</span></p>`
+  + `<p class="snote">Geleert wird nur, was für einen vergangenen Tag geplant war.</p>`;
+ const html = ovShellHtml({ kind: 'heute', accHtml, afterAcc });
+ const onChange = (event, box) => {
+  if (event.type !== 'change') return;
+  const input = event.target;
+  if (input.name === 'carry') { if (input.checked) state.heuteCarry = 'carry'; else delete state.heuteCarry; }
+  else if (input.name === 'numbers') { if (input.value === 'on') state.heuteNumbers = true; else delete state.heuteNumbers; }
+  else if (input.name === 'clear') { state.heuteClear = input.value; delete state.dailyReset; }
+  else if (input.name === 'clearday') {
+   state.heuteClearDay = +input.value;
+   state.heuteClear = 'weekly';
+   box.querySelector('input[name=clear][value=weekly]').checked = true;
+  } else if (input.name === 'plan') state.planDays = input.value;
+  else return;
+  // Ein Wechsel der Einstellung zählt nicht als verpasstes Leeren
+  state.clearCheck = Date.now();
+  render();
+  box.querySelector('[data-sec=num] .accv').textContent = numText();
+  box.querySelector('[data-sec=plan] .accv').textContent = planText();
+  box.querySelector('[data-sec=clear] .accv').textContent = clearText();
+  box.querySelector('.hcarrynote').hidden = !carryOver();
+  box.querySelector('.hsum span').textContent = heuteSummaryText();
+ };
+ const r = await ovRun(html, {}, onChange);
+ if (r.v !== 'ok') { ovDiscard(before); return; }
+ state.clearCheck = Date.now();
+ save();
+ render();
+ if (snapshot() !== before) undoSnapshot = before;
+}
+
 // 1.6.0: Menü ⋯ eines Bereichs (rechts oben im Kopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
 function bereichMenuItemsHtml(bereich, withToggle = false) {
  const open = openBereichIds().includes(bereich.id);
+ // 1.15.0 (Bo): wie das Akkordeon im Overlay des Bereichs
  return `<button role="menuitem" data-act="editcat" data-id="${bereich.id}">Einstellungen …</button>`
   + `<button role="menuitem" data-act="bren" data-id="${bereich.id}">Umbenennen</button>`
   + (withToggle ? `<button role="menuitem" data-act="opencat" data-cat="${bereich.id}">${open ? 'Zuklappen' : 'Aufklappen'}</button>` : '')
-  + `<hr><button role="menuitem" class="danger" data-act="bdel" data-id="${bereich.id}">Bereich löschen</button>`;
-}
-// Version C: Sicherheitsfrage vor dem Löschen eines Bereichs oder einer Kategorie. Nur „Löschen“ und „Abbrechen“.
-async function confirmDelete(question, detail) {
- const r = await modal(`<h2>${question}</h2><p>${detail}</p>
-  <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('yes', 'Löschen', 'pri danger')}</div>`, { ask: true });
- return r.v === 'yes';
-}
-// Auswahl „Bereich“ und „Position“ für Verschieben und Duplizieren einer Kategorie.
-// Position = Stelle in der Reihenfolge des Ziel-Bereichs (0 = ganz vorne / links).
-function kategoriePositionOptions(bereichId, skipId, selectedIndex) {
- const others = getBereich(bereichId).subs.filter(k => k.id !== skipId);
- const options = [`<option value="0">Ganz vorne</option>`]
-  .concat(others.map((k, i) => `<option value="${i + 1}">nach „${esc(katName(k))}“</option>`));
- const chosen = selectedIndex == null ? others.length : Math.min(selectedIndex, others.length);
- return options.map((o, i) => i === chosen ? o.replace('<option', '<option selected') : o).join('');
+  + `<hr><button role="menuitem" data-act="bdup" data-id="${bereich.id}">Bereich duplizieren …</button>`
+  + `<button role="menuitem" data-act="newcat">Neuen Bereich erstellen …</button>`
+  + `<hr><button role="menuitem" class="danger" data-act="bdel" data-id="${bereich.id}">Bereich löschen …</button>`;
 }
 // Kategorie in einen (anderen) Bereich und an eine Stelle verschieben. Ihre To-Dos kommen mit.
 function moveKategorieTo(fromBereichId, kategorieId, toBereichId, index) {
@@ -6317,15 +6634,24 @@ function moveKategorieTo(fromBereichId, kategorieId, toBereichId, index) {
  goToColumn(currentColumn);
  toast(`„${esc(kategorie.name)}“ verschoben${to !== from ? ` nach ${esc(to.name)}` : ''}.`, true);
 }
-// Kategorie duplizieren: neue Kategorie „Name (Kopie)“ mit Kopien aller offenen To-Dos darin
+// Kategorie duplizieren: neue Kategorie „Name (Kopie)“, mit Kopien aller offenen To-Dos darin (withTodos, Standard)
 // (mit ihren Unter-To-Dos, Ketten und Listen; ohne „Heute“).
-function duplicateKategorie(fromBereichId, kategorieId, toBereichId, index) {
+function duplicateKategorie(fromBereichId, kategorieId, toBereichId, index, withTodos = true) {
  const from = getBereich(fromBereichId);
  const to = getBereich(toBereichId);
  const kategorie = from.subs.find(k => k.id === kategorieId);
  undoSnapshot = snapshot();
- const copy = { id: uid(), name: `${kategorie.name} (Kopie)`, ...(kategorie.icon ? { icon: kategorie.icon } : {}) };
- // Version D: Karten mit ihren offenen To-Dos kopieren (Kopf, Ketten, Listen; ohne „Heute“)
+ const copy = { id: uid(), name: `${kategorie.name} (Kopie)`, ...(kategorie.icon ? { icon: kategorie.icon } : {}), ...(kategorie.desc ? { desc: kategorie.desc } : {}) };
+ if (withTodos) copyCardsInto(fromBereichId, kategorieId, toBereichId, copy.id);
+ to.subs.splice(Math.min(index, to.subs.length), 0, copy);
+ state.openCat = toBereichId;
+ currentColumn = Math.max(0, columnsOf(to).indexOf(copy));
+ save();
+ render();
+ goToColumn(currentColumn);
+}
+// Version D: Karten einer Kategorie mit ihren offenen To-Dos kopieren (Kopf, Ketten, Listen, Markierungen; ohne „Heute“)
+function copyCardsInto(fromBereichId, kategorieId, toBereichId, toKategorieId) {
  const cards = allCards().filter(c => !c.done && isIn(c, fromBereichId, kategorieId));
  const originals = cards.flatMap(c => openTodosOf(c));
  const newIds = new Map([...cards, ...originals].map(t => [t.id, uid()]));
@@ -6334,20 +6660,13 @@ function duplicateKategorie(fromBereichId, kategorieId, toBereichId, index) {
   c.id = newIds.get(t.id);
   c.needs = t.needs.filter(x => newIds.has(x)).map(x => newIds.get(x));
   c.soft = [];
-  delete c.today; delete c.todayOrder; delete c.todayBy;
+  delete c.today; delete c.todayOrder; delete c.todayBy; delete c.todayDay;
   c.created = Date.now();
   if (Array.isArray(c.list)) c.list = c.list.map(item => ({ ...item, id: uid() }));
-  if (isCard(t)) { c.cat = toBereichId; c.area = copy.id; }
+  if (isCard(t)) { c.cat = toBereichId; c.area = toKategorieId; }
   else c.in = newIds.get(t.in);
   state.tasks[c.id] = c;
  });
- to.subs.splice(Math.min(index, to.subs.length), 0, copy);
- state.openCat = toBereichId;
- currentColumn = Math.max(0, columnsOf(to).indexOf(copy));
- save();
- render();
- goToColumn(currentColumn);
- const n = originals.length;
 }
 // Auge im Kategorie-Knopf: Sammlung ein- und ausblenden
 function toggleKategorieHidden(bereichId, kategorieId) {
@@ -6376,16 +6695,7 @@ async function kategorieDialog(bereichId, kategorieId, afterId) {
  if (!bereich) return;
  const kategorie = kategorieId ? bereich.subs.find(k => k.id === kategorieId) : null;
  if (kategorieId && !kategorie) return;
- if (kategorie) {
-  await liveModal(`<h2>Kategorie</h2><p>in ${esc(bereich.name)}</p>
-   <label class="lbl" for="k-name">Name</label><input class="field" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off" aria-label="Name">
-   <label class="lbl">Symbol</label>${iconPickerHtml(kategorie.icon, bereich.color)}
-   <p class="live">Änderungen gelten sofort.</p>`, vals => {
-   if (vals.name) kategorie.name = vals.name;
-   setIcon(kategorie, vals.icon);
-  });
-  return;
- }
+ if (kategorie) { await kategorieActions(bereichId, kategorieId); return; }  // 1.15.0: Overlay der Kategorie
  const firstHint = !bereich.subs.length && allTasks().some(t => isIn(t, bereichId))
   ? `<p class="prehint">Was schon in ${esc(bereich.name)} liegt, kommt erst mal in diese erste Kategorie.</p>`
   : '';
@@ -6407,29 +6717,14 @@ async function kategorieDialog(bereichId, kategorieId, afterId) {
  render();
  goToColumn(currentColumn);
 }
-// Kategorie löschen, nach Sicherheitsfrage. Ihre To-Dos bleiben und liegen danach in der nächsten Kategorie.
-async function deleteKategorie(bereichId, kategorieId) {
- const bereich = getBereich(bereichId);
- const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
- if (!kategorie) return;
- const count = allTasks().filter(t => !t.done && isIn(t, bereichId, kategorieId)).length;
- const rest = bereich.subs.find(k => k !== kategorie && !k.inbox) || bereich.subs.find(k => k !== kategorie);
- if (!await confirmDelete(`Kategorie „${esc(kategorie.name)}“ löschen?`,
-  count === 1 ? `Das offene To-Do darin bleibt und liegt danach in ${esc(rest ? rest.name : bereich.name)}.` : count ? `Die ${count} offenen To-Dos darin bleiben und liegen danach in ${esc(rest ? rest.name : bereich.name)}.` : 'Sie ist leer.')) return;
- undoSnapshot = snapshot();
- bereich.subs.splice(bereich.subs.indexOf(kategorie), 1);
- Object.values(state.tasks).forEach(t => { if (t.area === kategorieId) t.area = null; });
- currentColumn = 0;
- save();
- render();
- toast(`Kategorie gelöscht. Die To-Dos liegen jetzt in ${esc(rest ? rest.name : bereich.name)}.`, true);
-}
 // 1.6.0: Menü ⋯ einer Kategorie (rechts im Spaltenkopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
 function kategorieMenuItemsHtml(bereich, kategorie, withNew = false) {
  const item = (act, label, cls = '') => `<button role="menuitem"${cls ? ` class="${cls}"` : ''} data-act="${act}" data-id="${bereich.id}" data-s="${kategorie.id}">${label}</button>`;
- return item('editsub', 'Einstellungen …') + item('kren', 'Umbenennen') + item('kmove', 'Verschieben …') + item('kdup', 'Duplizieren …')
-  + (withNew ? `<button role="menuitem" data-act="newsub" data-id="${bereich.id}">Neue Kategorie …</button>` : '')
-  + '<hr>' + item('kdel', 'Kategorie löschen', 'danger');
+ // 1.15.0 (Bo): wie das Akkordeon im Overlay der Kategorie
+ return item('editsub', 'Einstellungen …') + item('kren', 'Umbenennen')
+  + '<hr>' + item('kdup', 'Kategorie duplizieren …')
+  + (withNew ? `<button role="menuitem" data-act="newsubat" data-id="${bereich.id}" data-after="${kategorie.id}">Neue Kategorie erstellen …</button>` : '')
+  + '<hr>' + item('kdel', 'Kategorie löschen …', 'danger');
 }
 // Setzt eine Kategorie an Stelle `to` (0 = ganz links). Die Reihenfolge der Spalten ist einfach die
 // Reihenfolge in bereich.subs und wird damit gespeichert und in der Sicherung mitgenommen.
@@ -6643,7 +6938,7 @@ function heuteSummaryText() {
  const time = clear === 'midnight' ? '0 Uhr' : `${DAY_STARTS_AT_HOUR} Uhr`;
  const weekday = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][Number.isInteger(state.heuteClearDay) ? state.heuteClearDay : 0];
  const plan = planDaysSetting();
- if (!isMultiDay()) {
+ if (!isMultiDay() && !carryOver()) {
   return {
    morning: `Jeden Morgen um ${time} wird der Tagesplan geleert.`,
    midnight: 'Jeden Tag um 0 Uhr wird der Tagesplan geleert.',
@@ -6664,51 +6959,8 @@ function heuteSummaryText() {
  if (clear === 'never') return `${carry} Geleert wird nie automatisch.`;
  if (plan === 'week') return `${carry} Geleert wird erst am Ende des Zeitraums: Montag um ${time}, nach dem Sonntag.`;
  if (plan === 'workweek') return `${carry} Geleert wird erst am Ende des Zeitraums: Samstag um ${time}, nach dem Freitag.`;
+ if (plan === 'today') return `${carry} Erledigtes fliegt dabei heraus. Nicht Erledigtes bleibt, bis du es erledigst oder herausnimmst.`;
  return `${carry} Der Zeitraum rollt jeden Tag mit und hat kein Ende, darum wird nichts automatisch geleert. Es bleibt, bis du es erledigst oder herausnimmst.`;
-}
-async function heuteSettingsDialog() {
- const radio = (name, value, label, sub, checked) => `<label class="srow"><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}>`
-  + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
- const clearDay = Number.isInteger(state.heuteClearDay) ? state.heuteClearDay : 0;
- const weekdays = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="radio" name="clearday" value="${d}"${d === clearDay ? ' checked' : ''}>`
-  + `<b>${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d]}</b></label>`).join('');
- // 1.6.0: Reihenfolge Zeitraum → Nicht Erledigtes (nur bei Mehrtagesplanung) → Liste leeren, darunter in einem
- // Kasten, was die Kombination bewirkt (heuteSummaryText)
- const carry = state.heuteCarry === 'carry' ? 'carry' : 'remove';
- const pending = modal(`<h2>Tagesplan: Einstellungen</h2><div class="hset">`
-  // 1.7.2: Positionszahlen zeigen, in welcher Reihenfolge man die To-Dos machen will (Reihenfolge = Ziehen am Griff)
-  + `<h3 class="shd">Reihenfolge</h3><div class="sgrp">`
-  + radio('numbers', 'off', 'Ohne Zahlen', '', state.heuteNumbers !== true)
-  + radio('numbers', 'on', 'Mit Positionszahlen', '1, 2, 3 … vor den To-Dos, in der Reihenfolge des Tagesplans', state.heuteNumbers === true)
-  + `</div><h3 class="shd">Planungszeitraum</h3><div class="sgrp">`
-  + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
-  + `</div><div class="hcarry"${isMultiDay() ? '' : ' hidden'}><h3 class="shd">Nicht Erledigtes</h3><div class="sgrp">`
-  + HEUTE_CARRY_CHOICES.map(([value, label, sub]) => radio('carry', value, label, sub, carry === value)).join('')
-  + `</div></div><h3 class="shd">Liste leeren</h3><div class="sgrp">`
-  + HEUTE_CLEAR_CHOICES.map(([value, label, sub]) => radio('clear', value, label, sub, heuteClear() === value)
-   + (value === 'weekly' ? `<div class="wdays" role="radiogroup" aria-label="Wochentag">${weekdays}</div>` : '')).join('')
-  + `</div><p class="snote hsum" role="status"><b>So wirkt es:</b> <span>${esc(heuteSummaryText())}</span></p>`
-  + `<p class="snote">Gilt sofort. Geleert wird nur, was für einen vergangenen Tag geplant war.</p></div>`);  // 1.6.0: kein „Fertig“, das X schließt
- const box = $('#modal .box');
- box.addEventListener('change', event => {
-  const input = event.target;
-  if (input.name === 'carry') state.heuteCarry = input.value;
-  if (input.name === 'numbers') { if (input.value === 'on') state.heuteNumbers = true; else delete state.heuteNumbers; }
-  if (input.name === 'clear') { state.heuteClear = input.value; delete state.dailyReset; }
-  if (input.name === 'clearday') {
-   state.heuteClearDay = +input.value;
-   state.heuteClear = 'weekly';
-   box.querySelector('input[name=clear][value=weekly]').checked = true;
-  }
-  if (input.name === 'plan') state.planDays = input.value;
-  // Ein Wechsel der Einstellung zählt nicht als verpasstes Leeren
-  state.clearCheck = Date.now();
-  save();
-  render();
-  box.querySelector('.hcarry').hidden = !isMultiDay();
-  box.querySelector('.hsum span').textContent = heuteSummaryText();
- });
- await pending;
 }
 function aboutDialog() {
  modal(`<h2>Über diese App</h2>
@@ -7268,15 +7520,14 @@ document.addEventListener('click', event => {
   case 'bdel': deleteBereich(id); break;
   case 'eye': toggleKategorieHidden(id, button.dataset.s); break;
   case 'newcat': bereichDialog(); break;
-  case 'editcat': bereichDialog(id); break;
+  case 'editcat': bereichActions(id); break;
+  case 'bdup': bereichActions(id, 'dup'); break;
   case 'opencat': toggleBereich(button.dataset.cat); break;
   case 'newsub': kategorieDialog(id); break;
-  case 'editsub': kategorieDialog(id, button.dataset.s); break;
+  case 'editsub': kategorieActions(id, button.dataset.s); break;
   case 'kren': startKategorieRename(id, button.dataset.s); break;
-  case 'kmove': moveDialog({ kategorie: button.dataset.s, bereich: id }); break;
-  case 'kdup': moveDialog({ kategorie: button.dataset.s, bereich: id, dup: true }); break;
-  case 'kdel': deleteKategorie(id, button.dataset.s); break;
-  case 'move': moveDialog({ task: id }); break;
+  case 'kdup': kategorieActions(id, button.dataset.s, 'dup'); break;
+  case 'kdel': kategorieActions(id, button.dataset.s, 'del'); break;
   case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); if (isList(getTask(id))) toggleListAndChain(id); else toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
   // 1.2.0: „+ To-Do davor / danach / parallel“ beim Drüberfahren (Desktop) und im Rechtsklick-Menü
@@ -7296,22 +7547,13 @@ document.addEventListener('click', event => {
   case 'todayday': toggleToday(id, document.querySelector(`#acc [data-act="today"][data-id="${CSS.escape(id)}"]`), button.dataset.day); break;
   case 'keys': closeKatMenu(); shortcutsDialog(); break;
   case 'hren': if (button.classList.contains('tph') || secondTap(button)) startHeadEdit(id); break;
-  case 'headadd': startHeadEdit(id); break;
-  case 'headdel': removeHead(id); break;
   case 'carddel': deleteWithUndo(id); break;
-  case 'cardimp': toggleCardImportant(id); break;
-  case 'cardbl': { const card = getTask(id); if (isCard(card)) moveTo(id, { bl: !card.backlog }); break; }
-  case 'tmove': moveDialog({ task: id }); break;
-  case 'trep': repeatDialog(id); break;
-  case 'tkind': kindDialog(id); break;
-  case 'tdep': {
-   const task = getTask(id);
-   if (!task) break;
-   const before = snapshot();
-   linkExisting(task, true).then(() => { save(); render(); if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); } });
-   break;
-  }
-  case 'tlinks': arrangeDialog(id); break;
+  case 'tset': itemOverlay(id); break;
+  case 'tmark': itemOverlay(id, 'mark'); break;
+  case 'trep': itemOverlay(id, 'rep'); break;
+  case 'tkind': itemOverlay(id); break;
+  case 'tdep': itemOverlay(id, 'dep'); break;
+  case 'tlinks': itemOverlay(id, 'dep'); break;
  }
 });
 // Tastatur: Enter/Leertaste auf Titeln bearbeitet, Pfeiltasten wechseln die Kategorie
@@ -7369,13 +7611,14 @@ function openContextMenu(html, label, anchor, at) {
 }
 // Menü eines To-Dos: Bearbeiten, „+ To-Do davor / danach / parallel“ (nicht in „Heute“), Heute,
 // Verschieben, Abhängigkeiten und Löschen
+// 1.15.0 (Bo): Unter dem Bearbeiten die Punkte wie im Akkordeon des Overlays (öffnen es mit dem Punkt aufgeklappt)
 function todoContextMenuHtml(task, inHeute) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${task.id}">${label}</button>`;
  return item('tedit', 'Bearbeiten')
   + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
-  + '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute')
-  + item('tmove', 'Verschieben …') + item('tdep', 'Abhängigkeit hinzufügen …') + item('tlinks', 'Alle Verbindungen …')
-  + item('trep', isRepeating(task) ? 'Wiederholung …' : 'Wiederholen …') + (task.done ? '' : item('tkind', 'Art ändern …'))
+  + (task.done ? '' : '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute'))
+  + '<hr>' + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …')
+  + (task.done ? '' : item('tdep', 'Freischaltung und Abhängigkeit …'))
   + (isList(task) ? item('lcopy', 'Liste kopieren') : '')
   + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
 }

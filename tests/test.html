@@ -100,6 +100,29 @@ async function todoActionsOf(id) { await dblclick(titleOf(id)); await click(`.ti
 // Feld im Overlay ändern (gilt sofort)
 async function setField(sel, value) { const f = $(sel); f.value = value; f.dispatchEvent(new win.Event('input', { bubbles: true })); await sleep(30); }
 async function closeModal() { await click('#modal .mclose'); }
+// 1.15.0: Ein Overlay für alles. Akkordeon-Punkt öffnen, „Fertig“, „Abbrechen“, Knopf im Overlay, Auswahlmenü stellen
+async function ovSec(sec) {
+ const head = $(`#modal [data-sec="${sec}"] .acch`);
+ if (!head) throw new Error('Punkt fehlt im Overlay: ' + sec);
+ if (head.getAttribute('aria-expanded') !== 'true') await click(head);
+}
+async function ovOk() { await click('#modal .ovbtns [data-v="ok"]'); await sleep(80); }
+async function ovCancel() { await click('#modal .ovbtns [data-v=""]'); await sleep(60); }
+async function ovAct(act) { await click(`#modal [data-ov="${act}"]`); await sleep(80); }
+async function ovPick(name, value) {
+ const field = $(`#modal [name=${name}]`);
+ if (!field) throw new Error('Auswahl fehlt im Overlay: ' + name);
+ field.value = value;
+ field.dispatchEvent(new win.Event('change', { bubbles: true }));
+ await sleep(30);
+}
+async function ovCheck(name, on = true) {
+ const box = $(`#modal input[name="${name}"]`);
+ if (!box) throw new Error('Feld fehlt im Overlay: ' + name);
+ box.checked = on;
+ box.dispatchEvent(new win.Event('change', { bubbles: true }));
+ await sleep(30);
+}
 // Anlegen zeigt keinen Rückgängig-Knopf mehr (1.0.39). Zum Aufräumen im Test direkt zurücknehmen.
 async function undoLast() { win.eval('undoLast()'); await sleep(60); }
 // 1.1.12: Themenkarte mit leerem Kopf: ein Tipp auf „Kartenthema“ öffnet das Feld
@@ -287,8 +310,8 @@ test('Jeder Bereich hat eine „Sammlung“ ohne Zeitnah und Backlog, mit Auge z
  expect(!saved().cats[0].subs[0].hidden && $$('#cols > .col').length === columns, 'Sammlung kommt nicht wieder');
  // Gelöscht bleibt gelöscht
  await katActions(sammlungId);
- await click('#modal [data-v="del"]');
- await click('#modal [data-v="yes"]');
+ await ovSec('del');
+ await ovAct('delall');
  await loadApp();
  expect(!saved().cats[0].subs.some(k => k.inbox), 'Gelöschte Sammlung ist wieder da');
 });
@@ -379,10 +402,12 @@ test('Handy 1.1.5: Bereichskopf oben, Modi darunter, Menü nur bei zugeklappten 
   await pressKey($('.cathead .renin'), 'Enter');
   expect(saved().cats.find(b => b.id === 'privat').name === 'Privat 2', 'Umbenennen im Kopf speichert nicht');
   await bereichActions('privat');
-  expect(modalOpen() && $('#modal .mclose') && $('#modal [name=name]') && $('#modal .setacts .danger:last-child'), 'Overlay des Bereichs: X, Name oder Löschen ganz unten fehlt');
+  expect(modalOpen() && $('#modal .mclose') && $('#modal [name=name]') && $('#modal .ovacc .acc.danger:last-child'), 'Overlay des Bereichs: X, Name oder Löschen ganz unten fehlt');
+  expect($('#modal .ovkind').textContent.trim() === 'Bereich' && $('#modal .ovbtns [data-v="ok"]') && $('#modal .ovbtns [data-v=""]'), 'Art oben oder „Abbrechen“/„Fertig“ fehlen');
   await setField('#modal [name=name]', 'Privat');
-  expect(saved().cats.find(b => b.id === 'privat').name === 'Privat', 'Name im Overlay gilt nicht sofort');
-  await closeModal();
+  expect(saved().cats.find(b => b.id === 'privat').name === 'Privat 2', 'Name gilt schon vor „Fertig“');
+  await ovOk();
+  expect(saved().cats.find(b => b.id === 'privat').name === 'Privat', 'Name wird mit „Fertig“ nicht übernommen');
   // 1.6.0: Doppeltipp auf den Kopf einer Kategorie = umbenennen an Ort und Stelle
   const kat = $('#cols>.col').dataset.area;
   await katEdit(kat);
@@ -481,9 +506,8 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   await sleep(400);
   expect($('.cathead .renin') && $('.cathead .editdel'), 'Doppeltipp auf den Kopf öffnet keinen Bearbeitungsmodus mit Mülleimer');
   await click('.cathead .editdel');
-  expect(modalOpen() && $('#modal.ask'), 'Keine Sicherheitsfrage (kleines Kästchen) vor dem Löschen des Bereichs');
-  await click('#modal [data-v=""]');
-  await sleep(60);
+  expect(modalOpen() && $('#modal [data-sec="del"] .accb:not([hidden]) [data-ov="delall"]'), 'Keine Rückfrage vor dem Löschen des Bereichs');
+  await ovCancel();
   expect(saved().cats.some(b => b.id === 'arbeit'), 'Bereich wurde trotz Abbrechen gelöscht');
   await bereichEdit('arbeit');
   $('.cathead .renin').value = 'Arbeit 2';
@@ -492,8 +516,8 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   expect(saved().cats.find(b => b.id === 'arbeit').name === 'Arbeit 2', 'Neuer Name wurde nicht gespeichert');
   await bereichActions('arbeit');
   await setField('#modal [name=name]', 'Arbeit');
-  await closeModal();
-  expect(saved().cats.find(b => b.id === 'arbeit').name === 'Arbeit', 'Name im Overlay gilt nicht sofort');
+  await ovOk();
+  expect(saved().cats.find(b => b.id === 'arbeit').name === 'Arbeit', 'Name im Overlay wird mit „Fertig“ nicht übernommen');
   // Kreis antippen = zuklappen, auf der Leiste wieder aufklappen
   await sleep(650);
   await click('.cdot');
@@ -764,8 +788,9 @@ test('Heute-Schalter aus nimmt Mitgenommene wieder raus', async () => {
 test('Ins Backlog verschieben (⋯ im Bearbeitungsmodus eines einzelnen To-Dos) und zurück', async () => {
  await dblclick(titleOf('g8'));
  await click('.titem[data-id="g8"] .editdots');
- await click('#modal [data-v="bl"]');
- await sleep(60);
+ // 1.15.0: Auswahl „Zeitnah / Backlog / Erledigt“ in der Zeile „In“, gilt mit „Fertig“
+ await ovPick('os', 'bl');
+ await ovOk();
  expect(where('g8').backlog && saved().tasks.g8.backlog, '„g8“ ist nicht im Backlog');
  const section = $('.col[aria-label="Orga"] details.blsec');
  expect(section && !section.open, 'Backlog-Abschnitt ist nicht eingeklappt');
@@ -860,20 +885,20 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
  let copied = null;
  Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async text => { copied = text; } } });
  await todoActionsOf('g8');
- await click('#modal [data-v="lcopy"]');
- await sleep(60);
+ await ovAct('lcopy');
  expect(copied === 'Baumarkt\n- Magnete\n✓ Öl', 'Liste wurde nicht richtig kopiert: ' + JSON.stringify(copied));
  expect(toastText().includes('Liste kopiert'), 'Meldung „Liste kopiert“ fehlt');
+ expect(modalOpen(), '„Liste kopieren“ schließt das Overlay');
+ await ovCancel();
   // 1.0.46: Geht kein Kopierweg (z. B. manches Handy), zeigt ein Popup den Text zum Selbst-Kopieren
  Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('nein'); } } });
  const realExec = doc.execCommand;
  doc.execCommand = () => false;
  await todoActionsOf('g8');
- await click('#modal [data-v="lcopy"]');
- await sleep(60);
+ await ovAct('lcopy');
  doc.execCommand = realExec;
- expect(modalOpen() && $('#modal .copyarea') && $('#modal .copyarea').value === 'Baumarkt\n- Magnete\n✓ Öl', 'Popup mit dem Listentext fehlt');
- await closeModal();
+ expect(modalOpen() && $('#modal .copyarea') && $('#modal .copyarea').value === 'Baumarkt\n- Magnete\n✓ Öl', 'Feld mit dem Listentext fehlt');
+ await ovCancel();
  await click(`.titem[data-id="g8"] .ldel[data-i="${list[1].id}"]`);
  expect(saved().tasks.g8.list.length === 1, 'Punkt wurde nicht gelöscht');
  await dblclick('.titem[data-id="g8"] h3 .t');
@@ -886,29 +911,26 @@ test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorhe
  const link = $('.titem[data-id="g8"] .linkbtn');
  expect(link, 'Drei Punkte im Bearbeitungsfeld fehlen');
  await click(link);
- // 1.6.4: Overlay → „Abhängigkeiten …“ → „+ Erst freischalten, wenn …“
- expect($('#modal [data-v="move"]') && $('#modal [data-v="dep"]'), 'Menü mit Verschieben und Abhängigkeiten fehlt');
- await click('#modal [data-v="dep"]');
- expect(modalOpen() && $('#modal [data-v="addk"]'), 'Overlay „Abhängigkeiten“ fehlt');
- await click('#modal [data-v="addk"]');
- expect(modalOpen() && /Was muss vorher erledigt sein/.test($('#modal').textContent), 'Popup „Was muss vorher erledigt sein?“ fehlt');
- const bereichSelect = $('#modal [name=lb]');
- expect(bereichSelect && $('#modal [name=lk]') && $('#modal [name=o]'), 'Auswahl Bereich → Kategorie → To-Do fehlt');
+ // 1.15.0: Overlay → Akkordeon „Freischaltung und Abhängigkeit ändern“ → „+ Erst freischalten nach …“
+ expect($('#modal [data-sec="dep"]'), 'Punkt „Freischaltung und Abhängigkeit“ fehlt');
+ await ovSec('dep');
+ await ovAct('linknew');
+ const bereichSelect = $('#modal [name=_lb]');
+ expect(bereichSelect && $('#modal [name=_lk]') && $('#modal [name=_lo]'), 'Auswahl Bereich → Kategorie → To-Do fehlt');
  // Erst die Kategorie wechseln: die To-Do-Liste zeigt dann nur deren To-Dos
- const kategorien = $$('#modal [name=lk] option').map(o => o.value);
+ const kategorien = $$('#modal [name=_lk] option').map(o => o.value);
  expect(kategorien.length >= 1, 'keine Kategorie zur Auswahl');
- const kategorieSelect = $('#modal [name=lk]');
+ const kategorieSelect = $('#modal [name=_lk]');
  kategorieSelect.value = kategorien.at(-1);
  kategorieSelect.dispatchEvent(new Event('change', { bubbles: true }));
- const shown = $$('#modal [name=o] option').map(o => o.value);
+ const shown = $$('#modal [name=_lo] option').map(o => o.value);
  expect(shown.length && shown.every(id => saved().tasks[id]), 'To-Do-Liste zur Kategorie ist leer');
  const target = saved().tasks[shown[0]];
- $('#modal [name=o]').value = target.id;
- await click('#modal [data-v="ok"]');
- await sleep(60);
+ $('#modal [name=_lo]').value = target.id;
+ await ovAct('linkok');
+ expect(modalOpen() && $(`#modal [data-ov="unbefore"][data-id="${target.id}"]`), 'Die neue Verbindung steht nicht unter „Davor“');
+ await ovOk();
  expect(saved().tasks.g8.needs.includes(target.id), 'Verbindung wurde nicht angelegt');
- expect(modalOpen() && $(`#modal [data-v="rmk:${target.id}"]`), 'Overlay „Abhängigkeiten“ zeigt die neue Verbindung nicht');
- await closeModal();
  await click('#undo');
  expect(!saved().tasks.g8.needs.includes(target.id) && !saved().tasks.g8.soft.includes(target.id), 'Rückgängig löst die Verbindung nicht');
 });
@@ -1054,24 +1076,25 @@ test('Kategorie-Spalte mit Pfeiltaste verschieben (mit Rückgängig)', async () 
 });
 test('Kategorie im Popup verschieben: Position in diesem Bereich', async () => {
  await katActions('orga');
- expect(modalOpen() && $('#modal [data-v="move"]') && $('#modal [data-v="dup"]'), 'Knöpfe „Verschieben“ und „Duplizieren“ fehlen');
- await click('#modal [data-v="move"]');
- expect($('#modal [name=mb]') && $('#modal [name=mp]'), 'Auswahl Bereich und Position fehlt');
- $('#modal [name=mp]').value = '1';   // nach „Akquise“
- await click('#modal [data-v="ok"]');
+ // 1.15.0: „Position“ klappt eine Liste mit Nummern auf, die eigene Zeile lässt sich verschieben (Pfeile oder Ziehen)
+ expect(modalOpen() && $('#modal [name=ob]') && $('#modal .ovposbtn'), 'Auswahl Bereich und Position fehlt');
+ await ovAct('pos');
+ expect($$('#modal .ovpos li').map(li => li.dataset.id).join() === 'akq,fin,orga', 'Liste der Positionen stimmt nicht');
+ await ovAct('posup');
+ expect($('#modal .ovposbtn b').textContent === '2', 'Positionsnummer zeigt nicht 2');
+ await ovOk();
  expect(saved().cats[0].subs.map(k => k.id).join() === 'akq,orga,fin', 'Reihenfolge ist nicht Akquise, Orga, Finanzen');
 });
 test('Kategorie in einen anderen Bereich verschieben: ihre To-Dos kommen mit (mit Rückgängig)', async () => {
  const inFin = todos().filter(t => where(t).area === 'fin').map(t => t.id);
  expect(inFin.length, 'Keine To-Dos in Finanzen');
  await katActions('fin');
- await click('#modal [data-v="move"]');
- const select = $('#modal [name=mb]');
- select.value = 'privat';
- select.dispatchEvent(new Event('change', { bubbles: true }));
- expect($$('#modal [name=mp] option').length === 3, 'Positionen passen nicht zum Bereich Privat');
- $('#modal [name=mp]').value = '0';
- await click('#modal [data-v="ok"]');
+ await ovPick('ob', 'privat');
+ expect($$('#modal .ovpos li').length === 3, 'Positionen passen nicht zum Bereich Privat');
+ await ovAct('pos');
+ await ovAct('posup');
+ await ovAct('posup');
+ await ovOk();
  const cats = saved().cats;
  expect(!cats[0].subs.some(k => k.id === 'fin') && cats[1].subs[0].id === 'fin', 'Finanzen steht nicht ganz vorne in Privat');
  expect(inFin.every(id => where(id).cat === 'privat'), 'To-Dos sind nicht mitgekommen');
@@ -1083,14 +1106,21 @@ test('Kategorie duplizieren: Kopie mit ihren offenen To-Dos', async () => {
  const open = todos().filter(t => !t.done && where(t).area === 'akq').length;
  expect(open, 'Keine offenen To-Dos in Akquise');
  await katActions('akq');
- await click('#modal [data-v="dup"]');
- await click('#modal [data-v="ok"]');
+ await ovSec('dup');
+ await ovAct('dupwith');
  const subs = saved().cats[0].subs;
  const copy = subs.find(k => k.name === 'Akquise (Kopie)');
  expect(copy && subs[subs.indexOf(copy) - 1].id === 'akq', 'Kopie steht nicht direkt nach Akquise');
  expect(todoCount() > before && todos().filter(t => where(t).area === copy.id).length >= open, 'To-Dos wurden nicht mitkopiert');
  await undoLast();
  expect(!saved().cats[0].subs.some(k => k.name === 'Akquise (Kopie)') && todoCount() === before, 'Rückgängig entfernt die Kopie nicht');
+ // Ohne To-Dos: nur die leere Kategorie
+ await katActions('akq');
+ await ovSec('dup');
+ await ovAct('dupwithout');
+ const empty = saved().cats[0].subs.find(k => k.name === 'Akquise (Kopie)');
+ expect(empty && todoCount() === before, '„Ohne To-Dos“ hat To-Dos kopiert oder keine Kopie angelegt');
+ await undoLast();
 });
 test('Kategorie bekommt ein Linien-Symbol aus der Auswahl', async () => {
  await katActions('orga');
@@ -1098,33 +1128,44 @@ test('Kategorie bekommt ein Linien-Symbol aus der Auswahl', async () => {
  expect(pick && pick.parentElement.querySelector('svg'), 'Symbol-Auswahl fehlt');
  pick.checked = true;
  pick.dispatchEvent(new win.Event('change', { bubbles: true }));
- await closeModal();
+ expect($('#modal .ovsym svg.kico'), 'Gewähltes Symbol steht nicht vor dem Namen im Overlay');
+ await ovOk();
  expect(saved().cats[0].subs.find(k => k.id === 'orga').icon === 'calendar', 'Symbol wurde nicht gespeichert');
  expect([...doc.querySelectorAll('.colhead h2')].some(h => h.textContent === 'Orga' && h.querySelector('svg.kico')), 'Symbol steht nicht vor dem Namen');
  await katActions('orga');
  $('#modal input[name=icon][value=""]').checked = true;
  $('#modal input[name=icon][value=""]').dispatchEvent(new win.Event('change', { bubbles: true }));
- await closeModal();
+ await ovOk();
  expect(!saved().cats[0].subs.find(k => k.id === 'orga').icon, 'Symbol lässt sich nicht wieder entfernen');
 });
 test('Kategorie löschen nur nach Sicherheitsfrage', async () => {
  await katActions('orga');
- await click('#modal [data-v="del"]');
- expect(modalOpen() && $('#modal .btn.danger'), 'Sicherheitsfrage erscheint nicht');
- await click('#modal [data-v=""]');
+ await ovSec('del');
+ expect($('#modal [data-ov="delall"]') && $('#modal [data-ov="delkeep"]') && $('#modal [data-sec="del"] [data-ov="accclose"]'), 'Rückfrage mit drei Knöpfen fehlt');
+ await ovAct('accclose');
+ await ovCancel();
  expect(saved().cats[0].subs.some(k => k.id === 'orga'), 'Abbrechen hat trotzdem gelöscht');
+ const inOrga = todos().filter(t => !t.done && where(t).area === 'orga').map(t => t.id);
  await katActions('orga');
- await click('#modal [data-v="del"]');
- await click('#modal [data-v="yes"]');
+ await ovSec('del');
+ await ovAct('delkeep');
+ const sammlung = saved().cats[0].subs.find(k => k.inbox);
  expect(!saved().cats[0].subs.some(k => k.id === 'orga'), 'Kategorie wurde nicht gelöscht');
+ expect(inOrga.every(id => saved().tasks[id] && where(id).area === sammlung.id), 'To-Dos liegen nicht in der Sammlung');
  await click('#undo');
  expect(saved().cats[0].subs.some(k => k.id === 'orga'), 'Rückgängig holt die Kategorie nicht zurück');
+ await katActions('orga');
+ await ovSec('del');
+ await ovAct('delall');
+ expect(!saved().cats[0].subs.some(k => k.id === 'orga') && inOrga.every(id => !saved().tasks[id]), 'Kategorie oder ihre To-Dos sind nicht gelöscht');
+ await click('#undo');
+ expect(saved().cats[0].subs.some(k => k.id === 'orga') && inOrga.every(id => saved().tasks[id]), 'Rückgängig holt Kategorie und To-Dos nicht zurück');
 });
 test('Bereich löschen nur nach Sicherheitsfrage', async () => {
  await bereichActions('arbeit');
- await click('#modal [data-v="del"]');
- expect(modalOpen() && $('#modal .btn.danger'), 'Sicherheitsfrage erscheint nicht');
- await click('#modal [data-v=""]');
+ await ovSec('del');
+ expect($('#modal [data-ov="delall"]') && $('#modal [data-ov="delkeep"]'), 'Rückfrage mit „inklusive aller To-Dos“ und „ohne Bereich behalten“ fehlt');
+ await ovCancel();
  expect(saved().cats.some(b => b.id === 'arbeit'), 'Abbrechen hat trotzdem gelöscht');
 });
 let backup;
@@ -1255,9 +1296,11 @@ test('Heute: ⋯ öffnet Einstellungen, Leeren nur vergangener Tage', async () =
  // „Nie“: bleibt stehen
  await click('[data-view="heute"]');
  await click('.dayhead [data-act="daymenu"]');
+ await ovSec('clear');
  await click('#modal .hset input[name=clear][value=never]');
+ // 1.15.0: gilt mit „Fertig“
+ await ovOk();
  expect(saved().heuteClear === 'never', '„Nie“ wird nicht gespeichert');
- await closeModal();
  d = saved(); d.tasks.g8.today = true; d.tasks.g8.todayDay = '2000-01-01'; d.clearCheck = 0;
  win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
@@ -1309,8 +1352,9 @@ test('Tagesplan: Kopfleiste heißt „Tagesplan“, Einstellungen heißen so', a
  expect($('[data-view="heute"]').textContent.trim() === 'Tagesplan', 'Oben steht nicht „Tagesplan“');
  await click('[data-view="heute"]');
  await click('.dayhead [data-act="daymenu"]');
- expect($('#modal h2').textContent === 'Tagesplan: Einstellungen', 'Popup heißt nicht „Tagesplan: Einstellungen“');
- await closeModal();
+ // 1.15.0: einheitliches Overlay: oben klein die Art „Tagesplan“, darunter die Einstellungen als Akkordeon
+ expect($('#modal .ovkind').textContent.trim() === 'Tagesplan' && $('#modal [data-sec="num"]') && $('#modal [data-sec="plan"]') && $('#modal [data-sec="clear"]'), 'Overlay „Tagesplan“ mit Positionsnummerierung, Planungszeitraum und Liste leeren fehlt');
+ await ovCancel();
 });
 
 test('Tagesplan: Spalten pro Tag, auch leere Tage, Ziehen in einen anderen Tag', async () => {
@@ -1478,15 +1522,25 @@ test('Tagesplan: Nicht Erledigtes übertragen oder entfernen', async () => {
  // Einstellungen: „Nicht Erledigtes“ nur bei Mehrtagesplanung, mit Erklärung der Kombination
  await click('[data-view="heute"]');
  await click('.dayhead [data-act="daymenu"]');
- expect($('#modal .hcarry').hidden, '„Nicht Erledigtes“ steht schon bei „Nur heute“ da');
+ // 1.15.0 (Bo): Übertragen ist ein Häkchen unter dem Planungszeitraum, für jeden Zeitraum (auch „Nur heute“)
+ await ovSec('plan');
+ const carry = $('#modal .hset input[name=carry]');
+ expect(carry && !carry.checked, 'Häkchen „Nicht Erledigtes übertragen“ fehlt oder ist schon an');
+ await ovCheck('carry');
+ expect(/wandert/.test($('#modal .hsum').textContent), 'Erklärung bei „Nur heute“ mit Übertrag passt nicht: ' + $('#modal .hsum').textContent);
+ await ovSec('clear');
+ expect(!$('#modal .hcarrynote').hidden, 'Hinweis unter „Liste leeren“ fehlt, obwohl Übertragen an ist');
  await click('#modal .hset input[name=plan][value="3"]');
- expect(!$('#modal .hcarry').hidden && $('#modal .hset input[name=carry][value=remove]').checked, '„Nicht Erledigtes“ fehlt oder Standard ist nicht „Entfernen“');
- await click('#modal .hset input[name=carry][value=carry]');
- expect(saved().heuteCarry === 'carry', '„Übertragen“ wird nicht gespeichert');
  expect(/wandert/.test($('#modal .hsum').textContent) && /nichts automatisch geleert/.test($('#modal .hsum').textContent), 'Erklärung passt nicht: ' + $('#modal .hsum').textContent);
  await click('#modal .hset input[name=plan][value=week]');
  expect(/Ende des Zeitraums: Montag/.test($('#modal .hsum').textContent), 'Erklärung nennt das Ende der Woche nicht: ' + $('#modal .hsum').textContent);
- await closeModal();
+ await ovOk();
+ expect(saved().heuteCarry === 'carry' && saved().planDays === 'week', '„Übertragen“ oder der Zeitraum wird nicht gespeichert');
+ // Abbrechen nimmt die Auswahl zurück
+ await click('.dayhead [data-act="daymenu"]');
+ await ovCheck('carry', false);
+ await ovCancel();
+ expect(saved().heuteCarry === 'carry', '„Abbrechen“ hat die Änderung trotzdem gespeichert');
  // Übertragen (rollender Zeitraum): Offenes von gestern steht heute, Erledigtes von gestern fliegt raus
  let d = saved(); d.planDays = '3'; d.heuteCarry = 'carry'; d.clearCheck = before;
  d.tasks.g8.today = true; d.tasks.g8.todayDay = yesterday;
@@ -1713,24 +1767,39 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
 });
 
 // 1.6.4
-test('1.6.4: To-Do-Overlay schlank: Verschieben, Backlog, Abhängigkeiten, Löschen; Abhängigkeit lösen mit ×', async () => {
+// 1.15.0 (Bo): Ein Overlay für alles
+test('1.15.0: To-Do-Overlay: Art oben, „In“, Text, Notiz, Akkordeon, Abbrechen und Fertig; Abhängigkeit lösen mit ×', async () => {
  await freshApp();
  await dblclick('.titem[data-id="g8"] h3 .t');
  await click('.titem[data-id="g8"] h3 .t.editing .editpen');
- const acts = $$('#modal .setacts button').map(b => b.dataset.v);
- expect(acts.join() === 'rep,kind,move,bl,dep,del', 'Aktionen im Overlay sind nicht Wiederholen, Art, Verschieben, Backlog, Abhängigkeiten, Löschen: ' + acts.join());
- expect(!$('#modal [data-v="today"], #modal [data-v="before"], #modal [data-v="after"], #modal [data-v="parallel"], #modal [data-v="links"]'),
-  'Heute, + To-Do oder „Alle Verbindungen“ stehen noch im Overlay');
- await click('#modal [data-v="dep"]');
- await click('#modal [data-v="addk"]');
- const target = $('#modal [name=o]').value;
- await click('#modal [data-v="ok"]');
- await sleep(60);
+ expect($('#modal .ovkbtn') && $('#modal .ovkbtn').textContent.includes('Einzel-To-Do'), 'Art „Einzel-To-Do“ steht nicht oben');
+ expect($('#modal [name=ob]') && $('#modal [name=ok]') && $('#modal [name=oc]') && $('#modal [name=os]'), 'Zeile „In“ mit Bereich, Kategorie, Themenkarte und Zeitnah/Backlog/Erledigt fehlt');
+ expect($('#modal [name=text]') && $('#modal textarea[name=note]'), 'Text oder Notizen fehlen');
+ const secs = $$('#modal .ovacc > .acc, #modal .ovacc > .accact').map(x => x.dataset.sec || x.dataset.ov);
+ expect(secs.join() === 'mark,rep,dep,del', 'Akkordeon ist nicht Markierung, Wiederkehren, Freischaltung, Löschen: ' + secs.join());
+ expect($('#modal .ovbtns [data-v=""]') && $('#modal .ovbtns [data-v="ok"]') && $('#modal .mclose'), '„Abbrechen“, „Fertig“ oder X fehlen');
+ // Text und Notiz gelten erst mit „Fertig“, „Abbrechen“ verwirft
+ await setField('#modal [name=text]', 'Anders');
+ await ovCancel();
+ expect(saved().tasks.g8.t !== 'Anders', '„Abbrechen“ hat den Text trotzdem gespeichert');
+ await todoActionsOf('g8');
+ await setField('#modal textarea[name=note]', 'Kleine Notiz');
+ await ovOk();
+ expect(saved().tasks.g8.note === 'Kleine Notiz', 'Notiz wird nicht gespeichert');
+ // Abhängigkeit anlegen und mit × lösen
+ await todoActionsOf('g8');
+ await ovSec('dep');
+ await ovAct('linknew');
+ const target = $('#modal [name=_lo]').value;
+ await ovAct('linkok');
+ await ovOk();
  expect(saved().tasks.g8.needs.includes(target), 'Verbindung wurde nicht angelegt');
- await click(`#modal [data-v="rmk:${target}"]`);
+ await todoActionsOf('g8');
+ await ovSec('dep');
+ await click(`#modal [data-ov="unbefore"][data-id="${target}"]`);
+ expect(!$(`#modal [data-ov="unbefore"][data-id="${target}"]`), 'Overlay zeigt die gelöste Verbindung noch');
+ await ovOk();
  expect(!saved().tasks.g8.needs.includes(target), '× löst die Verbindung nicht');
- expect(modalOpen() && !$(`#modal [data-v="rmk:${target}"]`), 'Overlay „Abhängigkeiten“ zeigt die gelöste Verbindung noch');
- await closeModal();
 });
 
 test('Handy: Kein Bereich offen, das „+“ fragt nach dem Bereich (nicht für heute)', async () => {
@@ -1989,13 +2058,12 @@ test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), 
  await click('.titem[data-id="g8"] .check');
  expect(cardEl() && cardEl().querySelector('.chd .check'), 'Ohne offene To-Dos bekommt der Kopf kein Kästchen');
  await click('.drow [data-act="check"][data-id="g8"]');
- // Kopf bearbeiten: ⋯ = Karte verschieben, Mülleimer = ganze Karte löschen
+ // Kopf bearbeiten: ⋯ = Overlay der Themenkarte (Ort oben), Mülleimer = ganze Karte löschen
  await click(cardEl().querySelector('.chd .t.tph'));
  await click(cardEl().querySelector('.chd .editdots'));
- expect($('#modal [data-v="move"]'), 'Menü im Kopf hat kein „Karte verschieben“');
- await click('#modal [data-v="move"]');
- expect(modalOpen() && $('#modal [name=mb]') && !$('#modal .mhow'), 'Verschieben-Overlay der Karte geht nicht auf (oder hat die To-Do-Ebene davor/danach)');
- await closeModal();
+ expect($('#modal .ovkbtn') && $('#modal .ovkbtn').textContent.includes('Themenkarte') && $('#modal [name=ob]') && !$('#modal [name=oc]'), 'Overlay der Themenkarte mit Ort fehlt');
+ expect(!$('#modal [data-sec="dep"]'), 'Themenkarte hat einen Punkt „Freischaltung“');
+ await ovCancel();
  await click(cardEl().querySelector('.chd .t.tph'));
  await click(cardEl().querySelector('.chd .editdel'));
  expect(!saved().tasks[cardId] && !saved().tasks.g8, 'Karte wurde nicht gelöscht');
@@ -2021,13 +2089,13 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  // ex (parallel) erst nach g1 (Ende der Kette)
  await dblclick(titleOf('ex'));
  await click('.titem[data-id="ex"] .editpen');
- await click('#modal [data-v="dep"]');
- await click('#modal [data-v="addk"]');
- const pick = $('#modal [name=o]');
+ await ovSec('dep');
+ await ovAct('linknew');
+ const pick = $('#modal [name=_lo]');
  expect([...pick.options].some(o => o.value === 'g1'), 'g1 steht nicht zur Wahl');
  pick.value = 'g1';
- await click('#modal [data-v="ok"]');
- await sleep(60);
+ await ovAct('linkok');
+ await ovOk();
  const s = saved();
  expect(s.tasks.ex.needs.includes('g1') && s.tasks.ex.ord > s.tasks.g1.ord, '„ex“ steht nicht nach g1');
  expect($('.titem[data-id="ex"]').classList.contains('wait'), '„ex“ ist nicht ausgegraut');
@@ -2124,44 +2192,43 @@ test('1.7.0: Spiegel löschen, ziehen, Kreise und Synchronisation', async () => 
  const parts = win.PowerStore.split(saved());
  expect(Object.keys(parts).filter(k => k.startsWith('tasks:')).length === Object.keys(saved().tasks).length, 'Spiegel landen in der Synchronisation');
 });
-test('1.6.0: ⋯ im Bearbeitungsfeld → Verschieben: Bereich, Kategorie, Position, davor / danach / parallel', async () => {
+test('1.15.0: Ort in der Zeile „In“: andere Kategorie = eigene Karte, mit Rückgängig', async () => {
  await freshApp();
  await zeige(false);
  await dblclick(titleOf('ex'));
  await click('.titem[data-id="ex"] .editpen');
- await click('#modal [data-v="move"]');
- expect(modalOpen() && $('#modal [name=mb]') && $('#modal [name=mk]') && $('#modal [name=mp]'), 'Auswahl Bereich / Kategorie / Position fehlt');
- const pos = $('#modal [name=mp]');
- expect([...pos.options].some(o => o.value === 'g1'), 'To-Do „g1“ fehlt bei der Position');
- pos.value = 'g1';
- pos.dispatchEvent(new Event('change', { bubbles: true }));
- expect(!$('#modal .mhow').hidden && $$('#modal [name=how]').length === 3, 'Zusätzliche Ebene davor / danach / parallel fehlt');
- pos.value = 'top';
- pos.dispatchEvent(new Event('change', { bubbles: true }));
- expect($('#modal .mhow').hidden, 'Ebene davor / danach / parallel steht auch bei „eigene Karte“');
- const kat = $('#modal [name=mk]');
+ const kat = $('#modal [name=ok]');
  const other = [...kat.options].find(o => o.value !== where('ex').area);
- kat.value = other.value;
- kat.dispatchEvent(new Event('change', { bubbles: true }));
- $('#modal [name=mp]').value = 'top';
- await click('#modal [data-v="ok"]');
+ await ovPick('ok', other.value);
+ expect($('#modal [name=oc]').value === '', 'Themenkarte ist nach dem Wechsel der Kategorie noch gewählt');
+ await ovOk();
  expect(where('ex').area === other.value && cardIdOf('ex') !== cardIdOf('g1'), '„ex“ wurde nicht in die andere Kategorie verschoben');
  await click('#undo');
  expect(cardIdOf('ex') === cardIdOf('g1'), 'Rückgängig holt „ex“ nicht zurück');
 });
-test('1.6.0: Verschieben-Overlay setzt ein To-Do davor in eine andere Kette (mit Linie)', async () => {
+test('1.15.0: Themenkarte in der Zeile „In“: auf eine Themenkarte und wieder herunter („Ohne Themenkarte“)', async () => {
  await freshApp();
  await zeige(false);
- await todoActionsOf('ex');
- await click('#modal [data-v="move"]');
- const pos = $('#modal [name=mp]');
- pos.value = 'g1';
- pos.dispatchEvent(new Event('change', { bubbles: true }));
- $('#modal [name=how][value=before]').checked = true;
- await click('#modal [data-v="ok"]');
- const s = saved();
- expect(cardIdOf('ex') === cardIdOf('g1') && s.tasks.g1.needs.includes('ex') && s.tasks.ex.ord < s.tasks.g1.ord, '„ex“ steht nicht in der Kette direkt vor g1');
- await click('#undo');
+ const home = cardIdOf('g1');
+ let d = saved(); d.tasks[home].t = 'Thema'; d.tasks[home].theme = true;
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ // r1 liegt woanders: auf die Themenkarte
+ await todoActionsOf('r1');
+ const [b, k] = [where('g1').cat, where('g1').area];
+ await ovPick('ob', b);
+ await ovPick('ok', k);
+ expect([...$('#modal [name=oc]').options].some(o => o.value === home), 'Themenkarte steht nicht zur Auswahl');
+ await ovPick('oc', home);
+ await ovOk();
+ expect(cardIdOf('r1') === home, '„r1“ steht nicht auf der Themenkarte');
+ // und wieder herunter: eigene Karte am selben Ort
+ await todoActionsOf('r1');
+ expect($('#modal [name=oc]').value === home, 'Die eigene Themenkarte ist nicht ausgewählt');
+ await ovPick('oc', '');
+ await ovOk();
+ expect(cardIdOf('r1') !== home && where('r1').area === k, '„r1“ ist nicht als eigene Karte heruntergekommen');
 });
 test('1.1.9: Schalter am Themenkopf nimmt alle To-Dos der Karte nach Heute, in Kartenreihenfolge, gekoppelt', async () => {
  await freshApp();
@@ -2728,10 +2795,12 @@ test('Wichtig: Schalter im To-Do-Overlay, roter Kreis, Karte ganz oben in der Sp
  await freshApp();
  await zeige(false);
  await todoActionsOf('b');
+ await ovSec('mark');
  const box = $('#modal [name="important"]');
- expect(box && !box.checked, 'Schalter „Wichtig“ fehlt im Overlay');
+ expect(box && !box.checked, '„Wichtig!“ fehlt unter „Markierung setzen“');
  box.click();
  await sleep(80);
+ await ovOk();
  expect(saved().tasks.b.important === true, '„Wichtig“ wird nicht gespeichert');
  await loadApp();
  await zeige(false);
@@ -2748,14 +2817,16 @@ test('Wichtig: Markieren ändert keine früher geöffneten To-Dos (keine Doppelt
  await todoActionsOf('r1');
  $('#modal [name="important"]').click();
  await sleep(80);
+ await ovOk();
  let s = saved();
  expect(s.tasks.r1.important === true, '„Wichtig“ wird nicht gespeichert');
  expect(!s.tasks.b.important, 'Früher geöffnetes To-Do wurde mit markiert');
  expect(s.tasks.b.t === 'Text überlegen', 'Früher geöffnetes To-Do hat den Text des neuen bekommen');
+ await todoActionsOf('r1');
  $('#modal [name="important"]').click();
  await sleep(80);
  await setField('#modal [name="text"]', 'Stunden zählen');
- await closeModal();
+ await ovOk();
  s = saved();
  expect(!s.tasks.r1.important, '„Wichtig“ lässt sich nicht wieder entfernen');
  expect(s.tasks.b.t === 'Text überlegen', 'Umbenennen ändert auch das früher geöffnete To-Do');
@@ -2801,9 +2872,11 @@ test('Tagesplan: Einstellung „Reihenfolge“ zeigt Positionszahlen', async () 
  expect(!$('.hnum'), 'Ohne Einstellung stehen schon Zahlen da');
  await click('.dayhead [data-act="daymenu"]');
  const on = $('#modal input[name="numbers"][value="on"]');
- expect(on, 'Einstellung „Reihenfolge“ fehlt');
+ expect(on, 'Einstellung „Positionsnummerierung“ fehlt');
+ await ovSec('num');
  on.click();
  await sleep(80);
+ await ovOk();
  expect(saved().heuteNumbers === true, 'Einstellung wird nicht gespeichert');
  const nums = $$('#daylist .hnum').map(n => n.textContent);
  expect(nums.length >= 2 && nums[0] === '1' && nums[1] === '2', 'Positionszahlen 1, 2 … fehlen');
@@ -2940,11 +3013,11 @@ test('1.7.5: Ganze Themenkarte wichtig: rote linke Kante, oben in der Spalte', a
  await dblclick(`.tc[data-id="${id}"] .chd .t`);
  await click(`.tc[data-id="${id}"] .chd .editdots`);
  const box = $('#modal [name="important"]');
- expect(box && !box.checked, 'Schalter „Wichtig“ fehlt im Karten-Overlay');
+ expect(box && !box.checked, '„Wichtig!“ fehlt im Overlay der Themenkarte');
  box.click();
  await sleep(80);
+ await ovOk();
  expect(saved().tasks[id].important === true, '„Wichtig“ der Karte wird nicht gespeichert');
- await closeModal();
  await loadApp();
  await zeige(false);
  const el = $(`.tc[data-id="${id}"]`);
@@ -2954,7 +3027,12 @@ test('1.7.5: Ganze Themenkarte wichtig: rote linke Kante, oben in der Spalte', a
  // Rechtsklick-Menü der Karte schaltet es wieder aus
  $(`.tc[data-id="${id}"]`).dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
  await sleep(60);
- await click('.ctxmenu [data-act="cardimp"]');
+ // 1.15.0: Rechtsklick → „Markierung setzen …“ öffnet das Overlay mit diesem Punkt
+ await click('.ctxmenu [data-act="tmark"]');
+ expect(modalOpen() && !$('#modal [data-sec="mark"] .accb').hidden, '„Markierung setzen …“ öffnet den Punkt nicht');
+ $('#modal [name="important"]').click();
+ await sleep(60);
+ await ovOk();
  expect(!saved().tasks[id].important && !$(`.tc[data-id="${id}"]`).classList.contains('cimp'), 'Wichtig lässt sich nicht ausschalten');
 });
 test('1.7.5: Tagesplan ziehen: Karte hebt sich an und folgt dem Zeiger', async () => {
@@ -3107,19 +3185,19 @@ test('1.8.5: „Direkt machbar“ (1.7.7) wird zur Zusammenführung', async () =
  await zeige(false);
  expect(rowsOf('K1') === 'c desk>1 a^>1 b>1 g1^', 'Anzeige stimmt nicht: ' + rowsOf('K1'));
 });
-test('1.8.5: Menü ⋯: Machbar von Hand (Automatisch, Direkt machbar, Noch nicht machbar)', async () => {
+test('1.8.5: Menü ⋯: Machbar von Hand (seit 1.15.0 Augen-Schalter unter „Freischaltung“)', async () => {
  await freshApp();
  await zeige(false);
+ // value: 'yes' = startklar, 'no' = ausgegraut, 'auto' = automatisch
  const setReady = async (id, value) => {
   await dblclick(titleOf(id));
   await click(`.titem[data-id="${id}"] .editdots`);
-  const radio = $(`#modal [name=ready][value=${value}]`);
-  expect(radio, 'Auswahl „Machbar“ fehlt');
-  radio.click();
-  radio.dispatchEvent(new Event('change', { bubbles: true }));
-  await sleep(60);
-  await click('#modal .mclose');
-  await sleep(60);
+  await ovSec('dep');
+  const eye = $('#modal .uself [data-ov="eye"]');
+  expect(eye, 'Augen-Schalter fehlt');
+  if (value === 'auto') { if ($('#modal .uself [data-ov="eyeauto"]')) await click('#modal .uself [data-ov="eyeauto"]'); }
+  else if ((eye.getAttribute('aria-checked') === 'true') !== (value === 'yes')) await click(eye);
+  await ovOk();
  };
  // a hängt an desk (Kette): direkt machbar = nicht grau, Linie bleibt, Abhängigkeit bleibt
  await setReady('a', 'yes');
@@ -3145,13 +3223,11 @@ test('1.8.2: „Erst freischalten nach …“ auf ein To-Do weiter oben macht ke
  // b (parallel) soll erst nach c: kommt direkt unter c, mit Linie
  await dblclick(titleOf('b'));
  await click('.titem[data-id="b"] .editpen');
- await click('#modal [data-v="dep"]');
- await click('#modal [data-v="addk"]');
- $('#modal [name=o]').value = 'c';
- await click('#modal [data-v="ok"]');
- await sleep(60);
- if (modalOpen()) await click('#modal .mclose');
- await sleep(60);
+ await ovSec('dep');
+ await ovAct('linknew');
+ $('#modal [name=_lo]').value = 'c';
+ await ovAct('linkok');
+ await ovOk();
  expect(rowsOf('K1') === 'c b^ g1^ desk a^ ex', 'Anzeige stimmt nicht: ' + rowsOf('K1'));
 });
 
@@ -3266,23 +3342,28 @@ test('1.10.0: Wiederholte To-Dos: Einstellen im ⋯, Pfeil-Kreis, Abhaken nur f�
  await freshApp();
  await zeige(false);
  await todoActionsOf('g8');
- await click('#modal button[data-v="rep"]');
- expect($('#modal input[name=every][value=none]')?.checked, 'Popup „Wiederholen“ fehlt oder steht nicht auf „Nicht wiederholen“');
+ // 1.15.0: Akkordeon „Wiederkehren einstellen“, gilt mit „Fertig“
+ await ovSec('rep');
+ expect($('#modal input[name=every][value=none]')?.checked, 'Punkt „Wiederkehren“ fehlt oder steht nicht auf „Nicht wiederholen“');
  const every = $('#modal input[name=every][value=daily]');
  every.checked = true;
  every.dispatchEvent(new Event('change', { bubbles: true }));
  await sleep(60);
+ expect($('#modal [data-sec="rep"] .accv').textContent === 'Täglich', 'Kopf des Punkts zeigt nicht „Täglich“');
+ await ovOk();
  let g8 = saved().tasks.g8;
  const today = g8.rep && g8.rep.from;
  expect(g8.rep && g8.rep.days.length === 7 && /^\d{4}-\d\d-\d\d$/.test(today) && g8.rep.end === 'never', 'Täglich wird nicht gespeichert');
  expect(g8.today && g8.todayDay === today, 'Wiederholtes To-Do steht nicht von selbst im Tagesplan');
  // Für eine Anzahl Tage
+ await todoActionsOf('g8');
+ await ovSec('rep');
  const count = $('#modal input[name=end][value=count]');
  count.checked = true;
  count.dispatchEvent(new Event('change', { bubbles: true }));
  await setField('#modal input[name=n]', '5');
+ await ovOk();
  expect(saved().tasks.g8.rep.end === 'count' && saved().tasks.g8.rep.n === 5, '„Für 5 Tage“ wird nicht gespeichert');
- await closeModal();
  expect($(`.titem[data-id="g8"] .check.rep .repsvg`), 'Kreis aus zwei Pfeilen fehlt');
  // Abhaken: gilt für heute
  await click(`.titem[data-id="g8"] .check`);
@@ -3314,12 +3395,12 @@ test('1.10.0: Wiederholte To-Dos: Einstellen im ⋯, Pfeil-Kreis, Abhaken nur f�
  await zeige(false);
  expect(!$(`.titem[data-id="g8"] .check.rep`), 'Abgelaufene Wiederholung zeigt noch Pfeile');
  await todoActionsOf('g8');
- await click('#modal button[data-v="rep"]');
+ await ovSec('rep');
  const none = $('#modal input[name=every][value=none]');
  none.checked = true;
  none.dispatchEvent(new Event('change', { bubbles: true }));
  await sleep(60);
- await closeModal();
+ await ovOk();
  expect(!('rep' in saved().tasks.g8), '„Nicht wiederholen“ löscht die Einstellung nicht');
 });
 test('1.10.1: Vorschau beim Ziehen = die Karte, wie sie nach dem Ablegen aussieht (mit Kettenlinien)', async () => {
@@ -3363,9 +3444,11 @@ test('1.10.1: Erledigte To-Dos: ⋯ öffnet die Einstellungen, dort „Wieder ö
  expect(row, 'Erledigtes c hat kein ⋯');
  row.closest('details').open = true;
  await click(row.querySelector('[data-act="dmenu"]'));
- expect(modalOpen() && $('#modal button[data-v="reopen"]') && $('#modal button[data-v="rep"]'), 'Einstellungen des erledigten To-Dos fehlen');
- expect(!$('#modal .readyset'), '„Machbar“ steht auch bei Erledigtem');
- await click('#modal button[data-v="reopen"]');
+ // 1.15.0: Erledigt steht in der Zeile „In“ (Zeitnah / Backlog / Erledigt); Zeitnah = wieder öffnen
+ expect(modalOpen() && $('#modal [name=os]').value === 'done' && $('#modal [data-sec="rep"]'), 'Overlay des erledigten To-Dos fehlt');
+ expect(!$('#modal [data-sec="dep"]'), '„Freischaltung“ steht auch bei Erledigtem');
+ await ovPick('os', 'now');
+ await ovOk();
  await sleep(300);
  expect(!saved().tasks.c.done, '„Wieder öffnen“ hat nicht gewirkt');
  // Doppeltipp auf den Text öffnet sie auch
@@ -3374,7 +3457,7 @@ test('1.10.1: Erledigte To-Dos: ⋯ öffnet die Einstellungen, dort „Wieder ö
  const text = $$('.drow .dt[data-act="dren"]').find(el => el.dataset.id === 'c');
  text.closest('details').open = true;
  await dblclick(text);
- expect(modalOpen() && $('#modal button[data-v="reopen"]'), 'Doppeltipp auf erledigtes To-Do öffnet keine Einstellungen');
+ expect(modalOpen() && $('#modal [name=os]').value === 'done', 'Doppeltipp auf erledigtes To-Do öffnet keine Einstellungen');
  await closeModal();
 });
 test('1.10.1: Mehrtagesplanung: wiederholte To-Dos stehen an allen fälligen Tagen', async () => {
@@ -3504,15 +3587,15 @@ test('1.12.0: Art ändern: Einzel → Liste → Themenkarte (Punkte werden To-Do
  const openKind = async id => {
   if (saved().tasks[id].kind === 'card') { await zeige(false); await dblclick($(`.tc[data-id="${id}"] .chd .t`)); await click(`.tc[data-id="${id}"] .chd .editdots`); }
   else { await zeige(false); await todoActionsOf(id); }
-  await click('#modal [data-v="kind"]');
-  await sleep(60);
+  // 1.15.0: Art oben im Overlay als Auswahlmenü
+  await ovAct('kindmenu');
  };
  const kind = async (id, v) => {
   await openKind(id);
-  expect(modalOpen() && $(`#modal .kindbtn[data-v="${v}"]`), 'Overlay „Art ändern“ fehlt');
-  expect(!$(`#modal .kindbtn[data-v="${v}"]`).disabled, v + ' ist nicht wählbar');
-  await click(`#modal .kindbtn[data-v="${v}"]`);
-  await sleep(60);
+  expect(modalOpen() && $(`#modal .ovkmenu [data-kind="${v}"]`), 'Auswahl der Art fehlt');
+  await click(`#modal .ovkmenu [data-kind="${v}"]`);
+  expect(!$('#modal .ovkhint').hidden, 'Hinweis, was beim Umstellen passiert, fehlt');
+  await ovOk();
  };
  // g8 steht allein auf K8 (ohne Kopf)
  let d = saved(); d.tasks.g8.important = true; d.tasks.g8.rep = { days: [0], from: '2000-01-03', end: 'never' };
@@ -3531,7 +3614,7 @@ test('1.12.0: Art ändern: Einzel → Liste → Themenkarte (Punkte werden To-Do
  expect(onCard.length === 2 && onCard.some(t => t.t === 'Posteingang' && t.done) && onCard.some(t => t.t === 'Spam' && !t.done), 'Punkte sind keine To-Dos auf der Karte geworden');
  // Einzel-To-Do geht bei höchstens einem offenen To-Do (hier: Spam offen, Posteingang erledigt)
  await openKind('K8');
- expect(!$('#modal .kindbtn[data-v="single"]').disabled, 'Einzel-To-Do ist bei einem offenen To-Do gesperrt');
+ expect($('#modal .ovkmenu [data-kind="single"]'), 'Einzel-To-Do fehlt in der Auswahl');
  await closeModal();
  await kind('K8', 'list');
  d = saved();
@@ -3641,11 +3724,9 @@ test('1.12.0: Themenkarte mit einem offenen To-Do → Einzel-To-Do; Zähler am P
  expect(count && count.textContent === '1', 'Zähler am Pfeil zeigt nicht nur die offenen To-Dos: ' + (count && count.textContent));
  await dblclick($('.tc[data-id="K3"] .chd .t'));
  await click('.tc[data-id="K3"] .chd .editdots');
- await click('#modal [data-v="kind"]');
- await sleep(60);
- expect(!$('#modal .kindbtn[data-v="single"]').disabled, 'Einzel-To-Do ist bei einem offenen To-Do gesperrt');
- await click('#modal .kindbtn[data-v="single"]');
- await sleep(60);
+ await ovAct('kindmenu');
+ await click('#modal .ovkmenu [data-kind="single"]');
+ await ovOk();
  const s = saved();
  expect(s.tasks.k1.in === 'K3' && !s.tasks.K3.t && !s.tasks.K3.theme, 'Karte ist nicht zum Einzel-To-Do geworden');
  expect(s.tasks.k2.in !== 'K3' && s.tasks.g3.in !== 'K3' && s.tasks.k2.done, 'Erledigte To-Dos stehen noch auf der Karte');
@@ -3673,6 +3754,118 @@ test('1.12.1: Heute abgehakte Wiederholung: heute erledigt, an den nächsten Tag
  expect($('.done .drow [data-id="g8"], details.done [data-id="g8"]'), 'Abgehaktes steht nicht unter „Heute geschafft“');
  const later = cols.slice(1).map(col => col.querySelector('.rnext .titem[data-id="g8"]'));
  expect(later.every(el => el && !el.classList.contains('tdone') && el.querySelector('.check').getAttribute('aria-checked') === 'false'), 'An späteren Tagen sieht die Wiederholung abgehakt aus');
+});
+// 1.15.0 (Bo): Themenkarte mit mehreren offenen To-Dos → Einzel-To-Do: zerfällt (mit Hinweis vorher)
+test('1.15.0: Themenkarte mit mehreren offenen To-Dos wird in Einzel-To-Dos zerlegt', async () => {
+ const d = testData();
+ d.tasks.K3.t = 'Keller';
+ d.openCat = 'privat';
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ await zeige(false);
+ const open = todos().filter(t => t.in === 'K3' && !t.done).map(t => t.id);
+ expect(open.length > 1, 'Testdaten: K3 hat nicht mehrere offene To-Dos');
+ await dblclick($('.tc[data-id="K3"] .chd .t'));
+ await click('.tc[data-id="K3"] .chd .editdots');
+ await ovAct('kindmenu');
+ await click('#modal .ovkmenu [data-kind="single"]');
+ expect(/zerlegt/.test($('#modal .ovkhint').textContent), 'Hinweis „wird zerlegt“ fehlt: ' + $('#modal .ovkhint').textContent);
+ await ovOk();
+ const s = saved();
+ const cards = new Set(open.map(id => s.tasks[id].in));
+ expect(cards.size === open.length && open.every(id => !s.tasks[id].needs.some(x => open.includes(x))), 'Nicht jedes To-Do steht auf einer eigenen Karte (ohne Verbindungen untereinander)');
+ expect(!s.tasks.K3.t && !s.tasks.K3.theme, 'Die Karte hat noch ihr Thema');
+ await click('#undo');
+ expect(saved().tasks.K3.t === 'Keller', 'Rückgängig holt die Themenkarte nicht zurück');
+});
+// 1.15.0 (Bo): Eigene Markierungen: anlegen (gilt für alle To-Dos), setzen (Linie am Rand), löschen (überall weg)
+test('1.15.0: Markierungen anlegen, setzen, als Linie zeigen und überall löschen', async () => {
+ await freshApp();
+ await zeige(false);
+ await todoActionsOf('b');
+ await ovSec('mark');
+ await ovAct('tagnew');
+ await setField('#modal [name=_tagname]', 'Anrufen');
+ await ovAct('tagok');
+ expect($('#modal [data-sec="mark"] input:checked:not([name=important])'), 'Neue Markierung ist nicht gleich gesetzt');
+ await ovOk();
+ const tag = (saved().tags || []).find(g => g.name === 'Anrufen');
+ expect(tag && /^#/.test(tag.color), 'Markierung wird nicht (global) gespeichert');
+ expect((saved().tasks.b.tags || []).includes(tag.id), 'Markierung ist nicht am To-Do');
+ expect($('.titem[data-id="b"] > .tagl i'), 'Linie am Rand der To-Do-Zeile fehlt');
+ // Abbrechen: neu angelegte Markierung bleibt trotzdem (gilt für alle To-Dos)
+ await todoActionsOf('r1');
+ await ovSec('mark');
+ expect($(`#modal [name="tag_${tag.id}"]`), 'Markierung steht nicht bei einem anderen To-Do');
+ await ovAct('tagnew');
+ await setField('#modal [name=_tagname]', 'Später');
+ await ovAct('tagok');
+ await ovCancel();
+ expect((saved().tags || []).some(g => g.name === 'Später') && !saved().tasks.r1.tags, 'Abbrechen: Markierung fehlt oder ist am To-Do');
+ // Mülleimer: überall weg (mit Rückfrage)
+ await todoActionsOf('r1');
+ await ovSec('mark');
+ await click(`#modal [data-ov="tagdel"][data-tag="${tag.id}"]`);
+ expect($('#modal .tagask'), 'Rückfrage vor dem Löschen der Markierung fehlt');
+ await ovAct('tagkill');
+ await ovCancel();
+ expect(!(saved().tags || []).some(g => g.id === tag.id) && !(saved().tasks.b.tags || []).includes(tag.id), 'Markierung ist nicht überall gelöscht');
+ expect(!$('.titem[data-id="b"] > .tagl'), 'Linie steht noch am To-Do');
+});
+// 1.15.0 (Bo): Augen-Schalter bei „Freischaltung“: zeigt den Zustand, von Hand umstellbar, „↺ automatisch“
+test('1.15.0: Freischaltung: Augen-Schalter stellt startklar/ausgegraut um, „automatisch“ setzt zurück', async () => {
+ await freshApp();
+ await zeige(false);
+ await todoActionsOf('a');
+ await ovSec('dep');
+ const eye = () => $('#modal .uself [data-ov="eye"]');
+ expect(eye() && eye().getAttribute('aria-checked') === 'false', 'a wartet auf desk, der Schalter zeigt aber startklar');
+ expect($('#modal [data-ov="unbefore"][data-id="desk"]'), '„desk“ steht nicht unter „Davor“');
+ await click(eye());
+ expect(eye().getAttribute('aria-checked') === 'true' && $('#modal .uself [data-ov="eyeauto"]'), 'Schalter stellt nicht auf startklar oder „↺ automatisch“ fehlt');
+ await ovOk();
+ expect(saved().tasks.a.ready === 'yes' && !$('.titem[data-id="a"]').classList.contains('wait'), 'Startklar von Hand wird nicht gespeichert');
+ await todoActionsOf('a');
+ await ovSec('dep');
+ await click('#modal .uself [data-ov="eyeauto"]');
+ await ovOk();
+ expect(!('ready' in saved().tasks.a) && $('.titem[data-id="a"]').classList.contains('wait'), '„automatisch“ stellt nicht zurück');
+});
+// 1.15.0 (Bo): Bereich: Position, Farbe (kräftig/blass), Beschreibung, duplizieren
+test('1.15.0: Bereich-Overlay: Position, blasse Farbe, Beschreibung, Duplizieren', async () => {
+ await freshApp();
+ await bereichActions('arbeit');
+ await ovAct('pos');
+ await ovAct('posdown');
+ await ovAct('col');
+ const pale = $('#modal .swatches.pale input[name=color]');
+ expect(pale && /^#[0-9a-f]{8}$/i.test(pale.value), 'Blasse Farbreihe fehlt');
+ pale.click();
+ await sleep(30);
+ await setField('#modal [name=desc]', 'Alles rund um den Job');
+ await ovOk();
+ const s = saved();
+ expect(s.cats[1].id === 'arbeit' && s.cats[1].color === pale.value && s.cats[1].desc === 'Alles rund um den Job', 'Position, Farbe oder Beschreibung stimmen nicht');
+ const count = todoCount();
+ await bereichActions('arbeit');
+ await ovSec('dup');
+ await ovAct('dupwith');
+ const cats = saved().cats;
+ const copy = cats.find(b => b.name === 'Arbeit (Kopie)');
+ expect(copy && cats.indexOf(copy) === 2 && copy.subs.length === cats[1].subs.length && todoCount() > count, 'Kopie des Bereichs (mit Kategorien und To-Dos) fehlt');
+ await undoLast();
+});
+// 1.15.0 (Bo): Rechtsklick-Menü orientiert sich am Akkordeon
+test('1.15.0: Rechtsklick auf ein To-Do: Punkte wie im Akkordeon, öffnen das Overlay', async () => {
+ await freshApp();
+ await zeige(false);
+ $('.titem[data-id="b"]').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
+ await sleep(60);
+ const acts = $$('.ctxmenu button').map(b => b.dataset.act);
+ expect(['tset', 'tmark', 'trep', 'tdep', 'del'].every(a => acts.includes(a)), 'Menü hat nicht Einstellungen, Markierung, Wiederkehren, Freischaltung, Löschen: ' + acts.join());
+ await click('.ctxmenu [data-act="trep"]');
+ expect(modalOpen() && !$('#modal [data-sec="rep"] .accb').hidden, '„Wiederkehren einstellen …“ öffnet den Punkt nicht');
+ await ovCancel();
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern

@@ -1979,3 +1979,151 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  .colnew .cnok{margin-right:0;background:#fff;color:var(--c)}
  .colnew.daynew .cnok{background:var(--ink);color:var(--card)}
 }
+
+/* =====================================================================
+   1.15.0 (Bo): Ein Overlay für alles (.ov). Oben klein die Art, darunter „In“ bzw. „Position“, Name, Notiz bzw.
+   Beschreibung, „Einstellungen“ als Akkordeon (.acc), unten „Abbrechen“ und „Fertig“ (bleiben unten sichtbar).
+   ===================================================================== */
+.ov{display:block}
+.ovkind{position:relative;margin:2px 44px 10px 0;min-height:28px;display:flex;align-items:center}
+.ovklbl,.ovkbtn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.ovklbl svg,.ovkbtn svg{width:16px;height:16px;flex:none}
+.ovkbtn{min-height:32px;padding:0 8px 0 6px;margin-left:-6px;border-radius:10px}
+.ovkbtn:hover,.ovkbtn[aria-expanded=true]{background:var(--soft);color:var(--ink)}
+.ovkbtn>svg:last-child{width:14px;height:14px;transform:rotate(90deg);transition:transform .15s}
+.ovkbtn[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
+.ovkic{display:inline-grid}
+.ovkmenu{position:absolute;left:-6px;top:34px;z-index:3;min-width:210px;background:var(--card);border-radius:14px;padding:5px;box-shadow:0 10px 30px rgb(0 0 0/.18),0 0 0 1px var(--line)}
+.ovkmenu[hidden]{display:none}
+.ovkmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:10px;font-size:15px;text-align:left}
+.ovkmenu button:hover{background:var(--soft)}
+.ovkmenu button[aria-selected=true]{font-weight:600;background:var(--soft)}
+.ovin{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px}
+.ovinl{font-size:13px;color:var(--mute);margin-right:2px}
+.ovin .ovinl:not(:first-child){margin-left:8px}
+.ovsel{min-height:36px;max-width:100%;padding:0 28px 0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7178' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;font-size:14px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.ovsel[hidden]{display:none}
+.ovsel:disabled{opacity:.6}
+.ovposbtn{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 8px 0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:14px}
+.ovposbtn svg{width:12px;height:12px;transform:rotate(90deg)}
+.ovposbtn[aria-expanded=true] svg{transform:rotate(-90deg)}
+.ovpos{list-style:none;margin:6px 0 4px;padding:4px;border-radius:14px;background:var(--bg);display:grid;gap:2px}
+.ovpos[hidden]{display:none}
+.ovpos li{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 6px 0 10px;border-radius:10px;font-size:14px;color:var(--mute)}
+.ovpnum{flex:none;width:22px;font-size:12px;font-weight:700;color:var(--mute);text-align:right}
+.ovpname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovpos li.cur{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow);cursor:grab;touch-action:none}
+.ovpos li.cur.drag{cursor:grabbing;box-shadow:0 0 0 2px var(--acc),var(--shadow)}
+.ovpos li.cur .ovpnum{color:var(--ink)}
+.ovpgrip{display:grid;color:var(--mute)}
+.ovpos .mini{width:30px;height:30px;font-size:15px}
+.ovhint{font-size:13px!important;margin:8px 0 0!important;padding:8px 12px;border-radius:12px;background:var(--soft)}
+.ovhint[hidden]{display:none}
+.ov .lbl{margin-top:14px}
+.ovnamerow{display:flex;align-items:center;gap:8px}
+.ovnamerow .field{flex:1}
+.ovsym,.ovcol{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--mute)) 14%,var(--bg));border:1.5px solid var(--line)}
+.ovsym .kico{width:24px;height:24px;margin:0;stroke:color-mix(in srgb,var(--c) 80%,var(--ink))}
+.ovsym .nosym{font-size:18px;color:var(--mute)}
+.ovcol{background:var(--c);border:0;box-shadow:inset 0 0 0 3px color-mix(in srgb,#fff 35%,transparent)}
+.ovsym[aria-expanded=true],.ovcol[aria-expanded=true]{outline:2.5px solid var(--acc);outline-offset:2px}
+.ovsyms[hidden],.ovcols[hidden]{display:none}
+.ovsub{font-size:12px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 0!important}
+.ovsub small{font-weight:400;letter-spacing:0;text-transform:none}
+.ovnote{min-height:72px;resize:vertical;font:inherit;font-size:16px;line-height:1.4}
+.ovsec{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:22px 0 8px}
+.ovacc{display:grid;gap:6px}
+.acc{border-radius:16px;background:var(--bg)}
+.acch{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:16px;text-align:left;font-size:16px;font-weight:600}
+.acch:hover{background:color-mix(in srgb,var(--ink) 4%,var(--bg))}
+.acch>svg{flex:none;color:var(--mute)}
+.acct{flex:1;min-width:0}
+.accv{flex:0 1 auto;max-width:45%;color:var(--mute);font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acch>svg:last-child{width:16px;height:16px;transform:rotate(90deg);transition:transform .15s}
+.acch[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
+.accb{padding:0 12px 14px}
+.accb[hidden]{display:none}
+.accb .hset .sgrp{background:var(--card)}
+.accb .hset .srow:has(input:checked){background:var(--bg)}
+.accb .hset .shd:first-child{margin-top:0}
+.accact{background:var(--bg)}
+.accact>svg:last-child{transform:none}
+.acc.danger .acch{color:#b8392e}
+.acc.danger .acch>svg:first-child{color:#b8392e}
+.ovq{margin:0 2px 10px!important;color:var(--ink)!important;font-size:15px!important}
+.ovqbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.ovqbtns .btn{min-height:44px;padding:0 16px;background:var(--card)}
+.ov .btn.danger{background:#c8463b;color:#fff}
+.ovbtns{position:sticky;bottom:-24px;margin:24px -20px -24px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:2}
+@media(min-width:601px){.ovbtns{margin:24px -28px -28px;padding:14px 28px 18px;bottom:-28px}}
+.ovsum{margin:14px 4px 0!important}
+.ov .carryopt{margin:8px 4px 0;align-items:flex-start;font-size:15px;min-height:0}
+.ov .carryopt input{margin-top:2px;flex:none}
+.ov .carryopt small{display:block;color:var(--mute);font-size:13px}
+.ov .hcarrynote[hidden]{display:none}
+/* Markierung setzen */
+.tags{display:grid;gap:4px}
+.tagrow{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px 0 2px;border-radius:12px;background:var(--card)}
+.tagchip{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;cursor:pointer;font-size:15px}
+.tagchip input{position:absolute;opacity:0;pointer-events:none}
+.tagchip i{flex:none;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px var(--tg);display:grid;place-items:center;position:relative}
+.tagchip i::before{content:'';position:absolute;left:-7px;top:-3px;bottom:-3px;width:4px;border-radius:2px;background:var(--tg)}
+.tagchip:has(input:checked) i{background:var(--tg)}
+.tagchip:has(input:checked) i::after{content:'';width:9px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.tagchip:has(input:checked){font-weight:600}
+.tagchip:has(input:focus-visible){outline:3px solid #5b8def;border-radius:10px}
+.tagchip.imp{--tg:#e5261c}
+.tagchip.imp i{border-radius:50%}
+.tagchip.imp i::before{display:none}
+.tagchip.imp:has(input:checked){color:#c7221a}
+.tagdel{width:36px;height:36px}
+.tagdel svg{width:16px;height:16px}
+.tagask{flex:1;padding:0 10px;font-size:14px}
+.tagrow .btn{min-height:36px;padding:0 12px}
+.tagadd{display:block;margin:6px 0 0;text-decoration:none;color:var(--ink);font-weight:600}
+.tagadd[hidden]{display:none}
+.tagnew{margin-top:8px;padding:10px;border-radius:14px;background:var(--card);display:grid;gap:10px}
+.tagnew[hidden]{display:none}
+.tagnew .field{min-height:44px;font-size:16px}
+.tagcols{display:flex;flex-wrap:wrap;gap:8px}
+.tagcols label{width:34px;height:34px;border-radius:50%;background:var(--tg);cursor:pointer}
+.tagcols input{position:absolute;opacity:0}
+.tagcols label:has(input:checked){box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--tg)}
+.tagcols label:has(input:focus-visible){outline:3px solid #5b8def;outline-offset:4px}
+/* Markierungen am Rand: To-Do-Zeile (.tagl) bzw. ganze Themenkarte (.ctagl), neben einer schon vorhandenen Linie */
+.titem>.tagl{position:absolute;left:0;top:7px;bottom:7px;display:flex;gap:2px;z-index:3;pointer-events:auto}
+.tc:not(.hashead) .titem>.tagl{top:0;bottom:0}
+.tagl i,.ctagl i{display:block;width:3px;border-radius:2px;background:var(--tg)}
+.ctagl{position:absolute;left:0;top:0;bottom:0;display:flex;gap:2px;z-index:4;pointer-events:auto}
+.card.tc.cimp>.ctagl{left:6px}
+/* Freischaltung und Abhängigkeit */
+.ulbl{font-size:12px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:4px 2px 4px!important}
+.uchain{list-style:none;margin:0 0 6px;padding:4px;border-radius:14px;background:var(--card);display:grid;gap:0}
+.uchain li{position:relative;display:flex;align-items:center;gap:8px;min-height:46px;padding:2px 4px 2px 30px;font-size:15px}
+.uchain .udot{position:absolute;left:10px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink)}
+.uchain li.uwait{color:var(--mute)}
+.uchain li.uwait .udot{box-shadow:inset 0 0 0 2px var(--mute)}
+.uchain li.udone .udot{background:var(--mute);box-shadow:none}
+.uchain li.udone .utx{text-decoration:line-through;color:var(--mute)}
+.uchain li:not(:last-child)::after{content:'';position:absolute;left:15.25px;top:calc(50% + 7px);bottom:calc(-50% + 7px);width:1.5px;background:var(--line)}
+.uchain.uself{background:var(--card);box-shadow:inset 0 0 0 2px var(--acc)}
+.uchain li.self{font-weight:600}
+.utx{flex:1;min-width:0}
+.utx small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.eyedone{font-size:12px;color:var(--mute)}
+.eyesw{flex:none;width:52px;height:30px;border-radius:15px;background:color-mix(in srgb,var(--mute) 40%,var(--soft));position:relative;transition:background .15s}
+.eyesw i{position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--mute) 30%,var(--card));color:var(--mute);display:grid;place-items:center;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+.eyesw i svg{width:15px;height:15px}
+.eyesw[aria-checked=true]{background:var(--acc)}
+.eyesw[aria-checked=true] i{transform:translateX(22px);background:#fff;color:#1c1f23}
+.eyeauto{flex:none;font-size:12px;color:var(--mute);padding:4px 6px;border-radius:8px;white-space:nowrap}
+.eyeauto:hover{background:var(--soft);color:var(--ink)}
+.ulink{display:grid;gap:8px;margin-top:6px;padding:10px;border-radius:14px;background:var(--card)}
+.ulink[hidden]{display:none}
+.ulink .ovsel{width:100%}
+.accb>.link{display:block;margin-top:4px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+.accb>.link[hidden]{display:none}
+.accb .snote{font-size:13px;margin:10px 2px 0}
+@media(max-width:600px){
+ .ovin{gap:5px}
+}
