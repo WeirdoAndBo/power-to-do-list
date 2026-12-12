@@ -2001,7 +2001,7 @@ test('1.4.1: Kette, die sich selbst blockieren würde, geht nicht', async () => 
  const before = JSON.stringify(saved().tasks);
  // desk in die Kette nach g4: g4 braucht aber schon desk
  const a = $('.titem:not(.mirror)[data-id="g4"]').getBoundingClientRect();
- await dragPath($('.titem:not(.mirror)[data-id="desk"] .ttext'), [[a.x + 60, a.bottom - 4], [a.x + 90, a.bottom - 4]]);
+ await dragPath($('.titem:not(.mirror)[data-id="desk"] .ttext'), [[a.x + 60, a.bottom - 8], [a.x + 90, a.bottom - 8]]);
  expect(JSON.stringify(saved().tasks) === before, 'Die Liste hat sich verändert');
  expect(toastText().includes('Geht nicht'), 'Kein Hinweis „Geht nicht“');
 });
