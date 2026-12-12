@@ -1,5 +1,74 @@
 // Meine Power-Liste, Teil 13: Ereignisse: alle Klicks (data-act), Tippen, Tasten, Rechtsklick und Doppelklick.
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
+/* ---------- Verteilerstelle für Finger, Maus und Tasten ----------
+   Jede Berührung (pointerdown: Finger, Maus oder Stift runter) und jeder Tastendruck (keydown) kommt hier an und
+   wird an die Stellen unten weitergereicht, in genau dieser Reihenfolge. Jede Stelle prüft zuerst selbst, ob es
+   sie betrifft (meist: worauf getippt wurde, in welchem Feld getippt wird), und hört sonst gleich wieder auf.
+   - vorher: läuft, bevor das angetippte Element selbst reagiert (Capture-Phase)
+   - danach: läuft, nachdem das Element reagiert hat (Bubble-Phase)
+   - ganz vorher (nur Tasten): noch vor „vorher“, damit es vor den Enter-Regeln der einzelnen Felder drankommt
+   Ruft eine Stelle event.stopImmediatePropagation() auf, werden die folgenden derselben Liste nicht mehr gefragt.
+   Neue Geste oder Taste: eine Funktion schreiben und hier in die passende Liste eintragen, statt selbst
+   document.addEventListener('pointerdown' | 'keydown', …) aufzurufen. Klicks auf Knöpfe laufen getrennt über
+   data-act (weiter unten in dieser Datei). Kurzzeitige Empfänger, die nur während eines Popups oder beim Ziehen
+   gelten, melden sich weiter selbst an und wieder ab (modal, startDrag). */
+const VERTEILER = {
+ pointerdown: {
+  vorher: [
+   closeMenuOnOutsideTap, // 06: Tippen außerhalb eines kleinen Menüs schließt es
+   holdBereichHead,       // 06: Finger: Bereichskopf lange drücken = anheben (ziehen oder „Bereich bearbeiten“)
+   rememberTappedColumn,  // 06: Handy: angetippte Spalte merken (Ziel der Schnelleingabe)
+   holdSubmitTick,        // 07: Haken eines Eingabefelds lange drücken = Menü „Als …“
+  ],
+  danach: [
+   keepFocusOnFieldButtons, // 06: Knöpfe an Eingabefeldern (Haken, „+“, Menüs) nehmen dem Feld nicht den Fokus
+   dragPreRowGrip,          // 09: Popup „Neues To-Do“: Vorher-Zeile am Griff ziehen
+   dragBereichWithMouse,    // 09: Maus: Bereichskopf ziehen = Reihenfolge der Bereiche
+   startDragAtPointer,      // 09: Ziehen beginnen, wo man anfasst (Maus sofort, Finger nach kurzem Halten)
+  ]
+ },
+ keydown: {
+  ganzVorher: [
+   shiftEnterAsTheme, // 07: Umschalt+Enter in einem Eingabefeld = als Themenkarte eintragen
+  ],
+  vorher: [
+   fieldListItemKeys, // 05: Feld „+ Punkt“ einer Liste: Enter fügt hinzu, Escape beendet
+   menuKeys,          // 06: Offenes kleines Menü: Escape schließt, Pfeiltasten wählen
+   colNewInputKeys,   // 06: Feld am Spaltenende: Enter trägt ein, Escape leert
+   dayNewInputKeys,   // 07: Feld unter einer Tagesspalte: Enter trägt ein, Escape leert
+   headInputKeys,     // 10: Offenes Feld im leeren Kartenkopf: Enter übernimmt, Escape leert
+  ],
+  danach: [
+   quickInputKeys,   // 06: Schnelleingabe unten: Enter trägt ein, Escape schließt
+   fabInputKeys,     // 06: Felder am runden „+“-Knopf: Enter trägt ein, Escape schließt
+   dayCardGripKeys,  // 09: Tagesplan: Karte mit Pfeiltasten verschieben
+   columnGripKeys,   // 09: Spaltenkopf: Spalte mit Pfeil links/rechts verschieben
+   bereichOrderKeys, // 09: Alt+Pfeil hoch/runter auf einem Bereichskopf = Reihenfolge der Bereiche
+   titleKeys,        // 13: Tastatur auf Titeln und Kategorie-Knöpfen: Enter bearbeitet, Pfeile wechseln die Kategorie
+   shortcutKeys,     // 13: Tastenkürzel (Strg+Z, N, / …)
+  ]
+ }
+};
+// Gibt einen Empfänger zurück, der die Stellen der Reihe nach fragt. Ein Fehler in einer Stelle hält die übrigen
+// nicht auf (wie bei getrennten Empfängern).
+function dispatchTo(handlers) {
+ return event => {
+  let stopped = false;
+  const stopImmediate = event.stopImmediatePropagation;
+  event.stopImmediatePropagation = function () { stopped = true; stopImmediate.call(this); };
+  for (const handler of handlers) {
+   if (stopped) break;
+   try { handler(event); } catch (error) { setTimeout(() => { throw error; }); }
+  }
+ };
+}
+['pointerdown', 'keydown'].forEach(type => {
+ const lists = VERTEILER[type];
+ if (lists.ganzVorher) window.addEventListener(type, dispatchTo(lists.ganzVorher), true);
+ document.addEventListener(type, dispatchTo(lists.vorher), true);
+ document.addEventListener(type, dispatchTo(lists.danach));
+});
+
 /* ---------- Ereignisse ---------- */
 // Im Popup: Art „Neues Ziel“/„Unter-To-Do“ gewechselt → anderer Platzhalter im Titelfeld.
 // Bereich gewählt → passende Kategorien anzeigen. Ergebnis landet im Feld name="place".
@@ -380,7 +449,7 @@ document.addEventListener('click', event => {
  }
 });
 // Tastatur: Enter/Leertaste auf Titeln bearbeitet, Pfeiltasten wechseln die Kategorie
-document.addEventListener('keydown', event => {
+function titleKeys(event) {
  if (!$('#modal').hidden) return;
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.t[data-act="hren"]')) {
   event.preventDefault();
@@ -410,7 +479,7 @@ document.addEventListener('keydown', event => {
   goToColumn((currentColumn + (event.key === 'ArrowRight' ? 1 : count - 1)) % count);
   document.querySelector(`.tab[data-i="${currentColumn}"]`)?.focus();
  }
-});
+}
 /* ---------- Desktop: Rechtsklick, Doppelklick, Tastenkürzel ----------
    Mit der Maus gibt es dieselben Menüs wie ⋯ bzw. langes Drücken am Handy, nur zusätzlich per Rechtsklick.
    Keine Funktion gibt es nur per Rechtsklick oder nur per Taste. Mit Finger (isTouch) bleibt alles wie am Handy. */
@@ -599,7 +668,7 @@ function todoKey(event, title) {
  }
  return false;
 }
-document.addEventListener('keydown', event => {
+function shortcutKeys(event) {
  if (!$('#modal').hidden || event.defaultPrevented || document.querySelector('.ctxmenu')) return;
  const target = event.target;
  if (target.matches && target.matches('input, textarea, select, [contenteditable="true"]')) return;
@@ -632,7 +701,7 @@ document.addEventListener('keydown', event => {
    break;
   case '?': event.preventDefault(); shortcutsDialog(); break;
  }
-});
+}
 // Name der Liste oben
 $('#name').addEventListener('change', event => {
  state.name = event.target.value.trim() || 'Meine Liste';

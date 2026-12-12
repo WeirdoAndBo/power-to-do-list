@@ -88,7 +88,7 @@ function openKatMenu(anchor) {
  openPopMenu(anchor, items, `Kategorien von ${bereich.name}`);
  if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
 }
-document.addEventListener('pointerdown', event => {
+function closeMenuOnOutsideTap(event) {
  // Tippen außerhalb des Menüs schließt es
  const menu = document.querySelector('.ctxmenu');
  if (menu && !menu.contains(event.target)) {
@@ -104,7 +104,7 @@ document.addEventListener('pointerdown', event => {
   x: event.clientX, y: event.clientY, button: arrow,
   timer: setTimeout(() => { swallowArrowClick = true; longPress = null; openKatMenu(arrow); }, LONG_PRESS_MS)
  };
-}, true);
+}
 document.addEventListener('pointermove', event => {
  if (longPress && Math.hypot(event.clientX - longPress.x, event.clientY - longPress.y) > 10) { clearTimeout(longPress.timer); longPress = null; }
 }, true);
@@ -126,7 +126,7 @@ document.addEventListener('selectstart', event => { if (Date.now() < noSelectUnt
 // Nach dem langen Drücken hebt sich der Kopf an. Jetzt ziehen = Reihenfolge der Bereiche ändern
 // (dragBereich). Loslassen, ohne zu bewegen = Popup „Bereich bearbeiten“ (am Handy).
 // Gilt für jeden Finger, auch auf Tablets; das Popup nur am Handy (am Desktop gibt es den Stift).
-document.addEventListener('pointerdown', event => {
+function holdBereichHead(event) {
  swallowHoldClick = false;  // neuer Finger = neuer Klick
  clearTimeout(headPress?.timer);
  headPress = null;
@@ -150,7 +150,7 @@ document.addEventListener('pointerdown', event => {
    dragBereich(event, head);
   }, HOLD_MS)
  };
-}, true);
+}
 // Kopf bzw. Leiste eines echten Bereichs unter dem Zeiger (nicht „Ohne Bereich“, nicht auf Schaltern/Stift/Feldern)
 function bereichHeadAt(target) {
  if (!target.closest || !target.closest('#acc')) return null;
@@ -179,7 +179,7 @@ document.addEventListener('contextmenu', event => {
  if (!document.querySelector('.ctxmenu')) { swallowArrowClick = event.pointerType === 'touch' || !!longPress; openKatMenu(arrow); }
 });
 // Menü mit Escape schließen, mit Pfeiltasten durch die Einträge gehen
-document.addEventListener('keydown', event => {
+function menuKeys(event) {
  const menu = document.querySelector('.ctxmenu');
  if (!menu) return;
  if (event.key === 'Escape') { event.stopPropagation(); closeKatMenu(); return; }
@@ -191,7 +191,7 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   event.stopPropagation();
  }
-}, true);
+}
 
 /* ---------- Handy: Schnelleingabe unten ----------
    Statt des Knopfs „+ Neues To-Do“ steht unten eine Eingabezeile. Was man dort tippt, landet mit Enter in
@@ -338,10 +338,11 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 ['focusin', 'focusout'].forEach(type => document.addEventListener(type, () => {
  [50, 200, 400, 700].forEach(ms => setTimeout(placeDockAboveKeyboard, ms));
 }));
-// Haken in der Eingabezeile: Tippen soll die Tastatur nicht schließen
-document.addEventListener('pointerdown', event => {
- if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu')) event.preventDefault();
-});
+// Knöpfe an Eingabefeldern (Haken, „+“, ihre Menüs): Tippen darauf nimmt dem Feld nicht den Fokus,
+// die Tastatur bleibt offen. Läuft über die Verteilerstelle in 13-ereignisse.js.
+function keepFocusOnFieldButtons(event) {
+ if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu, .fabok, .cnok, .cnplus, .fabplus, .kindmenu')) event.preventDefault();
+}
 // Solange man in der Leiste tippt (oder Text im Feld steht), weicht das „+“ links einem Haken rechts.
 // Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: das „+“ ist zurück.
 function syncQuickTyping() {
@@ -420,11 +421,11 @@ function quickAdd(bereichId, asTheme = false) {
  }
  input.focus({ preventScroll: true });
 }
-document.addEventListener('keydown', event => {
+function quickInputKeys(event) {
  if (event.target.id !== 'qin') return;
  if (event.key === 'Enter') { event.preventDefault(); quickAdd(); }
  if (event.key === 'Escape') { event.preventDefault(); if (!closeQuickOptions()) event.target.blur(); }
-});
+}
 document.addEventListener('change', event => {
  if (event.target.closest && event.target.closest('#qopts')) setTimeout(updateQuickBar, 0);
 });
@@ -488,17 +489,13 @@ function fabAdd(input, asTheme = false) {
  input.focus({ preventScroll: true });
  syncFabTyping();
 }
-document.addEventListener('keydown', event => {
+function fabInputKeys(event) {
  const input = event.target;
  if (!input.matches || !input.matches('.fabin')) return;
  event.stopPropagation();
  if (event.key === 'Enter') { event.preventDefault(); fabAdd(input); }
  if (event.key === 'Escape') { event.preventDefault(); setFabOpen(false); }
-});
-// Haken: Tippen soll das Feld nicht verlassen
-document.addEventListener('pointerdown', event => {
- if (event.target.closest && event.target.closest('.fabok')) event.preventDefault();
-});
+}
 // Beim Wischen durch die Spalten den passenden Knopf in der Kategorie-Navigation markieren
 // (14 = Abstand zwischen Spalten in px, siehe .cat .cols in app.css)
 document.addEventListener('scroll', event => {
@@ -518,13 +515,13 @@ document.addEventListener('scroll', event => {
 // Handy: Die zuletzt angetippte Spalte gilt als aktuelle Kategorie (Ziel der Schnelleingabe unten, Vorbelegung
 // bei „Neues To-Do“). Am Desktop nicht nötig: Dort schreibt die Schnelleingabe in die erste sichtbare Spalte des
 // Bereichs, der oben steht (deskSyncTarget).
-document.addEventListener('pointerdown', event => {
+function rememberTappedColumn(event) {
  if (!isNarrow()) return;
  const column = event.target.closest && event.target.closest('#acc .cat.open .cols > .col:not(.coladd)');
  if (!column || column.parentElement.id !== 'cols') return;
  currentColumn = [...column.parentElement.children].indexOf(column);
  deskTarget = null;
-}, true);
+}
 // Desktop: Die Spalte, in die die Schnelleingabe unten schreibt, hat einen hellen Rand (.qtarget)
 function markQuickTarget() {
  document.querySelectorAll('#acc .col.qtarget').forEach(col => col.classList.remove('qtarget'));
@@ -766,7 +763,7 @@ function deskHover(event) {
 // Kein Einrasten an den Bereichen mehr. Die Seite scrollt ganz normal; links und rechts bleibt ein
 // fingerbreiter Rand frei, über dem das Mausrad immer die Seite (und nicht eine Spalte) bewegt.
 // Feld „+ Neues To-Do“ am Ende einer Spalte: Enter = neue Karte ganz unten, Escape = leeren
-document.addEventListener('keydown', event => {
+function colNewInputKeys(event) {
  const input = event.target;
  if (!input.matches || !input.matches('.colnewin')) return;
  event.stopPropagation();
@@ -774,8 +771,4 @@ document.addEventListener('keydown', event => {
  if (event.key !== 'Enter') return;
  event.preventDefault();
  colNewAdd(input);
-}, true);
-// Haken im Feld: Tippen soll das Feld nicht verlassen
-document.addEventListener('pointerdown', event => {
- if (event.target.closest && event.target.closest('.cnok')) event.preventDefault();
-});
+}

@@ -236,10 +236,6 @@ function changeKindChoice(button) {
  if (focused) menu.querySelector(focused)?.focus({ preventScroll: true });
  syncKindButtons();
 }
-// Das „+“ nimmt beim Tippen keinen Fokus (sonst verschwindet es am Desktop wie beim Tippen ins Feld)
-document.addEventListener('pointerdown', event => {
- if (event.target.closest && event.target.closest('.cnplus, .fabplus, .kindmenu')) event.preventDefault();
-});
 // Der Klick, der beim Loslassen nach dem langen Drücken auf den Haken noch kommt, trägt nichts ein
 let tickHeld = null;
 document.addEventListener('click', event => {
@@ -248,7 +244,7 @@ document.addEventListener('click', event => {
  tickHeld = null;
  if (held.contains(event.target)) { event.stopPropagation(); event.preventDefault(); }
 }, true);
-document.addEventListener('pointerdown', event => {
+function holdSubmitTick(event) {
  clearTimeout(tickPress?.timer);
  tickPress = null;
  tickHeld = null;
@@ -264,7 +260,7 @@ document.addEventListener('pointerdown', event => {
    openThemeMenu(tick);
   }, LONG_PRESS_MS)
  };
-}, true);
+}
 document.addEventListener('pointermove', event => {
  if (tickPress && Math.hypot(event.clientX - tickPress.x, event.clientY - tickPress.y) > 10) { clearTimeout(tickPress.timer); tickPress = null; }
 }, true);
@@ -279,7 +275,7 @@ document.addEventListener('contextmenu', event => {
 });
 // Umschalt+Enter in einem der Felder = gleich als Themenkarte eintragen (am window, damit es vor den Enter-Regeln
 // der einzelnen Felder drankommt)
-window.addEventListener('keydown', event => {
+function shiftEnterAsTheme(event) {
  const input = event.target;
  if (event.key !== 'Enter' || !event.shiftKey || !input.matches || !input.matches('#qin, .fabin, .colnewin, .daynewin')) return;
  event.preventDefault();
@@ -287,7 +283,7 @@ window.addEventListener('keydown', event => {
  if (!input.value.trim()) return;
  themeSource = input;
  addAsTheme();
-}, true);
+}
 function colNewAdd(input, asTheme = false) {
  const { cat, area } = input.dataset;
  const task = enterEntry(input, { cat, area }, asTheme);
@@ -310,7 +306,7 @@ function dayNewAdd(input, bereichId, asTheme = false) {
  if (!task) return;
  refocusAfterEntry(task, `#daylist .daynewin[data-day="${CSS.escape(day)}"]`);
 }
-document.addEventListener('keydown', event => {
+function dayNewInputKeys(event) {
  const input = event.target;
  if (!input.matches || !input.matches('.daynewin')) return;
  event.stopPropagation();
@@ -318,7 +314,7 @@ document.addEventListener('keydown', event => {
  if (event.key !== 'Enter') return;
  event.preventDefault();
  dayNewAdd(input);
-}, true);
+}
 // Punkt direkt bearbeiten: Enter speichert, Escape bricht ab, leer = löschen
 // Bearbeitungsfeld für Titel und Listenpunkte. Ein Textfeld (textarea), das so viele Zeilen hoch ist wie
 // der Text (wächst beim Tippen mit). Zeilenumbrüche gibt es nicht: Enter speichert, eingefügte Umbrüche werden Leerzeichen.
