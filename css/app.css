@@ -2142,3 +2142,18 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  body.vheute:has(.daywrap.multi) .dock{display:none}
  body.vheute:has(.daywrap.multi) .fab{display:block}
 }
+
+/* =====================================================================
+   1.15.2 (Bo)
+   - Desktop: Zugeklappte Themenkarte (.cclosed) schneidet wie am Handy an ihren runden Ecken ab. Vorher stand der
+     Kopf mit eckiger Unterkante über dem dunklen Streifen (Kartenrand unten), der Übergang war unsauber.
+   - To-Dos sitzen gleichmäßig in ihrer Karte: oben und unten gleich viel Luft (vorher unten 4px mehr durch den
+     Innenabstand der Karte, oben bei zweizeiligen To-Dos zu knapp). Desktop so flach wie das Handy.
+   - Listen: Titel, Fortschrittsring und Pfeil-Chip auf einer Linie. Der Chip machte die Textzeile höher, der Text
+     rutschte nach oben und der Chip nach unten.
+   ============================================================================ */
+.card.tc.cclosed:not(.hc){overflow:hidden;overflow:clip}
+.card.tc:not(.cclosed){padding-bottom:0}
+.tc .tlist{padding:3px 0}
+.trow,.tc .titem.lku>.trow,.tc .titem.lkd>.trow,.tc .titem.rails>.trow{min-height:36px;padding-top:3px;padding-bottom:3px}
+.ttext h3 .lchip{vertical-align:top;margin-top:1px}
