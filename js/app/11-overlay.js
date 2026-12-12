@@ -167,13 +167,13 @@ const ovPosRowHtml = (list, ownId, label) => {
 };
 
 /* ---- Wiederkehren (Wiederholung) im Akkordeon ----
-   Wie oft: Nie / Täglich / An bestimmten Wochentagen. Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
+   Wie oft: Nie / Täglich / Jeden 2. Tag / Jeden 3. Tag / An bestimmten Wochentagen. Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
    Übernommen wird es erst mit „Fertig“; nur eine echte Änderung zählt ab heute (rep.from). */
 function repBodyHtml(task) {
  const today = todayKey();
  const rep = validRep(task.rep) ? task.rep : null;
- const every = !rep ? 'none' : isDaily(rep) ? 'daily' : 'weekly';
- const days = rep && !isDaily(rep) ? rep.days : [weekdayOfKey(today)];
+ const every = !rep ? 'none' : repEvery(rep) > 1 ? 'every' + repEvery(rep) : isDaily(rep) ? 'daily' : 'weekly';
+ const days = every === 'weekly' ? rep.days : [weekdayOfKey(today)];
  const end = rep && ['count', 'date'].includes(rep.end) ? rep.end : 'never';
  const n = rep && Number.isInteger(rep.n) && rep.n > 0 ? rep.n : 30;
  const until = rep && DAY_KEY_PATTERN.test(rep.until || '') ? rep.until : addDaysToKey(today, 30);
@@ -183,6 +183,8 @@ function repBodyHtml(task) {
  return `<div class="hset repset"><h3 class="shd">Wie oft</h3><div class="sgrp">`
   + radio('every', 'none', 'Nicht wiederholen', '', every === 'none')
   + radio('every', 'daily', 'Täglich', '', every === 'daily')
+  + radio('every', 'every2', 'Jeden zweiten Tag', 'ab heute', every === 'every2')
+  + radio('every', 'every3', 'Jeden dritten Tag', 'ab heute', every === 'every3')
   + radio('every', 'weekly', 'An bestimmten Tagen jede Woche', '', every === 'weekly')
   + `<div class="wdays" role="group" aria-label="Wochentage">${weekdays}</div>`
   + `</div><div class="rhow"${every === 'none' ? ' hidden' : ''}><h3 class="shd">Wie lange</h3><div class="sgrp">`
@@ -199,15 +201,17 @@ function repFromVals(vals) {
  if (!vals.every || vals.every === 'none') return null;
  const today = todayKey();
  let days = WEEKDAY_NAMES.map((_, d) => d).filter(d => vals[`wd${d}`]);
- if (vals.every === 'daily') days = [0, 1, 2, 3, 4, 5, 6];
+ const step = vals.every === 'every2' ? 2 : vals.every === 'every3' ? 3 : 1;
+ if (vals.every === 'daily' || step > 1) days = [0, 1, 2, 3, 4, 5, 6];
  if (!days.length) days = [weekdayOfKey(today)];
  const rep = { days, from: today, end: vals.end || 'never' };
+ if (step > 1) rep.every = step;
  const count = Math.round(Number(vals.n));
  if (rep.end === 'count') rep.n = count > 0 ? Math.min(count, 3650) : 1;
  if (rep.end === 'date') rep.until = DAY_KEY_PATTERN.test(vals.until || '') && vals.until >= today ? vals.until : today;
  return rep;
 }
-const repSame = (a, b) => (!a && !b) || (!!a && !!b && a.days.join() === b.days.join() && (a.end || 'never') === b.end
+const repSame = (a, b) => (!a && !b) || (!!a && !!b && a.days.join() === b.days.join() && repEvery(a) === repEvery(b) && (a.end || 'never') === b.end
  && (b.end !== 'count' || a.n === b.n) && (b.end !== 'date' || a.until === b.until));
 function applyRep(task, vals) {
  const old = validRep(task.rep) ? task.rep : null;

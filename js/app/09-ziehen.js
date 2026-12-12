@@ -410,28 +410,53 @@ function dayCardGripKeys(event) {
 
 // 2b) Punkte einer Abhak-Liste ziehen: hoch/runter = Reihenfolge. Offene Punkte bleiben bei den offenen,
 //     erledigte bei den erledigten (die Liste zeigt offene immer oben).
+/* Punkt einer Abhak-Liste ziehen: innerhalb der Liste (Reihenfolge) oder in eine andere sichtbare Liste
+   (eines nicht erledigten To-Dos). Offene Punkte bleiben bei den offenen, erledigte bei den erledigten. */
+// Die sichtbare Liste unter dem Zeiger (etwas Spielraum oben und unten), sonst null
+function listDropAt(x, y, row) {
+ const pad = 10;
+ const lists = [...document.querySelectorAll('#acc .llist[data-list]')].filter(el => {
+  if (el.offsetParent === null) return false;
+  const task = getTask(el.dataset.list);
+  if (!task || task.done) return false;
+  const box = el.getBoundingClientRect();
+  return x >= box.left - pad && x <= box.right + pad && y >= box.top - pad && y <= box.bottom + pad;
+ });
+ return lists.find(el => el === row.parentElement) || lists[0] || null;
+}
 function dragListItem(event, row) {
- const list = row.parentElement;
  const task = getTask(row.querySelector('.lcheck')?.dataset.id);
  if (!task) return;
- const sameKind = () => [...list.querySelectorAll('.litem')].filter(el => el.classList.contains('ldone') === row.classList.contains('ldone'));
+ const done = row.classList.contains('ldone');
+ const sameKind = list => [...list.querySelectorAll(':scope > .litem')].filter(el => el.classList.contains('ldone') === done);
  startDrag(event, {
   source: row,
   mode: 'lift',
-  others: sameKind,
+  scrollX: () => colsAt(event.clientY),
+  others: () => [...document.querySelectorAll('#acc .llist > .litem')],
   move(d) {
-   const items = sameKind();
+   const list = listDropAt(d.x, d.y, row) || row.parentElement;
+   const items = sameKind(list);
    const target = itemBelow(items, row, d.y);
    if (target) {
     if (target.previousElementSibling !== row) d.slide(() => target.before(row));
-   } else {
+   } else if (items.filter(el => el !== row).length) {
     const last = items[items.length - 1];
     if (last !== row) d.slide(() => last.after(row));
+   } else if (list !== row.parentElement) {
+    // Leere Liste (bzw. keine Punkte dieser Art): offene ganz oben, erledigte vor dem Eingabefeld
+    const anchor = done ? list.querySelector(':scope > .linput') : list.querySelector(':scope > .litem');
+    d.slide(() => list.insertBefore(row, anchor));
    }
   },
   drop(d) {
-   const order = [...list.querySelectorAll('.litem')].map(el => el.dataset.i);
-   d.later(() => moveListItems(task, order));
+   const list = row.parentElement;
+   const rows = [...list.querySelectorAll(':scope > .litem')];
+   const target = getTask(list.dataset.list);
+   if (target && target !== task) {
+    const order = rows.filter(el => el !== row).map(el => el.dataset.i);
+    d.later(() => moveListItemTo(task, row.dataset.i, target, order, rows.indexOf(row)));
+   } else d.later(() => moveListItems(task, rows.map(el => el.dataset.i)));
   },
   cancel: () => render()
  });
@@ -447,6 +472,24 @@ function moveListItems(task, order) {
  task.list = next;
  save();
  render();
+}
+// Punkt itemId aus der Liste von task in die Liste von target. order = Reihenfolge der Punkte, die dort schon
+// angezeigt werden, at = Platz des neuen Punkts darin.
+function moveListItemTo(task, itemId, target, order, at) {
+ const item = (task.list || []).find(x => x.id === itemId);
+ if (!item) { render(); return; }
+ undoSnapshot = snapshot();
+ task.list = task.list.filter(x => x !== item);
+ const old = target.list || [];
+ // Gleiche Punkt-ID gibt es dort schon (z. B. kopierte Liste): neue ID, damit nichts verwechselt wird
+ const moved = old.some(x => x.id === item.id) ? { ...item, id: uid() } : item;
+ const byId = new Map(old.map(x => [x.id, x]));
+ const sorted = order.map(id => byId.get(id)).filter(Boolean);
+ sorted.splice(Math.max(0, Math.min(at, sorted.length)), 0, moved);
+ target.list = [...sorted, ...old.filter(x => !sorted.includes(x))];
+ save();
+ render();
+ toast(`Verschoben nach „${shownTitle(target)}“.`, true);
 }
 
 // 3) Karte ziehen (Übersicht, Filter „Alles“ oder „Nur Startklares“).

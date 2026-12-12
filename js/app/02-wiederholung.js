@@ -4,6 +4,7 @@
    Optionales Feld task.rep (fehlt = einmaliges To-Do), wird wie alle Felder auf andere Geräte mitgenommen:
      rep = { days: [0 … 6]   Wochentage, an denen es dran ist (0 = Montag … 6 = Sonntag; alle sieben = täglich),
              from: 'JJJJ-MM-TT'  erster Tag (der Tag, an dem die Wiederholung eingestellt wurde),
+             every: 2 | 3   optional: nur jeden 2. bzw. 3. Tag, ab from gezählt (dann sind alle sieben Wochentage gesetzt),
              end: 'never' | 'count' | 'date'   dauerhaft / für n Tage (ab from mitgezählt) / bis einschließlich until,
              n: Anzahl Tage (bei 'count'), until: 'JJJJ-MM-TT' (bei 'date') }
    task.repDone = Tag, an dem es zuletzt abgehakt wurde. Am nächsten fälligen Tag danach ist es wieder offen.
@@ -30,9 +31,13 @@ function repLastDay(rep) {
  if (rep.end === 'date' && DAY_KEY_PATTERN.test(rep.until || '')) return rep.until;
  return null;
 }
+// Abstand in Tagen (1 = jeden Tag bzw. jede Woche an den gewählten Tagen, 2 = jeden zweiten Tag, 3 = jeden dritten)
+const repEvery = rep => rep.every === 2 || rep.every === 3 ? rep.every : 1;
+const daysBetweenKeys = (a, b) => Math.round((dateOfKey(b) - dateOfKey(a)) / 86400000);
 function isDueOn(rep, key) {
  const last = repLastDay(rep);
- return key >= rep.from && (!last || key <= last) && rep.days.includes(weekdayOfKey(key));
+ return key >= rep.from && (!last || key <= last) && rep.days.includes(weekdayOfKey(key))
+  && daysBetweenKeys(rep.from, key) % repEvery(rep) === 0;
 }
 // Der letzte fällige Tag bis einschließlich key (null = keiner)
 function lastDueOnOrBefore(rep, key) {
@@ -50,10 +55,11 @@ function isRepeating(task) {
  const last = repLastDay(task.rep);
  return !last || todayKey() <= last;
 }
-const isDaily = rep => rep.days.length === 7;
-// „Täglich“, „Jede Woche Mo, Do“; mit long zusätzlich das Ende („, bis Fr 18.12.“)
+const isDaily = rep => rep.days.length === 7 && repEvery(rep) === 1;
+// „Täglich“, „Jeden 2. Tag“, „Jede Woche Mo, Do“; mit long zusätzlich das Ende („, bis Fr 18.12.“)
 function repText(rep, long = false) {
- const what = isDaily(rep) ? 'Täglich' : `Jede Woche ${[...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ')}`;
+ const what = repEvery(rep) > 1 ? `Jeden ${repEvery(rep)}. Tag` : isDaily(rep) ? 'Täglich'
+  : `Jede Woche ${[...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ')}`;
  if (!long) return what;
  const last = repLastDay(rep);
  if (!last) return `${what}, dauerhaft`;
@@ -84,6 +90,9 @@ function applyRepeats() {
    const keep = task.repSkip.filter(day => DAY_KEY_PATTERN.test(day) && day >= today);
    if (keep.length !== task.repSkip.length) { changed = true; if (keep.length) task.repSkip = keep; else delete task.repSkip; }
   }
+  // Wartet ein wiederholtes To-Do auf der Karte noch auf ein normales To-Do davor, bleibt es dort ausgegraut und
+  // kommt nicht in den Tagesplan. Sobald alles davor erledigt ist, kommt es (noch am selben Tag) dazu.
+  if (!isCard(task) && repWaitsOnNormal(task)) return;
   if (isDueOn(task.rep, today) && !task.done && task.repAuto !== today) {
    task.repAuto = today;
    if ((task.repSkip || []).includes(today)) { changed = true; return; }
