@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.15.4-d';
+const APP_VERSION = '1.15.5-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -2696,50 +2696,32 @@ function closeQuickOptions() {
 // 1.0.43: In „Heute“ fragt das „+“ (oder Enter), zu welchem Bereich das To-Do gehört.
 // Es landet in der Sammlung dieses Bereichs und steht für heute. Bei nur einem Bereich ohne Frage.
 // 1.0.54: Genauso, wenn in der Übersicht kein Bereich aufgeklappt ist (dann nicht für heute).
-function quickAddHeute(anchor, asTheme = false) {
+function quickAdd(bereichId, asTheme = false) {
  const input = $('#qin');
- const bereiche = state.cats;
- if (bereiche.length < 2) { quickAdd(bereiche[0] ? bereiche[0].id : '', asTheme); return; }
- const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}"${asTheme ? ' data-theme="1"' : ''} style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
- openPopMenu(anchor || quickButton(), items, 'Bereich wählen');
- const menu = document.querySelector('.ctxmenu');
- menu.classList.add('qhmenu');
- // Über dem Feld, rechtsbündig mit dem „+“ bzw. Haken (auch wenn die Tastatur offen ist)
- const r = (anchor || quickButton()).getBoundingClientRect();
- menu.style.top = Math.max(8, r.top - menu.offsetHeight - 10) + 'px';
- menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
- if (document.activeElement !== input && input.value) input.focus({ preventScroll: true });
-}
-function quickAdd(heuteBereichId, asTheme = false) {
- const input = $('#qin');
- const text = input.value.trim();
- if (!text) { input.focus({ preventScroll: true }); return; }
+ if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
  const heuteMode = state.view === 'heute' && !quickOpen;
  const asks = quickAsksBereich();
- if (asks && heuteBereichId === undefined) { quickAddHeute(undefined, asTheme); return; }
+ if (asks && bereichId === undefined) { askBereich(input, quickButton(), asTheme); return; }
  closeKatMenu();
  let [cat, area] = quickTargetPlace().split('|');
  if (asks) {
-  const bereich = getBereich(heuteBereichId);
+  const bereich = getBereich(bereichId);
   cat = bereich ? bereich.id : '';
   area = eingangOf(bereich);
  }
- const today = heuteMode;
- const todayDay = heuteMode ? shownPlanDay() : undefined;
- const backlog = quickOpen && $('#qopts [name=bl]').checked;
- const top = quickOpen && $('#qopts [name=qpos]:checked')?.value === 'top';
- undoSnapshot = snapshot();
- // Reihenfolge in der Spalte: höhere prio zuerst, bei gleicher prio das ältere zuerst
- const prios = allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)).map(c => c.prio);
- const prio = top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog, today, todayDay, prio }, asTheme, input);
- input.value = '';
- save();
- render();
+ const place = {
+  cat, area,
+  backlog: quickOpen && $('#qopts [name=bl]').checked,
+  top: quickOpen && $('#qopts [name=qpos]:checked')?.value === 'top',
+  today: heuteMode,
+  todayDay: heuteMode ? shownPlanDay() : undefined
+ };
+ const task = enterEntry(input, place, asTheme);
+ if (!task) return;
  // Kein Bereich offen: kurz sagen, wo es gelandet ist (man sieht es sonst nicht)
  if (asks && !heuteMode) toast(`„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`);
- if (asTheme) {
+ if (isCard(task) && task.theme) {
   if (openTodoInsertIfShown(task)) return;
   if (!asks || heuteMode) toast(`Themenkarte „${esc(task.t)}“ liegt in ${placeName(cat, area)}.`);
  }
@@ -2804,19 +2786,12 @@ function syncFabTyping() {
 ['focusin', 'focusout', 'input'].forEach(type => document.addEventListener(type, () => setTimeout(syncFabTyping, 0)));
 function fabAdd(input, asTheme = false) {
  if (!input) return;
- const text = input.value.trim();
- if (!text) { input.focus({ preventScroll: true }); return; }
- asTheme = asTheme || choiceKindOf(input) === 'theme';
  const { cat, area } = input.dataset;
- undoSnapshot = snapshot();
- // Wie die Schnelleingabe: unten in der Spalte (höhere prio steht weiter oben)
- const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, prio: Math.min(0, ...prios) }, asTheme, input);
- input.value = '';
- save();
- render();
- toast(`${asTheme ? 'Themenkarte ' : ''}„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true);
- if (asTheme && openTodoInsertIfShown(task)) { syncFabTyping(); return; }
+ const task = enterEntry(input, { cat, area }, asTheme);
+ if (!task) return;
+ const theme = isCard(task) && task.theme;
+ toast(`${theme ? 'Themenkarte ' : ''}„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true);
+ if (theme && openTodoInsertIfShown(task)) { syncFabTyping(); return; }
  input.focus({ preventScroll: true });
  syncFabTyping();
 }
@@ -3193,6 +3168,66 @@ document.addEventListener('pointerdown', event => {
 /* 1.12.0 (Bo): Das Menü am Haken zeigt alle drei Arten (Einzel-To-Do, Liste, Themenkarte) und darunter den Schalter
    „Wiederholen“. pendingEntry merkt sich die Wahl für den Text, der gerade eingetragen wird (auch über die Frage nach
    dem Bereich hinweg). Liste = „Liste: “ vor dem Text. Mit „Wiederholen“ öffnet sich danach gleich „Wiederholen …“. */
+/* ---------- 1.15.5: Gemeinsamer Kern aller Eingabefelder ----------
+   Schnelleingabe, runder „+“-Knopf, Feld am Spaltenende und Feld unter einer Tagesspalte tragen alle über enterEntry
+   ein. Jedes Feld sagt nur, wohin es geht (place); gleich ist überall:
+   - leeres Feld: nichts eintragen, nur den Cursor hineinsetzen
+   - Art (Einzel-To-Do, Liste, Themenkarte, Wiederholung) aus dem Menü am „+“ bzw. am Haken (createEntry)
+   - Platz in der Spalte: unten, mit place.top oben (entryPrio)
+   - Rückgängig möglich, dann speichern und neu anzeigen
+   Fehlt die Kategorie, gilt der Eingangsort des Bereichs (eingangOf). Fragt ein Feld nach dem Bereich, dann über
+   askBereich, und das gewählte Feld trägt danach mit diesem Bereich ein (enterWithBereich). */
+// place = { cat, area, backlog, top, today, todayDay }. Gibt das neue To-Do bzw. die neue Karte zurück, null bei leerem Feld.
+function enterEntry(input, place, asTheme = false) {
+ const text = input.value.trim();
+ if (!text) { input.focus({ preventScroll: true }); return null; }
+ asTheme = asTheme || choiceKindOf(input) === 'theme';
+ const cat = place.cat || '', area = place.area || '', backlog = !!place.backlog;
+ undoSnapshot = snapshot();
+ const extra = { goal: true, cat: cat || null, area: area || null, backlog, prio: entryPrio(cat, area, backlog, place.top) };
+ if (place.today) Object.assign(extra, { today: true, todayDay: place.todayDay });
+ const task = createEntry(text, extra, asTheme, input);
+ input.value = '';
+ save();
+ render();
+ return task;
+}
+// Platz einer neuen Karte in ihrer Spalte: höhere prio steht weiter oben, bei gleicher prio das ältere zuerst.
+// Unten = kleinste prio (das Neue ist das jüngste), oben = eins mehr als die größte.
+function entryPrio(cat, area, backlog, top = false) {
+ const prios = allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)).map(c => c.prio);
+ return top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
+}
+// Nach dem Eintragen am Spaltenende bzw. unter einer Tagesspalte: Themenkarte → Feld für ihr erstes To-Do, Liste →
+// Feld für ihren ersten Punkt, sonst wieder ins selbe Feld (es wurde neu aufgebaut, darum per Selektor suchen)
+function refocusAfterEntry(task, selector) {
+ if (isCard(task) && task.theme && openTodoInsertIfShown(task)) return;
+ if (isList(task) && focusListInput(task.id)) return;
+ const again = document.querySelector(selector);
+ if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
+}
+// „Zu welchem Bereich?“ über dem Haken bzw. „+“ des Felds, rechtsbündig (auch wenn die Tastatur offen ist).
+// Die Wahl trägt aus genau diesem Feld ein (enterWithBereich).
+let bereichAskSource = null;
+function askBereich(input, anchor, asTheme) {
+ const bereiche = state.cats;
+ if (bereiche.length < 2) { enterWithBereich(input, bereiche[0] ? bereiche[0].id : '', asTheme); return; }
+ bereichAskSource = input;
+ const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}"${asTheme ? ' data-theme="1"' : ''} style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
+ openPopMenu(anchor, items, 'Bereich wählen');
+ const menu = document.querySelector('.ctxmenu');
+ if (!menu) return;
+ menu.classList.add('qhmenu');
+ const r = anchor.getBoundingClientRect();
+ menu.style.top = Math.max(8, r.top - menu.offsetHeight - 10) + 'px';
+ menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
+ if (document.activeElement !== input && input.value) input.focus({ preventScroll: true });
+}
+function enterWithBereich(input, bereichId, asTheme) {
+ if (!input || !input.isConnected) return;
+ if (input.id === 'qin') quickAdd(bereichId, asTheme);
+ else if (input.matches('.daynewin')) dayNewAdd(input, bereichId, asTheme);
+}
 let pendingEntry = null;  // { text, kind: 'single' | 'list' | 'theme' }
 // source = Eingabefeld, aus dem eingetragen wird: Seine Wahl im Menü am „+“ (entryChoice, 1.14.0) gilt, solange
 // nicht das Menü am Haken (pendingEntry) etwas anderes sagt, und ist danach verbraucht.
@@ -3414,56 +3449,26 @@ window.addEventListener('keydown', event => {
  addAsTheme();
 }, true);
 function colNewAdd(input, asTheme = false) {
- const text = input.value.trim();
- if (!text) { input.focus({ preventScroll: true }); return; }
- asTheme = asTheme || choiceKindOf(input) === 'theme';
  const { cat, area } = input.dataset;
- const zone = input.closest('.col')?.querySelector('.list.zone[data-bl="0"]');
- const order = zone ? dropItems(zone, null).map(el => el.dataset.id) : [];
- undoSnapshot = snapshot();
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false }, asTheme, input);
- order.push(task.id);
- order.forEach((id, i) => { if (getTask(id)) getTask(id).prio = order.length - i; });
- save();
- render();
- if (asTheme && openTodoInsertIfShown(task)) return;
- if (isList(task) && focusListInput(task.id)) return;
- const again = document.querySelector(`#acc .colnewin[data-cat="${CSS.escape(cat)}"][data-area="${CSS.escape(area)}"]`);
- if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
+ const task = enterEntry(input, { cat, area }, asTheme);
+ if (!task) return;
+ refocusAfterEntry(task, `#acc .colnewin[data-cat="${CSS.escape(cat)}"][data-area="${CSS.escape(area)}"]`);
 }
 
 // 1.13.0 (Bo), Desktop: Feld unter einer Tagesspalte. Enter = neues To-Do für diesen Tag, unten in der Spalte. Wie die
 // Schnelleingabe im Tagesplan fragt es (bei mehr als einem Bereich) zuerst nach dem Bereich und legt das To-Do in
 // dessen Sammlung (ohne Sammlung: erste Kategorie).
-let dayNewSource = null;  // Feld, für das gerade nach dem Bereich gefragt wird
 function dayNewAdd(input, bereichId, asTheme = false) {
- const text = input.value.trim();
- if (!text) { input.focus({ preventScroll: true }); return; }
+ if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
  const bereiche = state.cats;
- if (bereichId === undefined && bereiche.length > 1) {
-  dayNewSource = input;
-  const tick = input.parentElement.querySelector('.cnok');
-  const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="dheute" data-id="${b.id}"${asTheme ? ' data-theme="1"' : ''} style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
-  openPopMenu(tick, items, 'Bereich wählen');
-  document.querySelector('.ctxmenu')?.classList.add('qhmenu');
-  input.focus({ preventScroll: true });
-  return;
- }
+ if (bereichId === undefined && bereiche.length > 1) { askBereich(input, input.parentElement.querySelector('.cnok'), asTheme); return; }
  closeKatMenu();
  const bereich = getBereich(bereichId) || (bereiche.length === 1 ? bereiche[0] : null);
- const cat = bereich ? bereich.id : '';
- const area = eingangOf(bereich);
  const day = input.dataset.day;
- undoSnapshot = snapshot();
- const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
- const task = createEntry(text, { goal: true, cat: cat || null, area: area || null, backlog: false, today: true, todayDay: day, prio: Math.min(0, ...prios) }, asTheme, input);
- save();
- render();
- if (asTheme && openTodoInsertIfShown(task)) return;
- if (isList(task) && focusListInput(task.id)) return;
- const again = document.querySelector(`#daylist .daynewin[data-day="${CSS.escape(day)}"]`);
- if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
+ const task = enterEntry(input, { cat: bereich ? bereich.id : '', area: eingangOf(bereich), today: true, todayDay: day }, asTheme);
+ if (!task) return;
+ refocusAfterEntry(task, `#daylist .daynewin[data-day="${CSS.escape(day)}"]`);
 }
 document.addEventListener('keydown', event => {
  const input = event.target;
@@ -7517,7 +7522,7 @@ document.addEventListener('click', event => {
   case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
-  case 'qheute': quickAdd(button.dataset.id, button.dataset.theme === '1'); break;
+  case 'qheute': { const source = bereichAskSource || $('#qin'); bereichAskSource = null; enterWithBereich(source, button.dataset.id, button.dataset.theme === '1'); break; }
   case 'astheme': addAsTheme(); break;
   case 'askind': addAsTheme(button.dataset.kind); break;
   case 'kindmenu': openKindMenu(button); break;
@@ -7552,7 +7557,6 @@ document.addEventListener('click', event => {
   case 'fab': setFabOpen(!fabOpen, false); break;
   case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
   case 'dnok': dayNewAdd(button.parentElement.querySelector('.daynewin')); break;
-  case 'dheute': if (dayNewSource && dayNewSource.isConnected) dayNewAdd(dayNewSource, button.dataset.id, button.dataset.theme === '1'); dayNewSource = null; break;
   case 'fabok': fabAdd(button.parentElement.querySelector('.fabin')); break;
   case 'qfull': {
    const text = $('#qin').value.trim();
