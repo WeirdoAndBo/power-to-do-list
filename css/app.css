@@ -2212,3 +2212,240 @@ span.check.due.rmark:hover{background:transparent}
 .ht .duelbl{margin-top:2px}
 .dueset .sgrp:not(:has(input[name=timed][value=on]:checked)) .rdue{display:none}
 .zsec>.list.zone{min-height:0}
+
+/* ---------- Bedienungsanleitung (Menü ⋯ → Bedienungsanleitung, js/app/15-anleitung.js) ----------
+   Abschnitte als <details> (.anl-sec), zugeklappt eine Übersicht. Die Beispielbilder (.anl-demo) sind kleine
+   Nachbauten der App aus HTML und CSS (Klassen ad-…), keine Bilder: Sie folgen Hell und Dunkel und kosten kaum Platz.
+   Ohne .play zeigen sie still den Endzustand. .play spielt die Animation einmal ab (beim Aufklappen des Abschnitts
+   und mit „Nochmal zeigen“). Jede Animation beginnt bei 0 % im Ausgangszustand und endet bei 100 % im Endzustand. */
+.anl-lead{color:var(--mute);margin:6px 0 4px}
+.anl-tools{display:flex;justify-content:flex-end;margin:0 0 2px}
+.anl-tools button{font-size:14px;font-weight:600;color:var(--mute);padding:6px 10px;border-radius:10px;min-height:36px}
+.anl-tools button:hover{background:var(--soft);color:var(--ink)}
+.anl-grp{margin:16px 6px 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.anl-sec{border-radius:16px;background:var(--soft);margin:0 0 8px}
+.anl-sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:60px;border-radius:16px;user-select:none;-webkit-user-select:none}
+.anl-sec>summary::-webkit-details-marker{display:none}
+.anl-sec>summary::after{content:'';flex:none;width:9px;height:9px;margin:-4px 4px 0 auto;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.anl-sec[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.anl-sec>summary:hover{background:color-mix(in srgb,var(--ink) 4%,var(--soft))}
+.anl-n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-size:13px;font-weight:700;color:var(--mute)}
+.anl-sec[open] .anl-n{background:var(--acc);color:var(--accInk)}
+.anl-st{flex:1;display:flex;flex-direction:column}
+.anl-st b{font-size:16px;font-weight:650;line-height:1.3}
+.anl-st small{font-size:13.5px;line-height:1.35;color:var(--mute);margin-top:2px}
+.anl-body{padding:0 16px 14px 54px;font-size:15px;line-height:1.5}
+.anl-body p{margin:8px 0;color:var(--ink)}
+.anl-body h3{font-size:15px;font-weight:700;margin:16px 0 4px}
+.anl-body ul{margin:6px 0;padding-left:18px}
+.anl-body li{margin:4px 0}
+.anl-dev{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1.6;padding:0 7px;border-radius:6px;background:var(--card);color:var(--mute);margin-right:5px;vertical-align:1px}
+.anl-legend{list-style:none;padding:0!important;margin:10px 0}
+.anl-legend li{display:flex;gap:10px;align-items:baseline}
+.anl-legend .ad-num{transform:translateY(2px)}
+@media(max-width:600px){.anl-body{padding:0 14px 14px}}
+.anl-fig{margin:12px 0 10px}
+.anl-fig figcaption{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;color:var(--mute);font-size:13px;line-height:1.4;margin:6px 2px 0}
+.anl-replay{flex:none;font-size:13px;font-weight:600;color:var(--ink);padding:3px 9px;border-radius:8px;background:var(--card);white-space:nowrap}
+.anl-replay:hover{background:var(--bg)}
+.noanim .anl-replay{display:none}
+@media(prefers-reduced-motion:reduce){.anl-replay{display:none}.anl-demo *,.anl-demo *::before,.anl-demo *::after{animation:none!important}}
+
+/* Bausteine der Beispielbilder: verkleinerte Leiste, Bereich, Spalte, Karte, To-Do */
+.anl-demo{--c:#4b70b9;container-type:inline-size;position:relative;background:var(--bg);border-radius:14px;padding:12px;box-shadow:inset 0 0 0 1px var(--line);font-size:12px;line-height:1.3;overflow:hidden;user-select:none;-webkit-user-select:none;pointer-events:none}
+.anl-demo i,.anl-demo em{font-style:normal}
+.ad-num{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border-radius:50%;background:#f0b44c;color:#1c1f23;font-size:10px;font-weight:800;font-style:normal;line-height:1;vertical-align:1px;box-shadow:0 0 0 2px rgb(0 0 0/.12)}
+.ad-top{display:flex;align-items:center;gap:12px;background:#1e2125;color:#fff;border-radius:10px 10px 0 0;padding:7px 10px;font-weight:700;white-space:nowrap;overflow:hidden}
+.ad-top span{color:#8d939a;font-weight:600}.ad-top span.on{color:#fff;box-shadow:0 2px 0 #fff}
+.ad-top>i{margin-left:auto;display:flex;align-items:center;gap:6px}
+.ad-top>b:first-child{overflow:hidden;text-overflow:ellipsis}
+.ad-bar{display:flex;align-items:center;gap:8px;background:var(--c);color:var(--on,#fff);border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px;margin-bottom:6px;white-space:nowrap}
+.ad-bar.open{border-radius:0;margin-bottom:0}
+.ad-bar small{margin-left:auto;font-weight:600;font-size:10.5px;opacity:.85}
+.ad-newbar{border:1.5px dashed var(--line);border-radius:10px;padding:6px 10px;color:var(--mute);font-weight:600}
+.ad-cols{display:flex;gap:6px;padding:6px;background:color-mix(in srgb,var(--c) 14%,var(--bg));border-radius:0 0 10px 10px;margin-bottom:6px}
+.ad-col{flex:1 1 0;background:var(--c);color:var(--on,#fff);border-radius:10px;padding:0 6px 7px;min-width:0}
+.ad-col.pale{background:color-mix(in srgb,var(--c) 40%,var(--bg))}
+.ad-col.ad-narrow{flex:.7 1 0}
+.ad-aufbau .ad-cols>.ad-col:nth-child(2){flex:1.4 1 0}
+.ad-col.cut{flex:.75 1 0;border-radius:10px 0 0 10px;margin-right:-6px}
+.ad-colh{text-align:center;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:6px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-hint{background:color-mix(in srgb,#000 12%,transparent);border-radius:8px;padding:9px 6px;text-align:center;margin-top:5px;font-size:11px}
+.ad-card{background:var(--card);color:var(--ink);border-radius:9px;padding:0 8px;margin-top:5px;overflow:hidden;position:relative}
+.ad-head{margin:0 -8px;padding:5px 8px;background:color-mix(in srgb,var(--c) 30%,var(--card));font-weight:650;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-row{display:flex;align-items:center;gap:7px;height:25px;white-space:nowrap;position:relative}
+.ad-row>span{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.ad-ck{position:relative;flex:none;width:13px;height:13px;border-radius:50%;border:1.6px solid var(--ct,var(--c))}
+.ad-ck::after{content:'';position:absolute;left:2.6px;top:.6px;width:3px;height:6px;border:solid var(--on,#fff);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:0}
+.ad-row.ad-wait{color:var(--mute)}
+.ad-row.ad-wait .ad-ck{border-color:color-mix(in srgb,var(--mute) 50%,transparent)}
+.ad-row.ad-chain .ad-ck::before{content:'';position:absolute;left:calc(50% - .8px);bottom:calc(100% + 1.6px);width:1.6px;height:12px;background:color-mix(in srgb,var(--mute) 50%,transparent)}
+.ad-chip{font-size:10px;color:var(--mute);margin-left:-2px}
+.ad-pill{font-size:9.5px;font-weight:700;color:var(--ct,var(--c));background:color-mix(in srgb,var(--c) 14%,var(--card));border-radius:6px;padding:1px 5px}
+.ad-ring{flex:none;width:13px;height:13px;border-radius:50%;border:1.6px dashed var(--ct,var(--c))}
+.ad-li{display:flex;align-items:center;gap:7px;height:21px;padding-left:20px;font-size:11.5px}
+.ad-li.done{color:var(--mute);text-decoration:line-through}
+.ad-box{flex:none;width:10px;height:10px;border-radius:3px;border:1.5px solid var(--ct,var(--c))}
+.ad-box.on{background:var(--c);border-color:var(--c)}
+.ad-sw{flex:none;position:relative;margin-left:auto;width:22px;height:13px;border-radius:7px;background:color-mix(in srgb,var(--mute) 45%,transparent)}
+.ad-sw::after{content:'';position:absolute;top:2px;left:2px;width:9px;height:9px;border-radius:50%;background:#fff}
+.ad-sw.on,.ad-sw.p1{background:var(--c)}
+.ad-sw.on::after,.ad-sw.p1::after{left:11px}
+.ad-sum{margin:9px 4px 0;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.ad-cnt{display:inline-grid}.ad-cnt i{grid-area:1/1}.ad-cnt .n0{opacity:0}
+/* Finger: ein runder Schatten, der antippt. Steht im Element, auf das er tippt. */
+.ad-tap{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:color-mix(in srgb,var(--ink) 22%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 30%,transparent);opacity:0;z-index:3;pointer-events:none}
+/* Eingabezeile des Handys */
+.ad-q{display:flex;align-items:center;gap:8px;margin-top:10px}
+.ad-q>b{color:var(--ct,var(--c));font-size:16px;width:12px;text-align:center}
+.ad-qin{flex:1;display:grid;align-items:center;height:30px;border-radius:15px;background:#1e2125;color:#8d939a;padding:0 12px;font-size:12px}
+.ad-qin.light{background:var(--card);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+.ad-qin i{grid-area:1/1;white-space:nowrap;overflow:hidden}
+.ad-q .ad-qplus,.ad-q .ad-qok{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--c);color:var(--on,#fff);font-size:15px;position:relative}
+.ad-eingabe .ad-q{background:#1e2125;border-radius:17px;padding:2px;gap:4px}
+.ad-eingabe .ad-qin{background:none;padding:0 6px}
+.ad-eingabe .ad-qok{opacity:0}
+.ad-eingabe .h2{color:#fff;opacity:0}
+
+/* Aufbau und Bereiche (stehen still) */
+.ad-aufbau .ad-cols .ad-card .ad-row>span{display:flex;align-items:center;gap:5px}
+.ad-aufbau .ad-colh .ad-num,.ad-aufbau .ad-head .ad-num{margin-left:3px}
+.ad-aufbau .ad-head{display:flex;align-items:center;gap:2px}
+@container (max-width:380px){.ad-aufbau .ad-narrow{display:none}}
+
+/* Spalten wischen (Handy) */
+.ad-phone{width:min(220px,100%);margin:0 auto;border-radius:18px;padding:8px;background:var(--bg);box-shadow:0 0 0 2px var(--line),0 6px 20px rgb(0 0 0/.08)}
+.ad-phone .ad-bar.open{border-radius:8px 8px 0 0}
+.ad-view{overflow:hidden;background:color-mix(in srgb,var(--c) 14%,var(--bg));padding:6px 0;height:132px}
+.ad-strip{display:flex;width:300%;height:100%;transform:translateX(-33.333%)}
+.ad-strip>.ad-col{flex:1 1 0;margin:0 6px}
+.ad-wischen .w1,.ad-wischen .w3{opacity:0}
+
+/* Filter Alles / Nur Startklares */
+.ad-seg{display:flex;width:max-content;margin:0 auto 8px;background:var(--soft);border-radius:10px;padding:3px;font-weight:650;font-size:11.5px}
+.ad-seg span{position:relative;padding:4px 10px;border-radius:8px;color:var(--mute)}
+.ad-seg .s2{background:var(--acc);color:var(--accInk)}
+.ad-filter .f2{height:0;opacity:0}
+.ad-filter .ad-col{max-width:260px;margin:0 auto}
+
+/* Planen und Tagesplan */
+.ad-split{display:flex;gap:10px;flex-wrap:wrap}
+.ad-pane{flex:1 1 170px;min-width:0}
+.ad-cap{font-size:10.5px;font-weight:700;color:var(--mute);margin:0 2px 5px}
+.ad-dayh{background:#454b55;color:#fff;border-radius:9px;padding:6px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-plan{display:grid}
+.ad-plan>*{grid-area:1/1}
+.ad-pl{box-shadow:inset 3px 0 0 var(--c);margin-top:6px}
+.ad-empty{margin-top:6px;border:1.5px dashed var(--line);border-radius:9px;padding:5px 8px;color:var(--mute);text-align:center;opacity:0}
+
+/* Bearbeitungsmodus */
+.ad-ins{display:flex;align-items:center;gap:6px;height:19px;padding-left:20px;color:var(--ct,var(--c));font-weight:650;font-size:11px;white-space:nowrap;overflow:hidden}
+.ad-ins.par{padding-left:0}
+.ad-ins b{display:grid;place-items:center;flex:none;width:13px;height:13px;border-radius:50%;background:var(--c);color:var(--on,#fff);font-size:11px;line-height:1}
+.ad-ins::after{content:'';flex:1;border-top:1.5px dashed color-mix(in srgb,var(--c) 70%,transparent)}
+.ad-bearb .ad-card{padding-top:3px;padding-bottom:3px}
+.ad-bearb .ad-col{max-width:300px;margin:0 auto}
+.ad-fld{position:relative;flex:1 1 auto!important;border-radius:6px;padding:2px 5px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 60%,transparent);overflow:visible!important}
+.ad-dots{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ct,var(--c));font-weight:800;letter-spacing:-.5px}
+.ad-bin{flex:none;color:var(--mute);display:grid}
+
+/* Ziehen */
+.ad-ziehen .ad-col{max-width:260px;margin:0 auto}
+.ad-ziehen .g2{transform:translateY(30px)}
+.ad-ziehen .g3{transform:translateY(-30px);z-index:2}
+.ad-ziehen .g3 .ad-tap{left:70%}
+
+/* Eingabe: neue Karte steht schon da */
+.ad-eingabe .ad-col{max-width:260px;margin:0 auto}
+.ad-eingabe .ad-q{max-width:300px;margin:10px auto 0}
+
+/* ---- Animationen: nur mit .play, einmal ---- */
+.anl-demo.play :is(.ad-tap,.k1,.k1 .ad-ck,.k1 span,.k2,.k2 .ad-ck,.n0,.n1,.ad-strip,.w1,.w2,.w3,.s1,.s2,.f1 .ad-chip,.f2,.p1,.p0,.p2,.e1,.ad-fld,.ad-dots,.ad-bin,.g2,.g3,.h0,.h2,.h1,.ad-qok){animation-duration:6s;animation-fill-mode:both;animation-timing-function:ease}
+.anl-demo.play .k1 .ad-ck::after,.anl-demo.play .k2 .ad-ck::before,.anl-demo.play .p1::after{animation-duration:6s;animation-fill-mode:both;animation-timing-function:ease}
+/* Kette: oberstes abhaken, es verschwindet nach „Erledigt“, das nächste wird kräftig */
+.ad-kette .k1{height:0;opacity:0}
+.ad-kette .k1 .ad-ck{background:var(--c);border-color:var(--c)}
+.ad-kette .k1 .ad-ck::after{opacity:1}
+.ad-kette .k1 span{text-decoration:line-through;color:var(--mute)}
+.ad-kette .k2 .ad-ck::before{opacity:0}
+.ad-kette .ad-col{max-width:260px;margin:0 auto}
+.ad-kette .n0{opacity:0}
+.anl-demo.play.ad-kette .ad-tap{animation-name:anl-tap1}
+@keyframes anl-tap1{0%,6%{opacity:0;transform:scale(1.6)}14%{opacity:1;transform:scale(1)}20%{transform:scale(.8)}28%,100%{opacity:0;transform:scale(.8)}}
+.anl-demo.play .k1 .ad-ck{animation-name:anl-fill}
+@keyframes anl-fill{0%,17%{background:transparent;border-color:var(--ct,var(--c))}22%,100%{background:var(--c);border-color:var(--c)}}
+.anl-demo.play .k1 .ad-ck::after{animation-name:anl-show-at22}
+@keyframes anl-show-at22{0%,19%{opacity:0}24%,100%{opacity:1}}
+.anl-demo.play .k1 span{animation-name:anl-strike}
+@keyframes anl-strike{0%,20%{color:var(--ink);text-decoration-color:transparent}28%,100%{color:var(--mute);text-decoration-color:currentColor}}
+.anl-demo.play .k1{animation-name:anl-collapse}
+@keyframes anl-collapse{0%,38%{height:25px;opacity:1}52%,100%{height:0;opacity:0}}
+.anl-demo.play .k2{animation-name:anl-wake}
+@keyframes anl-wake{0%,50%{color:var(--mute)}62%,100%{color:var(--ink)}}
+.anl-demo.play .k2 .ad-ck{animation-name:anl-wakeck}
+@keyframes anl-wakeck{0%,50%{border-color:color-mix(in srgb,var(--mute) 50%,transparent)}62%,100%{border-color:var(--ct,var(--c))}}
+.anl-demo.play .k2 .ad-ck::before{animation-name:anl-hide-early}
+@keyframes anl-hide-early{0%,36%{opacity:1}44%,100%{opacity:0}}
+.anl-demo.play .n0{animation-name:anl-out-at50}
+.anl-demo.play .n1{animation-name:anl-in-at50}
+@keyframes anl-out-at50{0%,46%{opacity:1}54%,100%{opacity:0}}
+@keyframes anl-in-at50{0%,46%{opacity:0}54%,100%{opacity:1}}
+/* Spalten wischen: Sammlung → Verwaltung → Akquise → zurück zu Verwaltung */
+.anl-demo.play .ad-strip{animation-name:anl-swipe;animation-duration:7s}
+@keyframes anl-swipe{0%,14%{transform:translateX(0)}24%,42%{transform:translateX(-33.333%)}52%,70%{transform:translateX(-66.667%)}80%,100%{transform:translateX(-33.333%)}}
+.anl-demo.play .w1{animation-name:anl-w1;animation-duration:7s}
+.anl-demo.play .w2{animation-name:anl-w2;animation-duration:7s}
+.anl-demo.play .w3{animation-name:anl-w3;animation-duration:7s}
+@keyframes anl-w1{0%,17%{opacity:1}21%,100%{opacity:0}}
+@keyframes anl-w2{0%,17%{opacity:0}21%,45%{opacity:1}49%,73%{opacity:0}77%,100%{opacity:1}}
+@keyframes anl-w3{0%,45%{opacity:0}49%,73%{opacity:1}77%,100%{opacity:0}}
+/* Filter: Alles → Nur Startklares */
+.anl-demo.play .s1{animation-name:anl-seg-off}
+.anl-demo.play .s2{animation-name:anl-seg-on}
+@keyframes anl-seg-on{0%,38%{background:transparent;color:var(--mute)}44%,100%{background:var(--acc);color:var(--accInk)}}
+@keyframes anl-seg-off{0%,38%{background:var(--acc);color:var(--accInk)}44%,100%{background:transparent;color:var(--mute)}}
+.anl-demo.play.ad-filter .ad-tap{animation-name:anl-tap2}
+@keyframes anl-tap2{0%,26%{opacity:0;transform:scale(1.6)}34%{opacity:1;transform:scale(1)}40%{transform:scale(.8)}48%,100%{opacity:0;transform:scale(.8)}}
+.anl-demo.play .f2{animation-name:anl-collapse2}
+@keyframes anl-collapse2{0%,42%{height:25px;opacity:1}58%,100%{height:0;opacity:0}}
+.anl-demo.play .f1 .ad-chip{animation-name:anl-in-at58}
+@keyframes anl-in-at58{0%,54%{opacity:0}62%,100%{opacity:1}}
+/* Planen: Heute-Schalter an, das To-Do erscheint im Tagesplan */
+.anl-demo.play.ad-planen .ad-tap{animation-name:anl-tap3}
+@keyframes anl-tap3{0%,10%{opacity:0;transform:scale(1.6)}18%{opacity:1;transform:scale(1)}24%{transform:scale(.8)}32%,100%{opacity:0;transform:scale(.8)}}
+.anl-demo.play .p1{animation-name:anl-swbg}
+@keyframes anl-swbg{0%,22%{background:color-mix(in srgb,var(--mute) 45%,transparent)}28%,100%{background:var(--c)}}
+.anl-demo.play .p1::after{animation-name:anl-swknob}
+@keyframes anl-swknob{0%,22%{left:2px}28%,100%{left:11px}}
+.anl-demo.play .p0{animation-name:anl-out-at40}
+@keyframes anl-out-at40{0%,26%{opacity:1}32%,100%{opacity:0}}
+.anl-demo.play .p2{animation-name:anl-fly}
+@keyframes anl-fly{0%,34%{opacity:0;transform:translateX(-40px)}48%,100%{opacity:1;transform:none}}
+/* Bearbeitungsmodus: Text antippen, Feld und „+“-Linien erscheinen */
+.anl-demo.play.ad-bearb .ad-tap{animation-name:anl-tap4}
+@keyframes anl-tap4{0%,8%{opacity:0;transform:scale(1.6)}16%{opacity:1;transform:scale(1)}22%{transform:scale(.8)}30%,100%{opacity:0;transform:scale(.8)}}
+.anl-demo.play .e1{animation-name:anl-grow}
+@keyframes anl-grow{0%,24%{height:0;opacity:0}36%,100%{height:19px;opacity:1}}
+.anl-demo.play .ad-fld{animation-name:anl-field}
+@keyframes anl-field{0%,22%{box-shadow:inset 0 0 0 1.5px transparent}30%,100%{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 60%,transparent)}}
+.anl-demo.play .ad-dots,.anl-demo.play .ad-bin{animation-name:anl-in-at30}
+@keyframes anl-in-at30{0%,24%{opacity:0}34%,100%{opacity:1}}
+/* Ziehen: unterste Karte anheben, zwischen die beiden oberen legen */
+.anl-demo.play.ad-ziehen .ad-tap{animation-name:anl-tap5}
+@keyframes anl-tap5{0%,4%{opacity:0;transform:scale(1.6)}12%,60%{opacity:1;transform:scale(1)}68%,100%{opacity:0;transform:scale(1)}}
+.anl-demo.play .g3{animation-name:anl-lift}
+@keyframes anl-lift{0%,14%{transform:none;box-shadow:none}24%{transform:scale(1.05) rotate(-2deg);box-shadow:0 8px 18px rgb(0 0 0/.22)}56%{transform:translateY(-30px) scale(1.05) rotate(-2deg);box-shadow:0 8px 18px rgb(0 0 0/.22)}66%,100%{transform:translateY(-30px);box-shadow:none}}
+.anl-demo.play .g2{animation-name:anl-makeway}
+@keyframes anl-makeway{0%,34%{transform:none}52%,100%{transform:translateY(30px)}}
+/* Eingabe: tippen, Haken, neue Karte erscheint */
+.anl-demo.play .h0{animation-name:anl-ph}
+@keyframes anl-ph{0%,8%{opacity:1}10%,56%{opacity:0}62%,100%{opacity:1}}
+.anl-demo.play .h2{animation-name:anl-type;animation-timing-function:steps(18,end)}
+@keyframes anl-type{0%,10%{opacity:1;clip-path:inset(0 100% 0 0)}40%,54%{opacity:1;clip-path:inset(0 0 0 0)}58%,100%{opacity:0;clip-path:inset(0 0 0 0)}}
+.anl-demo.play .ad-qok{animation-name:anl-ok}
+@keyframes anl-ok{0%,10%{opacity:0}16%,54%{opacity:1}60%,100%{opacity:0}}
+.anl-demo.play.ad-eingabe .ad-tap{animation-name:anl-tap6}
+@keyframes anl-tap6{0%,40%{opacity:0;transform:scale(1.6)}46%{opacity:1;transform:scale(1)}50%{transform:scale(.8)}56%,100%{opacity:0;transform:scale(.8)}}
+.ad-eingabe .h1{height:auto}
+.anl-demo.play .h1{animation-name:anl-newcard}
+@keyframes anl-newcard{0%,52%{max-height:0;opacity:0;margin-top:0}64%,100%{max-height:30px;opacity:1;margin-top:5px}}

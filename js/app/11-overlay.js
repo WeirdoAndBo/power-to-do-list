@@ -1134,7 +1134,8 @@ function openAppMenu(anchor) {
  if (document.querySelector('.ctxmenu.appmenu')) { closeKatMenu(); return; }
  const cloud = $('#syncSlot .syncbtn');
  const cloudHtml = cloud ? `<span class="syncmark ${[...cloud.classList].filter(c => c.startsWith('sync-')).join(' ')}" title="${esc(cloud.title)}">${cloud.innerHTML}</span>` : '';
- openPopMenu(anchor, `<button role="menuitem" data-act="about">Über diese App</button>`
+ openPopMenu(anchor, `<button role="menuitem" data-act="anleitung">Bedienungsanleitung</button>`
+  + `<button role="menuitem" data-act="about">Über diese App</button>`
   + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
   + `<button role="menuitem" data-act="theme">Darstellung …</button>`

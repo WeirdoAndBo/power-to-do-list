@@ -598,6 +598,36 @@ test('Menü ⋯: Über diese App, Datensicherung und Animationen', async () => {
  await closeModal();
  expect(!$('.foot').textContent.trim(), 'Hinweis unter den Bereichen steht noch da');
 });
+test('1.20.0: Menü ⋯ → Bedienungsanleitung: zugeklappte Übersicht, Abschnitte auf- und zuklappen, Bilder spielen ab', async () => {
+ await click('[data-act="menu"]');
+ const item = $('.ctxmenu [data-act="anleitung"]');
+ expect(item && /Bedienungsanleitung/.test(item.textContent), 'Menü hat keinen Punkt „Bedienungsanleitung“');
+ await click(item);
+ expect(modalOpen() && /Bedienungsanleitung/.test($('#modal h2').textContent), 'Bedienungsanleitung öffnet sich nicht');
+ const secs = $$('#modal .anl-sec');
+ expect(secs.length >= 10, 'Zu wenige Abschnitte: ' + secs.length);
+ expect(secs.every(s => !s.open), 'Abschnitte sind nicht alle zugeklappt');
+ expect(secs.every(s => s.querySelector('summary b').textContent.trim() && s.querySelector('summary small').textContent.trim()), 'Abschnitt ohne Titel oder Kurzbeschreibung');
+ const titles = secs.map(s => s.querySelector('summary b').textContent).join(' | ');
+ for (const word of ['Bereiche', 'Kategorien', 'Tagesplan', 'Startklar', 'Ziehen', 'Menü']) expect(titles.includes(word), 'Kein Abschnitt zu ' + word);
+ // Aufklappen per Klick auf den Kopf spielt die Bilder des Abschnitts ab
+ const kette = secs.find(s => s.querySelector('.ad-kette'));
+ await click(kette.querySelector('summary'));
+ await sleep(50);
+ expect(kette.open, 'Abschnitt klappt nicht auf');
+ expect(kette.querySelector('.ad-kette').classList.contains('play'), 'Bild spielt beim Aufklappen nicht ab');
+ await click(kette.querySelector('.anl-replay'));
+ expect(kette.querySelector('.ad-kette').classList.contains('play') && modalOpen(), '„Nochmal zeigen“ schließt die Anleitung oder spielt nicht ab');
+ await click('#modal .anl-all');
+ await sleep(50);
+ expect(secs.every(s => s.open) && /zuklappen/.test($('#modal .anl-all').textContent), '„Alle aufklappen“ geht nicht');
+ await click('#modal .anl-all');
+ await sleep(50);
+ expect(secs.every(s => !s.open), '„Alle zuklappen“ geht nicht');
+ expect($$('#modal .anl-demo img').length === 0, 'Bilder sollen ohne Bilddateien auskommen (offline, klein)');
+ await closeModal();
+ expect(!modalOpen(), 'Bedienungsanleitung schließt nicht');
+});
 test('Handy: Schnelleingabe legt in der sichtbaren Spalte an, ausgefahren auch woanders und ins Backlog', async () => {
  frame.style.width = '360px';
  await sleep(200);
