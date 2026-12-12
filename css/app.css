@@ -2039,6 +2039,13 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .acch>svg{flex:none;color:var(--mute)}
 .acct{flex:1;min-width:0}
 .accv{flex:0 1 auto;max-width:45%;color:var(--mute);font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctw{display:contents}
+.accv:empty{display:none}
+/* 1.15.3 (Bo): am Handy steht die aktuelle Einstellung unter dem Titel (klein, grau), nicht dahinter */
+@media(max-width:600px){
+ .acctw{display:flex;flex-direction:column;flex:1;min-width:0;padding:8px 0}
+ .acctw .accv{max-width:100%;margin-top:1px}
+}
 .acch>svg:last-child{width:16px;height:16px;transform:rotate(90deg);transition:transform .15s}
 .acch[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
 .accb{padding:0 12px 14px}

@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.15.1-d';
+const APP_VERSION = '1.15.3-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -5856,9 +5856,12 @@ function cleanTagRefs() {
 }
 
 // ---- Bausteine ----
+// 1.15.3 (Bo): Alle Punkte sind beim Öffnen zugeklappt. Offen ist nur ein Punkt, den man gezielt gewählt hat
+// (z. B. „Markierung setzen …“ im Menü oder Löschen per Wischen). Die aktuelle Einstellung (.accv) steht am Handy
+// klein und grau unter dem Titel statt dahinter, damit der Titel nicht hässlich umbricht.
 const ovAccHtml = (sec, title, body, { value = '', open = false, cls = '', icon = '' } = {}) =>
- `<section class="acc${cls ? ' ' + cls : ''}" data-sec="${sec}"><button type="button" class="acch" data-ov="acc" aria-expanded="${open}">${icon}<span class="acct">${title}</span>`
- + `<small class="accv">${value}</small>${ICON_CHEVRON}</button><div class="accb"${open ? '' : ' hidden'}>${body}</div></section>`;
+ `<section class="acc${cls ? ' ' + cls : ''}" data-sec="${sec}"><button type="button" class="acch" data-ov="acc" aria-expanded="${open}">${icon}<span class="acctw"><span class="acct">${title}</span>`
+ + `<small class="accv">${value}</small></span>${ICON_CHEVRON}</button><div class="accb"${open ? '' : ' hidden'}>${body}</div></section>`;
 const ovActHtml = (act, title, icon, cls = '') => `<button type="button" class="acch accact${cls ? ' ' + cls : ''}" data-ov="${act}">${icon}<span class="acct">${title}</span></button>`;
 // Löschen: ganz unten, rot, Mülleimer. Aufgeklappt die Rückfrage mit den Knöpfen (buttons = [[act, label, cls]])
 const ovDeleteHtml = (title, question, buttons, open) => ovAccHtml('del', title,
@@ -6599,7 +6602,7 @@ async function heuteSettingsDialog(openSec = '') {
    + PLAN_DAY_CHOICES.map(([value, label]) => radio('plan', value, label, planRangeText(value), planDaysSetting() === value)).join('')
    + `</div><label class="opt carryopt"><input type="checkbox" name="carry"${state.heuteCarry === 'carry' ? ' checked' : ''}>`
    + `<span>Nicht Erledigtes auf den nächsten Tag übertragen<small>Bis es erledigt ist. Sonst fliegt es beim Leeren heraus.</small></span></label></div>`,
-   { value: esc(planText()), open: openSec === 'plan' || !openSec })
+   { value: esc(planText()), open: openSec === 'plan' })
   + ovAccHtml('clear', 'Liste leeren', `<div class="hset"><div class="sgrp">`
    + HEUTE_CLEAR_CHOICES.map(([value, label, sub]) => radio('clear', value, label, sub, heuteClear() === value)
     + (value === 'weekly' ? `<div class="wdays" role="radiogroup" aria-label="Wochentag">${weekdays}</div>` : '')).join('')
