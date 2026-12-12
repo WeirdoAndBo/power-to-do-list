@@ -38,7 +38,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.17.2-d';
+const APP_VERSION = '1.18.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -50,6 +50,23 @@ const COLORS = ['#4b70b9', '#8f6c35', '#7b67a5', '#3f7d6a', '#a45f57', '#367b8a'
 // Blasse Reihe für weniger Farbe und Reiz: dieselben Farben, halb durchsichtig (Hex mit Alpha), damit
 // sie im hellen und im dunklen Modus passen (der Hintergrund scheint durch)
 const PALE_COLORS = COLORS.map(c => c + '80');
+// Bunte Reihe: kräftige, fröhliche Farben (Sonne, Blumen, Himmel, Meer, Wald). Die Namen stehen nur hier im Code,
+// nicht in der App. Helle Farben bekommen automatisch dunkle Schrift (--on in css/app.css), dunkle weiße;
+// jede hat mit ihrer Schrift mindestens 4,5 : 1.
+const BRIGHT_COLORS = [
+ '#ffc914', // Sonnengelb
+ '#ff8c1a', // Ringelblumenorange
+ '#ff6b5a', // Mohnrot
+ '#d91a4a', // Rosenrot
+ '#ff4fa3', // Pink
+ '#c38be8', // Flieder
+ '#8a4fd8', // Veilchenlila
+ '#3a5ff0', // Kornblumenblau
+ '#4fb3ff', // Himmelblau
+ '#14c2b8', // Meertürkis
+ '#9ccc3c', // Lindengrün
+ '#1f7a4a'  // Tannengrün
+];
 // Hellere Farben aus älteren Ständen werden beim Laden auf diese umgestellt (migrate).
 const OLD_COLORS = { '#5b8def': '#4b70b9', '#e0a03a': '#8f6c35', '#9b7fd1': '#7b67a5', '#4fae8c': '#3f7d6a', '#e07a6a': '#a45f57', '#3fa3b5': '#367b8a', '#d27fb0': '#966184', '#8a96a3': '#69727e' };
 // Grau für alles ohne Bereich
