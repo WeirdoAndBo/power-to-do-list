@@ -18,6 +18,9 @@
    Freischaltung und Abhängigkeiten ändern state gleich (damit die Kette im Overlay stimmt), werden bei „Abbrechen“
    aber mit verworfen. Art und Ort werden erst bei „Fertig“ umgestellt. */
 const ICON_COPY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+// Symbole der Punkte im To-Do-Overlay: Etikett (Markierung), zwei verbundene Kreise (Freischaltung und Abhängigkeit)
+const ICON_TAG_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4l8.2 8.2a1.6 1.6 0 0 1 0 2.3l-6.6 6.6a1.6 1.6 0 0 1-2.3 0z"/><circle cx="8.3" cy="8.3" r="1.4"/></svg>';
+const ICON_LINK_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="17.5" r="3.2"/><circle cx="17.5" cy="6.5" r="3.2"/><path d="M8.8 15.2l6.4-6.4"/></svg>';
 const ICON_PLUS_ROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const OV_KIND_LABELS = { bereich: 'Bereich', kategorie: 'Kategorie', theme: 'Themenkarte', single: 'Einzel-To-Do', list: 'Liste', heute: 'Tagesplan' };
 // Markierungen (Tags): state.tags = [{ id, name, color }], am To-Do bzw. an der Themenkarte task.tags = [IDs].
@@ -217,6 +220,8 @@ function applyRep(task, vals) {
  const old = validRep(task.rep) ? task.rep : null;
  const next = repFromVals(vals);
  if (repSame(old, next)) return;
+ // Neu wiederkehrend kommt es erst einmal nach „Regelmäßig“ (frei fällt weg, siehe placeInSection)
+ if (!old || !next) delete task.frei;
  if (!next) { delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; return; }
  task.rep = next;
  delete task.repAuto;   // neu eingestellt: heute darf es (wieder) von selbst in den Tagesplan
@@ -424,10 +429,10 @@ async function itemOverlay(id, openSec = '') {
   + `<label class="lbl" for="o-note">Notizen</label><textarea class="field ovnote" id="o-note" name="note" rows="3" placeholder="Details, Links, Gedanken …">${esc(item.note || '')}</textarea>`;
  const checked = new Set([...(item.important ? ['imp'] : []), ...tagsOf(item).map(g => g.id)]);
  const rep = validRep(item.rep) ? item.rep : null;
- const accHtml = ovAccHtml('mark', 'Markierung setzen', markBodyHtml(checked), { value: esc(markValueText(checked)), open: openSec === 'mark' })
-  + ovAccHtml('rep', 'Wiederkehren einstellen', repBodyHtml(item), { value: repValueText(rep), open: openSec === 'rep' })
+ const accHtml = ovAccHtml('mark', 'Markierung setzen', markBodyHtml(checked), { value: esc(markValueText(checked)), open: openSec === 'mark', icon: ICON_TAG_SMALL })
+  + ovAccHtml('rep', 'Wiederkehren einstellen', repBodyHtml(item), { value: repValueText(rep), open: openSec === 'rep', icon: ICON_REPEAT_SMALL })
   + ovAccHtml('due', 'Getimt', dueBodyHtml(item), { value: dueValueText(hasDue(item) ? item.due : null), open: openSec === 'due', icon: ICON_CLOCK_SMALL })
-  + (asCard || item.done ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep' }))
+  + (asCard || item.done ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep', icon: ICON_LINK_SMALL }))
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
    asCard ? `Die Themenkarte${openTodos.length ? ` mit ${todosOf(item).length} To-Do${pluralS(todosOf(item).length)}` : ''} löschen?` : 'Dieses To-Do löschen?',
@@ -850,6 +855,8 @@ async function heuteSettingsDialog(openSec = '') {
   else return;
   // Ein Wechsel der Einstellung zählt nicht als verpasstes Leeren
   state.clearCheck = Date.now();
+  // Getimtes, dessen Tag jetzt im Zeitraum liegt, kommt gleich in seine Tagesspalte (applyTimed)
+  if (input.name === 'plan') applyRepeats();
   render();
   box.querySelector('[data-sec=num] .accv').textContent = numText();
   box.querySelector('[data-sec=plan] .accv').textContent = planText();
@@ -1080,18 +1087,24 @@ async function moveToPlace(id, { cat, area, bl }) {
 // Karte wurde abgelegt: an den neuen Ort (moveToPlace) und, falls order angegeben ist, in diese Reihenfolge.
 // order = IDs der Karten in der Ablagefläche von oben nach unten (mit der gezogenen). Die Reihenfolge wird
 // über prio gespeichert (höher = weiter oben), so wie überall sonst sortiert wird.
+// place.sec = Abschnitt der Liste ('regel', 'zeit' oder '' für Zeitnah/Backlog; fehlt = nicht aus einer Liste):
+// aus „Regelmäßig“ bzw. „Getimt“ herausgezogen bleibt die Karte, wo sie hingezogen wurde (placeInSection).
 async function dropCard(id, place, order) {
  const before = snapshot();
+ const card = getTask(id);
+ const section = place.sec === undefined ? null : placeInSection(card, place.sec);
  // Liegt es schon hier (auch geerbt vom Ziel), bleibt der Ort, wie er ist – nur Zeitnah/Backlog und Reihenfolge zählen
- if (isIn(getTask(id), place.cat, place.area)) place = { bl: place.bl };
+ if (isIn(card, place.cat, place.area)) place = { bl: place.bl };
  const moved = await moveToPlace(id, place);
- if (moved === null) return;
+ if (moved === null) { state = JSON.parse(before); render(); return; }
  if (order) order.forEach((otherId, i) => { if (getTask(otherId)) getTask(otherId).prio = order.length - i; });
  if (snapshot() === before) return;
  undoSnapshot = before;
  save();
  render();
- if (!moved) toast('Reihenfolge geändert.', true);
+ if (section === 'out') toast('Bleibt jetzt an dieser Stelle. Zurück in den Abschnitt geht per Ziehen.', true);
+ else if (section === 'in') toast('Wieder einsortiert.', true);
+ else if (!moved) toast('Reihenfolge geändert.', true);
 }
 // Fragt, was mit ins Backlog kommt. Gibt die IDs zurück, oder null bei „Abbrechen“.
 async function askWhatGoesToBacklog(task) {

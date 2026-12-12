@@ -55,6 +55,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |
 | Später einsortieren | `state.inbox`                           |                          |
 | Getimt (1.17.0): Datum, eingeplant für | `task.due` / `card.due` ('JJJJ-MM-TT'), `task.dueAuto` | |
+| Von Hand aus „Regelmäßig“/„Getimt“ gezogen (1.17.1) | `task.frei` / `card.frei` (true, optional) | |
 | Abschnitt „Getimt“ der Spalte | `karte.zeit` (wie `karte.regel` für „Regelmäßig“) | |
 
 Achtung: `area` heißt auf Englisch zwar „Bereich“, steht hier aber für die **Kategorie**. Deshalb benutzt der Code für Bereich und Kategorie die deutschen Wörter.

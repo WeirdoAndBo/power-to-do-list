@@ -329,14 +329,15 @@ function backlogSectionHtml(bereich, kategorie, count, inner) {
 }
 /* Abschnitte „Regelmäßig“ und „Getimt“ unter Zeitnah, über dem Backlog: genauso einklappbar wie der Backlog
    (zugeklappt stehen die drei Überschriften dicht untereinander). Auf- und zugeklappt merkt sich openBacklogs
-   (Schlüssel mit Vorsilbe, z. B. „regel:arbeit|akq“). Ziehen auf die Überschrift legt eine Karte nach Zeitnah. */
+   (Schlüssel mit Vorsilbe, z. B. „regel:arbeit|akq“). Ziehen auf die Überschrift legt eine Karte nach Zeitnah.
+   data-sec an der Liste: Hineinziehen sortiert eine von Hand herausgezogene Karte wieder ein (placeInSection). */
 function zoneSectionHtml(bereich, kategorie, which, label, cls, cards, emptyText, collapse) {
  const key = `${which}:${bereich.id}|${kategorie.id}`;
  const inner = cards.length ? cards.map(c => todoCardHtml(c, bereich.color, { collapse })).join('')
   : `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
  return `<details class="blsec zsec ${cls}" data-k="${esc(key)}"${openBacklogs.has(key) ? ' open' : ''}>`
   + `<summary class="zlabel">${label} · ${cards.length}</summary>`
-  + `<div class="list zone" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0">${inner}</div></details>`;
+  + `<div class="list zone" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0" data-sec="${which}">${inner}</div></details>`;
 }
 // Unsichtbarer Streifen zwischen den Karten einer Spalte: neues To-Do ganz oben (eigene Karte) an dieser Stelle.
 // Die Frage aus dem Eingabefeld steht beim Drüberfahren klein neben dem „+“ (insertLabelHtml).
