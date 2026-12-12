@@ -3886,6 +3886,36 @@ test('1.15.0: Rechtsklick auf ein To-Do: Punkte wie im Akkordeon, öffnen das Ov
  expect(modalOpen() && !$('#modal [data-sec="rep"] .accb').hidden, '„Wiederkehren einstellen …“ öffnet den Punkt nicht');
  await ovCancel();
 });
+// 1.15.1 (Bo): Kommt vor ein schon geplantes To-Do nachträglich etwas davor, wird es mitgeplant
+test('1.15.1: Nachträglich davor verknüpftes To-Do wird mitgeplant, bewusst Ausgeplantes bleibt draußen', async () => {
+ planToday(['g8'], { view: 'baum', machbar: false });
+ await loadApp();
+ await zeige(false);
+ // g8 ist geplant; über das Overlay muss jetzt „f1“ (andere Karte, anderer Bereich) vorher erledigt sein
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ await click($('.titem[data-id="g8"] .linkbtn'));
+ await ovSec('dep');
+ await ovAct('linknew');
+ const lb = $('#modal [name=_lb]');
+ lb.value = 'hobby';
+ lb.dispatchEvent(new Event('change', { bubbles: true }));
+ const lo = $('#modal [name=_lo]');
+ expect([...lo.options].some(o => o.value === 'f1'), '„f1“ steht nicht zur Auswahl');
+ lo.value = 'f1';
+ await ovAct('linkok');
+ await ovOk();
+ let s = saved();
+ expect(s.tasks.g8.needs.includes('f1'), 'Verbindung wurde nicht angelegt');
+ expect(s.tasks.f1.today && s.tasks.f1.todayBy === 'g8' && s.tasks.f1.todayDay === s.tasks.g8.todayDay, 'Nachträglich davor verknüpftes To-Do ist nicht mitgeplant');
+ // Ausschalten von g8 nimmt es wieder mit raus
+ win.eval("setToday('g8', false); save(); render();");
+ s = saved();
+ expect(!s.tasks.g8.today && !s.tasks.f1.today, 'Ausschalten nimmt nachträglich Mitgeplantes nicht mit raus');
+ // Was schon vorher davor stand und bewusst ausgeplant wurde, bleibt beim nächsten Speichern draußen
+ win.eval("setToday('a', true); save(); setToday('desk', false); save(); save(); render();");
+ s = saved();
+ expect(s.tasks.a.today && !s.tasks.desk.today, 'Bewusst ausgeplantes To-Do davor wurde wieder eingeplant');
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';

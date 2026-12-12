@@ -434,10 +434,39 @@ function load() {
  } catch (e) {}
  return migrate(seed());
 }
+// 1.15.1 (Bo): Regel „Wird ein To-Do geplant, kommt alles mit, was davor erledigt werden muss“ gilt auch, wenn
+// das Davor erst nachträglich dazukommt (davor eingefügt, hingezogen, verknüpft, auf einem anderen Gerät ergänzt).
+// Dafür merkt sich die App bei jedem Speichern, was vor jedem geplanten To-Do steht (beforeBaseline). Was seitdem
+// neu davor steht und noch nicht geplant ist, wird an denselben Tag mitgeplant. Was schon vorher davor stand und
+// bewusst nicht geplant ist, bleibt so.
+let beforeBaseline = new Map();
+function plannedBeforeSets() {
+ const sets = new Map();
+ allTasks().forEach(task => { if (task.today && !task.done) sets.set(task.id, taskAndAllBefore(task.id)); });
+ return sets;
+}
+const resetBeforeBaseline = () => { beforeBaseline = plannedBeforeSets(); };
+function planNewBefore() {
+ beforeBaseline.forEach((oldSet, id) => {
+  const task = getTask(id);
+  if (!task || isCard(task) || !task.today || task.done) return;
+  // Mitgenommenes hängt am selben, der es mitgenommen hat (so geht es beim Ausschalten mit raus)
+  const by = task.todayBy && getTask(task.todayBy) && !isCard(getTask(task.todayBy)) ? task.todayBy : task.id;
+  taskAndAllBefore(id).forEach(otherId => {
+   if (oldSet.has(otherId)) return;
+   const other = getTask(otherId);
+   if (!other || isCard(other) || other.done || other.today) return;
+   Object.assign(other, { today: true, todayBy: by, todayDay: task.todayDay || null, todayOrder: nextTodayOrder(), backlog: false });
+   if (cardOf(other)) cardOf(other).backlog = false;
+  });
+ });
+ resetBeforeBaseline();
+}
 // Speichert die Liste (js/store.js). Der Speicher merkt sich dabei auch, was sich geändert hat,
 // damit die Synchronisation es auf andere Geräte bringen kann.
 function save() {
  normalizeCards();
+ planNewBefore();
  PowerStore.write(state);
  syncShortcuts();
 }
@@ -3627,6 +3656,7 @@ function modal(html, { ask = false, sticky = false } = {}) {
 function undoLast() {
  if (!undoSnapshot) return;
  state = JSON.parse(undoSnapshot);
+ resetBeforeBaseline();
  save();
  render();
  $('#toast').hidden = true;
@@ -7840,6 +7870,7 @@ new MutationObserver(changes => changes.forEach(change => change.addedNodes.forE
  .observe(document.body, { childList: true, subtree: true });
 applyTheme();
 state = load();
+resetBeforeBaseline();
 const neuLink = takeNeuLink(); // 1.8.6: Kurzbefehl ?neu=<Bereich>
 // 1.0.41: Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
 if (isNarrow()) {
@@ -7860,6 +7891,7 @@ PowerSync.init({
  // Liste von einem anderen Gerät übernehmen
  applyState(next) {
   state = migrate(next);
+  resetBeforeBaseline(); // Was das andere Gerät geplant hat, gilt so (nur eigene Änderungen danach planen mit)
   undoSnapshot = null; // „Rückgängig“ würde sonst die Änderungen vom anderen Gerät zurückdrehen
   if ($('#undo')) $('#toast').hidden = true;
   startNewDayIfNeeded();
