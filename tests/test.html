@@ -4239,6 +4239,44 @@ test('1.17.1: To-Do-Overlay: Symbole bei Markierung, Wiederkehren, Getimt und Fr
  });
  await ovCancel();
 });
+// 1.17.2 (Bo): Ganz unten im aufgeklappten „Erledigt“ einer Spalte: „Erledigt leeren“, mit Frage und Rückgängig
+test('1.17.2: „Erledigt leeren“ löscht nur das Erledigte dieser Spalte, Rückgängig holt es zurück', async () => {
+ await freshApp();
+ await zeige(false);
+ win.eval("toggleDone('c'); toggleDone('desk'); toggleDone('g8')");
+ await sleep(400);
+ win.eval('render()');
+ const box = $('.col[aria-label="Akquise"] details.zdone');
+ expect(box, 'Kein Kasten „Erledigt“ in Akquise');
+ const button = box.querySelector('.dclear');
+ expect(button && box.lastElementChild === button, '„Erledigt leeren“ steht nicht ganz unten im Kasten');
+ box.open = true;
+ await sleep(50);
+ await click(button);
+ await sleep(80);
+ expect(modalOpen(), 'Keine kurze Frage vor dem Leeren');
+ await click('#modal [data-v="yes"]');
+ await sleep(150);
+ let s = saved();
+ expect(!s.tasks.c && !s.tasks.desk, 'Erledigtes aus Akquise ist noch da');
+ expect(s.tasks.g8 && s.tasks.g8.done, 'Erledigtes aus einer anderen Spalte wurde mitgelöscht');
+ expect(s.tasks.k2 && s.tasks.k2.done, 'Erledigtes aus einem anderen Bereich wurde mitgelöscht');
+ expect(s.tasks.a && !s.tasks.a.needs.includes('desk'), 'Verweis auf ein gelöschtes To-Do bleibt hängen');
+ expect(s.tasks.g1 && s.tasks.b, 'Offene To-Dos wurden mitgelöscht');
+ expect(!$('.col[aria-label="Akquise"] details.zdone .dclear'), '„Erledigt leeren“ steht noch im leeren Kasten');
+ expect(toastText().includes('2 erledigte To-Dos gelöscht') && $('#undo'), 'Hinweis mit Rückgängig fehlt: ' + toastText());
+ await click('#undo');
+ await sleep(150);
+ s = saved();
+ expect(s.tasks.c && s.tasks.c.done && s.tasks.desk && s.tasks.desk.done, 'Rückgängig holt das Erledigte nicht zurück');
+ // Abbrechen löscht nichts
+ win.eval('render()');
+ await click($('.col[aria-label="Akquise"] details.zdone .dclear'));
+ await sleep(80);
+ await click('#modal [data-v=""]');
+ await sleep(100);
+ expect(saved().tasks.c && saved().tasks.desk, 'Abbrechen hat trotzdem gelöscht');
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';

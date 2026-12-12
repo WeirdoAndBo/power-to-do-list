@@ -1006,7 +1006,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .cat .col>.colhead h2{color:#fff}
  .cat .col>.colhead h2 .kico{stroke:#fff}
  .cat .col .empty{background:color-mix(in srgb,#fff 18%,transparent);color:#fff}
- .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel{color:#fff}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:#fff}
  .cat .col.coladd .addcol{color:#fff}
 }
 .appmenu .animitem{display:flex;align-items:center;gap:12px;justify-content:space-between}
@@ -1102,7 +1102,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .cat .col>.colhead h2 .kico{width:15px;height:15px;vertical-align:-2px;stroke:#fff}
  .cat .col>.colhead .colgrip{position:absolute;left:6px;top:50%;margin:-18px 0 0;color:#fff}
  .cat .col .empty{background:color-mix(in srgb,#fff 18%,transparent);color:#fff}
- .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel{color:#fff}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:#fff}
  .zlabel.zsoon{display:none}
  .cat .col.qtarget{box-shadow:0 0 0 3px var(--bg),0 0 0 6px color-mix(in srgb,var(--c) 55%,#fff)}
  .cat .col.jump{animation:none}
@@ -2184,6 +2184,9 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .zsecs>details.zdone>summary{padding:0;font-size:12px;opacity:.5}
 .zsecs>details.zdone>summary::before{content:none}
 .zsecs>details.zdone[open]>summary{opacity:.7}
+/* „Erledigt leeren“: kleiner, blasser Textknopf ganz unten im aufgeklappten Kasten „Erledigt“ */
+.dclear{display:block;margin:2px auto 4px;padding:8px 12px;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;opacity:.6;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.dclear:hover,.dclear:focus-visible{opacity:1}
 .check.due{position:relative}
 .check.due .duesvg{position:absolute;inset:0;width:100%;height:100%;opacity:1;fill:none;stroke:color-mix(in srgb,var(--c) 70%,var(--mute));stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .2s}
 .check.due>svg:not(.duesvg){position:relative}
