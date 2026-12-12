@@ -281,7 +281,7 @@ document.addEventListener('input', event => {
  fitEditField(field);
 });
 // Feld „+ Punkt“: Enter fügt hinzu und bleibt im Feld, Escape oder Enter im leeren Feld beendet
-document.addEventListener('keydown', event => {
+function fieldListItemKeys(event) {
  const input = event.target;
  if (!input.classList || !input.classList.contains('linput')) return;
  event.stopPropagation();
@@ -297,7 +297,7 @@ document.addEventListener('keydown', event => {
  save();
  render();
  focusListInput(task.id);
-}, true);
+}
 document.addEventListener('focusout', event => {
  const input = event.target;
  if (!input.classList || !input.classList.contains('linput')) return;

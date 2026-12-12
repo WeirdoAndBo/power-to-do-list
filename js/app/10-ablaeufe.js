@@ -11,13 +11,13 @@ function commitHeadInput(input) {
  render();
  return true;
 }
-document.addEventListener('keydown', event => {
+function headInputKeys(event) {
  const input = event.target;
  if (!input.matches || !input.matches('.hin')) return;
  event.stopPropagation();
  if (event.key === 'Enter') { event.preventDefault(); if (!commitHeadInput(input)) input.blur(); }
  if (event.key === 'Escape') { event.preventDefault(); input.value = ''; input.blur(); }
-}, true);
+}
 document.addEventListener('focusout', event => {
  if (event.target.matches && event.target.matches('.hin') && event.target.value.trim()) setTimeout(() => commitHeadInput(event.target), 0);
 });

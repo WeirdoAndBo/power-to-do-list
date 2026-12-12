@@ -133,8 +133,10 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `10-ablaeufe.js` | Abhaken, Ketten auf- und zuklappen, neues To-Do mit Vorher-To-Dos, Löschen, Art eines To-Dos | `toggleDone`, `toggleFold`, `addTask`, `unlockAfter`, `deleteWithUndo`, `changeKind` |
 | `11-overlay.js` | Das Overlay hinter ⋯ (To-Do, Karte, Bereich, Kategorie), Verschieben, Menü der App, Darstellung | `itemOverlay`, `bereichActions`, `kategorieActions`, `moveToPlace`, `dropCard`, `openAppMenu`, `applyTheme` |
 | `12-sicherung.js` | Kurzbefehle des App-Symbols, Einstellungen, Export und Import | `syncShortcuts`, `settingsDialog`, `exportData`, `readBackup`, `importFile` |
-| `13-ereignisse.js` | Alle Klicks auf Knöpfe (`data-act`), Tippen, Doppeltippen, Rechtsklick, Tastenkürzel | der Klick-Empfänger mit dem großen `switch`, `toggleToday`, `toggleBereich`, `openContextMenu`, `todoKey` |
+| `13-ereignisse.js` | Verteilerstelle für Finger und Tasten, alle Klicks auf Knöpfe (`data-act`), Doppeltippen, Rechtsklick, Tastenkürzel | `VERTEILER`, der Klick-Empfänger mit dem großen `switch`, `toggleToday`, `toggleBereich`, `openContextMenu`, `todoKey` |
 | `14-start.js` | Start: Daten laden, neuen Tag prüfen, anzeigen, Updates erkennen, Synchronisation starten | `PowerSync.init(...)` |
+
+**Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
 **Wie ein Knopf funktioniert:** Knöpfe haben im HTML `data-act="…"` und meist `data-id="<To-Do-ID>"`. Ein einziger Klick-Listener im Abschnitt „Ereignisse“ liest das aus und ruft die passende Funktion auf. Für einen neuen Knopf: im HTML `data-act="meinknopf"` setzen und im `switch` ein `case 'meinknopf':` ergänzen.
 

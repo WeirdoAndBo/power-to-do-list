@@ -272,7 +272,7 @@ function startDrag(event, o) {
 }
 
 // 1) Vorher-Liste im Popup: senkrecht = Reihenfolge, waagerecht = Ebene (kommt davor)
-document.addEventListener('pointerdown', event => {
+function dragPreRowGrip(event) {
  const grip = event.target.closest('#modal .grip');
  if (!grip) return;
  event.preventDefault();
@@ -295,7 +295,7 @@ document.addEventListener('pointerdown', event => {
   cancel() { row.dataset.l = startLevel; },
   end: () => fixLevels(list)
  });
-});
+}
 
 // 2) Tab „Heute“: Karten per Griff ziehen oder mit Pfeiltasten verschieben
 // Merkt sich die Reihenfolge der Karten in „Heute“
@@ -392,7 +392,7 @@ function dragDayCard(event, grip) {
   cancel: () => render()
  });
 }
-document.addEventListener('keydown', event => {
+function dayCardGripKeys(event) {
  const grip = event.target.closest && event.target.closest('#daylist .cgrip');
  if (!grip || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
  event.preventDefault();
@@ -406,7 +406,7 @@ document.addEventListener('keydown', event => {
  saveDayOrder();
  render();
  document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`)?.focus();
-});
+}
 
 // 2b) Punkte einer Abhak-Liste ziehen: hoch/runter = Reihenfolge. Offene Punkte bleiben bei den offenen,
 //     erledigte bei den erledigten (die Liste zeigt offene immer oben).
@@ -650,7 +650,7 @@ function dragColumn(event, grip) {
  });
 }
 // Tastatur: Griff im Spaltenkopf fokussieren, Pfeil links/rechts verschiebt die Spalte
-document.addEventListener('keydown', event => {
+function columnGripKeys(event) {
  const grip = event.target.closest && event.target.closest('.colgrip');
  if (!grip || !$('#modal').hidden || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
  event.preventDefault();
@@ -660,7 +660,7 @@ document.addEventListener('keydown', event => {
  const index = columnsOf(bereich).findIndex(k => k.id === kategorieId);
  moveKategorie(bereichId, kategorieId, index + (event.key === 'ArrowRight' ? 1 : -1));
  document.querySelector(`.colgrip[data-cat="${bereichId}"][data-s="${kategorieId}"]`)?.focus({ preventScroll: true });
-});
+}
 
 // 4b) Bereiche untereinander umsortieren. Maus: Kopf bzw. Leiste drücken und ziehen.
 //     Finger: lange drücken, dann ziehen (siehe headPress oben). Eine farbige Linie zeigt die Zielstelle.
@@ -695,14 +695,14 @@ function dragBereich(event, head) {
   drop: () => moveBereich(id, beforeRow ? rowBereichId(beforeRow) : null)
  });
 }
-document.addEventListener('pointerdown', event => {
+function dragBereichWithMouse(event) {
  if (event.pointerType !== 'mouse' || event.button > 0 || !$('#modal').hidden) return;
  const head = bereichHeadAt(event.target);
  if (!head) return;
  event.preventDefault();   // keine Textauswahl; der Klick (auf-/zuklappen) kommt trotzdem an
  dragBereich(event, head);
-});
-document.addEventListener('keydown', event => {
+}
+function bereichOrderKeys(event) {
  if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || !$('#modal').hidden) return;
  const head = event.target.closest && bereichHeadAt(event.target.closest('.catbar, .cathead [data-act="opencat"]') || document.body);
  if (!head) return;
@@ -714,7 +714,7 @@ document.addEventListener('keydown', event => {
  if (event.key === 'ArrowUp' && i > 0) moveBereich(id, ids[i - 1]);
  if (event.key === 'ArrowDown' && i < ids.length - 1) moveBereich(id, ids[i + 2] ?? null);
  document.querySelector(`#acc .catbar[data-cat="${id}"], #acc .cathead [data-act="opencat"][data-cat="${id}"]`)?.focus({ preventScroll: true });
-});
+}
 
 
 // 5b) Ein To-Do ziehen. Auf eine Karte (dieselbe oder eine andere): an die markierte Stelle; liegt sie
@@ -985,7 +985,7 @@ function dragTargetAt(target) {
  if (head && head.querySelector('.colgrip')) return [dragColumn, head.querySelector('.colgrip')];
  return null;
 }
-document.addEventListener('pointerdown', event => {
+function startDragAtPointer(event) {
  if (event.button > 0 || !$('#modal').hidden) return;
  // Wird gerade ein Text bearbeitet: nicht ziehen. Auch nicht gleich speichern und schließen, damit man mit
  // offener Bearbeitung scrollen kann. Erst ein Tipp woanders hin (der Browser nimmt dem Feld dann den Fokus)
@@ -1023,6 +1023,6 @@ document.addEventListener('pointerdown', event => {
  addEventListener('pointermove', onMove);
  addEventListener('pointerup', stop);
  addEventListener('pointercancel', stop);
-});
+}
 // Langes Drücken soll auf dem Handy kein Kontextmenü öffnen
 document.addEventListener('contextmenu', event => { if (touchDragging) event.preventDefault(); });
