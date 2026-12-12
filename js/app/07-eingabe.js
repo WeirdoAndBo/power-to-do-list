@@ -352,7 +352,7 @@ function editField(value, label) {
  field.setAttribute('autocomplete', 'off');
  field.setAttribute('enterkeyhint', 'done');
  // Das Feld ist immer genau so hoch wie der Text. Ändert sich seine Breite (z. B. weil im Bearbeitungsmodus
- // der Heute-Schalter verschwindet), wird neu gemessen (sonst bleibt es oft eine Zeile zu hoch).
+ // der Planungsschalter verschwindet), wird neu gemessen (sonst bleibt es oft eine Zeile zu hoch).
  let measuredWidth = 0;
  if (window.ResizeObserver) new ResizeObserver(() => {
   if (!field.isConnected || field.clientWidth === measuredWidth) return;

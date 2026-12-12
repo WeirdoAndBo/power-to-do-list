@@ -355,15 +355,15 @@ test('1.1.8: Oben Übersicht | Heute, Filter Alles / Nur Startklares, Filter ble
  // 1.2.0: Am Desktop bleibt Arbeit dabei offen; Privat wieder zuklappen
  await click('.cat.open[data-cat="privat"] .cathead .cdot');
 });
-test('1.1.4: Schalter „Planen“ blendet die Heute-Schalter ein und aus, ohne das Wort „Heute“', async () => {
+test('1.1.4: Schalter „Planen“ blendet die Planungsschalter ein und aus, ohne das Wort „Heute“', async () => {
  await zeige(false);
  const sw = () => $('.cat.open .mswitch[data-act="planen"]');
  // 1.3.0: am Desktop heißt der Schalter „Planungsmodus“, am Handy „Planen“
  expect(sw() && sw().innerText.trim() === 'Planungsmodus' && sw().getAttribute('aria-checked') === 'true', 'Schalter „Planungsmodus“ fehlt im Bereichskopf');
- expect($$('.titem .today').length > 3, 'Mit Planen an fehlen die Heute-Schalter');
+ expect($$('.titem .today').length > 3, 'Mit Planen an fehlen die Planungsschalter');
  expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Schalter steht noch „Heute“');
  await click(sw());
- expect(saved().planen === false && !$('.today'), 'Mit Planen aus stehen noch Heute-Schalter da');
+ expect(saved().planen === false && !$('.today'), 'Mit Planen aus stehen noch Planungsschalter da');
  // 1.1.7: In „Heute“ stehen die Schalter immer da, ohne „Planen“
  await click('[data-view="heute"]');
  expect(!$('[data-act="planen"]') && $('#daylist .today'), 'In „Heute“ steht „Planen“ oder es fehlen die Schalter');
@@ -607,9 +607,37 @@ test('1.20.0: Menü ⋯ → Bedienungsanleitung: zugeklappte Übersicht, Abschni
  const secs = $$('#modal .anl-sec');
  expect(secs.length >= 10, 'Zu wenige Abschnitte: ' + secs.length);
  expect(secs.every(s => !s.open), 'Abschnitte sind nicht alle zugeklappt');
- expect(secs.every(s => s.querySelector('summary b').textContent.trim() && s.querySelector('summary small').textContent.trim()), 'Abschnitt ohne Titel oder Kurzbeschreibung');
+ // 1.21.0: Erst Kennenlernen (Titel und Kurzbeschreibung), dann Fragen
+ const intro = secs.filter(s => !s.classList.contains('anl-q'));
+ const questions = secs.filter(s => s.classList.contains('anl-q'));
+ expect(intro.every(s => s.querySelector('summary b').textContent.trim() && s.querySelector('summary small').textContent.trim()), 'Abschnitt ohne Titel oder Kurzbeschreibung');
+ expect(secs.indexOf(questions[0]) > secs.indexOf(intro[intro.length - 1]), 'Die Fragen stehen nicht nach dem Kennenlernen');
+ expect(questions.length >= 40 && questions.every(q => /^(Wie|Was|Welche) /.test(q.querySelector('summary b').textContent)), 'Zu wenige Fragen oder eine ist keine Frage: ' + questions.length);
  const titles = secs.map(s => s.querySelector('summary b').textContent).join(' | ');
- for (const word of ['Bereiche', 'Kategorien', 'Tagesplan', 'Startklar', 'Ziehen', 'Menü']) expect(titles.includes(word), 'Kein Abschnitt zu ' + word);
+ for (const word of ['Bereich', 'Kategorie', 'Tagesplan', 'Startklar', 'Zusammenführung', 'Farbe', 'Ketten']) expect(titles.includes(word), 'Kein Abschnitt zu ' + word);
+ expect($$('#modal .anl-legend li').length >= 8, 'Nummerierte Übersicht fehlt');
+ // Getrennte Antworten für Handy und Desktop
+ const farbe = questions.find(q => /Farbe eines Bereichs/.test(q.textContent));
+ const fors = farbe ? [...farbe.querySelectorAll('.anl-for')] : [];
+ expect(fors.length === 2 && /Handy/.test(fors[0].querySelector('.anl-dev').textContent) && /Desktop/.test(fors[1].querySelector('.anl-dev').textContent), 'Keine getrennten Antworten für Handy und Desktop');
+ // Bild mit verzweigter Kette und Zusammenführung
+ const zus = $('#modal .ad-zusammen');
+ expect(zus && zus.querySelectorAll('.ad-row').length >= 6 && zus.querySelectorAll('.ad-lines path').length >= 4 && zus.querySelector('.ad-row[style*="--d:2"]'), 'Bild mit Zusammenführung fehlt');
+ expect(!/Heute-Schalter/.test($('#modal').textContent) && /Planungsschalter/.test($('#modal').textContent), 'Heißt noch „Heute-Schalter“');
+ // Suche
+ const search = $('#modal .anl-search');
+ search.value = 'farbe bereich';
+ search.dispatchEvent(new Event('input'));
+ const shown = secs.filter(s => !s.hidden);
+ expect(shown.length >= 1 && shown.length < secs.length / 3 && shown.includes(farbe), 'Suche findet die Frage nicht oder blendet zu wenig aus');
+ search.value = 'xyzquatsch';
+ search.dispatchEvent(new Event('input'));
+ expect(secs.every(s => s.hidden) && !$('#modal .anl-none').hidden, 'Hinweis „nichts gefunden“ fehlt');
+ search.value = '';
+ search.dispatchEvent(new Event('input'));
+ secs.forEach(s => { s.open = false; });
+ await sleep(50);
+ expect(secs.every(s => !s.hidden), 'Leere Suche zeigt nicht wieder alles');
  // Aufklappen per Klick auf den Kopf spielt die Bilder des Abschnitts ab
  const kette = secs.find(s => s.querySelector('.ad-kette'));
  await click(kette.querySelector('summary'));
@@ -777,7 +805,7 @@ test('Abhaken: kein Popup, das nächste To-Do der Kette ist danach nicht mehr au
  expect(!saved().tasks.desk.done && $('.titem[data-id="a"]').classList.contains('wait'), 'Rückgängig hat „desk“ nicht wieder geöffnet');
  await zeige(true);
 });
-test('Heute-Schalter nimmt offene To-Dos davor mit', async () => {
+test('Planungsschalter nimmt offene To-Dos davor mit', async () => {
  await zeigeG1Offen();
  await click('.titem[data-id="a"] [data-act="today"]');
  const s = saved();
@@ -821,7 +849,7 @@ test('Text in „Heute“ direkt bearbeiten (auch mit der Maus angeklickt)', asy
  $(`#daylist .card[data-id="${id}"] .tinput`).value = old;
  await pressKey($(`#daylist .card[data-id="${id}"] .tinput`), 'Enter');
 });
-test('Heute-Schalter aus nimmt Mitgenommene wieder raus', async () => {
+test('Planungsschalter aus nimmt Mitgenommene wieder raus', async () => {
  await zeigeG1Offen();
  await click('.titem[data-id="a"] [data-act="today"]');
  expect(!saved().tasks.a.today && !saved().tasks.desk.today, '„a“ oder „desk“ ist noch in Heute');
@@ -1891,7 +1919,7 @@ test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letz
  const shape = rows.map(r => r.dataset.id + ':' + (r.style.getPropertyValue('--d') || '0')).join();
  expect(shape === 'c:2,desk:2,a:1,b:1,g1:0,ex:0', 'Einrückung falsch: ' + shape);
  expect(rows[4].classList.contains('lku') && !rows[5].classList.contains('lku') && rows[0].querySelector('.rl.rcorner') && rows[3].querySelector('.rl.rtee'), 'Linien der Zusammenführung fehlen');
- expect($('.titem[data-id="g1"] .today'), 'Heute-Schalter fehlt');
+ expect($('.titem[data-id="g1"] .today'), 'Planungsschalter fehlt');
  await freshApp();
 });
 test('Antippen: kleiner Bearbeitungsmodus mit + davor / danach / parallel, ein Tipp genügt', async () => {
@@ -2648,13 +2676,13 @@ test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
  await click('header [data-act="menu"]');
  expect(!$('.ctxmenu'), 'Menü oben geht beim zweiten Tippen nicht zu');
 });
-test('1.1.2: Kopf einer Karte hat einen Heute-Schalter (erscheint nicht in „Heute“)', async () => {
+test('1.1.2: Kopf einer Karte hat einen Planungsschalter (erscheint nicht in „Heute“)', async () => {
  await freshApp();
  await zeige(false);
  const cardId = cardIdOf('c');
  await nameHead(cardId, 'Thema');
  const sw = $(`.tc[data-id="${cardId}"] .chd .today`);
- expect(sw, 'Heute-Schalter im Kopf fehlt');
+ expect(sw, 'Planungsschalter im Kopf fehlt');
  await click(sw);
  expect(saved().tasks[cardId].today === true, 'Schalter im Kopf speichert nicht');
  await click('[data-view="heute"]');
@@ -2671,7 +2699,7 @@ test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Sp
   // 1.1.3: Name der Kategorie oben in der Spalte, bleibt beim Scrollen stehen; „Heute“ nur im Kartenkopf
   const head = $('#cols>.col>.colhead');
   expect(head && head.offsetParent !== null && win.getComputedStyle(head).position === 'sticky', 'Name der Kategorie steht nicht fest oben in der Spalte');
-  expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Heute-Schalter steht noch „Heute“');
+  expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Planungsschalter steht noch „Heute“');
   const col = $('#cols>.col').getBoundingClientRect(), bar = $('#qbar').getBoundingClientRect();
   expect(col.bottom >= bar.top, 'Zwischen Spalte und Leiste unten ist eine Lücke');
   await dblclick(titleOf('b'));

@@ -46,7 +46,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Übersicht, Filter „Alles“ | `state.view = 'baum'`             |                          |
 | Übersicht, Filter „Nur Startklares“ | `state.view = 'jetzt'`  |                          |
 | Modus „Heute“   | `state.view = 'heute'`                      |                          |
-| Schalter „Planen“ (Heute-Schalter sichtbar, nur auf diesem Gerät) | `state.planen` (true/false, optional) | |
+| Schalter „Planen“ (Planungsschalter sichtbar, nur auf diesem Gerät) | `state.planen` (true/false, optional) | |
 | Filter der Übersicht, gemerkt auch während „Heute“ (true = Nur Startklares) | `state.machbar` | |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
 | Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
@@ -127,7 +127,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `01-grundlagen.js` | Einstellungen (Version, Farben, Symbole), kleine Hilfen, `state`, wann ein Tag beginnt | `$`, `esc`, `uid`, `dayStart`, `planWindow`, `planDefaultDay`, `shownDayOf` |
 | `02-wiederholung.js` | Wiederholte und getimte To-Dos, neuer Tag, Leeren des Tagesplans | `isDueOn`, `repText`, `applyRepeats`, `isTimed`, `setDue`, `applyTimed`, `startNewDayIfNeeded`, `clearPastDays` |
 | `03-speichern.js` | Beispieldaten, alte Daten umstellen, Laden und Speichern | `seed`, `migrate`, `load`, `save` |
-| `04-daten.js` | Wer gehört zu wem, Karten und Ketten, Heute-Schalter, Ort (Bereich und Kategorie) | `openNeeds`, `taskAndAllBefore`, `cardOf`, `chainPreds`, `chainNext`, `hookTodo`, `unhook`, `placeTodo`, `normalizeCards`, `treeifyCard`, `setToday`, `kategorieIn`, `isIn`, `columnsOf`, `eingangOf` |
+| `04-daten.js` | Wer gehört zu wem, Karten und Ketten, Planungsschalter, Ort (Bereich und Kategorie) | `openNeeds`, `taskAndAllBefore`, `cardOf`, `chainPreds`, `chainNext`, `hookTodo`, `unhook`, `placeTodo`, `normalizeCards`, `treeifyCard`, `setToday`, `kategorieIn`, `isIn`, `columnsOf`, `eingangOf` |
 | `05-ansichten.js` | Alles, was HTML baut: To-Do-Zeile, Karte, Spiegel, Spalte, Tagesplan, Bereich, dazu `render()` | `todoItemHtml`, `todoRowsHtml`, `todoCardHtml`, `mirrorIds`, `cardColumnHtml`, `heuteViewHtml`, `bereichOpenHtml`, `render` |
 | `06-navigation.js` | Pfeile und Kategorie-Menü am Handy, Schnelleingabe unten, runder „+“-Knopf, Desktop-Bereiche mit „+“ beim Drüberfahren | `goToColumn`, `openPopMenu`, `openKatMenu`, `quickAdd`, `setFabOpen`, `fabAdd`, `deskHover` |
 | `07-eingabe.js` | Eintragen und Bearbeiten: gemeinsamer Kern aller Eingabefelder, Menü am „+“, neue To-Dos auf einer Karte, Text an Ort und Stelle bearbeiten | `enterEntry`, `entryPrio`, `askBereich`, `createEntry`, `openKindMenu`, `colNewAdd`, `dayNewAdd`, `openTodoInsert`, `editInPlace`, `startRename`, `startHeadEdit`, `renameInPlace` |
@@ -138,7 +138,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `12-sicherung.js` | Kurzbefehle des App-Symbols, Einstellungen, Export und Import | `syncShortcuts`, `settingsDialog`, `exportData`, `readBackup`, `importFile` |
 | `13-ereignisse.js` | Verteilerstelle für Finger und Tasten, alle Klicks auf Knöpfe (`data-act`), Doppeltippen, Rechtsklick, Tastenkürzel | `VERTEILER`, der Klick-Empfänger mit dem großen `switch`, `toggleToday`, `toggleBereich`, `openContextMenu`, `todoKey` |
 | `14-start.js` | Start: Daten laden, neuen Tag prüfen, anzeigen, Updates erkennen, Synchronisation starten | `PowerSync.init(...)` |
-| `15-anleitung.js` | Bedienungsanleitung im Menü ⋯: Text in aufklappbaren Abschnitten und die animierten Beispielbilder (HTML/CSS-Nachbauten, Klassen `anl-…`/`ad-…` in `css/app.css`). Wird nach dem Start geladen, legt aber nur Funktionen an. Wer die Bedienung ändert, passt hier den Text an. | `anleitungDialog`, `anleitungHtml`, `ANL_FIGS` |
+| `15-anleitung.js` | Bedienungsanleitung im Menü ⋯: oben „Zum Kennenlernen“ (Aufbau, Elemente und ihr Zweck), darunter Fragen nach Themen mit getrennten Antworten für Handy und Desktop (`anlFor`) und ein Suchfeld; Text in aufklappbaren Abschnitten und die animierten Beispielbilder (HTML/CSS-Nachbauten, Klassen `anl-…`/`ad-…` in `css/app.css`). Wird nach dem Start geladen, legt aber nur Funktionen an. Wer die Bedienung ändert, passt hier den Text an. | `anleitungDialog`, `anleitungHtml`, `ANL_FIGS`, `filterAnleitung` |
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
@@ -167,7 +167,7 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 - **Beispieldaten:** `seed()` in `js/app/03-speichern.js`. Wirkt nur bei neuem Browser oder über Einstellungen → „Beispiel wiederherstellen“.
 - **Wann ein Tag beginnt (4 Uhr):** `DAY_STARTS_AT_HOUR` in `js/app/01-grundlagen.js`.
 
-**CSS:** `css/app.css` ist nach Teilen der App geordnet (Kopf, Bereiche, Listen, Karte, Heute-Schalter, Übersicht, Heute, Fokusmodus, Popup …). Jede Klasse ist an einer Stelle beschrieben. Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Untersuchen“: Dort sieht man, welche Regel gewinnt und in welcher Zeile sie steht.
+**CSS:** `css/app.css` ist nach Teilen der App geordnet (Kopf, Bereiche, Listen, Karte, Planungsschalter, Übersicht, Heute, Fokusmodus, Popup …). Jede Klasse ist an einer Stelle beschrieben. Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Untersuchen“: Dort sieht man, welche Regel gewinnt und in welcher Zeile sie steht.
 
 ## Speichern und Synchronisation
 
@@ -195,7 +195,7 @@ Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ 
 
 ## Testen
 
-**Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Heute-Schalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Modi Übersicht/Startklares/Heute, Schalter „Planen“, Löschen (in Startklares, in Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
+**Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Planungsschalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Modi Übersicht/Startklares/Heute, Schalter „Planen“, Löschen (in Startklares, in Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
 
 Einen neuen Test ergänzen: in `tests/test.html` einen Block `test('Name', async () => { … })` hinzufügen. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
 

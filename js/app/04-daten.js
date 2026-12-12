@@ -228,7 +228,7 @@ function hookTodo(task, card, kind, refId) {
 function insertTodo(text, card, kind, refId) {
  const task = createTask(text, { in: card.id, ord: 0, backlog: !!card.backlog });
  const ref = refId && getTask(refId);
- // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Heute-Schalter)
+ // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Planungsschalter)
  if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayDay = ref.todayDay || null; task.todayOrder = nextTodayOrder(); }
  // Karte mit Themenkopf ist für heute: neues To-Do darauf auch
  else if (card.today && !card.done) { task.today = true; task.todayBy = card.id; task.todayDay = card.todayDay || null; task.todayOrder = card.todayOrder; }
