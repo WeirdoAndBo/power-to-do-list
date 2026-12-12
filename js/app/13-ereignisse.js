@@ -347,6 +347,7 @@ document.addEventListener('click', event => {
   case 'today': toggleToday(id, button); break;
   case 'repskip': toggleRepeatSkip(id, button.dataset.day); break;
   case 'del': deleteWithUndo(id); break;
+  case 'cleardone': clearDone(button.dataset.cat, button.dataset.area); break;
   case 'add': addTask(); break;
   case 'rename':
    // Einmal auf den Text tippen öffnet sofort den Bearbeitungsmodus.

@@ -369,9 +369,11 @@ function doneRowHtml(task, color) {
 }
 // In den Spalten (asSection) sieht „Erledigt“ aus wie Regelmäßig, Getimt und Backlog, nur ausgegraut,
 // und steht auch leer da. Auf- und zugeklappt merkt sich openBacklogs („done:…“).
-function doneBoxHtml(tasks, color, sectionKey = '') {
+// place = { cat, area }: ganz unten im aufgeklappten Kasten steht dann klein „Erledigt leeren“ (clearDone).
+function doneBoxHtml(tasks, color, sectionKey = '', place = null) {
  if (!tasks.length && !sectionKey) return '';
- const rows = tasks.map(task => doneRowHtml(task, color)).join('');
+ const clear = place && tasks.length ? `<button class="dclear" data-act="cleardone" data-cat="${place.cat}" data-area="${place.area}">Erledigt leeren</button>` : '';
+ const rows = tasks.map(task => doneRowHtml(task, color)).join('') + clear;
  if (sectionKey) return `<details class="done blsec zsec zdone" data-k="${esc(sectionKey)}"${openBacklogs.has(sectionKey) ? ' open' : ''}>`
   + `<summary class="zlabel">Erledigt · ${tasks.length}</summary>${rows || `<div class="empty" style="--c:${color}">Noch nichts erledigt.</div>`}</details>`;
  return `<details class="done"><summary>Erledigt · ${tasks.length}</summary>${rows}</details>`;
@@ -571,6 +573,14 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
   + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
 }
+// Was im Kasten „Erledigt“ einer Spalte steht: erledigte To-Dos ihrer Karten und erledigte Karten, neueste zuerst
+function doneItemsIn(bereichId, kategorieId) {
+ const here = card => isIn(card, bereichId, kategorieId);
+ return [
+  ...allTasks().filter(t => t.done && cardOf(t) && here(cardOf(t))),
+  ...allCards().filter(c => here(c) && c.done)
+ ].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+}
 // Eine Kategorie-Spalte (gleich für Übersicht und „Nur Startklares“): Zeitnah, Backlog und Erledigt.
 // Die Sammlung hat kein Zeitnah und Backlog.
 function cardColumnHtml(bereich, kategorie) {
@@ -578,16 +588,13 @@ function cardColumnHtml(bereich, kategorie) {
  const here = card => isIn(card, bereich.id, kategorie.id);
  // Karten mit einem wichtigen offenen To-Do stehen ganz oben (in Zeitnah, Backlog und Sammlung)
  const shownCards = allCards().filter(c => here(c) && !c.done && (isTheme(c) || openTodosOf(c).length)).sort(byImportantThenPrio);
- const doneItems = [
-  ...allTasks().filter(t => t.done && cardOf(t) && here(cardOf(t))),
-  ...allCards().filter(c => here(c) && c.done)
- ].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+ const doneItems = doneItemsIn(bereich.id, kategorie.id);
  const cardsHtml = (cards, bl) => insertRootHtml(bereich, kategorie, '', 'div', bl)
   + cards.map(c => todoCardHtml(c, bereich.color, { collapse }) + insertRootHtml(bereich, kategorie, c.id, 'div', bl)).join('');
  if (kategorie.inbox) {
   const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0"`;
   const empty = shownCards.length ? '' : `<div class="empty" style="--c:${bereich.color}">Jetzt notieren, später sortieren!</div>`;
-  return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(shownCards, false)}${empty}</div>${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color)}`;
+  return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(shownCards, false)}${empty}</div>${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color, '', { cat: bereich.id, area: kategorie.id })}`;
  }
  const regular = shownCards.filter(c => c.regel);
  // Getimt: das nächste Datum zuerst
@@ -605,7 +612,7 @@ function cardColumnHtml(bereich, kategorie) {
  const sections = zoneSectionHtml(bereich, kategorie, 'regel', 'Regelmäßig', 'regsec', regular, 'Nichts Wiederkehrendes.', collapse)
   + zoneSectionHtml(bereich, kategorie, 'zeit', 'Getimt', 'zeitsec', timed, 'Nichts mit Datum.', collapse)
   + backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)
-  + doneBoxHtml(doneItems, bereich.color, `done:${bereich.id}|${kategorie.id}`);
+  + doneBoxHtml(doneItems, bereich.color, `done:${bereich.id}|${kategorie.id}`, { cat: bereich.id, area: kategorie.id });
  return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${soonHtml}</div>${colNewHtml(bereich, kategorie)}
  <div class="zsecs">${sections}</div>`;
 }

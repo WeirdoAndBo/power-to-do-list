@@ -252,6 +252,21 @@ function deleteWithUndo(id) {
  render();
  toast(isCard(task) ? `Karte „${esc(label)}“ gelöscht${count ? ` – mit ${count} To-Do${pluralS(count)}` : ''}.` : `„${esc(label)}“ gelöscht.`, true);
 }
+// „Erledigt leeren“ unten im Kasten „Erledigt“ einer Spalte: löscht nach kurzer Frage alles Erledigte dieser
+// Spalte (nur dieser Kategorie), mit „Rückgängig“ im Hinweis.
+async function clearDone(bereichId, kategorieId) {
+ const items = doneItemsIn(bereichId, kategorieId);
+ if (!items.length) return;
+ const n = items.length;
+ const q = await modal(`<h2>Erledigt leeren?</h2><p>${n} erledigte${n === 1 ? 's' : ''} To-Do${pluralS(n)} ${n === 1 ? 'wird' : 'werden'} gelöscht. Gleich danach kannst du es noch rückgängig machen.</p>`
+  + `<div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('yes', 'Leeren', 'pri')}</div>`, { ask: true });
+ if (q.v !== 'yes') return;
+ undoSnapshot = snapshot();
+ items.forEach(task => deleteTask(task.id));
+ save();
+ render();
+ toast(`${n} erledigte${n === 1 ? 's' : ''} To-Do${pluralS(n)} gelöscht.`, true);
+}
 // Löscht ein To-Do (die Kette schließt sich: A → B → C, B weg = A → C) oder eine ganze Karte
 // mit allen ihren To-Dos. Verbindungen anderer To-Dos dorthin fallen weg.
 function deleteTask(id) {
