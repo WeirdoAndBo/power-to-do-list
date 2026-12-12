@@ -264,6 +264,18 @@ function oldTestData() {
  return d;
 }
 // Lädt die App mit den Testdaten
+// Farben als [r, g, b] (0–255), egal ob der Browser sie als rgb() oder oklch() angibt
+function rgbOf(color) {
+ const c = document.createElement('canvas'); c.width = c.height = 1;
+ const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillStyle = color; g.fillRect(0, 0, 1, 1);
+ return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+}
+const sameColor = (a, b) => { const x = rgbOf(a), y = rgbOf(b); return x.every((v, i) => Math.abs(v - y[i]) <= 3); };
+function contrastOf(a, b) {
+ const lum = c => { const [r, g, bl] = rgbOf(c).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+ const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+ return (hi + 0.05) / (lo + 0.05);
+}
 async function freshApp() {
  localStorage.setItem(KEY, JSON.stringify(testData()));
  await loadApp();
@@ -1608,7 +1620,7 @@ test('Handy: Schnelleingabe steht auf einer deckenden Fläche, Pfeile ohne Kreis
   const bereich = saved().cats.find(c => c.id === saved().openCat);
   const probe = doc.createElement('i'); probe.style.color = bereich.color; doc.body.append(probe);
   const want = win.getComputedStyle(probe).color; probe.remove();
-  if (!next.classList.contains('off')) expect(win.getComputedStyle(next).color === want, 'Pfeil hat nicht die Farbe des Bereichs');
+  if (!next.classList.contains('off')) expect(sameColor(win.getComputedStyle(next).color, want), 'Pfeil hat nicht die Farbe des Bereichs');
   expect(bar.getBoundingClientRect().left <= field.getBoundingClientRect().left - 30, 'Fläche reicht nicht hinter die Pfeile');
  } finally {
   frame.style.width = '';
@@ -4276,6 +4288,42 @@ test('1.17.2: „Erledigt leeren“ löscht nur das Erledigte dieser Spalte, Rü
  await click('#modal [data-v=""]');
  await sleep(100);
  expect(saved().tasks.c && saved().tasks.desk, 'Abbrechen hat trotzdem gelöscht');
+});
+// 1.18.0 (Bo): Bunte Farbreihe für Bereiche, Schrift auf hellen Farben dunkel
+test('1.18.0: Bunte Farbreihe: wählbar, ohne Farbnamen, Schrift auf der Farbe gut lesbar', async () => {
+ await freshApp();
+ await bereichActions('arbeit');
+ await ovAct('col');
+ const bright = $$('#modal .swatches.bright input[name=color]');
+ expect(bright.length >= 10, 'Bunte Farbreihe fehlt');
+ const shown = bright.map(i => i.closest('label').getAttribute('aria-label') + ' ' + i.closest('label').textContent).join(' ') + $('#modal .ovcols').textContent;
+ expect(!/gelb|blau|grün|lila|orange|rot|türkis|rosa|pink|flieder/i.test(shown), 'Farbnamen stehen in der Oberfläche');
+ const yellow = bright[0];
+ yellow.click();
+ await sleep(30);
+ await ovOk();
+ expect(saved().cats.find(b => b.id === 'arbeit').color === yellow.value, 'Bunte Farbe wird nicht gespeichert');
+ // Kopf des offenen Bereichs: Name auf der Bereichsfarbe
+ win.eval("state.openCat = 'arbeit'; render()");
+ await sleep(80);
+ const head = ($('.cathead [data-cat="arbeit"]') || { closest: () => null }).closest('.cathead');
+ const name = head && head.querySelector('.cname');
+ expect(name, 'Kopf des Bereichs nicht gefunden');
+ const ratio = contrastOf(win.getComputedStyle(name).color, win.getComputedStyle(head).backgroundColor);
+ expect(ratio >= 4.5, `Name auf heller Bereichsfarbe schlecht lesbar (${ratio.toFixed(1)} : 1)`);
+ // Bunte Farben: Schrift auf der Farbe mindestens 4,5 : 1. Die gedeckten bleiben weiß wie bisher.
+ const muted = win.eval('COLORS');
+ const probe = doc.createElement('b');
+ doc.body.append(probe);
+ for (const c of [...muted, ...win.eval('BRIGHT_COLORS')]) {
+  probe.style.setProperty('--c', c);
+  probe.style.color = 'var(--on,#fff)';
+  const on = win.getComputedStyle(probe).color;
+  if (muted.includes(c)) expect(sameColor(on, '#fff'), `Gedeckte Farbe ${c} hat keine weiße Schrift mehr`);
+  else expect(contrastOf(on, c) >= 4.5, `Schrift auf ${c} nur ${contrastOf(on, c).toFixed(1)} : 1`);
+ }
+ probe.parentNode.removeChild(probe);
+ await undoLast();
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern

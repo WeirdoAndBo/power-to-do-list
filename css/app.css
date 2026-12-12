@@ -28,6 +28,18 @@
 --neutral:light-dark(#2f3439,#3b4148);      /* 1.0.53: Plus der Schnelleingabe, wenn kein Bereich offen ist (Anthrazit) */
 --shadow:0 1px 2px rgb(20 25 30/.05),0 4px 14px rgb(20 25 30/.05)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Schrift auf der Bereichsfarbe (--on): weiß, bei hellen Farben (z. B. aus der bunten Reihe) dunkel.
+   --cd = Bereichsfarbe als Schrift auf Weiß, --ct = als Schrift auf getöntem Grund (hell: dunkler, dunkel: wie sie ist).
+   Die gedeckten Farben bleiben genau wie vorher (alle dunkler als die Schwelle 0,65). Ohne „relative Farben“ im
+   Browser bleibt alles weiß wie bisher (var(--on,#fff)). */
+@supports (color: oklch(from red calc(l * 1) c h)){
+ *,::before,::after{--on:oklch(from var(--c) clamp(.235,(.65 - l) * 1000,1) 0 0 / 1);--cd:oklch(from var(--c) min(l,.6) c h / 1);--ct:light-dark(var(--cd),var(--c))}
+ /* Handy: Die Sammlung ist nur getönt. Im dunklen Modus ist ihr Grund dunkel, die Schrift darauf deshalb immer weiß. */
+ @media(max-width:600px){
+  .cat .col.colsammlung,.cat .col.colsammlung :is(.colhead,.colhead *,.empty,.zlabel,summary,.dclear,.addcol,.colnew,.colnewin,.rowins,.rowins *,.dropgap,.colarrow,.colarrow *){
+   --on:light-dark(oklch(from var(--c) clamp(.235,(.65 - l) * 1000,1) 0 0 / 1),#fff)}
+ }
+}
 *{box-sizing:border-box;min-width:0}
 /* Nichts darf seitlich über den Bildschirm hinausragen (auf dem Handy sonst seitlich verschiebbar) */
 html{overflow-x:hidden}
@@ -172,7 +184,7 @@ details.done[open] summary::before,details.bl[open] summary::before{transform:ro
 
 /* ---------- Runder Abhak-Knopf ---------- */
 .check{flex:none;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 70%,var(--mute));display:grid;place-items:center;margin-top:0;transition:background .2s}
-.check svg{width:13px;height:13px;opacity:0;color:#fff}
+.check svg{width:13px;height:13px;opacity:0;color:var(--on,#fff)}
 .check:hover{background:color-mix(in srgb,var(--c) 15%,transparent)}
 .check[aria-checked=true]{background:var(--c);box-shadow:none}.check[aria-checked=true] svg{opacity:1}
 
@@ -303,7 +315,7 @@ body.catdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 /* „+“ zwischen den Karten: unsichtbarer Streifen, mit der Maus darüber erscheinen Linie und „+“. */
 .ins{display:block;position:relative;width:100%;height:12px;margin:-3px 0;z-index:1;cursor:pointer;opacity:0;transition:opacity .12s}
 .ins::before{content:'';position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:var(--c)}
-.ins span{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--c);color:#fff;font-size:16px;line-height:20px;text-align:center;font-weight:600}
+.ins span{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--c);color:var(--on,#fff);font-size:16px;line-height:20px;text-align:center;font-weight:600}
 .ins:hover,.ins:focus-visible{opacity:1}
 body.dnd .ins,body.treedrag .ins{visibility:hidden}
 .insrow{padding:4px 6px 4px 40px}
@@ -341,7 +353,7 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 .llist{margin:4px 0 2px 34px;display:flex;flex-direction:column;cursor:default}
 .litem{display:flex;align-items:center;gap:8px;min-height:30px}
 .lcheck{flex:none;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1.6px color-mix(in srgb,var(--c) 60%,var(--mute));display:grid;place-items:center}
-.lcheck svg{width:10px;height:10px;opacity:0;color:#fff}
+.lcheck svg{width:10px;height:10px;opacity:0;color:var(--on,#fff)}
 .lcheck[aria-checked=true]{background:color-mix(in srgb,var(--c) 70%,var(--mute));box-shadow:none}
 .lcheck[aria-checked=true] svg{opacity:1}
 .lt{flex:1;min-width:0;font-size:14.5px;cursor:text;overflow-wrap:anywhere}
@@ -410,7 +422,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 .mbar{display:flex;align-items:center;justify-content:space-around;gap:6px;margin:2px 4px 6px 30px;padding:2px 0;position:relative}
 .mbar::before{content:'';position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:color-mix(in srgb,var(--c) 45%,transparent)}
 .mbar button{position:relative;display:inline-flex;align-items:center;gap:4px;padding:3px 10px 3px 4px;border-radius:14px;font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 12%,var(--card))}
-.mbar button span{width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1}
+.mbar button span{width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--on,#fff);display:grid;place-items:center;font-size:15px;line-height:1}
 
 /* Version C: Linien-Symbole der Kategorien in der Farbe des Bereichs */
 .kico{width:16px;height:16px;flex:none;fill:none;stroke:var(--c,currentColor);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
@@ -539,7 +551,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  .qin::placeholder{color:color-mix(in srgb,var(--accInk) 45%,transparent);font-weight:500}
  .qin:focus{outline:none}
  /* 1.0.39: „+“ links im Feld ist Symbol und Knopf zugleich */
- .qadd{flex:none;width:36px;height:36px;margin-left:4px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff;touch-action:manipulation}
+ .qadd{flex:none;width:36px;height:36px;margin-left:4px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff);touch-action:manipulation}
  .qadd svg{display:block}
  .qadd:active{transform:scale(.92)}
  .qmore{width:56px;height:20px;display:grid;place-items:center;color:var(--mute);border-radius:10px}
@@ -569,7 +581,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  /* Leere Spalte am Ende: „+ Neue Kategorie“ */
  .cat .col.coladd{display:grid;place-items:center;min-height:180px;background:transparent;box-shadow:none;border:2px dashed color-mix(in srgb,var(--c) 35%,transparent)}
  .addcol{display:grid;justify-items:center;gap:8px;padding:20px;font-size:15px;font-weight:600;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
- .addcol span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:30px;line-height:1;font-weight:400;color:#fff;background:var(--c)}
+ .addcol span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:30px;line-height:1;font-weight:400;color:var(--on,#fff);background:var(--c)}
 
  /* Bereichsname lesbar: darf zweizeilig werden, der Schalter heißt nur noch „Startklar“ */
  .cname{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;font-size:17px;padding:4px 6px;overflow-wrap:anywhere}
@@ -597,12 +609,12 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
  .cathead .cattog{display:none}
  .cathead{padding-right:10px}
  .cdot{width:44px;height:44px;margin-left:-8px;border-radius:50%}
- .cdot i,.catbar .cball{width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center}
- .cdot i svg{width:16px;height:16px;transform:rotate(90deg);color:#fff}
+ .cdot i,.catbar .cball{width:26px;height:26px;border-radius:50%;background:var(--c);color:var(--on,#fff);display:grid;place-items:center}
+ .cdot i svg{width:16px;height:16px;transform:rotate(90deg);color:var(--on,#fff)}
  .cname{padding:0 4px;pointer-events:none}
  .catbar:not(.new)::before{display:none}
  .catbar:not(.new) .cball{display:grid;flex:none;margin-left:1px}
- .catbar:not(.new) .cball svg{width:16px;height:16px;color:#fff}
+ .catbar:not(.new) .cball svg{width:16px;height:16px;color:var(--on,#fff)}
  .catbar:not(.new)>svg{display:none}
  .catbar:not(.new){gap:12px}
  .cathead,.catbar{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -615,7 +627,7 @@ body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
 @media(max-width:600px){
  .cdot{width:40px;margin-left:-10px}
  .cdot i,.catbar .cball{background:none;width:24px;height:24px}
- .cdot i svg,.catbar:not(.new) .cball svg{width:22px;height:22px;color:var(--c);stroke-width:3}
+ .cdot i svg,.catbar:not(.new) .cball svg{width:22px;height:22px;color:var(--ct,var(--c));stroke-width:3}
  .cathead .cname{min-height:0;align-self:center}
  .catbar:not(.new) .cball{margin-left:-2px}
 }
@@ -712,7 +724,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .qbar{width:100%;max-width:none;padding:8px 6px calc(2px + env(safe-area-inset-bottom));background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgb(0 0 0/.10),0 -1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
  .qbar.open{background:var(--card)}
  .qrow{gap:2px;max-width:520px}
- .qarrow{width:40px;height:44px;border-radius:12px;background:none;color:var(--c);box-shadow:none}
+ .qarrow{width:40px;height:44px;border-radius:12px;background:none;color:var(--ct,var(--c));box-shadow:none}
  .qarrow svg{width:28px;height:28px;stroke-width:3}
  .qarrow.off{background:none;color:var(--mute);opacity:.3}
  .qarrow:not(.off):active{background:color-mix(in srgb,var(--c) 16%,transparent);transform:none}
@@ -782,7 +794,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .titem.editing .t.editing>.tinput{flex:1 1 auto}
 .eline{display:flex;align-items:center;gap:8px;width:calc(100% - 58px);margin:3px 12px 3px 46px;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600;text-align:left;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 9%,var(--card))}
 .eline.eparallel{width:calc(100% - 24px);margin-left:12px}
-.eline span{flex:none;width:20px;height:20px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1}
+.eline span{flex:none;width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--on,#fff);display:grid;place-items:center;font-size:15px;line-height:1}
 .eline:hover,.eline:focus-visible{background:color-mix(in srgb,var(--c) 16%,var(--card))}
 .tinsrow{padding:4px 12px 4px 46px}
 .tins{height:12px;margin:-6px 0}
@@ -822,7 +834,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
    ============================================================================ */
 .qok{display:none}
 @media(max-width:600px){
- .qok{flex:none;width:36px;height:36px;margin-right:4px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:#fff;touch-action:manipulation}
+ .qok{flex:none;width:36px;height:36px;margin-right:4px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff);touch-action:manipulation}
  .qok svg{display:block}
  .qok:active{transform:scale(.92)}
  .qbar.qtyping .qadd{display:none}
@@ -962,12 +974,12 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .dayview{display:none}
 @media(max-width:600px){
  body.areaopen .cat.open>.cathead,body.areaopen .dayhd{min-height:52px;background:var(--c)}
- body.areaopen .cat.open>.cathead .cname,body.areaopen .dayhd .cname{color:#fff}
- body.areaopen .cat.open>.cathead .cdot i svg{color:#fff}
+ body.areaopen .cat.open>.cathead .cname,body.areaopen .dayhd .cname{color:var(--on,#fff)}
+ body.areaopen .cat.open>.cathead .cdot i svg{color:var(--on,#fff)}
  body.areaopen .cat.open>.cathead.pressing{background:color-mix(in srgb,var(--c) 85%,#000)}
- body.areaopen .cat.open>.cathead .mswitch,body.areaopen .dayhd .mswitch{background:color-mix(in srgb,#fff 22%,transparent);color:#fff}
- body.areaopen .cat.open>.cathead .mswitch[aria-checked=true],body.areaopen .dayhd .mswitch[aria-checked=true]{background:#fff;color:var(--ink)}
- body.areaopen .cat.open>.cathead .mswitch i,body.areaopen .dayhd .mswitch i{background:color-mix(in srgb,#fff 45%,transparent)}
+ body.areaopen .cat.open>.cathead .mswitch,body.areaopen .dayhd .mswitch{background:color-mix(in srgb,var(--on,#fff) 22%,transparent);color:var(--on,#fff)}
+ body.areaopen .cat.open>.cathead .mswitch[aria-checked=true],body.areaopen .dayhd .mswitch[aria-checked=true]{background:var(--on,#fff);color:var(--ink)}
+ body.areaopen .cat.open>.cathead .mswitch i,body.areaopen .dayhd .mswitch i{background:color-mix(in srgb,var(--on,#fff) 45%,transparent)}
  body.areaopen .cat.open>.cathead .mswitch[aria-checked=true] i,body.areaopen .dayhd .mswitch[aria-checked=true] i{background:var(--c)}
  .cat .col>.colhead{padding-top:13px;padding-bottom:11px}
  .cat .col>.colhead h2{font-size:12.5px}
@@ -997,17 +1009,17 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .tc>.chd+.cprog{height:4px}
 .tc>.chd{border-bottom:0}
 .daymenu{flex:none;width:36px;height:36px;display:grid;place-items:center;background:none;border:0;color:var(--mute);border-radius:8px}
-.dayhd .daymenu{color:#fff;margin-left:auto}
+.dayhd .daymenu{color:var(--on,#fff);margin-left:auto}
 .dayhead .daymenu{margin-left:auto}
 @media(max-width:600px){
  body.areaopen .cat.open>.cathead .mswitch[aria-checked=true]{color:var(--c)}
  .cat .col{background:var(--c);box-shadow:none}
- .cat .col>.colhead{border-bottom-color:color-mix(in srgb,#fff 35%,transparent)}
- .cat .col>.colhead h2{color:#fff}
- .cat .col>.colhead h2 .kico{stroke:#fff}
- .cat .col .empty{background:color-mix(in srgb,#fff 18%,transparent);color:#fff}
- .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:#fff}
- .cat .col.coladd .addcol{color:#fff}
+ .cat .col>.colhead{border-bottom-color:color-mix(in srgb,var(--on,#fff) 35%,transparent)}
+ .cat .col>.colhead h2{color:var(--on,#fff)}
+ .cat .col>.colhead h2 .kico{stroke:var(--on,#fff)}
+ .cat .col .empty{background:color-mix(in srgb,var(--on,#fff) 18%,transparent);color:var(--on,#fff)}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:var(--on,#fff)}
+ .cat .col.coladd .addcol{color:var(--on,#fff)}
 }
 .appmenu .animitem{display:flex;align-items:center;gap:12px;justify-content:space-between}
 @media(max-width:600px){body.areaopen .dayhead{display:none}}
@@ -1072,37 +1084,37 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .cat.open>.mfilter{grid-column:2;grid-row:2;margin:0 0 12px}
  .cat.open>.colwrap{grid-column:1/-1}
  .cathead .ct:not(.keep),.cathead .iconbtn[data-act=editcat],.cathead .cattog{display:none}
- .cathead .ct.keep{color:#fff}
- .cathead .ct.keep small{color:rgb(255 255 255/.8)}
+ .cathead .ct.keep{color:var(--on,#fff)}
+ .cathead .ct.keep small{color:color-mix(in srgb,var(--on,#fff) 80%,transparent)}
  .ctm{display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:2px;cursor:pointer}
  .cdot{flex:none;width:40px;height:44px;display:grid;place-items:center;border-radius:12px}
  .cdot i{display:grid;place-items:center}
- .cdot i svg{width:22px;height:22px;transform:rotate(90deg);color:#fff;stroke-width:3}
- .cdot:hover{background:rgb(255 255 255/.16)}
- .cname{min-width:0;padding:4px 8px;border-radius:8px;font-size:19px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
- .cname:hover{background:rgb(255 255 255/.12)}
- .cat.open>.cathead .mswitch{background:color-mix(in srgb,#fff 22%,transparent);color:#fff;box-shadow:none}
- .cat.open>.cathead .mswitch i{background:color-mix(in srgb,#fff 45%,transparent)}
- .cat.open>.cathead .mswitch[aria-checked=true]{background:#fff;color:var(--c)}
+ .cdot i svg{width:22px;height:22px;transform:rotate(90deg);color:var(--on,#fff);stroke-width:3}
+ .cdot:hover{background:color-mix(in srgb,var(--on,#fff) 16%,transparent)}
+ .cname{min-width:0;padding:4px 8px;border-radius:8px;font-size:19px;font-weight:700;color:var(--on,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+ .cname:hover{background:color-mix(in srgb,var(--on,#fff) 12%,transparent)}
+ .cat.open>.cathead .mswitch{background:color-mix(in srgb,var(--on,#fff) 22%,transparent);color:var(--on,#fff);box-shadow:none}
+ .cat.open>.cathead .mswitch i{background:color-mix(in srgb,var(--on,#fff) 45%,transparent)}
+ .cat.open>.cathead .mswitch[aria-checked=true]{background:var(--on,#fff);color:var(--c)}
  .cat.open>.cathead .mswitch[aria-checked=true] i{background:var(--c)}
 
  /* Zugeklappte Bereiche: getönte Leiste mit farbigem Pfeil, ohne Zahlen (wie am Handy) */
  .catbar:not(.new){min-height:50px;padding:0 16px 0 8px;gap:6px;box-shadow:none;background:color-mix(in srgb,var(--c) 16%,var(--bg))}
  .catbar:not(.new)::before,.catbar:not(.new)>svg,.catbar:not(.new) small{display:none}
  .catbar:not(.new) .cball{display:grid;place-items:center;flex:none;width:40px;height:40px}
- .catbar:not(.new) .cball svg{width:22px;height:22px;color:var(--c);stroke-width:3}
+ .catbar:not(.new) .cball svg{width:22px;height:22px;color:var(--ct,var(--c));stroke-width:3}
  .catbar:not(.new) b{flex:1;font-size:17px;font-weight:700}
  .catbar:not(.new):hover{background:color-mix(in srgb,var(--c) 24%,var(--bg))}
 
  /* Spalten ganz in der Bereichsfarbe, Name oben klein in Großbuchstaben, bleibt beim Scrollen stehen */
  .cat .col{background:var(--c);box-shadow:none;padding-top:0}
  .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 70%,var(--bg))}
- .cat .col>.colhead{position:sticky;top:0;z-index:4;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,#fff 35%,transparent)}
- .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:#fff;cursor:default}
- .cat .col>.colhead h2 .kico{width:15px;height:15px;vertical-align:-2px;stroke:#fff}
- .cat .col>.colhead .colgrip{position:absolute;left:6px;top:50%;margin:-18px 0 0;color:#fff}
- .cat .col .empty{background:color-mix(in srgb,#fff 18%,transparent);color:#fff}
- .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:#fff}
+ .cat .col>.colhead{position:sticky;top:0;z-index:4;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
+ .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:var(--on,#fff);cursor:default}
+ .cat .col>.colhead h2 .kico{width:15px;height:15px;vertical-align:-2px;stroke:var(--on,#fff)}
+ .cat .col>.colhead .colgrip{position:absolute;left:6px;top:50%;margin:-18px 0 0;color:var(--on,#fff)}
+ .cat .col .empty{background:color-mix(in srgb,var(--on,#fff) 18%,transparent);color:var(--on,#fff)}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:var(--on,#fff)}
  .zlabel.zsoon{display:none}
  .cat .col.qtarget{box-shadow:0 0 0 3px var(--bg),0 0 0 6px color-mix(in srgb,var(--c) 55%,#fff)}
  .cat .col.jump{animation:none}
@@ -1115,8 +1127,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  /* „Heute“: grauer Kopf wie der Bereichskopf, Karten mittig */
  .dayview{display:block;margin:0 0 14px}
  .dayhd{display:flex;align-items:center;gap:8px;min-height:54px;padding:0 10px 0 22px;border-radius:18px;background:var(--c)}
- .dayhd .cname{flex:1;color:#fff;pointer-events:none}
- .dayhd .daymenu{color:#fff;margin-left:auto}
+ .dayhd .cname{flex:1;color:var(--on,#fff);pointer-events:none}
+ .dayhd .daymenu{color:var(--on,#fff);margin-left:auto}
  .dayhead{display:none}
  .daywrap{width:100%;max-width:720px;margin:0 auto;background:none;box-shadow:none;padding-top:0}
 
@@ -1131,7 +1143,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .qin{flex:1;min-width:0;height:46px;padding:0 16px 0 12px;border:0;border-radius:23px;background:transparent;color:inherit;font-size:16px;font-weight:600}
  .qin::placeholder{color:color-mix(in srgb,var(--accInk) 45%,transparent);font-weight:500}
  .qin:focus{outline:none}
- .qadd{flex:none;width:36px;height:36px;margin-left:5px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff}
+ .qadd{flex:none;width:36px;height:36px;margin-left:5px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .qadd svg{display:block}
  .qmore{width:56px;height:20px;display:grid;place-items:center;color:var(--mute);border-radius:10px}
  .qmore svg{transition:transform .25s}
@@ -1216,8 +1228,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  /* Bereiche: runde Ecken, schmaler Rand links und rechts */
  .cat.open,.catbar:not(.new),.catbar.new{margin-left:calc(-1 * max(4vw,16px) + 8px);margin-right:calc(-1 * max(4vw,16px) + 8px);width:auto}
  .catbar:not(.new){border-radius:16px;background:var(--c)}
- .catbar:not(.new) b{color:#fff}
- .catbar:not(.new) .cball svg{color:#fff}
+ .catbar:not(.new) b{color:var(--on,#fff)}
+ .catbar:not(.new) .cball svg{color:var(--on,#fff)}
  .catbar:not(.new):hover,.catbar.pressing{background:color-mix(in srgb,var(--c) 88%,#000)}
  body.areaopen .cat.open>.cathead,body.areaopen .dayhd{border-radius:16px}
  body.areaopen .cat.open{margin-top:6px}
@@ -1258,12 +1270,12 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 
  /* „Alles / Nur Startklares“: flach, mittig im Kopf */
  .cat.open>.mfilter{position:absolute;top:25px;left:50%;transform:translate(-50%,-50%);z-index:3;margin:0;gap:2px;padding:3px;border-radius:999px;background:rgb(0 0 0/.14)}
- .cat.open>.mfilter button{min-height:26px;padding:0 13px;font-size:13px;line-height:1;background:none;color:rgb(255 255 255/.85)}
- .cat.open>.mfilter button:hover{background:rgb(255 255 255/.14)}
- .cat.open>.mfilter button[aria-pressed=true]{background:#fff;color:color-mix(in srgb,var(--c) 85%,#000)}
+ .cat.open>.mfilter button{min-height:26px;padding:0 13px;font-size:13px;line-height:1;background:none;color:color-mix(in srgb,var(--on,#fff) 85%,transparent)}
+ .cat.open>.mfilter button:hover{background:color-mix(in srgb,var(--on,#fff) 14%,transparent)}
+ .cat.open>.mfilter button[aria-pressed=true]{background:var(--on,#fff);color:color-mix(in srgb,var(--c) 85%,#000)}
 
  /* Randpfeile in einer schmalen, leichten Abdunklung */
- .colwrap>.colarrow{display:grid;place-items:center;position:absolute;top:0;bottom:0;width:52px;height:auto;margin:0;z-index:6;padding:0;color:#fff;opacity:0;pointer-events:none;transition:opacity .18s;border-radius:0}
+ .colwrap>.colarrow{display:grid;place-items:center;position:absolute;top:0;bottom:0;width:52px;height:auto;margin:0;z-index:6;padding:0;color:var(--on,#fff);opacity:0;pointer-events:none;transition:opacity .18s;border-radius:0}
  .colwrap>.colarrow.prev{left:0;background:linear-gradient(to right,rgb(10 15 25/.26),transparent);border-radius:16px 0 0 16px}
  .colwrap>.colarrow.next{right:0;background:linear-gradient(to left,rgb(10 15 25/.26),transparent);border-radius:0 16px 16px 0}
  .colwrap>.colarrow svg{width:30px;height:30px;stroke-width:3;filter:drop-shadow(0 1px 3px rgb(0 0 0/.4))}
@@ -1282,16 +1294,16 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .colins{display:block;position:absolute;z-index:7;width:26px;margin-left:-13px;padding:0;background:none;cursor:pointer;border-radius:0}
  .colins[hidden]{display:none}
  .colins::before{content:'';position:absolute;left:50%;top:4px;bottom:4px;margin-left:-1px;border-left:2px dashed color-mix(in srgb,var(--c) 75%,var(--ink))}
- .colins span{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:600;line-height:1;color:#fff;background:color-mix(in srgb,var(--c) 75%,var(--ink));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 12%,var(--bg))}
+ .colins span{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:600;line-height:1;color:var(--on,#fff);background:color-mix(in srgb,var(--c) 75%,var(--ink));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 12%,var(--bg))}
 
  /* Feld „+ Neues To-Do“ am Ende jeder Spalte */
- .colnew{display:flex;align-items:center;gap:8px;margin:2px 0 12px;padding:0 12px;min-height:46px;border-radius:14px;border:1.5px dashed rgb(255 255 255/.5);background:rgb(255 255 255/.12);color:#fff;cursor:text}
- .colnew:hover{background:rgb(255 255 255/.2)}
+ .colnew{display:flex;align-items:center;gap:8px;margin:2px 0 12px;padding:0 12px;min-height:46px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--on,#fff) 50%,transparent);background:color-mix(in srgb,var(--on,#fff) 12%,transparent);color:var(--on,#fff);cursor:text}
+ .colnew:hover{background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
  .colnew:focus-within{background:var(--card);color:var(--ink);border:1.5px solid transparent;box-shadow:var(--shadow)}
  .cnplus{flex:none;width:22px;text-align:center;font-size:22px;line-height:1;font-weight:400}
- .colnew:focus-within .cnplus{color:var(--c)}
+ .colnew:focus-within .cnplus{color:var(--ct,var(--c))}
  .colnewin{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
- .colnewin::placeholder{color:rgb(255 255 255/.9);font-weight:600}
+ .colnewin::placeholder{color:color-mix(in srgb,var(--on,#fff) 90%,transparent);font-weight:600}
  .colnew:focus-within .colnewin::placeholder{color:var(--mute);font-weight:500}
  /* 1.13.0 (Bo): dasselbe Feld unter jeder Tagesspalte des Tagesplans (grauer Grund statt Bereichsfarbe) */
  .colnew.daynew{margin:10px 0 0;border-color:color-mix(in srgb,var(--mute) 45%,transparent);background:color-mix(in srgb,var(--card) 45%,transparent);color:var(--mute)}
@@ -1304,12 +1316,12 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  /* Unten: die Schnelleingabe schwebt ohne Verlauf (der Teaser des nächsten Bereichs bleibt sichtbar).
     Beim Tippen weicht das „+“ links einem Haken rechts, wie am Handy. */
  body:not(.vheute) .dock{background:none}
- .qok{flex:none;width:36px;height:36px;margin-right:5px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:#fff}
+ .qok{flex:none;width:36px;height:36px;margin-right:5px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .qok svg{display:block}
  .qbar.qtyping .qadd{display:none}
  .qbar.qtyping .qok{display:flex}
  .qbar.qtyping .qin{padding:0 8px 0 20px}
- .cat .col.qtarget{box-shadow:0 0 0 3px color-mix(in srgb,#fff 85%,var(--c))}
+ .cat .col.qtarget{box-shadow:0 0 0 3px color-mix(in srgb,var(--on,#fff) 85%,var(--c))}
 
  /* Heute: Kopf und Eingabezeile so breit wie die To-Dos */
  body.vheute .dayview{width:100%;max-width:720px;margin:10px auto 14px}
@@ -1350,15 +1362,15 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .rowins[hidden]{display:none}
  .rowins::before{content:'';position:absolute;left:0;right:0;top:50%;margin-top:-1px;border-top:2px dashed var(--lc)}
  .rowins i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;
-  font-style:normal;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;color:#fff;background:var(--lc);box-shadow:0 0 0 3px var(--ring)}
- .rowins span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;background:rgb(255 255 255/.2)}
+  font-style:normal;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;color:var(--on,#fff);background:var(--lc);box-shadow:0 0 0 3px var(--ring)}
+ .rowins span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
  .rowins b{font-weight:600}
  .rowins:hover i,.rowins:focus-visible i{background:color-mix(in srgb,var(--c) 60%,var(--ink))}
  /* Zwischen zwei Karten liegt die Linie auf der Spaltenfarbe: hell */
- .rowins.onbg{--lc:#fff;--ring:var(--c)}
- .rowins.onbg i{color:color-mix(in srgb,var(--c) 80%,var(--ink))}
+ .rowins.onbg{--lc:var(--on,#fff);--ring:var(--c)}
+ .rowins.onbg i{color:var(--c)}
  .rowins.onbg span{background:color-mix(in srgb,var(--c) 18%,transparent)}
- .rowins.onbg:hover i{background:color-mix(in srgb,#fff 85%,var(--c))}
+ .rowins.onbg:hover i{background:color-mix(in srgb,var(--on,#fff) 85%,var(--c))}
  body.dnd .rowins,body.treedrag .rowins{display:none}
 }
 @media(min-width:601px){
@@ -1378,7 +1390,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
     beim Tippen weicht es dem Haken rechts (der macht dasselbe wie Enter) */
  .fabfield{display:flex;align-items:center;height:46px;border-radius:23px;background:var(--acc);color:var(--accInk);box-shadow:0 6px 18px rgb(0 0 0/.22)}
  .fabfield:focus-within{box-shadow:0 6px 18px rgb(0 0 0/.22),0 0 0 3px color-mix(in srgb,var(--c) 60%,transparent)}
- .fabplus,.fabok{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff}
+ .fabplus,.fabok{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .fabplus{margin-left:5px}
  .fabok{display:none;margin-right:5px}
  .fabplus svg,.fabok svg{display:block}
@@ -1390,7 +1402,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 }
 @media(min-width:601px){
  /* Feld am Spaltenende: Klick auch aufs „+“ setzt den Cursor (label); beim Tippen Haken rechts statt „+“ links */
- .colnew .cnok{display:none;flex:none;width:32px;height:32px;margin-right:-6px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:#fff}
+ .colnew .cnok{display:none;flex:none;width:32px;height:32px;margin-right:-6px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .colnew .cnok svg{display:block}
  .colnew:focus-within .cnplus,.colnew:has(.colnewin:not(:placeholder-shown)) .cnplus{display:none}
  .colnew:focus-within .cnok,.colnew:has(.colnewin:not(:placeholder-shown)) .cnok,.colnew:has(.daynewin:not(:placeholder-shown)) .cnok{display:flex}
@@ -1401,7 +1413,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
    Version D 1.4.1 – Ziehen: parallel oder in die Kette
    Die Ziel-Linie sagt, was beim Loslassen passiert (data-label). Eingerückt mit Haken = in die Kette.
    ============================================================================ */
-.treeline[data-label]::after{content:attr(data-label);position:absolute;right:0;top:6px;padding:1px 8px;border-radius:9px;background:var(--c);color:#fff;font:700 12px/18px system-ui,sans-serif;white-space:nowrap}
+.treeline[data-label]::after{content:attr(data-label);position:absolute;right:0;top:6px;padding:1px 8px;border-radius:9px;background:var(--c);color:var(--on,#fff);font:700 12px/18px system-ui,sans-serif;white-space:nowrap}
 .treeline.chain::before{left:-14px;top:-12px;width:10px;height:12px;border-radius:0 0 0 6px;background:none;border:solid var(--c);border-width:0 0 3px 3px}
 
 /* =====================================================================   Version D 1.4.3 – Desktop-Feinschliff
@@ -1424,11 +1436,11 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .tc .chd:has(.hin:focus){box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--c) 70%,transparent)}
 }
 @media(min-width:601px) and (hover:hover){
- .rowins.onbg{--lc:color-mix(in srgb,#fff 18%,transparent)}
- .rowins.onbg i{padding:0;width:22px;justify-content:center;background:color-mix(in srgb,#fff 18%,var(--c));color:#fff;box-shadow:0 0 0 3px var(--c)}
+ .rowins.onbg{--lc:color-mix(in srgb,var(--on,#fff) 18%,transparent)}
+ .rowins.onbg i{padding:0;width:22px;justify-content:center;background:color-mix(in srgb,var(--on,#fff) 18%,var(--c));color:var(--on,#fff);box-shadow:0 0 0 3px var(--c)}
  .rowins.onbg span{background:none;font-size:17px}
  .rowins.onbg b{display:none}
- .rowins.onbg:hover i{background:color-mix(in srgb,#fff 32%,var(--c))}
+ .rowins.onbg:hover i{background:color-mix(in srgb,var(--on,#fff) 32%,var(--c))}
 }
 
 /* =====================================================================   Version D 1.6.0 – Overlays einheitlich
@@ -1458,7 +1470,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 
 .ctxmenu .danger{color:#b8392e}
 /* Umbenennen an Ort und Stelle */
-.renin{font:inherit;color:inherit;background:color-mix(in srgb,#fff 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,#fff 60%,transparent);letter-spacing:inherit;text-transform:none}
+.renin{font:inherit;color:inherit;background:color-mix(in srgb,var(--on,#fff) 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,var(--on,#fff) 60%,transparent);letter-spacing:inherit;text-transform:none}
 .colhead h2:has(.renin){flex:1;min-width:0}
 .catbar b:has(.renin),.cathead .cname:has(.renin){flex:1;min-width:0}
 /* 1.16.2 (Bo): Bereichsname bearbeiten am Desktop (Doppelklick auf den Kopf): das Eingabefeld liegt über der ganzen
@@ -1471,7 +1483,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 
 .renaming{display:flex;align-items:center;gap:2px}
 .colhead h2.renaming{flex:1;min-width:0}
-.renaming>.mini{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:none;color:#fff;opacity:.95;margin:0}
+.renaming>.mini{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:none;color:var(--on,#fff);opacity:.95;margin:0}
 .renaming>.mini svg{width:18px;height:18px}
 .catbar .renaming>.mini{color:var(--ink)}
 .cname.renaming,.cname.renaming *{pointer-events:auto}
@@ -1567,11 +1579,11 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .check.imp:hover{background:rgb(229 38 28/.24)}
 .qok,.fabok,.cnok{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35;min-height:0}
-.hnum{flex:none;align-self:center;min-width:22px;height:22px;margin:0 -2px 0 -6px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-size:12.5px;font-weight:700;line-height:1;color:#fff;background:color-mix(in srgb,var(--c) 85%,var(--ink))}
+.hnum{flex:none;align-self:center;min-width:22px;height:22px;margin:0 -2px 0 -6px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-size:12.5px;font-weight:700;line-height:1;color:var(--on,#fff);background:color-mix(in srgb,var(--c) 85%,var(--ink))}
 @media(min-width:601px){
  .catbar:not(.new){background:var(--c)}
- .catbar:not(.new) b{color:#fff}
- .catbar:not(.new) .cball svg{color:#fff}
+ .catbar:not(.new) b{color:var(--on,#fff)}
+ .catbar:not(.new) .cball svg{color:var(--on,#fff)}
  .catbar:not(.new):hover{background:color-mix(in srgb,var(--c) 88%,#000)}
  .tc:not(.hc) .titem:not(.editing) .lfold{cursor:pointer}
 }
@@ -1730,13 +1742,13 @@ body.dragging-now{user-select:none;-webkit-user-select:none;cursor:grabbing}
    .dropgap = die Lücke, an der die Karte bzw. das To-Do landet. Sie liegt auf dem farbigen Grund der Spalte, deshalb
    hell gestrichelt (Kontrast in Hell und Dunkel) statt einer farbigen Linie. .src-gone = die gezogene Karte hat ihren
    Platz der Lücke überlassen. Eine Liste mit Lücke zeigt keinen Leer-Hinweis und wird nicht eingefärbt. */
-.dropgap{flex:none;box-sizing:border-box;border:2px dashed rgb(255 255 255/.85);border-radius:16px;background:rgb(255 255 255/.14);pointer-events:none}
+.dropgap{flex:none;box-sizing:border-box;border:2px dashed color-mix(in srgb,var(--on,#fff) 85%,transparent);border-radius:16px;background:color-mix(in srgb,var(--on,#fff) 14%,transparent);pointer-events:none}
 .dropgap.idle{opacity:.35}
 .src-gone{display:none!important}
 .dropgap~.empty{display:none}
 body.dnd .zone:has(.dropgap),body.treedrag .zone:has(.dropgap){outline:none!important;background:none!important}
 /* Zugeklapptes Backlog als Ziel: hell statt dunkel eingefärbt */
-body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px solid rgb(255 255 255/.85)!important}
+body.dnd .zone.over{background:color-mix(in srgb,var(--on,#fff) 16%,transparent)!important;outline:2.5px solid color-mix(in srgb,var(--on,#fff) 85%,transparent)!important}
 
 /* 1.8.6: Popup „Kurzbefehle“: je Bereich eine Zeile mit Farbpunkt und „Link kopieren“ */
 .sclist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
@@ -1760,14 +1772,14 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
  .cathead .mfbtn{display:grid;position:relative;flex:none;width:36px;height:40px;margin-left:2px;border-radius:10px;color:var(--ink);background:none}
  .cathead .mfbtn[aria-pressed=true] svg{fill:currentColor}
  .cathead .mfbtn.filtered::after{content:'';position:absolute;top:7px;right:5px;width:7px;height:7px;border-radius:50%;background:currentColor}
- body.areaopen .cat.open>.cathead .mfbtn{color:#fff;background:none}
+ body.areaopen .cat.open>.cathead .mfbtn{color:var(--on,#fff);background:none}
  .cathead .mswitch.planen,.dayhd .mswitch.planen,
  body.areaopen .cat.open>.cathead .mswitch.planen,body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true]{flex-direction:column;justify-content:center;gap:3px;min-height:40px;padding:3px 4px 4px;font-size:10.5px;line-height:1;letter-spacing:.02em;background:none;box-shadow:none}
- body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true]{color:#fff}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true]{color:var(--on,#fff)}
  .cathead .mswitch.planen i,.dayhd .mswitch.planen i{width:30px;height:17px}
  .cathead .mswitch.planen i::after,.dayhd .mswitch.planen i::after{width:13px;height:13px}
  .cathead .mswitch.planen[aria-checked=true] i::after,.dayhd .mswitch.planen[aria-checked=true] i::after{transform:translateX(13px)}
- body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i{background:#fff}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i{background:var(--on,#fff)}
  body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i::after{background:var(--c);box-shadow:none}
 }
 }
@@ -1816,7 +1828,7 @@ body.dnd .zone.over{background:rgb(255 255 255/.16)!important;outline:2.5px soli
 .tlist.dropsim{pointer-events:none}
 .titem.dropph>.trow{border-radius:10px;background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
 .titem.dropph .ttext,.titem.dropph .today{opacity:.55}
-.titem.dropph .phtag{flex:none;align-self:center;margin:0 6px 0 4px;padding:1px 8px;border-radius:9px;background:var(--c);color:#fff;font:700 12px/18px system-ui,sans-serif;font-style:normal;white-space:nowrap}
+.titem.dropph .phtag{flex:none;align-self:center;margin:0 6px 0 4px;padding:1px 8px;border-radius:9px;background:var(--c);color:var(--on,#fff);font:700 12px/18px system-ui,sans-serif;font-style:normal;white-space:nowrap}
 
 /* 1.10.1: Erledigte To-Dos: ⋯ (Einstellungen) vor dem Mülleimer */
 .drow .mini.dmenu{margin-left:auto}
@@ -1872,13 +1884,13 @@ span.check.rep.rmark:hover{background:transparent}
  /* Desktop: das „+“ am Spaltenende ist ein dezenter Knopf, gestrichelt wie das Feld */
  .colnew .cnplus{flex:none;width:30px;height:30px;margin-left:-5px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px dashed currentColor;background:transparent;color:inherit;opacity:.85;cursor:pointer}
  .colnew .cnplus svg{width:16px;height:16px}
- .colnew .cnplus:hover{opacity:1;background:rgb(255 255 255/.18)}
+ .colnew .cnplus:hover{opacity:1;background:color-mix(in srgb,var(--on,#fff) 18%,transparent)}
  .colnew.daynew .cnplus:hover{background:color-mix(in srgb,var(--mute) 15%,transparent)}
- .colnew .cnplus.kchosen{border-style:solid;opacity:1;background:rgb(255 255 255/.22)}
+ .colnew .cnplus.kchosen{border-style:solid;opacity:1;background:color-mix(in srgb,var(--on,#fff) 22%,transparent)}
  .colnew.daynew .cnplus.kchosen{background:color-mix(in srgb,var(--mute) 15%,transparent)}
  /* Fokus im Feld (nicht auf dem „+“ selbst) lässt das „+“ dem Haken weichen */
  .colnew:has(.cnplus:focus) .cnplus{display:flex;color:inherit}
- .colnew:focus-within:has(.cnplus:focus){background:rgb(255 255 255/.2);color:#fff;border:1.5px dashed rgb(255 255 255/.5);box-shadow:none}
+ .colnew:focus-within:has(.cnplus:focus){background:color-mix(in srgb,var(--on,#fff) 20%,transparent);color:var(--on,#fff);border:1.5px dashed color-mix(in srgb,var(--on,#fff) 50%,transparent);box-shadow:none}
  .colnew:focus-within:has(.cnplus:focus) .cnok{display:none}
 }
 .fabplus.kplus{cursor:pointer}
@@ -1892,7 +1904,7 @@ span.check.rep.rmark:hover{background:transparent}
 .kmode button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
 .kdays{display:flex;gap:3px}
 .kdays button{flex:1;min-width:0;height:30px;padding:0;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--mute);background:var(--soft)}
-.kdays button[aria-pressed=true]{background:var(--c,var(--acc));color:#fff}
+.kdays button[aria-pressed=true]{background:var(--c,var(--acc));color:var(--on,#fff)}
 =======
 /* =====================================================================
    1.13.1 (Bo): Tagesplan – Leisten oben bleiben stehen, jede Tagesspalte scrollt einzeln
@@ -1942,12 +1954,12 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  .colnew.colnew,.colnew.colnew:hover,.colnew.colnew:focus-within,.colnew.colnew.daynew,.colnew.colnew.daynew:hover,
  .colnew.colnew.daynew:focus-within,.colnew.colnew:focus-within:has(.cnplus:focus){
   padding:0;min-height:42px;border:0;background:none;box-shadow:none;gap:8px}
- .colnew.colnew{color:#fff}
+ .colnew.colnew{color:var(--on,#fff)}
  .colnew.colnew.daynew{color:var(--mute)}
- .colnew .colnewin,.colnew .daynewin,.colnew:focus-within .colnewin{height:40px;padding:0 12px;border-radius:12px;border:1.5px solid rgb(255 255 255/.6);
-  background:rgb(255 255 255/.14);color:#fff;font-weight:500;cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
- .colnew .colnewin::placeholder{color:rgb(255 255 255/.85);font-weight:500}
- .colnew .colnewin:hover{border-color:rgb(255 255 255/.9);background:rgb(255 255 255/.2)}
+ .colnew .colnewin,.colnew .daynewin,.colnew:focus-within .colnewin{height:40px;padding:0 12px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--on,#fff) 60%,transparent);
+  background:color-mix(in srgb,var(--on,#fff) 14%,transparent);color:var(--on,#fff);font-weight:500;cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
+ .colnew .colnewin::placeholder{color:color-mix(in srgb,var(--on,#fff) 85%,transparent);font-weight:500}
+ .colnew .colnewin:hover{border-color:color-mix(in srgb,var(--on,#fff) 90%,transparent);background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
  .colnew .daynewin{border-color:color-mix(in srgb,var(--mute) 45%,transparent);background:var(--card);color:var(--ink)}
  .colnew .daynewin::placeholder{color:var(--mute);font-weight:500}
  .colnew .daynewin:hover{border-color:color-mix(in srgb,var(--mute) 75%,transparent)}
@@ -1955,7 +1967,7 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  .colnew .colnewin:focus,.colnew .daynewin:focus{background:var(--card);color:var(--ink);border-color:var(--c);box-shadow:var(--shadow)}
  .colnew .colnewin:focus::placeholder,.colnew .daynewin:focus::placeholder{color:var(--mute)}
  .colnew .daynewin:focus{border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
- .colnew .cnok{margin-right:0;background:#fff;color:var(--c)}
+ .colnew .cnok{margin-right:0;background:var(--on,#fff);color:var(--c)}
  .colnew.daynew .cnok{background:var(--ink);color:var(--card)}
 }
 
@@ -2006,7 +2018,7 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .ovsym,.ovcol{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--mute)) 14%,var(--bg));border:1.5px solid var(--line)}
 .ovsym .kico{width:24px;height:24px;margin:0;stroke:color-mix(in srgb,var(--c) 80%,var(--ink))}
 .ovsym .nosym{font-size:18px;color:var(--mute)}
-.ovcol{background:var(--c);border:0;box-shadow:inset 0 0 0 3px color-mix(in srgb,#fff 35%,transparent)}
+.ovcol{background:var(--c);border:0;box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--on,#fff) 35%,transparent)}
 .ovsym[aria-expanded=true],.ovcol[aria-expanded=true]{outline:2.5px solid var(--acc);outline-offset:2px}
 .ovsyms[hidden],.ovcols[hidden]{display:none}
 .ovsub{font-size:12px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 0!important}
@@ -2149,9 +2161,9 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
    ===================================================================== */
 @media(min-width:601px){
  .colnew.colnew.colnew,.colnew.colnew.colnew:focus-within:has(.cnplus:focus){
-  padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed rgb(255 255 255/.7);
-  background:transparent;box-shadow:none;color:#fff;cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
- .colnew.colnew.colnew:hover{background:rgb(255 255 255/.08)}
+  padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--on,#fff) 70%,transparent);
+  background:transparent;box-shadow:none;color:var(--on,#fff);cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
+ .colnew.colnew.colnew:hover{background:color-mix(in srgb,var(--on,#fff) 8%,transparent)}
  .colnew.colnew.colnew.daynew,.colnew.colnew.colnew.daynew:focus-within:has(.cnplus:focus){
   border-color:color-mix(in srgb,var(--mute) 45%,transparent);color:var(--mute)}
  .colnew.colnew.colnew.daynew:hover{background:color-mix(in srgb,var(--mute) 8%,transparent)}
@@ -2163,7 +2175,7 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  .colnew .colnewin.colnewin:focus::placeholder,.colnew .daynewin.daynewin:focus::placeholder{color:var(--mute)}
  .colnew .cnplus{margin-left:0}
  .colnew .cnok{margin-right:-2px}
- .colnew.colnew:has(input:focus) .cnok{background:var(--c);color:#fff}
+ .colnew.colnew:has(input:focus) .cnok{background:var(--c);color:var(--on,#fff)}
  .colnew.colnew.daynew:has(input:focus) .cnok{background:var(--ink);color:var(--card)}
 }
 
@@ -2196,7 +2208,7 @@ span.check.due.rmark{display:grid;place-items:center;cursor:default;flex:none}
 span.check.due.rmark:hover{background:transparent}
 .duelbl{display:flex;align-items:center;gap:4px;margin-top:1px;font:600 12px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--c) 65%,var(--mute))}
 .duelbl svg{flex:none}
-.duelbl.duenow{color:var(--c)}
+.duelbl.duenow{color:var(--ct,var(--c))}
 .ht .duelbl{margin-top:2px}
 .dueset .sgrp:not(:has(input[name=timed][value=on]:checked)) .rdue{display:none}
 .zsec>.list.zone{min-height:0}
