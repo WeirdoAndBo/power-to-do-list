@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.15.0-d';
+const APP_VERSION = '1.15.1-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -2129,7 +2129,10 @@ function render() {
  closeKatMenu();
  document.body.classList.toggle('noanim', !state.anim);
  document.body.classList.toggle('vheute', state.view === 'heute');
- if (state.view === 'heute' && fabOpen) setFabOpen(false, false);
+ // 1.15.1 (Bo): Der runde „+“-Knopf steht auch im Tagesplan mit mehreren Tagen. Seine Zeilen schließen nur beim
+ // Wechsel zwischen Übersicht und Tagesplan, und wenn der Knopf gerade nicht zu sehen ist (Tagesplan nur heute)
+ if (fabOpen && (state.view !== fabView || (state.view === 'heute' && !isMultiDay()))) setFabOpen(false, false);
+ fabView = state.view;
  hot = null;
  // 1.1.2, Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der
  // Umschalter Übersicht/Heute an seine Stelle (CSS body.compact). Gilt auch in „Heute“, damit nichts springt.
@@ -2562,7 +2565,10 @@ function fitDayColumns() {
  const list = $('#daylist.daycols');
  if (!list) return;
  const dock = document.querySelector('.dock');
- const dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
+ let dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
+ // 1.15.1 (Bo): Mit mehreren Tagen steht am Desktop statt der Leiste der runde „+“-Knopf; die Spalten enden über ihm
+ const fab = $('#fab');
+ if (fab && getComputedStyle(fab).display !== 'none') dockHeight = Math.max(dockHeight, window.innerHeight - fab.getBoundingClientRect().top);
  const top = list.getBoundingClientRect().top + window.scrollY;
  const pad = 16;  // Innenabstand von #daylist unten (Schatten der Spalten)
  const room = window.innerHeight - dockHeight - top - pad + (isNarrow() ? DOCK_OVERLAP : 0);
@@ -2710,11 +2716,12 @@ document.addEventListener('change', event => {
  if (event.target.closest && event.target.closest('#qopts')) setTimeout(updateQuickBar, 0);
 });
 /* ---------- 1.4.0, Desktop: runder „+“-Knopf rechts unten ----------
-   Ersetzt in der Übersicht die Schnelleingabe unten (in „Heute“ bleibt sie). Ein Klick öffnet für jeden Bereich eine
+   Ersetzt in der Übersicht die Schnelleingabe unten, seit 1.15.1 auch im Tagesplan mit mehreren Tagen (nur heute: Leiste). Ein Klick öffnet für jeden Bereich eine
    Eingabezeile (wie die Schnelleingabe am Handy: dunkle Pille, links „+“ in der Bereichsfarbe, beim Tippen rechts
    ein Haken = Enter). Was man dort einträgt, landet in der Sammlung des Bereichs (ohne Sammlung: erste Spalte).
    Das „+“ des Knopfs dreht sich dabei zum „×“, das schließt die Zeilen wieder (ebenso Escape). */
 let fabOpen = false;
+let fabView = null;  // Ansicht beim letzten Zeichnen (render schließt die Zeilen beim Wechsel der Ansicht)
 const ICON_PLUS_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICON_CHECK_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Wohin der Knopf einträgt: die Sammlung des Bereichs, sonst seine erste sichtbare Spalte
@@ -7503,7 +7510,8 @@ document.addEventListener('click', event => {
    break;
   case 'qmore': setQuickOpen(!quickOpen); break;
   case 'qadd': quickAdd(); break;
-  case 'fab': setFabOpen(!fabOpen); break;
+  // 1.15.1 (Bo): Keine Zeile ist gleich aktiv, so zeigt jede ihr „+“ mit der Auswahl der Kartenart
+  case 'fab': setFabOpen(!fabOpen, false); break;
   case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
   case 'dnok': dayNewAdd(button.parentElement.querySelector('.daynewin')); break;
   case 'dheute': if (dayNewSource && dayNewSource.isConnected) dayNewAdd(dayNewSource, button.dataset.id, button.dataset.theme === '1'); dayNewSource = null; break;
