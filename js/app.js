@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.15.3-d';
+const APP_VERSION = '1.15.4-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -1044,6 +1044,15 @@ function columnsOf(bereich) {
  const shown = bereich && bereich.subs ? bereich.subs.filter(k => !k.hidden) : [];
  if (shown.length) return shown;
  return [{ id: '', name: bereich ? bereich.name : '' }];
+}
+// 1.15.4: Eingangsort eines Bereichs. Die eine Regel für alles, was ohne genaue Kategorie in einen Bereich kommt
+// (Schnelleingabe mit Bereichswahl, runder „+“-Knopf, Eingabe im Tagesplan, Karte oder To-Do auf eine Bereich-Leiste
+// ziehen): die Sammlung, wenn sie zu sehen ist, sonst die erste sichtbare Spalte. Gibt die Kategorie-ID zurück
+// ('' = Bereich ohne Kategorien).
+function eingangOf(bereich) {
+ if (!bereich) return '';
+ const sammlung = (bereich.subs || []).find(k => k.inbox && !k.hidden);
+ return (sammlung || columnsOf(bereich)[0]).id || '';
 }
 // Alle Bereiche, dazu „Ohne Bereich“, falls es To-Dos ohne Bereich gibt
 function visibleBereiche() {
@@ -2714,7 +2723,7 @@ function quickAdd(heuteBereichId, asTheme = false) {
  if (asks) {
   const bereich = getBereich(heuteBereichId);
   cat = bereich ? bereich.id : '';
-  area = bereich ? (bereich.subs.find(k => k.inbox) || bereich.subs[0] || {}).id || '' : '';
+  area = eingangOf(bereich);
  }
  const today = heuteMode;
  const todayDay = heuteMode ? shownPlanDay() : undefined;
@@ -2754,10 +2763,10 @@ let fabView = null;  // Ansicht beim letzten Zeichnen (render schließt die Zeil
 const ICON_PLUS_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICON_CHECK_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Wohin der Knopf einträgt: die Sammlung des Bereichs, sonst seine erste sichtbare Spalte
-const fabPlaceOf = bereich => bereich.subs.find(k => k.inbox && !k.hidden) || columnsOf(bereich)[0];
+
 function fabRowsHtml() {
  return state.cats.map(bereich => {
-  const kategorie = fabPlaceOf(bereich);
+  const kategorie = bereich.subs.find(k => k.id === eingangOf(bereich));
   return `<div class="fabfield" style="--c:${bereich.color}">${kindButtonHtml('fabplus', 'fab:' + bereich.id)}`
    + `<input class="fabin" data-cat="${bereich.id}" data-area="${kategorie ? kategorie.id : ''}" placeholder="Neues To-Do ${esc(bereich.name)}"`
    + ` aria-label="Neues To-Do in ${esc(bereich.name)}${kategorie && kategorie.name && kategorie.name !== bereich.name ? ' · ' + esc(kategorie.name) : ''}" autocomplete="off" enterkeyhint="done">`
@@ -3444,7 +3453,7 @@ function dayNewAdd(input, bereichId, asTheme = false) {
  closeKatMenu();
  const bereich = getBereich(bereichId) || (bereiche.length === 1 ? bereiche[0] : null);
  const cat = bereich ? bereich.id : '';
- const area = bereich ? (bereich.subs.find(k => k.inbox) || bereich.subs[0] || {}).id || '' : '';
+ const area = eingangOf(bereich);
  const day = input.dataset.day;
  undoSnapshot = snapshot();
  const prios = allCards().filter(c => !c.done && !c.backlog && isIn(c, cat, area)).map(c => c.prio);
@@ -4683,9 +4692,8 @@ function dragCard(event, grip) {
    if (!zone) return;
    const drop = zone.dataset;
    if (drop.drop === 'cat') {
-    // Auf eine Bereich-Leiste: in die erste Kategorie dieses Bereichs
-    const bereich = getBereich(drop.cat);
-    moveTo(id, { cat: drop.cat, area: bereich && bereich.subs.length ? bereich.subs[0].id : '' });
+    // Auf eine Bereich-Leiste: an den Eingangsort des Bereichs (eingangOf)
+    moveTo(id, { cat: drop.cat, area: eingangOf(getBereich(drop.cat)) });
    } else if (drop.bl !== undefined) {
     // In Zeitnah, Backlog oder Sammlung einer Spalte: an die Stelle der Lücke
     const order = dropOrder(gap, zone, id, source);
@@ -5024,8 +5032,7 @@ function dragTodo(event, item) {
     return;
    }
    const drop = target.zone.dataset;
-   const bereich = getBereich(drop.cat);
-   const area = drop.drop === 'cat' ? (bereich && bereich.subs.length ? (bereich.subs.find(k => !k.inbox) || bereich.subs[0]).id : '') : drop.area;
+   const area = drop.drop === 'cat' ? eingangOf(getBereich(drop.cat)) : drop.area;
    const bl = drop.bl === undefined ? undefined : drop.bl === '1';
    // 1.8.8: Reihenfolge genau so, wie die Lücke es gezeigt hat (die Karte des To-Dos bleibt mitgezählt, wenn sie bleibt)
    const order = drop.bl !== undefined ? dropOrder(gap, target.zone, id, gap.hidden) : null;
