@@ -1,7 +1,7 @@
 /* ============================================================================
    Datenspeicher der Power-Liste: die EINZIGE Stelle, an der die Liste gelesen und geschrieben wird.
 
-   js/app.js ruft nur PowerStore.read() (in load) und PowerStore.write(state) (in save) auf.
+   Die App (js/app/03-speichern.js) ruft nur PowerStore.read() (in load) und PowerStore.write(state) (in save) auf.
    Alles andere hier passiert im Hintergrund:
 
    1. Speichern im Browser (localStorage, Schlüssel STORAGE_KEY).

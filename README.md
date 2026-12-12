@@ -223,7 +223,7 @@ Gespeichert wird ein JSON-Objekt unter dem Schlüssel `powerliste-b-v1` im local
 }
 ```
 
-Ändert sich die Datenstruktur, wird `FORMAT` in `js/app.js` erhöht und `migrate()` bringt ältere Daten auf den neuen Stand. Sicherungen aus einer neueren App-Version werden abgelehnt statt falsch gelesen.
+Ändert sich die Datenstruktur, wird `FORMAT` in `js/app/01-grundlagen.js` erhöht und `migrate()` bringt ältere Daten auf den neuen Stand. Sicherungen aus einer neueren App-Version werden abgelehnt statt falsch gelesen.
 
 ## Ordnerstruktur
 Wer am Code arbeiten will: Aufbau, Datenmodell und Arbeitsweise stehen in [DEVELOPING.md](DEVELOPING.md).
@@ -232,7 +232,7 @@ Wer am Code arbeiten will: Aufbau, Datenmodell und Arbeitsweise stehen in [DEVEL
 ```
 index.html             Einstieg der App
 css/app.css            Gestaltung
-js/app.js              Logik, Ansichten, Export/Import
+js/app/                Logik, Ansichten, Export/Import (14 Teile, siehe DEVELOPING.md)
 js/store.js            Laden und Speichern der Liste, merkt sich Änderungen für die Synchronisation
 js/sync.js             Synchronisation: Verschlüsselung, GitHub, Einstellungen, Statusanzeige
 sw.js                  Service Worker für den Offline-Betrieb
@@ -246,7 +246,7 @@ archiv/v3-voll.html    ältere, umfangreichere Fassung (Routinen, Fokus-Bereiche
 ```
 
 ## Neue Version veröffentlichen
-Bei jeder Änderung an den App-Dateien die Versionsnummer in `sw.js` (`VERSION`) und in `js/app.js` (`APP_VERSION`) erhöhen. Sonst behalten installierte Apps die alte Fassung im Offline-Cache. Neue Dateien zusätzlich in die Liste `FILES` in `sw.js` eintragen.
+Bei jeder Änderung an den App-Dateien die Versionsnummer in `sw.js` (`VERSION`) und in `js/app/01-grundlagen.js` (`APP_VERSION`) erhöhen. Sonst behalten installierte Apps die alte Fassung im Offline-Cache. Neue Dateien zusätzlich in die Liste `FILES` in `sw.js` eintragen.
 
 ## Hosting
 Die App wird über **GitHub Pages** veröffentlicht unter:
@@ -270,7 +270,7 @@ Alle Pfade in der App sind relativ (`manifest.webmanifest`, Icons, `sw.js`, `sta
 - Installation: Am Handy bzw. in Chrome/Edge wie unter „Installieren“ beschrieben.
 
 ### Nach Änderungen
-Jede Änderung, die auf `main` landet, wird automatisch neu veröffentlicht. Damit installierte Apps die neue Fassung auch bekommen, **immer `VERSION` in `sw.js` erhöhen** (und `APP_VERSION` in `js/app.js` gleich setzen). Ohne neue Versionsnummer liefert der Service Worker weiter die alte Fassung aus dem Offline-Cache. Nach dem Hochladen braucht eine installierte App meist ein- bis zweimal Schließen und Öffnen, bis die neue Version angezeigt wird.
+Jede Änderung, die auf `main` landet, wird automatisch neu veröffentlicht. Damit installierte Apps die neue Fassung auch bekommen, **immer `VERSION` in `sw.js` erhöhen** (und `APP_VERSION` in `js/app/01-grundlagen.js` gleich setzen). Ohne neue Versionsnummer liefert der Service Worker weiter die alte Fassung aus dem Offline-Cache. Nach dem Hochladen braucht eine installierte App meist ein- bis zweimal Schließen und Öffnen, bis die neue Version angezeigt wird.
 
 ### Gut zu wissen
 - GitHub Pages hat **keine Vorschau-Adressen pro Pull Request**. Änderungen sieht man online erst nach dem Mergen in `main`. Vorher lokal testen (siehe „Lokal öffnen“).
