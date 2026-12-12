@@ -1319,7 +1319,7 @@ function todaySwitchHtml(task, mini) {
   + ` title="${planWindow().length > 1 ? 'Tag wählen' : 'Für heute'} – mit allen Vorher-To-Dos">`
   + `${showDay ? `<span>${esc(dayLabel(day, true))}</span>` : ''}<i></i></button>`;
 }
-// Titel eines To-Dos. 1.0.47: Doppelt antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
+// Titel eines To-Dos. 1.15.2-d: Einmal antippen = direkt hier bearbeiten (vorher seit 1.0.47 doppelt) (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
 function titleHtml(task, noFold = false) {
  // 1.7.5: Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
@@ -1332,7 +1332,7 @@ function titleHtml(task, noFold = false) {
   ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
    + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${listItems.length ? count : ''}${ICON_CHEVRON}</button>`
   : '';
- return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>${chip}`;
+ return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Antippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten">${esc(shownTitle(task))}</span>${chip}`;
 }
 // 1.9.0: Themenkarte ein- oder ausklappen (Pfeil rechts im Kopf)
 function toggleCardFold(id) {
@@ -7488,12 +7488,10 @@ document.addEventListener('click', event => {
   case 'del': deleteWithUndo(id); break;
   case 'add': addTask(); break;
   case 'rename':
-   if (secondTap(button)) { clearTimeout(listFoldTimer); clearTimeout(foldTimer); startRename(button.matches('.t') ? button : button.querySelector('.t')); }
-   // 1.7.2: Auch mit der Maus klappt ein Klick auf den Namen Listen und Ketten auf und zu (wie am Handy, nach
-   // kurzer Wartezeit, denn ein zweiter Klick bearbeitet den Text). Der Pfeil daneben klappt sofort.
-   else if (event.target.closest('.lfold') && isList(getTask(id))) toggleListFold(id, 0);
-   else if (button.closest('.titem') && isList(getTask(id))) toggleListFold(id);
-   else if (button.closest('.titem')?.querySelector(':scope>.trow .fcount')) toggleFoldSoon(id);
+   // 1.15.2-d (Bo, zum Ausprobieren): Einmal auf den Text tippen öffnet sofort den Bearbeitungsmodus.
+   // Listen und Ketten klappen nur noch über den Pfeil daneben (.lfold bzw. .fcount) auf und zu.
+   clearTimeout(listFoldTimer); clearTimeout(foldTimer);
+   startRename(button.matches('.t') ? button : button.querySelector('.t'));
    break;
   case 'lcopy': copyList(id); break;
   // 1.10.1: Erledigte To-Dos (Kasten „Erledigt“, „Heute geschafft“): ⋯ oder Doppeltipp auf den Text = Einstellungen
