@@ -5,7 +5,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Auf einen Blick
 
 - Keine Werkzeuge nötig: kein Build, kein npm, keine Bibliotheken. Datei ändern, Browser neu laden, fertig.
-- Die Logik steht in **`js/app/`**, aufgeteilt in 14 nummerierte Teile (siehe „Welche Datei enthält was“), die ganze Gestaltung in **`css/app.css`**. Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
+- Die Logik steht in **`js/app/`**, aufgeteilt in 15 nummerierte Teile (siehe „Welche Datei enthält was“), die ganze Gestaltung in **`css/app.css`**. Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
 - Der Zustand der App ist ein einziges Objekt `state`. Jede Änderung folgt demselben Muster:
   **`state` ändern → `save()` → `render()`**.
 - Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `todoCardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
@@ -15,7 +15,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ```
 index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
 css/app.css            Gestaltung (Farben ganz oben in :root)
-js/app/01-… bis 14-…  Logik, Ansichten, Dialoge, Export/Import (Teile in Ladereihenfolge)
+js/app/01-… bis 15-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung (Teile in Ladereihenfolge)
 js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
 js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
 sw.js                  Service Worker: legt die Dateien für den Offline-Betrieb ab
@@ -118,7 +118,7 @@ To-Do = {
 
 ## Welche Datei enthält was
 
-Die Logik liegt in `js/app/`, in 14 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
+Die Logik liegt in `js/app/`, in 15 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
 
 Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am schnellsten findet man etwas, indem man im Editor über alle Dateien nach dem Funktionsnamen oder einem sichtbaren Text sucht.
 
@@ -138,6 +138,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `12-sicherung.js` | Kurzbefehle des App-Symbols, Einstellungen, Export und Import | `syncShortcuts`, `settingsDialog`, `exportData`, `readBackup`, `importFile` |
 | `13-ereignisse.js` | Verteilerstelle für Finger und Tasten, alle Klicks auf Knöpfe (`data-act`), Doppeltippen, Rechtsklick, Tastenkürzel | `VERTEILER`, der Klick-Empfänger mit dem großen `switch`, `toggleToday`, `toggleBereich`, `openContextMenu`, `todoKey` |
 | `14-start.js` | Start: Daten laden, neuen Tag prüfen, anzeigen, Updates erkennen, Synchronisation starten | `PowerSync.init(...)` |
+| `15-anleitung.js` | Bedienungsanleitung im Menü ⋯: Text in aufklappbaren Abschnitten und die animierten Beispielbilder (HTML/CSS-Nachbauten, Klassen `anl-…`/`ad-…` in `css/app.css`). Wird nach dem Start geladen, legt aber nur Funktionen an. Wer die Bedienung ändert, passt hier den Text an. | `anleitungDialog`, `anleitungHtml`, `ANL_FIGS` |
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 

@@ -366,6 +366,7 @@ document.addEventListener('click', event => {
   case 'insroot': startInsertRoot(button); break;
   case 'inbox': sortInbox(); break;
   case 'menu': openAppMenu(button); break;
+  case 'anleitung': closeKatMenu(); anleitungDialog(); break;
   case 'about': closeKatMenu(); aboutDialog(); break;
   case 'kurzbefehle': closeKatMenu(); kurzbefehleDialog(); break;
   case 'theme': closeKatMenu(); themeDialog(); break;
