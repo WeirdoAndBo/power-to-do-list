@@ -1,0 +1,730 @@
+// Meine Power-Liste, Teil 04: Datenlogik: wer gehört zu wem, Karten und Ketten, und wo (Bereich, Kategorie) ein To-Do steht.
+// Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
+/* ---------- Datenlogik: wer gehört zu wem ----------
+   Die To-Dos bilden ein Netz: needs = geht ohne das nicht (sperrt), soft = hilft nur.
+   Ein Vorher-To-Do kann zu mehreren To-Dos gehören. „Eltern“ eines To-Dos sind die To-Dos,
+   vor denen es erledigt werden soll. */
+const getTask = id => state.tasks[id];
+const getBereich = id => state.cats.find(bereich => bereich.id === id);
+// In state.tasks liegen auch die Karten (kind: 'card'). allTasks() sind nur die To-Dos.
+const isCard = task => !!task && task.kind === 'card';
+const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
+const allCards = () => Object.values(state.tasks).filter(isCard);
+// Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
+// „Direkt machbar“ (task.free) gibt es nicht mehr, daraus sind Zusammenführungen geworden (migrateFree).
+const isOpen = id => getTask(id) && !getTask(id).done;
+const openNeeds = task => task.needs.filter(isOpen);
+// Machbar von Hand (optionales Feld task.ready, im ⋯ eines To-Dos): 'yes' = direkt machbar, auch wenn es
+// noch auf etwas wartet; 'no' = noch nicht machbar, auch ohne Abhängigkeit; fehlt = automatisch (nach den Linien).
+// Gilt nur fürs Ausgrauen, „Nur Startklares“ und den Tagesplan. Die Linien (openNeeds) bleiben, wie sie sind.
+const isWaiting = task => !task.done && (task.ready === 'no' || (task.ready !== 'yes' && openNeeds(task).length > 0));
+// Alle noch offenen Unter-To-Dos (needs und soft). Für „Nur Startklares“ und das Ausgrauen in der
+// Übersicht: Ein To-Do ist erst startklar, wenn keines seiner Unter-To-Dos mehr offen ist.
+const openBefore = task => isWaiting(task) ? openNeeds(task) : [];
+// Alle To-Dos, vor denen id kommt (needs und soft)
+const parentsOf = id => allTasks().filter(parent => parent.needs.includes(id) || parent.soft.includes(id));
+
+// Alle Ziele, zu denen ein To-Do gehört, auch über mehrere Ebenen
+function goalsOf(id) {
+ const goals = [];
+ const seen = new Set();
+ const toVisit = [id];
+ while (toVisit.length) {
+  const current = toVisit.pop();
+  if (seen.has(current) || !getTask(current)) continue;
+  seen.add(current);
+  if (getTask(current).goal && current !== id) goals.push(getTask(current));
+  parentsOf(current).forEach(parent => toVisit.push(parent.id));
+ }
+ return goals;
+}
+// Das To-Do selbst plus alle seine Vorher-To-Dos, alle Ebenen (als Set von IDs)
+function taskAndAllBefore(id) {
+ const seen = new Set();
+ const toVisit = [id];
+ while (toVisit.length) {
+  const current = toVisit.pop();
+  if (seen.has(current) || !getTask(current)) continue;
+  seen.add(current);
+  toVisit.push(...getTask(current).needs, ...getTask(current).soft);
+ }
+ return seen;
+}
+// Alle Wege vom To-Do hoch bis zu einem Ziel (bei geteilten Schritten mehrere).
+// Jeder Weg ist eine Liste von IDs, beginnend mit dem To-Do selbst.
+function pathsToGoals(id, seen = new Set()) {
+ if (seen.has(id)) return [];
+ const isStart = seen.size === 0;
+ const seenWithMe = new Set(seen).add(id);
+ const task = getTask(id);
+ const parents = parentsOf(id);
+ if (!parents.length || (task.goal && !isStart)) return [[id]];
+ return parents.flatMap(parent => pathsToGoals(parent.id, seenWithMe).map(path => [id, ...path]));
+}
+// Welche To-Dos als Vorher-To-Do verknüpft werden dürfen, ohne dass ein Kreis entsteht
+function canPrecede(parentId) {
+ const parent = getTask(parentId);
+ return allTasks().filter(t => !t.done && t.id !== parentId && !taskAndAllBefore(t.id).has(parentId)
+  && !parent.needs.includes(t.id) && !parent.soft.includes(t.id));
+}
+// Macht task zum Vorher-To-Do von parent. kind: 'hard' = geht sonst nicht, 'help' = würde nur helfen.
+// Bei „geht sonst nicht“ rutscht task in der Sortierung über parent.
+// „Würde nur helfen“ gibt es nicht mehr, kind wird nicht mehr beachtet.
+function linkBefore(parent, task) {
+ parent.needs.push(task.id);
+ task.prio = Math.max(task.prio, parent.prio + 1);
+}
+// Legt ein neues To-Do an und gibt es zurück (speichert noch nicht)
+function createTask(title, extra = {}) {
+ const task = {
+  id: uid(), t: title, needs: [], soft: [], done: false, goal: false, cat: null, prio: 0,
+  created: Date.now(), doneAt: null, ...extra
+ };
+ // Neu in „Heute“ angelegt = für den Standardtag des Planungszeitraums (bei „Morgen“ also für morgen)
+ if (task.today && !task.todayDay) task.todayDay = planDefaultDay();
+ state.tasks[task.id] = ensureList(task);
+ return task;
+}
+/* Listen. Beginnt der Text eines To-Dos mit „Liste:“, hat es eine einfache Abhak-Liste (task.list,
+   Einträge {id, t, done}). Die Einträge sind keine eigenen To-Dos. Nimmt man „Liste:“ wieder weg, ist die Liste
+   ausgeblendet, aber nicht gelöscht; mit „Liste:“ ist sie wieder da. */
+const LIST_PATTERN = /^\s*liste\s*:\s*/i;
+const isList = task => !!task && LIST_PATTERN.test(task.t);
+const shownTitle = task => isList(task) ? task.t.replace(LIST_PATTERN, '') || 'Liste' : task.t;
+function ensureList(task) {
+ if (isList(task) && !Array.isArray(task.list)) task.list = [];
+ return task;
+}
+// Sortierung: höhere prio zuerst, sonst das ältere zuerst
+const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
+// Hat eine Karte ein wichtiges offenes To-Do? oder ist die ganze Karte wichtig (card.important)?
+const hasImportant = card => !!(card && card.important && !card.done) || openTodosOf(card).some(t => t.important);
+const byImportantThenPrio = (a, b) => hasImportant(b) - hasImportant(a) || byPrio(a, b);
+
+/* ---------- Karten und Ketten ----------
+   Eine Karte (kind: 'card') liegt wie ein To-Do in state.tasks, damit Speichern, Sicherung und Abgleich sie wie
+   jedes andere Ding behandeln. Felder der Karte: id, kind, t (Titel des Kopfs, '' = kein Kopf), cat/area (Ort),
+   backlog, prio (Reihenfolge in der Spalte), created, done/doneAt (nur mit Kopf: Kopf abgehakt), needs/soft (leer).
+   Ein To-Do auf einer Karte: in = ID der Karte, ord = Platz auf der Karte (0 = ganz oben, das Erste zuerst).
+   Kette: Hat ein To-Do das To-Do direkt darüber in needs, hängt es daran (Linie zwischen den Häkchen) und ist
+   ausgegraut, bis das darüber erledigt ist. Weitere needs = „Erst freischalten nach …“ (Stift), ohne Linie.
+   „Parallel“ = hängt an nichts. */
+const byOrd = (a, b) => (a.ord ?? 0) - (b.ord ?? 0) || a.created - b.created;
+// Karte eines To-Dos (bei einer Karte: sie selbst). null = gehört (noch) zu keiner Karte.
+function cardOf(task) {
+ if (!task) return null;
+ if (isCard(task)) return task;
+ const card = getTask(task.in);
+ return isCard(card) ? card : null;
+}
+const todosOf = card => card ? allTasks().filter(t => t.in === card.id).sort(byOrd) : [];
+const openTodosOf = card => todosOf(card).filter(t => !t.done);
+const hasHead = card => !!(card && typeof card.t === 'string' && card.t.trim());
+// Themenkarte = Karte mit Kopf (der Kopf darf leer sein). Aus einem einzelnen To-Do wird eine, sobald ein
+// zweites To-Do dazukommt (Kette oder parallel). Sie bleibt Themenkarte, auch wenn nur noch ein To-Do darauf steht.
+const isTheme = card => !!(card && (card.theme || hasHead(card)));
+// Lesbarer Name einer Karte: Kopf, sonst das erste offene To-Do
+const cardLabel = card => hasHead(card) ? card.t : ((openTodosOf(card)[0] || todosOf(card)[0] || {}).t || 'Karte');
+function newCard(extra = {}) {
+ const card = { id: uid(), kind: 'card', t: '', needs: [], soft: [], done: false, doneAt: null, goal: false,
+  cat: null, area: null, backlog: false, prio: 0, created: Date.now(), ...extra };
+ state.tasks[card.id] = card;
+ return card;
+}
+/* Zusammenführung. Ein To-Do kann auf mehrere To-Dos derselben Karte warten, die nicht aufeinander
+   aufbauen (Bewerbung abschicken wartet auf „Lebenslauf schreiben“ und „Bewerbungsfoto machen“). Jedes davon ist
+   das Ende eines eigenen Zweigs (der wieder eine Kette sein kann). Auf der Karte gilt dafür (treeifyCard):
+   jedes offene To-Do wird höchstens von einem To-Do derselben Karte gebraucht (chainNext), und die Zweige stehen
+   direkt über dem To-Do, das auf sie wartet, jeder Zweig am Stück. Ein Vorgänger = Kette, mehrere = Zusammenführung.
+   chainPreds = alle To-Dos derselben Karte, auf die task wartet (stehen darüber), von oben nach unten. */
+function chainPreds(task) {
+ const card = cardOf(task);
+ if (!card || isCard(task)) return [];
+ return [...new Set(task.needs)].map(getTask).filter(t => t && t.in === card.id && byOrd(t, task) < 0).sort(byOrd);
+}
+// Das To-Do direkt darüber, an dem task hängt (bei einer Zusammenführung das Ende des untersten Zweigs)
+const chainPrev = task => chainPreds(task).at(-1) || null;
+// Das To-Do derselben Karte, das auf task wartet (darunter). Offene zuerst.
+function chainNext(task) {
+ const card = cardOf(task);
+ if (!card || isCard(task)) return null;
+ const below = todosOf(card).filter(t => byOrd(t, task) > 0 && t.needs.includes(task.id));
+ return below.find(t => !t.done) || below[0] || null;
+}
+// task und alles auf seiner Karte, worauf es (über beliebig viele Schritte) wartet, von oben nach unten
+function subtreeOf(task) {
+ const seen = new Set([task]);
+ const visit = t => chainPreds(t).forEach(p => { if (!seen.has(p)) { seen.add(p); visit(p); } });
+ visit(task);
+ return [...seen].sort(byOrd);
+}
+const renumber = list => list.forEach((t, i) => { t.ord = i; });
+const replaceNeed = (task, oldId, newId) => {
+ task.needs = [...new Set(task.needs.map(x => x === oldId ? newId : x).filter(Boolean))];
+};
+// Nimmt ein To-Do aus seiner Kette: A → B → C, B raus = A → C. Wartete B auf mehrere (Zusammenführung),
+// wartet C danach auf alle diese.
+function unhook(task) {
+ const preds = chainPreds(task).map(p => p.id);
+ const next = chainNext(task);
+ if (next) next.needs = [...new Set(next.needs.flatMap(x => x === task.id ? preds : [x]))];
+ task.needs = task.needs.filter(x => !preds.includes(x));
+}
+// Setzt ein (schon ausgehängtes) To-Do auf eine Karte. kind:
+//   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref),
+//   'parallel' = direkt unter ref, ohne Linie zu ref, 'parbefore' = über den Anfang von ref (samt allem davor).
+//   Wartet etwas auf ref, wartet es bei 'parallel' und 'parbefore' auch auf das neue To-Do (Zusammenführung,
+//   ein zweiter Zweig neben ref). Am Ende einer Kette (es wartet nichts auf ref) ist es ganz unabhängig.
+//   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein,
+//   zwischen zwei Zweigen einer Zusammenführung wird es ein weiterer Zweig.
+function hookTodo(task, card, kind, refId) {
+ const ref = refId ? getTask(refId) : null;
+ const list = todosOf(card).filter(t => t !== task);
+ let index = 0;
+ if (kind === 'before' && ref) {
+  index = list.indexOf(ref);
+  // Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
+  const preds = chainPreds(ref).map(p => p.id);
+  task.needs.push(...preds);
+  ref.needs = [...ref.needs.filter(x => !preds.includes(x)), task.id];
+ } else if (kind === 'after' && ref) {
+  index = list.indexOf(ref) + 1;
+  const next = chainNext(ref);
+  if (next) replaceNeed(next, ref.id, task.id);
+  task.needs.push(ref.id);
+ } else if (kind === 'parbefore' && ref) {
+  // parallel davor = über den Anfang von ref (samt allem davor), ohne Linie
+  index = list.indexOf(subtreeOf(ref).filter(t => t !== task)[0] || ref);
+  const next = chainNext(ref);
+  if (next && next !== task) next.needs.push(task.id);
+ } else if (kind === 'parallel' && ref) {
+  index = list.indexOf(ref) + 1;
+  const next = chainNext(ref);
+  if (next && next !== task) next.needs.push(task.id);
+ } else {
+  index = ref && list.includes(ref) ? list.indexOf(ref) + 1 : 0;
+  const below = list[index];
+  if (ref && below && below.needs.includes(ref.id)) {
+   replaceNeed(below, ref.id, task.id);
+   task.needs.push(ref.id);
+  } else if (ref) {
+   const next = chainNext(ref);
+   if (next && !next.done && next !== task) next.needs.push(task.id);
+  }
+ }
+ if (index < 0) index = list.length;
+ task.needs = [...new Set(task.needs)].filter(x => x !== task.id);
+ delete task.free;   // altes Feld „direkt machbar“ (siehe migrateFree)
+ task.in = card.id;
+ task.goal = false;
+ task.cat = null;
+ task.area = null;
+ task.backlog = !!card.backlog;
+ list.splice(index, 0, task);
+ renumber(list);
+ if (card.done) { card.done = false; card.doneAt = null; }
+}
+// Neues To-Do auf einer Karte anlegen (speichert noch nicht)
+function insertTodo(text, card, kind, refId) {
+ const task = createTask(text, { in: card.id, ord: 0, backlog: !!card.backlog });
+ const ref = refId && getTask(refId);
+ // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Heute-Schalter)
+ if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayDay = ref.todayDay || null; task.todayOrder = nextTodayOrder(); }
+ // Karte mit Themenkopf ist für heute: neues To-Do darauf auch
+ else if (card.today && !card.done) { task.today = true; task.todayBy = card.id; task.todayDay = card.todayDay || null; task.todayOrder = card.todayOrder; }
+ hookTodo(task, card, kind, refId);
+ return task;
+}
+// To-Do an eine andere Stelle (auch auf eine andere Karte) ziehen
+function moveTodo(id, cardId, afterId) {
+ const task = getTask(id);
+ const card = getTask(cardId);
+ if (!task || !isCard(card) || afterId === id) return false;
+ unhook(task);
+ hookTodo(task, card, 'at', afterId || '');
+ return true;
+}
+// To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
+// chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie; liegt ref in
+// einer Kette, kommt es über deren Anfang bzw. unter deren Ende. Ohne ref: ganz oben auf die Karte.
+// Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
+function placeTodo(id, cardId, refId, side, chain) {
+ const task = getTask(id);
+ const card = getTask(cardId);
+ const ref = refId ? getTask(refId) : null;
+ if (!task || !isCard(card) || refId === id || (refId && !ref)) return false;
+ unhook(task);
+ if (!ref) hookTodo(task, card, 'at', '');
+ else if (chain) hookTodo(task, card, side === 'before' ? 'before' : 'after', ref.id);
+ else hookTodo(task, card, side === 'before' ? 'parbefore' : 'parallel', ref.id);
+ if ([...task.needs, ...task.soft].some(x => x !== task.id && taskAndAllBefore(x).has(task.id))) return 'cycle';
+ return true;
+}
+// To-Do unter die Karte ziehen: wird eine eigene Karte an diesem Ort. order = IDs der Karten der Ablagefläche
+// von oben nach unten, an der Stelle der neuen Karte steht die ID des To-Dos.
+function todoToNewCard(id, { cat, area, bl }, order) {
+ const task = getTask(id);
+ const oldCard = cardOf(task);
+ if (!task) return null;
+ unhook(task);
+ const card = newCard({ cat: cat || null, area: area || null, backlog: bl === undefined ? !!(oldCard && oldCard.backlog) : !!bl });
+ hookTodo(task, card, 'at', '');
+ if (order) order.map(x => x === id ? card.id : x).forEach((x, i) => { if (getTask(x)) getTask(x).prio = order.length - i; });
+ return card;
+}
+// Bringt Karten und To-Dos in Ordnung. Läuft bei jedem Speichern und beim Laden alter Daten:
+// To-Dos ohne Karte bekommen eine (adoptLoose), leere Karten ohne Kopf verschwinden, Plätze werden durchgezählt.
+function normalizeCards() {
+ adoptLoose();
+ migrateFree();
+ sortRegular();
+ allCards().forEach(card => {
+  const todos = todosOf(card);
+  if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
+  if (todos.length > 1 || hasHead(card)) card.theme = true;
+  if (card.done && todos.some(t => !t.done)) { card.done = false; card.doneAt = null; }
+  card.needs = [];
+  card.soft = [];
+  renumber(todos);
+  treeifyCard(card);
+  todos.forEach(t => { t.backlog = !!card.backlog; });
+ });
+ // „Würde nur helfen“ gibt es nicht. Reste aus alten Daten weg.
+ allTasks().forEach(t => { if (t.soft && t.soft.length) t.soft = []; });
+}
+/* Abschnitt „Regelmäßig“ (über dem Backlog). Karten, auf denen nur wiederholte To-Dos stehen, haben
+   karte.regel = true und stehen dort (nie im Backlog). Wiederholte To-Dos dürfen überall hin (einfügen, ziehen,
+   „Wiederholen …“), rutschen aber beim Speichern von selbst dorthin: Steht ein wiederholtes To-Do auf einer Karte mit
+   offenen normalen To-Dos, kommt jedes wiederholte To-Do dieser Karte auf eine eigene Karte in derselben Spalte.
+   Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah.
+   Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale. */
+function sortRegular() {
+ const split = (card, list, extra) => {
+  list.forEach(t => { unhook(t); });
+  list.forEach(t => { t.in = newCard({ cat: card.cat, area: card.area, prio: card.prio, ...extra }).id; t.ord = 0; });
+ };
+ allCards().forEach(card => {
+  const todos = todosOf(card);
+  // Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
+  // (normale und wiederholte To-Dos). Nichts rutscht heraus.
+  if (isRepeating(card)) { card.regel = true; card.backlog = false; return; }
+  const reps = todos.filter(isRepeating);
+  const others = todos.filter(t => !isRepeating(t) && !t.done);
+  if (!reps.length) { if (card.regel) delete card.regel; return; }
+  if (!others.length) { card.regel = true; card.backlog = false; return; }
+  if (card.regel) split(card, others, { backlog: false });
+  else split(card, reps, { regel: true, backlog: false });
+ });
+}
+/* „Direkt machbar“ (task.free, aus älteren Ständen) wird zur Zusammenführung. Ein freies Glied F wartete nicht
+   auf das To-Do darüber, wer darunter hing, wartete aber auf beide. Jetzt: F wartet auf nichts, das nächste normale
+   Glied darunter wartet direkt auf F und auf alles, was es über F hinweg brauchte. Belege → Login (direkt machbar)
+   → abschicken wird: abschicken wartet auf Belege und auf Login (zwei Zweige). Weil ältere Stände Karten, auf denen
+   ein To-Do auf zwei unabhängige To-Dos wartete, genau so in eine Kette gelegt hat, kommen diese damit zurück.
+   Läuft bei jedem Speichern, also auch für Daten von Geräten mit älterer Version. */
+function migrateFree() {
+ if (!allTasks().some(t => t.free)) return;
+ const extra = new Map();
+ allTasks().forEach(t => {
+  if (t.free || t.done) return;
+  const add = [];
+  const seen = new Set([t.id]);
+  for (let p = chainPrev(t); p && p.free && !seen.has(p.id); p = chainPrev(p)) {
+   seen.add(p.id);
+   const above = chainPrev(p);
+   if (above && !above.done && !t.needs.includes(above.id) && !add.includes(above.id)) add.push(above.id);
+  }
+  if (add.length) extra.set(t, add);
+ });
+ allTasks().filter(t => t.free).forEach(t => {
+  const prev = chainPrev(t);
+  if (prev) t.needs = t.needs.filter(x => x !== prev.id);
+  delete t.free;
+ });
+ extra.forEach((add, t) => { t.needs.push(...add); });
+}
+/* Auf einer Karte gibt es Ketten (1 → 2 → 3), Paralleles und Zusammenführungen (ein To-Do wartet auf
+   mehrere Zweige direkt darüber). Abhängigkeiten von anderen Karten bleiben in needs und werden beim Zeichnen
+   gespiegelt (mirrorIds). Läuft bei jedem Speichern und beim Laden (normalizeCards), bringt also auch alte Daten und
+   Daten von anderen Geräten in diese Form. Nur offene To-Dos zählen:
+   - Wartet ein To-Do auf eines weiter unten auf derselben Karte (nur nach Abgleich alter Geräte denkbar): fällt weg.
+   - Wartet ein To-Do auf X und auf etwas, das ohnehin schon auf X wartet: X fällt weg (doppelt).
+   - Warten zwei To-Dos auf dasselbe X (Abzweig): Das untere wartet stattdessen auf das obere (das selbst auf X
+     wartet). Strenger, aber keine Abhängigkeit geht verloren; ein To-Do steht immer nur an einer Stelle.
+   - Reihenfolge: Jedes To-Do steht direkt unter seinen Zweigen, jeder Zweig am Stück. Zweige und Bäume bleiben in der
+     Reihenfolge ihres jeweils obersten To-Dos. */
+function treeifyCard(card) {
+ for (let round = 0; round < 200; round++) {
+  const list = todosOf(card);
+  const open = list.filter(t => !t.done);
+  const pos = new Map(open.map((t, i) => [t.id, i]));
+  const own = t => [...new Set(t.needs)].filter(x => pos.has(x));
+  let changed = false;
+  open.forEach(t => {
+   const down = own(t).filter(x => pos.get(x) >= pos.get(t.id));
+   if (down.length) { t.needs = t.needs.filter(x => !down.includes(x)); changed = true; }
+  });
+  if (changed) continue;
+  const ancestors = t => {
+   const seen = new Set();
+   const visit = x => own(getTask(x)).forEach(y => { if (!seen.has(y)) { seen.add(y); visit(y); } });
+   visit(t.id);
+   return seen;
+  };
+  open.forEach(t => {
+   const need = own(t);
+   const extra = need.filter(x => need.some(y => y !== x && ancestors(getTask(y)).has(x)));
+   if (extra.length) { t.needs = t.needs.filter(x => !extra.includes(x)); changed = true; }
+  });
+  if (changed) continue;
+  const succ = new Map();
+  for (const t of open) {
+   for (const x of own(t)) {
+    if (!succ.has(x)) { succ.set(x, t); continue; }
+    const first = succ.get(x);
+    t.needs = [...new Set(t.needs.map(y => y === x ? first.id : y))];
+    changed = true;
+    break;
+   }
+   if (changed) break;
+  }
+  if (changed) continue;
+  // Reihenfolge: Zweige (in ihrer bisherigen Reihenfolge) direkt über dem To-Do, das auf sie wartet
+  const children = new Map(open.map(t => [t.id, []]));
+  const roots = [];
+  open.forEach(t => { const s = succ.get(t.id); if (s) children.get(s.id).push(t); else roots.push(t); });
+  // Zweige und Bäume in der Reihenfolge, in der ihr oberstes To-Do steht
+  const top = new Map();
+  const topOf = t => {
+   if (!top.has(t.id)) top.set(t.id, Math.min(pos.get(t.id), ...children.get(t.id).map(topOf)));
+   return top.get(t.id);
+  };
+  const byTop = (a, b) => topOf(a) - topOf(b);
+  const order = [];
+  const emit = t => { children.get(t.id).sort(byTop).forEach(emit); order.push(t); };
+  roots.sort(byTop).forEach(emit);
+  if (order.every((t, i) => t === open[i])) return;
+  let k = 0;
+  renumber(list.map(t => t.done ? t : order[k++]));
+  return;
+ }
+}
+// To-Dos ohne Karte (alte Daten mit Haupt-To-Do und Unter-To-Dos, oder frisch über ein älteres Popup angelegt):
+// Jedes oberste To-Do bekommt eine Karte ohne Kopf. Seine Unter-To-Dos stehen darüber, in der Reihenfolge, in der
+// man sie erledigt; das bisherige Haupt-To-Do ist das letzte. „Hilft nur“ entfällt.
+function adoptLoose() {
+ const loose = allTasks().filter(t => !cardOf(t));
+ if (!loose.length) return;
+ loose.forEach(t => { delete t.in; });
+ const looseIds = new Set(loose.map(t => t.id));
+ const beforeOf = t => [...t.needs, ...t.soft].filter(x => looseIds.has(x));
+ const hasLooseParent = id => loose.some(p => p.needs.includes(id) || p.soft.includes(id));
+ const seen = new Set();
+ const roots = [...loose.filter(t => !hasLooseParent(t.id)).sort(byPrio), ...loose];  // danach: Reste aus Kreisen
+ roots.forEach(root => {
+  if (seen.has(root.id)) return;
+  const order = [];
+  const visit = t => {
+   if (!t || seen.has(t.id)) return;
+   seen.add(t.id);
+   beforeOf(t).forEach(x => visit(getTask(x)));
+   order.push(t);
+  };
+  visit(root);
+  // Hängt das oberste vor einem To-Do, das schon auf einer Karte steht: auf diese Karte, direkt davor
+  const cardedParent = allTasks().find(p => cardOf(p) && (p.needs.includes(root.id) || p.soft.includes(root.id)));
+  let card;
+  let list;
+  if (cardedParent) {
+   card = cardOf(cardedParent);
+   list = todosOf(card);
+   list.splice(list.indexOf(cardedParent), 0, ...order);
+  } else {
+   const bereichId = bereicheOf(root)[0] || null;
+   card = newCard({
+    cat: bereichId, area: bereichId ? kategorieIn(root, bereichId) || null : null,
+    backlog: !!root.backlog, prio: root.prio || 0, created: root.created || Date.now()
+   });
+   list = order;
+  }
+  order.forEach(t => {
+   t.in = card.id;
+   t.goal = false;
+   t.cat = null;
+   t.area = null;
+   t.soft = [];
+  });
+  renumber(list);
+ });
+}
+
+// „Heute“ an/aus. Beim Anschalten kommen alle offenen Vorher-To-Dos (alle Ebenen) mit;
+// sie merken sich in todayBy, wer sie mitgenommen hat. Beim Ausschalten gehen nur die
+// mit raus, die mitgenommen wurden – selbst markierte bleiben. Gibt die Anzahl der
+// mitgenommenen bzw. mit entfernten Vorher-To-Dos zurück.
+const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0)) + 1;
+// day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
+// geplant, wechselt es (mit allem, was es mitgenommen hat) auf den neuen Tag.
+function setToday(id, on, day = planDefaultDay()) {
+ const task = getTask(id);
+ let count = 0;
+ if (on && !task.today) task.todayOrder = nextTodayOrder();
+ task.today = on;
+ task.todayDay = on ? day : null;
+ task.todayBy = null;
+ if (on) task.backlog = false;
+ // Backlog gilt für die ganze Karte. Ein To-Do für heute holt seine Karte aus dem Backlog.
+ if (on && cardOf(task)) cardOf(task).backlog = false;
+ // Schalter am Themenkopf = alle offenen To-Dos der Karte nach „Heute“ (und beim Ausschalten wieder raus,
+ // sofern sie über den Kopf mitgekommen sind). Neue To-Dos auf so einer Karte kommen gleich mit (insertTodo).
+ if (isCard(task)) {
+  if (on) task.backlog = false;
+  todosOf(task).filter(t => !t.done).forEach(other => {
+   if (on && !other.today) {
+    other.today = true;
+    other.todayBy = id;
+    other.todayDay = day;
+    other.todayOrder = task.todayOrder;
+    count++;
+   } else if (on && other.todayBy === id) {
+    other.todayDay = day;
+   } else if (!on && other.today && other.todayBy === id) {
+    other.today = false;
+    other.todayBy = null;
+    other.todayDay = null;
+    count++;
+   }
+  });
+  return count;
+ }
+ taskAndAllBefore(id).forEach(otherId => {
+  if (otherId === id) return;
+  const other = getTask(otherId);
+  if (other.done) return;
+  if (on && !other.today) {
+   other.today = true;
+   other.todayBy = id;
+   other.todayDay = day;
+   other.todayOrder = nextTodayOrder();
+   other.backlog = false;
+   count++;
+  } else if (on && other.todayBy === id) {
+   other.todayDay = day;
+  } else if (!on && other.today && other.todayBy === id) {
+   other.today = false;
+   other.todayBy = null;
+   other.todayDay = null;
+   count++;
+  }
+ });
+ return count;
+}
+
+/* ---------- Ort: in welchem Bereich und welcher Kategorie ein To-Do steht ----------
+   Ein eigener Bereich (task.cat) gewinnt. Ohne eigenen erbt das To-Do Bereich und Kategorie
+   von seinen Zielen. Orte werden als Text „bereichId|kategorieId“ weitergereicht,
+   z. B. „arbeit|akq“. Leer („|“) = „Ohne Bereich“. */
+
+// In welchem Bereich (oder welchen Bereichen) ein To-Do angezeigt wird (Liste von IDs)
+function bereicheOf(task) {
+ // Karten haben ihren Ort, To-Dos stehen dort, wo ihre Karte steht
+ if (isCard(task)) return task.cat && getBereich(task.cat) ? [task.cat] : [];
+ if (cardOf(task)) return bereicheOf(cardOf(task));
+ if (task.cat && getBereich(task.cat)) return [task.cat];
+ const found = new Set();
+ goalsOf(task.id).forEach(goal => {
+  if (goal.cat && getBereich(goal.cat)) found.add(goal.cat);
+ });
+ return [...found];
+}
+// In welcher Kategorie eines Bereichs ein To-Do angezeigt wird:
+// die eigene, sonst die vom Ziel geerbte, sonst die erste des Bereichs
+function kategorieIn(task, bereichId, seen = new Set()) {
+ const bereich = getBereich(bereichId);
+ if (!bereich || !bereich.subs.length) return '';
+ const firstKategorie = (bereich.subs.find(k => !k.inbox) || bereich.subs[0]).id;
+ if (!isCard(task) && cardOf(task)) return kategorieIn(cardOf(task), bereichId, seen);
+ if (isCard(task)) return task.cat === bereichId && bereich.subs.some(k => k.id === task.area) ? task.area : firstKategorie;
+ if (seen.has(task.id)) return firstKategorie;
+ seen.add(task.id);
+ if (task.cat === bereichId && bereich.subs.some(k => k.id === task.area)) return task.area;
+ if (task.cat !== bereichId) {
+  for (const parent of parentsOf(task.id)) {
+   if (bereicheOf(parent).includes(bereichId)) return kategorieIn(parent, bereichId, seen);
+  }
+ }
+ return firstKategorie;
+}
+// Gehört ein To-Do in diesen Bereich (und, falls angegeben, diese Kategorie)?
+// bereichId '' = „Ohne Bereich“
+function isIn(task, bereichId, kategorieId = '') {
+ if (!bereichId) return !bereicheOf(task).length;
+ return bereicheOf(task).includes(bereichId) && (!kategorieId || kategorieIn(task, bereichId) === kategorieId);
+}
+// Die Spalten eines Bereichs: seine Kategorien, oder eine einzige Spalte, wenn er keine hat
+function columnsOf(bereich) {
+ const shown = bereich && bereich.subs ? bereich.subs.filter(k => !k.hidden) : [];
+ if (shown.length) return shown;
+ return [{ id: '', name: bereich ? bereich.name : '' }];
+}
+// Eingangsort eines Bereichs. Die eine Regel für alles, was ohne genaue Kategorie in einen Bereich kommt
+// (Schnelleingabe mit Bereichswahl, runder „+“-Knopf, Eingabe im Tagesplan, Karte oder To-Do auf eine Bereich-Leiste
+// ziehen): die Sammlung, wenn sie zu sehen ist, sonst die erste sichtbare Spalte. Gibt die Kategorie-ID zurück
+// ('' = Bereich ohne Kategorien).
+function eingangOf(bereich) {
+ if (!bereich) return '';
+ const sammlung = (bereich.subs || []).find(k => k.inbox && !k.hidden);
+ return (sammlung || columnsOf(bereich)[0]).id || '';
+}
+// Alle Bereiche, dazu „Ohne Bereich“, falls es To-Dos ohne Bereich gibt
+function visibleBereiche() {
+ const list = state.cats.map(bereich => ({ ...bereich }));
+ if (allTasks().some(task => !bereicheOf(task).length)) {
+  list.push({ id: '', name: 'Ohne Bereich', color: GRAY, subs: [] });
+ }
+ return list;
+}
+// Reihenfolge auf dem Bildschirm. Der aufgeklappte Bereich steht immer oben, die übrigen in der
+// gespeicherten Reihenfolge (state.cats, anfangs so, wie man sie angelegt hat; per Ziehen änderbar).
+// Die gespeicherte Reihenfolge selbst ändert sich beim Aufklappen nicht.
+function displayedBereiche() {
+ const list = visibleBereiche();
+ // Desktop: mehrere Bereiche können offen sein, alle bleiben in der gespeicherten Reihenfolge stehen
+ if (!isNarrow()) return list;
+ const open = list.find(b => b.id === state.openCat);
+ return open ? [open, ...list.filter(b => b !== open)] : list;
+}
+// Bereich `id` in der gespeicherten Reihenfolge vor den Bereich `beforeId` setzen, so wie er auf dem
+// Bildschirm vor ihm abgelegt wurde (null = ans Ende). Liegt der aufgeklappte Bereich oben und wird davor
+// abgelegt, kommt der gezogene ganz nach vorne. Gibt true zurück, wenn sich etwas geändert hat.
+function moveBereich(id, beforeId) {
+ const bereich = getBereich(id);
+ if (!bereich || beforeId === id) return false;
+ const before = state.cats.map(b => b.id);
+ const others = state.cats.filter(b => b.id !== id);
+ // Desktop : Offene Bereiche rücken nicht nach oben, also gilt die gespeicherte Reihenfolge ohne Ausnahme
+ const openId = isNarrow() ? state.openCat : null;
+ let at;
+ if (beforeId && beforeId === openId && openId !== id) at = 0;
+ else if (beforeId && others.some(b => b.id === beforeId)) at = others.findIndex(b => b.id === beforeId);
+ else {
+  // Ans Ende der Leisten: hinter den letzten Bereich, der unten als Leiste steht
+  const lastBar = others.filter(b => b.id !== openId).at(-1);
+  at = lastBar ? others.indexOf(lastBar) + 1 : others.length;
+ }
+ others.splice(at, 0, bereich);
+ if (others.every((b, i) => b.id === before[i])) return false;
+ undoSnapshot = snapshot();
+ state.cats = others;
+ save();
+ render();
+ toast(openId === id && others.length > 1
+  ? `„${esc(bereich.name)}“ verschoben. Solange er offen ist, steht er oben.`
+  : `„${esc(bereich.name)}“ verschoben.`, true);
+ return true;
+}
+// Ort eines To-Dos als Text „bereichId|kategorieId“
+function placeOf(task) {
+ const bereichId = bereicheOf(task)[0] || '';
+ return bereichId + '|' + (bereichId ? kategorieIn(task, bereichId) : '');
+}
+// Lesbarer Name eines Orts, z. B. „Arbeit · Akquise“
+// Kategorien können ein Symbol vor dem Namen haben (kategorie.icon, optional).
+// Dezente Linien-Symbole (SVG, 24er-Raster), sie nehmen die Farbe des Bereichs an.
+const KATEGORIE_ICONS = {
+ briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+ mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+ phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+ money: '<circle cx="12" cy="12" r="9"/><path d="M15 9a3.5 3.5 0 1 0 0 6M8 11h5M8 13h5"/>',
+ chart: '<path d="M4 4v16h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+ pen: '<path d="M14 4l6 6L9 21H3v-6z"/><path d="M12 6l6 6"/>',
+ calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ checklist: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/>',
+ megaphone: '<path d="M3 10v4l12 5V5z"/><path d="M15 9a3 3 0 0 1 0 6M6 15l1 5h3l-1-4"/>',
+ bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+ wrench: '<path d="M15 4a5 5 0 0 0-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0 0 20 9l-3 1-2-2 1-3z"/>',
+ laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18"/>',
+ receipt: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',
+ box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+ home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/>',
+ sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4M17 18h4"/>',
+ cart: '<path d="M3 4h2l2.5 11h11L21 8H6.5"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
+ pot: '<path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h20M9 4v3M12 3v4M15 4v3"/>',
+ leaf: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19l8-8"/>',
+ heart: '<path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.4 12 20 12 20z"/>',
+ activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+ pill: '<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/>',
+ people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+ gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8zM12 8s2-5 4.5-3.5S15 8 12 8z"/>',
+ pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+ book: '<path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0 0 4h13v-2"/>',
+ palette: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.7-1.5 1.5-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+ music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+ camera: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/>',
+ star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+ inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
+ // mehr Symbole für Lebens-, Hobby- und Alltagsbereiche
+ broom: '<path d="M19 3l-7.5 7.5"/><path d="M11.5 10.5l2 2c-.5 3-2.5 6-5.5 8.5L3 15.5c2.5-3 5.5-5 8.5-5z"/><path d="M6.5 18l2-2M9 20l1.5-1.5"/>',
+ paw: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12.5 11.5c-3 0-5.5 3.5-5.5 6 0 1.5 1 2.5 2.5 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.5 0 2.5-1 2.5-2.5 0-2.5-2.5-6-5.5-6z"/>',
+ dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+ ball: '<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/><path d="M12 3v4M16 10l4.5-1.5M14.5 14.5l2.5 4M9.5 14.5l-2.5 4M8 10L3.5 8.5"/>',
+ bike: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-7h5l3 7M10 9l3 7h-7M14 6h3"/>',
+ car: '<path d="M4 16V12l2-5h12l2 5v4"/><path d="M3 16h18v2H3zM4 12h16"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/>',
+ plane: '<path d="M10.5 21l1.5-6 6 2 1-2-6.5-4V5a1.5 1.5 0 0 0-3 0v6L3 15l1 2 6-2-1.5 6z"/>',
+ sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+ umbrella: '<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6.5a2 2 0 0 0 4 0M12 3V2"/>',
+ gamepad: '<path d="M7 8h10a5 5 0 0 1 5 5v1.5a3 3 0 0 1-5.4 1.8L15 14H9l-1.6 2.3A3 3 0 0 1 2 14.5V13a5 5 0 0 1 5-5z"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
+ film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/>',
+ coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+ bed: '<path d="M3 19V6M3 14h18v5M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+ shirt: '<path d="M8 3l-5 3 2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+ baby: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="11" r=".6"/><circle cx="15" cy="11" r=".6"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0M12 3c1 1.5.5 3-1 3"/>',
+ school: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6"/>',
+ piggy: '<path d="M5 11a7 6 0 0 1 12-3l3-1v4l1 1v3l-2 .5-1.5 2.5V20h-3v-1.5h-4V20h-3v-2.5A6 6 0 0 1 5 11z"/><path d="M10 7.5h3"/><circle cx="15.5" cy="11" r=".6"/>',
+ trash: '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/>',
+ flower: '<circle cx="12" cy="9" r="2"/><path d="M12 7a2.5 2.5 0 1 1 2 -3.5A2.5 2.5 0 1 1 15.5 8 2.5 2.5 0 1 1 13.5 11.5 2.5 2.5 0 1 1 10.5 11.5 2.5 2.5 0 1 1 8.5 8 2.5 2.5 0 1 1 10 3.5 2.5 2.5 0 0 1 12 7z"/><path d="M12 11v10M12 17c-2 0-4-1.5-4-3.5 2 0 4 1.5 4 3.5zM12 19c2 0 4-1.5 4-3.5-2 0-4 1.5-4 3.5z"/>',
+ tree: '<path d="M12 3l6 8h-3l4 5H5l4-5H6z"/><path d="M12 16v5"/>',
+ mountain: '<path d="M2 20l7-12 4 6 3-4 6 10z"/><path d="M7.5 10.5l1.5 1.5 1.5-1.5"/>',
+ tooth: '<path d="M7 3c-2.5 0-4 2-4 4.5 0 3 2 4 2.5 7S6.5 21 8 21s1.5-5 4-5 2.5 5 4 5 2-3.5 2.5-6.5S21 10.5 21 7.5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3z"/>',
+ globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/>'
+};
+// Früher gewählte Emojis zeigen das passende Linien-Symbol (gespeichert bleibt, was da ist)
+const EMOJI_ICONS = { '💼': 'briefcase', '📞': 'phone', '💰': 'money', '📊': 'chart', '📝': 'pen', '📅': 'calendar', '📣': 'megaphone',
+ '💡': 'bulb', '🛠️': 'wrench', '💻': 'laptop', '🏠': 'home', '🧹': 'broom', '🛒': 'cart', '🍳': 'pot', '🌱': 'leaf', '🐾': 'paw',
+ '❤️': 'heart', '🏃': 'activity', '🧘': 'heart', '💊': 'pill', '👨‍👩‍👧': 'people', '🎉': 'gift', '✈️': 'plane', '🚗': 'car', '📚': 'book',
+ '🎨': 'palette', '🎵': 'music', '📷': 'camera', '⚽': 'ball', '🧾': 'receipt', '📦': 'box', '📥': 'inbox' };
+const iconKey = kategorie => kategorie && kategorie.icon ? (KATEGORIE_ICONS[kategorie.icon] ? kategorie.icon : EMOJI_ICONS[kategorie.icon] || '') : '';
+const iconSvg = key => `<svg class="kico" viewBox="0 0 24 24" aria-hidden="true">${KATEGORIE_ICONS[key]}</svg>`;
+const katName = kategorie => kategorie.name;
+// Name mit Symbol davor, für Reiter und Spaltenkopf (HTML)
+const katLabelHtml = kategorie => (iconKey(kategorie) ? iconSvg(iconKey(kategorie)) : '') + esc(kategorie.name);
+function iconPickerHtml(selected = '', color = '') {
+ const key = iconKey({ icon: selected });
+ return `<div class="icons" role="radiogroup" aria-label="Symbol"${color ? ` style="--c:${color}"` : ''}>`
+  + `<label class="noicon" title="Kein Symbol"><input type="radio" name="icon" value=""${key ? '' : ' checked'}>–</label>`
+  + Object.keys(KATEGORIE_ICONS).map(k => `<label title="${k}"><input type="radio" name="icon" value="${k}"${k === key ? ' checked' : ''}>${iconSvg(k)}</label>`).join('')
+  + '</div>';
+}
+function placeName(bereichId, kategorieId) {
+ const bereich = getBereich(bereichId);
+ if (!bereich) return 'Ohne Bereich';
+ const kategorie = bereich.subs.find(k => k.id === kategorieId);
+ return bereich.name + (kategorie ? ' · ' + katName(kategorie) : '');
+}
+// Der gerade sichtbare Ort, als Vorbelegung für „Neues To-Do“
+function currentPlace() {
+ // Desktop: zuletzt angeklickte Spalte eines anderen offenen Bereichs (deskTarget)
+ if (deskTarget && !isNarrow() && openBereichIds().includes(deskTarget.cat)
+  && getBereich(deskTarget.cat)?.subs.some(k => k.id === deskTarget.area && !k.hidden)) return deskTarget.cat + '|' + deskTarget.area;
+ const bereichId = state.openCat ?? (state.cats[0] ? state.cats[0].id : '');
+ const bereich = getBereich(bereichId);
+ const kategorie = bereich && bereich.subs.length
+  ? columnsOf(bereich)[Math.min(currentColumn, columnsOf(bereich).length - 1)]
+  : null;
+ return (bereichId || '') + '|' + (kategorie && kategorie.id ? kategorie.id : '');
+}
+// Farbe eines To-Dos = Farbe seines Bereichs (grau ohne Bereich)
+function colorOf(task) {
+ const bereich = getBereich(bereicheOf(task)[0]);
+ return bereich ? bereich.color : GRAY;
+}

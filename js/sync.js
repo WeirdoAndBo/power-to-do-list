@@ -17,7 +17,7 @@
    Was auf dem Gerät gespeichert wird (localStorage, Schlüssel CONFIG_KEY): Repo-Name, Token und
    der aus dem Passwort abgeleitete Schlüssel. Das Passwort selbst wird nicht gespeichert.
 
-   Die App (js/app.js) gibt beim Start über PowerSync.init(...) ein paar Hilfen mit
+   Die App (js/app/14-start.js) gibt beim Start über PowerSync.init(...) ein paar Hilfen mit
    (Zustand lesen/setzen, Popup, Hinweis unten). Mehr Verbindung zur App gibt es nicht.
    ============================================================================ */
 window.PowerSync = (() => {
@@ -37,7 +37,7 @@ window.PowerSync = (() => {
  const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
  const NEW_REPO_URL = 'https://github.com/new';
 
- let hooks = null;          // Hilfen aus js/app.js, siehe init()
+ let hooks = null;          // Hilfen aus der App (js/app/14-start.js), siehe init()
  let config = readConfig(); // { repo: 'name/repo', token, salt, key, lastSync }
  let status = { state: 'aus', text: '' };
  let running = null;        // läuft gerade ein Abgleich? (Promise)

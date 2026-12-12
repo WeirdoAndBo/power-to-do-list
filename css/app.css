@@ -1992,7 +1992,7 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .ovhint{font-size:13px!important;margin:8px 0 0!important;padding:8px 12px;border-radius:12px;background:var(--soft)}
 .ovhint[hidden]{display:none}
 .ov .lbl{margin-top:14px}
-/* 1.15.8: Name und Beschreibung direkt unter der Art, deshalb kein großer Abstand vor dem ersten Feld */
+/* 1.16.1: Name und Beschreibung direkt unter der Art, deshalb kein großer Abstand vor dem ersten Feld */
 .ovmain>.lbl:first-child,.ovmain>.ovhint[hidden]:first-child+.lbl{margin-top:2px}
 .ovnamerow{display:flex;align-items:center;gap:8px}
 .ovnamerow .field{flex:1}
