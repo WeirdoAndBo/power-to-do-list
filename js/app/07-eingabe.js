@@ -81,7 +81,10 @@ function createEntry(text, extra, asTheme, source) {
   entry = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
   if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); }
  } else entry = createTask(kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
- if (choice && choice.rep) entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
+ if (choice && choice.rep) {
+  entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
+  if (choice.rep.daily && choice.rep.every > 1) entry.rep.every = choice.rep.every;
+ }
  // Wird ein To-Do gleich mit Wiederholung angelegt und ist es heute dran, steht es sofort im Tagesplan
  // (nicht erst am nächsten fälligen Tag). applyRepeats ändert innerhalb eines Tages nur, was noch nicht dran war.
  if (validRep(entry.rep)) applyRepeats();
@@ -134,11 +137,12 @@ const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill=
 /* ---------- Menü am „+“ der Eingabe ----------
    Das „+“ links in einer Eingabe (Schnelleingabe unten am Handy, Feld am Spaltenende und unter den Tagesspalten am
    Desktop, Zeilen des runden „+“-Knopfs) öffnet die Wahl der Art (Einzel-To-Do, Liste, Themenkarte) und darunter
-   kompakt „Wiederholen“ mit Täglich oder Wochentagen. Anders als am Haken trägt ein Tipp auf eine Art nichts ein:
+   kompakt „Wiederholen“ mit Täglich, jedem 2. oder 3. Tag oder Wochentagen. Anders als am Haken trägt ein Tipp auf eine Art nichts ein:
    Er merkt sich die Wahl für das nächste Eintragen aus diesem Feld (entryChoice), und das Menü bleibt offen, damit
    man noch die Wiederholung einstellen kann. Zu geht es mit einem weiteren Tipp aufs „+“ (oder daneben, Escape).
    Solange eine Wahl gilt, steht statt des „+“ das Symbol der Art. createEntry verbraucht die Wahl. */
-let entryChoice = null;   // { key, kind: null | 'single' | 'list' | 'theme', rep: null | { daily: bool, days: [0–6] } }
+let entryChoice = null;   // { key, kind: null | 'single' | 'list' | 'theme', rep: null | { daily: bool, every: 1 | 2 | 3, days: [0–6] } }
+// daily = nicht an Wochentagen, sondern alle every Tage (1 = täglich)
 const entryKeyOf = input => input.id === 'qin' ? 'q'
  : input.matches('.fabin') ? 'fab:' + input.dataset.cat
  : input.matches('.daynewin') ? 'day:' + input.dataset.day
@@ -162,7 +166,7 @@ function kindButtonLabel(key) {
  if (!choice) return 'Art des neuen Eintrags wählen';
  return `Neuer Eintrag: ${choice.kind ? KIND_NAMES[choice.kind] : 'To-Do'}${choice.rep ? ', ' + kindRepText(choice.rep) : ''} (ändern)`;
 }
-const kindRepText = rep => rep.daily ? 'täglich' : 'jede Woche ' + [...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ');
+const kindRepText = rep => rep.daily ? (rep.every > 1 ? `jeden ${rep.every}. Tag` : 'täglich') : 'jede Woche ' + [...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ');
 function kindButtonHtml(cls, key) {
  return `<button type="button" class="${cls} kplus${choiceFor(key) ? ' kchosen' : ''}" data-act="kindmenu" data-id="${esc(key)}" aria-haspopup="menu"`
   + ` aria-label="${esc(kindButtonLabel(key))}">${kindButtonInner(key)}</button>`;
@@ -186,7 +190,10 @@ function kindMenuHtml(key) {
  return `<p class="qhq">Neuer Eintrag als</p>` + kind('single') + kind('list') + kind('theme')
   + `<hr><button role="menuitemcheckbox" class="repitem" data-act="kindrep" aria-checked="${!!rep}">${ICON_REPEAT_SMALL}Wiederkehrend<i></i></button>`
   + (rep ? `<div class="krepset"><div class="kmode" role="group" aria-label="Wie oft">`
-    + pressed(rep.daily, 'data-act="kindmode" data-v="daily"', 'Täglich') + pressed(!rep.daily, 'data-act="kindmode" data-v="weekly"', 'Wochentage') + `</div>`
+    + pressed(rep.daily && !(rep.every > 1), 'data-act="kindmode" data-v="daily"', 'Täglich')
+    + pressed(rep.daily && rep.every === 2, 'data-act="kindmode" data-v="every2" aria-label="Jeden zweiten Tag"', '2. Tag')
+    + pressed(rep.daily && rep.every === 3, 'data-act="kindmode" data-v="every3" aria-label="Jeden dritten Tag"', '3. Tag')
+    + pressed(!rep.daily, 'data-act="kindmode" data-v="weekly" aria-label="An Wochentagen"', 'Woche') + `</div>`
     + (rep.daily ? '' : `<div class="kdays" role="group" aria-label="Wochentage">`
       + WEEKDAY_NAMES.map((name, d) => pressed(rep.days.includes(d), `data-act="kindday" data-d="${d}"`, name)).join('') + `</div>`)
     + `</div>` : '');
@@ -217,11 +224,14 @@ function changeKindChoice(button) {
  if (!menu) return;
  const key = menu.dataset.key;
  const old = choiceFor(key);
- const choice = { key, kind: old ? old.kind : null, rep: old && old.rep ? { daily: old.rep.daily, days: [...old.rep.days] } : null };
+ const choice = { key, kind: old ? old.kind : null, rep: old && old.rep ? { daily: old.rep.daily, every: old.rep.every || 1, days: [...old.rep.days] } : null };
  const act = button.dataset.act;
  if (act === 'kindpick') choice.kind = choice.kind === button.dataset.kind ? null : button.dataset.kind;
- else if (act === 'kindrep') choice.rep = choice.rep ? null : { daily: true, days: [weekdayOfKey(todayKey())] };
- else if (act === 'kindmode' && choice.rep) choice.rep.daily = button.dataset.v === 'daily';
+ else if (act === 'kindrep') choice.rep = choice.rep ? null : { daily: true, every: 1, days: [weekdayOfKey(todayKey())] };
+ else if (act === 'kindmode' && choice.rep) {
+  choice.rep.daily = button.dataset.v !== 'weekly';
+  choice.rep.every = button.dataset.v === 'every2' ? 2 : button.dataset.v === 'every3' ? 3 : 1;
+ }
  else if (act === 'kindday' && choice.rep) {
   const d = +button.dataset.d;
   const days = choice.rep.days;

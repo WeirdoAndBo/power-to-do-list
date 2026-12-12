@@ -315,6 +315,9 @@ document.addEventListener('click', event => {
   if (event.target.closest('.cname')) return;
   if (!button) { toggleBereich(headId); return; }
  }
+ // Leiste eines zugeklappten Bereichs, deren Name gerade bearbeitet wird: Klicks (auch die Leertaste im Feld, die
+ // den Knopf drumherum auslösen würde) klappen nichts auf
+ if (event.target.closest('#acc .catbar')?.querySelector('.renin')) return;
  // Handy: Leiste eines zugeklappten Bereichs. Pfeil = sofort aufklappen, sonst wie beim offenen Kopf.
  const bar = (isNarrow() || isTouch()) && event.target.closest('#acc .catbar:not(.new)');
  if (bar) {
@@ -322,6 +325,10 @@ document.addEventListener('click', event => {
   else headTap(bar.dataset.cat);
   return;
  }
+ // Maus: Klick auf die Leiste klappt sofort auf, nur ein Klick auf den Namen wartet kurz, denn Doppelklick auf
+ // den Namen = „Bereich bearbeiten“ (wie Doppeltipp am Handy). Ins Eingabefeld klicken tut nichts.
+ const deskBar = event.target.closest('#acc .catbar:not(.new)');
+ if (deskBar && event.target.closest('.catbar > b')) { headTap(deskBar.dataset.cat); return; }
  // Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle
  const colHead = event.target.closest('.cat .col > .colhead');
  if (colHead && !button) {

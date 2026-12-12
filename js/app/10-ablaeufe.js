@@ -74,7 +74,9 @@ async function toggleDone(id, mirrorEl = null) {
  else spliceOutOfChain(task);
  task.done = true;
  task.doneAt = Date.now();
+ // Wartete ein wiederholtes To-Do nur noch darauf, kommt es jetzt in „Regelmäßig“ (save) und in den Tagesplan
  save();
+ if (applyRepeats()) save();
  render();
 }
 // Positionszahl im Tagesplan gehört der ganzen Kette. Wird ein geplantes To-Do abgehakt, übernimmt das
