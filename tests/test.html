@@ -4000,6 +4000,40 @@ test('1.16.4: Wiederholung jeden zweiten und dritten Tag', async () => {
  const task = todos().find(t => t.t === 'Blumen gießen');
  expect(task && task.rep && task.rep.every === 3, 'Jeden 3. Tag aus dem Menü am „+“ nicht übernommen: ' + JSON.stringify(task && task.rep));
 });
+// 1.16.6 (Bo): Die Übersicht rutscht nie von selbst. Nach Heute → Übersicht, neuem Aufbau oder Neuladen steht
+// der offene Bereich, wo er war; die zugeklappten Bereiche darüber kommen nicht ins Bild. Selbst scrollen geht weiter.
+test('1.16.6: Übersicht rutscht nicht von selbst (Heute und zurück, neu aufbauen), selbst scrollen geht', async () => {
+ const d = testData();
+ for (let i = 0; i < 4; i++) d.cats.push({ id: 'x' + i, name: 'Extra ' + i, color: '#888888', subs: [{ id: 'xs' + i, name: 'Spalte' }] });
+ d.openCat = null; d.openMore = [];
+ d.anim = false;
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ expect(win.history.scrollRestoration === 'manual', 'Der Browser stellt die Scroll-Position beim Neuladen selbst wieder her');
+ await click('#acc .catbar[data-cat="x3"] .cball');
+ await sleep(500);
+ const top = () => Math.round($('#acc .cat.open[data-cat="x3"]').getBoundingClientRect().top);
+ const pinned = top();
+ expect(win.scrollY > 50, 'Der geöffnete Bereich ist nicht nach oben gerückt: ' + win.scrollY);
+ await click('.wrap>.switch [data-view="heute"]');
+ await sleep(200);
+ await click('.wrap>.switch [data-view="baum"]');
+ await sleep(200);
+ expect(top() === pinned, `Nach Heute → Übersicht ist der Bereich gerutscht: ${top()} statt ${pinned}`);
+ win.eval('render()');
+ expect(top() === pinned, `Nach neuem Aufbau ist der Bereich gerutscht: ${top()} statt ${pinned}`);
+ // Selbst scrollen: Die neue Stelle bleibt, auch nach neuem Aufbau und Heute → Übersicht
+ win.scrollBy(0, -40);
+ await sleep(100);
+ const moved = top();
+ expect(moved === pinned + 40, 'Selbst scrollen geht nicht: ' + moved);
+ win.eval('render()');
+ await click('.wrap>.switch [data-view="heute"]');
+ await sleep(200);
+ await click('.wrap>.switch [data-view="baum"]');
+ await sleep(200);
+ expect(top() === moved, `Die selbst gescrollte Stelle hält nicht: ${top()} statt ${moved}`);
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';
