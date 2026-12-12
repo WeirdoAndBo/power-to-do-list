@@ -1,9 +1,10 @@
 // Offline-Cache der Power-Liste. Er kümmert sich nur um die eigenen Dateien der App.
 // Aufrufe an andere Adressen (die Synchronisation mit api.github.com) lässt er unberührt durch.
-// Bei jeder Änderung an den App-Dateien VERSION erhöhen (und APP_VERSION in js/app.js gleich setzen).
+// Bei jeder Änderung an den App-Dateien VERSION erhöhen (und APP_VERSION in js/app/01-grundlagen.js gleich setzen).
+// Neue Dateien unter js/app/ auch hier in FILES eintragen (gleiche Reihenfolge wie in index.html).
 // Die neue VERSION sorgt dafür, dass der Browser den neuen Service Worker installiert und die App
 // sich einmal neu lädt. Die Dateien selbst holt der Service Worker immer zuerst aus dem Netz.
-const VERSION = '1.15.7-d';
+const VERSION = '1.16.0-d';
 const CACHE = 'powerliste-' + VERSION;
 const FILES = [
   './',
@@ -11,7 +12,20 @@ const FILES = [
   './css/app.css',
   './js/store.js',
   './js/sync.js',
-  './js/app.js',
+  './js/app/01-grundlagen.js',
+  './js/app/02-wiederholung.js',
+  './js/app/03-speichern.js',
+  './js/app/04-daten.js',
+  './js/app/05-ansichten.js',
+  './js/app/06-navigation.js',
+  './js/app/07-eingabe.js',
+  './js/app/08-popups.js',
+  './js/app/09-ziehen.js',
+  './js/app/10-ablaeufe.js',
+  './js/app/11-overlay.js',
+  './js/app/12-sicherung.js',
+  './js/app/13-ereignisse.js',
+  './js/app/14-start.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -61,7 +75,7 @@ self.addEventListener('fetch', event => {
 });
 
 // 1.8.6: Kurzbefehle am App-Symbol (Android: lange drücken). manifest.webmanifest ist eine feste Datei, die Bereiche
-// legt aber jeder selbst an. Deshalb legt die App (js/app.js, syncShortcuts) die Liste ihrer Bereiche als kleine
+// legt aber jeder selbst an. Deshalb legt die App (js/app/12-sicherung.js, syncShortcuts) die Liste ihrer Bereiche als kleine
 // JSON-Datei in einen eigenen Cache, und der Service Worker baut daraus beim Ausliefern des Manifests die
 // Kurzbefehle: je Bereich einer, der die App mit ?neu=<Bereich-ID> öffnet (Schnelleingabe in die Sammlung).
 // Android prüft das Manifest höchstens einmal am Tag und übernimmt Änderungen, wenn die App zu und WLAN da ist.

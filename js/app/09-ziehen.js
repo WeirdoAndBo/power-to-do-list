@@ -1,0 +1,1028 @@
+// Meine Power-Liste, Teil 09: Ziehen mit Maus oder Finger: Grundgerüst startDrag und alle Stellen, an denen gezogen wird.
+// Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
+/* ---------- Ziehen mit Maus oder Finger ---------- */
+/* Gemeinsames Grundgerüst. Alle Zieh-Stellen laufen über startDrag(), damit sich Ziehen überall gleich anfühlt:
+   - Start: erst ab DRAG_START px Bewegung zählt es als Ziehen, sonst bleibt es ein Klick.
+     Am Finger vorher kurz halten (HOLD_MS), wer gleich wischt, scrollt normal.
+   - Anheben: Entweder hebt sich das Element selbst an und folgt dem Zeiger, die anderen rücken sanft zur Seite
+     (mode 'lift': Tagesplan, Listenpunkte, Vorher-Liste), oder ein angehobenes Schwebebild folgt dem Zeiger und
+     das Original wird blass (mode 'ghost': Karten, To-Dos, Spalten, Bereiche; dort zeigt eine Linie das Ziel).
+   - Rand-Scrollen: Am Rand scrollt es weiter, auch wenn der Zeiger stillhält. Oben/unten die Seite oder der
+     Bereich, in dem man zieht (z. B. eine Spalte), je näher am Rand, desto schneller. Links/rechts die Spalten
+     (scrollX): Zeigt das Fenster nur eine Spalte (Handy), kommt nach kurzem Hinhalten (DRAG_PAGE_MS) genau die
+     nächste, sonst gleitet es stufenlos.
+   - Aufräumen und Abbruch: Schwebebild, Linie und Klassen verschwinden. Esc oder ein vom Browser abgebrochenes
+     Ziehen (pointercancel) ändern nichts. Das Loslassen nach dem Ziehen zählt nicht als Klick.
+   Wohin etwas kommt (Ziel, Einsortieren), entscheidet jede Stelle selbst: move() beim Bewegen, drop() beim Loslassen. */
+const DRAG_START = 4;        // so weit (px) bewegen, bis es als Ziehen zählt
+const DRAG_EDGE = 44;        // so nah am Rand (px) beginnt das Mitscrollen
+const DRAG_PAGE_MS = 450;    // so lange am Rand hinhalten, bis am Handy die nächste Spalte kommt
+const HOLD_MS = 320;         // Finger: so lange halten, bis es sich anhebt (auch an Bereichsköpfen)
+const HOLD_SLOP = 10;        // Finger: so weit darf er sich beim Halten bewegen, sonst ist es Scrollen
+let activeDrag = null;       // das laufende Ziehen (für Esc und isBusy)
+let touchDragging = false;   // während des Ziehens mit dem Finger: Seite nicht scrollen lassen
+// Wie schnell es am Rand scrollt (px pro Bild), je tiefer im Randbereich, desto schneller
+const edgeStep = depth => Math.min(22, 4 + Math.max(0, depth) / 2);
+// Schild mit Namen, das dem Zeiger folgt (Schwebebild für To-Dos, Spalten und Bereiche)
+function dragTag(text, color, extraClass = '') {
+ const tag = document.createElement('div');
+ tag.className = 'colghost dragghost ' + extraClass;
+ tag.textContent = text;
+ tag.style.setProperty('--c', color);
+ return tag;
+}
+// Natürliche Lage eines Elements ohne laufende Gleit-Animation, damit beim Einsortieren nichts hin- und herspringt
+function naturalBox(el) {
+ const box = el.getBoundingClientRect();
+ const transform = getComputedStyle(el).transform;
+ const m = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
+ return { top: box.top - m.m42, bottom: box.bottom - m.m42, height: box.height };
+}
+// Findet das erste Element in `items`, über dessen Mitte der Zeiger (Höhe y) steht
+function itemBelow(items, dragged, y) {
+ for (const item of items) {
+  if (item === dragged) continue;
+  const box = naturalBox(item);
+  if (y < box.top + box.height / 2) return item;
+ }
+ return null;
+}
+// Oben/unten am Rand: erst der Bereich unter dem Zeiger, der selbst scrollt (Spalte, Popup), dann die Seite.
+// Gibt true zurück, wenn sich etwas bewegt hat.
+function dragScrollY(x, y) {
+ for (let el = document.elementFromPoint(x, y); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+  const overflow = getComputedStyle(el).overflowY;
+  if ((overflow !== 'auto' && overflow !== 'scroll') || el.scrollHeight <= el.clientHeight + 1) continue;
+  const box = el.getBoundingClientRect();
+  const before = el.scrollTop;
+  if (y < box.top + DRAG_EDGE) el.scrollTop -= edgeStep(box.top + DRAG_EDGE - y);
+  else if (y > box.bottom - DRAG_EDGE) el.scrollTop += edgeStep(y - box.bottom + DRAG_EDGE);
+  if (el.scrollTop !== before) return true;
+  break;
+ }
+ // Seite: oben unter der Kopfzeile, unten über der Leiste mit dem runden Knopf etwas mehr Platz
+ const top = 60, bottom = 80;
+ const before = scrollY;
+ if (y < top) scrollBy(0, -edgeStep(top - y));
+ else if (y > innerHeight - bottom) scrollBy(0, edgeStep(y - innerHeight + bottom));
+ return scrollY !== before;
+}
+// Eine Spalte weiter (Handy): Kategorie-Spalten über goToColumn, sonst um eine Spaltenbreite
+function pageColumns(scroller, side) {
+ if (scroller.id === 'cols') {
+  const index = currentColumn + side;
+  if (index < 0 || index > scroller.children.length - 1) return false;
+  goToColumn(index);
+  return true;
+ }
+ const width = scroller.firstElementChild.getBoundingClientRect().width + (parseFloat(getComputedStyle(scroller).columnGap) || 0);
+ const left = Math.round(scroller.scrollLeft / width + side) * width;
+ if (left < 0 || left > scroller.scrollWidth - scroller.clientWidth + 2) return false;
+ scroller.scrollTo({ left, behavior: state.anim ? 'smooth' : 'auto' });
+ return true;
+}
+// Spalten-Bereich, der beim Ziehen seitlich mitscrollt: der aufgeklappte Bereich unter dem Zeiger (sonst der aktuelle)
+function colsAt(y) {
+ const all = [...document.querySelectorAll('#acc .cat.open .cols')];
+ const hit = all.find(el => { const box = el.getBoundingClientRect(); return y >= box.top && y <= box.bottom; });
+ const cols = hit || $('#cols');
+ return cols && cols.scrollWidth > cols.clientWidth + 4 ? cols : null;
+}
+/* startDrag(event, options) – event ist das pointerdown (oder etwas mit clientX, clientY, pointerType).
+   options:
+    source     das gezogene Element
+    mode       'lift' (Element hebt sich an und folgt) oder 'ghost' (Schwebebild folgt, Original wird blass)
+    ghost      bei 'ghost': das Schwebebild; ghostAt 'grab' = bleibt da, wo man es angefasst hat (Kopie einer Karte),
+               sonst ein Schild über dem Zeiger (so bleiben Linie und Hinweis darunter frei)
+    others     bei 'lift': () => die Elemente, die beim Einsortieren zur Seite gleiten (d.slide)
+    followX    bei 'lift': false = folgt nur senkrecht (Vorher-Liste: waagerecht wählt man dort die Ebene)
+    bodyClass  Klasse am body während des Ziehens (für die Gestaltung der Ablageziele)
+    scrollX    () => Element, das seitlich mitscrollt (oder null)
+    move(d)    nach jeder Bewegung und nach jedem Mitscrollen (d.x, d.y = Zeiger)
+    drop(d)    beim Loslassen, wenn gezogen und nicht abgebrochen wurde
+    end(d)     immer zum Schluss (eigenes Aufräumen; d.moved, d.cancelled)
+    cancel(d)  bei Abbruch nach dem Ziehen (z. B. Reihenfolge zurücksetzen). Bei 'lift' kehrt das Element
+               automatisch an seinen alten Platz zurück. */
+function startDrag(event, o) {
+ const source = o.source;
+ const d = {
+  x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
+  touch: event.pointerType && event.pointerType !== 'mouse',
+  moved: false, cancelled: false, running: true, paging: false, edgeSide: 0, edgeSince: 0,
+  // Linie, die zeigt, wo etwas landet (farbig, optional mit Beschriftung)
+  line: null,
+  showLine(left, width, top, label = '', chain = false) {
+   if (!this.line) {
+    this.line = document.createElement('div');
+    this.line.className = 'treeline';
+    this.line.style.setProperty('--c', o.color || getComputedStyle(source).getPropertyValue('--c'));
+   }
+   Object.assign(this.line.style, { left: left + 'px', width: width + 'px', top: top - 1 + 'px' });
+   if (label) this.line.dataset.label = label; else delete this.line.dataset.label;
+   this.line.classList.toggle('chain', chain);
+   if (!this.line.isConnected) document.body.append(this.line);
+  },
+  hideLine() { this.line?.remove(); },
+  // DOM ändern und die Elemente (bei 'lift' sonst o.others) von ihrer alten Stelle sanft hingleiten lassen
+  slide(fn, els = o.others ? o.others() : []) {
+   if (!state.anim || !els.length) { fn(); return; }
+   els = els.filter(el => el !== source);
+   const before = new Map(els.map(el => [el, naturalBox(el).top]));
+   fn();
+   before.forEach((top, el) => {
+    const shift = top - naturalBox(el).top;
+    if (Math.abs(shift) > 1) el.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+   });
+  },
+  // nach dem Hingleiten beim Loslassen (sonst bricht die Animation ab)
+  later(fn) { if (this.settle) setTimeout(fn, this.settle); else fn(); },
+  settle: 0
+ };
+ activeDrag = d;
+ const lift = o.mode === 'lift';
+ const ghost = o.ghost || null;
+ const home = { parent: source.parentNode, next: source.nextSibling };
+ const scroller = o.scrollX ? o.scrollX() : null;
+ // Abstand zwischen Zeiger und Element, damit es nicht zum Zeiger springt
+ const box0 = source.getBoundingClientRect();
+ const grabX = d.x - (box0.left + box0.width / 2), grabY = d.y - (box0.top + box0.height / 2);
+ const offX = d.x - box0.left, offY = d.y - box0.top;
+ let dx = 0, dy = 0;
+ const follow = () => {
+  if (lift) {
+   const box = source.getBoundingClientRect();
+   // Mitte ohne die aktuelle Verschiebung (scale und rotate verschieben die Mitte nicht)
+   const cx = box.left + box.width / 2 - dx, cy = box.top + box.height / 2 - dy;
+   dx = o.followX === false ? 0 : d.x - grabX - cx;
+   dy = d.y - grabY - cy;
+   source.style.setProperty('--dx', dx + 'px');
+   source.style.setProperty('--dy', dy + 'px');
+  } else if (ghost && ghost.isConnected) {
+   if (o.ghostAt === 'grab') {
+    ghost.style.left = d.x - offX + 'px';
+    ghost.style.top = d.y - offY + 'px';
+   } else {
+    ghost.style.left = Math.max(4, Math.min(d.x - 24, innerWidth - ghost.offsetWidth - 4)) + 'px';
+    ghost.style.top = d.y - 64 + 'px';
+   }
+  }
+ };
+ // Anheben: 'lift' sofort beim Aufnehmen, am Finger (nach dem Halten) auch das Original bei 'ghost'
+ if (lift) source.classList.add('dragging', 'dlift');
+ else if (d.touch) source.classList.add('held');
+ if (d.touch) touchDragging = true;
+ if (ghost && o.ghostAt === 'grab') Object.assign(ghost.style, { width: box0.width + 'px', left: box0.left + 'px', top: box0.top + 'px', margin: 0 });
+ const begin = () => {
+  d.moved = true;
+  document.body.classList.add('dragging-now');
+  if (o.bodyClass) document.body.classList.add(o.bodyClass);
+  if (scroller) scroller.classList.add('dragx');  // während des Ziehens rastet nichts ein
+  if (!lift) {
+   source.classList.remove('held');
+   source.classList.add('src-drag');
+   if (ghost) document.body.append(ghost);
+  }
+ };
+ // Rand-Scrollen, läuft jedes Bild, solange gezogen wird
+ const scrollEdges = now => {
+  let scrolled = dragScrollY(d.x, d.y);
+  if (scroller) {
+   const box = scroller.getBoundingClientRect();
+   const side = d.x < box.left + DRAG_EDGE ? -1 : d.x > box.right - DRAG_EDGE ? 1 : 0;
+   const single = scroller.firstElementChild && scroller.firstElementChild.getBoundingClientRect().width > box.width * 0.8;
+   if (side !== d.edgeSide) { d.edgeSide = side; d.edgeSince = now; }
+   if (side && single) {
+    // Handy: eine Spalte pro Bildschirm → nach kurzem Hinhalten genau eine weiter
+    if (now - d.edgeSince > DRAG_PAGE_MS && pageColumns(scroller, side)) {
+     d.paging = true;
+     setTimeout(() => { d.paging = false; d.edgeSince = performance.now(); if (d.running) o.move?.(d); }, state.anim ? 380 : 30);
+    }
+   } else if (side) {
+    // Desktop: stufenlos, schneller je näher am Rand
+    const before = scroller.scrollLeft;
+    scroller.scrollLeft += side * edgeStep(side < 0 ? box.left + DRAG_EDGE - d.x : d.x - box.right + DRAG_EDGE);
+    scrolled = scrolled || scroller.scrollLeft !== before;
+   }
+  }
+  return scrolled;
+ };
+ const tick = now => {
+  if (!d.running) return;
+  if (d.moved && !d.paging && scrollEdges(now)) o.move?.(d);
+  if (d.moved) follow();
+  requestAnimationFrame(tick);
+ };
+ requestAnimationFrame(tick);
+ const onMove = moveEvent => {
+  d.x = moveEvent.clientX;
+  d.y = moveEvent.clientY;
+  if (!d.moved) {
+   if (Math.hypot(d.x - d.startX, d.y - d.startY) < DRAG_START) return;
+   begin();
+  }
+  if (!d.paging) o.move?.(d);
+  follow();
+ };
+ const finish = upEvent => {
+  if (!d.running) return;
+  d.running = false;
+  activeDrag = null;
+  removeEventListener('pointermove', onMove);
+  removeEventListener('pointerup', finish);
+  removeEventListener('pointercancel', finish);
+  removeEventListener('keydown', onKey, true);
+  if (upEvent.type === 'pointercancel') d.cancelled = true;
+  // Aufräumen
+  const fromX = dx, fromY = dy;
+  ghost?.remove();
+  d.hideLine();
+  source.classList.remove('dragging', 'dlift', 'held', 'src-drag');
+  source.style.removeProperty('--dx');
+  source.style.removeProperty('--dy');
+  document.body.classList.remove('dragging-now');
+  if (o.bodyClass) document.body.classList.remove(o.bodyClass);
+  if (scroller) scroller.classList.remove('dragx');
+  if (d.touch) touchDragging = false;
+  // Loslassen nach dem Ziehen (oder nach dem Halten am Finger) ist kein Klick
+  if (d.moved || d.touch) ignoreClicksUntil = Date.now() + 350;
+  if (d.moved && d.cancelled) {
+   if (lift && home.parent) home.parent.insertBefore(source, home.next && home.next.parentNode === home.parent ? home.next : null);
+   o.cancel?.(d);
+  } else if (d.moved) {
+   // Beim Loslassen gleitet ein angehobenes Element an seinen neuen Platz und senkt sich
+   if (lift && state.anim && (fromX || fromY)) {
+    source.animate([{ transform: `translate(${fromX}px,${fromY}px) scale(1.03)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    d.settle = 170;
+   }
+   o.drop?.(d);
+  }
+  o.end?.(d);
+ };
+ const onKey = keyEvent => {
+  if (keyEvent.key !== 'Escape') return;
+  keyEvent.preventDefault();
+  keyEvent.stopPropagation();
+  finish({ type: 'pointercancel' });
+ };
+ addEventListener('pointermove', onMove);
+ addEventListener('pointerup', finish);
+ addEventListener('pointercancel', finish);
+ addEventListener('keydown', onKey, true);
+ return d;
+}
+
+// 1) Vorher-Liste im Popup: senkrecht = Reihenfolge, waagerecht = Ebene (kommt davor)
+document.addEventListener('pointerdown', event => {
+ const grip = event.target.closest('#modal .grip');
+ if (!grip) return;
+ event.preventDefault();
+ const row = grip.closest('.prerow');
+ const list = row.parentElement;
+ const startLevel = +row.dataset.l;
+ startDrag(event, {
+  source: row,
+  mode: 'lift',
+  followX: false,
+  others: () => [...list.querySelectorAll('.prerow')],
+  move(d) {
+   const target = itemBelow(list.querySelectorAll('.prerow'), row, d.y);
+   if (target) { if (target.previousElementSibling !== row) d.slide(() => target.before(row)); }
+   else if (list.lastElementChild !== row) d.slide(() => list.append(row));
+   // 26 px nach rechts = eine Ebene tiefer
+   row.dataset.l = Math.max(0, startLevel + Math.round((d.x - d.startX) / 26));
+   fixLevels(list);
+  },
+  cancel() { row.dataset.l = startLevel; },
+  end: () => fixLevels(list)
+ });
+});
+
+// 2) Tab „Heute“: Karten per Griff ziehen oder mit Pfeiltasten verschieben
+// Merkt sich die Reihenfolge der Karten in „Heute“
+function saveDayOrder() {
+ const list = $('#daylist');
+ if (!list) return;
+ // Liegt eine Karte jetzt in einer anderen Tagesspalte, wandert sie auf diesen Tag
+ list.querySelectorAll('.dcards .card').forEach(cardEl => {
+  const task = getTask(cardEl.dataset.id);
+  const day = cardEl.closest('.dcards').dataset.day;
+  if (task && task.today && shownDayOf(task) !== day) moveToDay(task, day);
+ });
+ const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
+ tasks.forEach((task, i) => { task.todayOrder = i + 1; });
+ // Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
+ // nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
+ const byCard = new Map();
+ tasks.forEach(task => {
+  if (!task.in) return;
+  const key = task.in + '|' + shownDayOf(task);
+  byCard.set(key, [...(byCard.get(key) || []), task]);
+ });
+ byCard.forEach((anchors, key) => { if (anchors.length > 1) reorderCardByAnchors(getTask(key.split('|')[0]), anchors); });
+ save();
+}
+// Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
+// dieser Reihenfolge stehen. Ketten ohne eines dieser To-Dos bleiben an ihrem Platz.
+function reorderCardByAnchors(card, anchors) {
+ if (!isCard(card)) return;
+ const list = todosOf(card);
+ const segments = [];
+ // Eine Zusammenführung ist mit allen ihren Zweigen ein Abschnitt
+ list.forEach(t => {
+  const segs = [...new Set(chainPreds(t).map(p => segments.find(s => s.includes(p))).filter(Boolean))];
+  if (!segs.length) { segments.push([t]); return; }
+  const merged = segs.sort((a, b) => segments.indexOf(a) - segments.indexOf(b)).flat();
+  const at = segments.indexOf(segs[0]);
+  segs.forEach(seg => segments.splice(segments.indexOf(seg), 1));
+  segments.splice(at, 0, [...merged, t]);
+ });
+ const segOf = t => segments.find(s => s.includes(t));
+ const moving = [...new Set(anchors.map(segOf).filter(Boolean))];
+ const slots = segments.map((s, i) => moving.includes(s) ? i : -1).filter(i => i >= 0);
+ const result = segments.slice();
+ slots.forEach((slot, k) => { result[slot] = moving[k]; });
+ renumber(result.flat());
+}
+// Verschiebt ein To-Do im Tagesplan auf einen anderen Tag, mit allem, was es mitgenommen hat (todayBy)
+// und was am selben Tag in seiner Kette wartet
+function moveToDay(task, day) {
+ const from = shownDayOf(task);
+ task.todayDay = day;
+ allTasks().forEach(other => {
+  if (other === task || !other.today || other.done || shownDayOf(other) !== from) return;
+  if (other.todayBy === task.id || [...taskAndAllBefore(other.id)].includes(task.id)) other.todayDay = day;
+ });
+}
+// Tagesspalte unter dem Zeiger (nur bei Mehrtagesplanung), sonst null
+function dayColumnAt(x) {
+ return [...document.querySelectorAll('#daylist .dcards')].find(el => {
+  const box = el.closest('.dcol').getBoundingClientRect();
+  return x >= box.left && x <= box.right;
+ }) || null;
+}
+// Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
+// Die Karte hebt sich beim Aufnehmen an und folgt dem Zeiger, die anderen Karten rücken sanft zur Seite.
+// Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
+function dragDayCard(event, grip) {
+ const cardEl = grip.closest('.card');
+ let list = cardEl.parentElement;
+ const cols = $('#daylist.daycols');
+ startDrag(event, {
+  source: cardEl,
+  mode: 'lift',
+  others: () => [...document.querySelectorAll('#daylist .card')],
+  scrollX: () => cols,
+  move(d) {
+   if (cols) {
+    const column = dayColumnAt(d.x);
+    if (column && column !== list) { list = column; d.slide(() => list.prepend(cardEl)); }
+   }
+   const target = itemBelow(list.querySelectorAll('.card'), cardEl, d.y);
+   if (target) {
+    if (target.previousElementSibling !== cardEl) d.slide(() => target.before(cardEl));
+   } else if (![...list.querySelectorAll('.card')].pop()?.isSameNode(cardEl)) {
+    const empty = list.querySelector('.dempty');
+    d.slide(() => { if (empty) empty.before(cardEl); else list.append(cardEl); });
+   }
+  },
+  drop(d) {
+   saveDayOrder();
+   d.later(render);
+  },
+  cancel: () => render()
+ });
+}
+document.addEventListener('keydown', event => {
+ const grip = event.target.closest && event.target.closest('#daylist .cgrip');
+ if (!grip || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+ event.preventDefault();
+ const cardEl = grip.closest('.card');
+ if (event.key === 'ArrowUp' && cardEl.previousElementSibling) cardEl.previousElementSibling.before(cardEl);
+ if (event.key === 'ArrowDown' && cardEl.nextElementSibling?.matches('.card')) cardEl.nextElementSibling.after(cardEl);
+ // Pfeil links/rechts = in die Tagesspalte davor/danach
+ const column = cardEl.closest('.dcol');
+ const next = column && (event.key === 'ArrowLeft' ? column.previousElementSibling : event.key === 'ArrowRight' ? column.nextElementSibling : null);
+ if (next) next.querySelector('.dcards').prepend(cardEl);
+ saveDayOrder();
+ render();
+ document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`)?.focus();
+});
+
+// 2b) Punkte einer Abhak-Liste ziehen: hoch/runter = Reihenfolge. Offene Punkte bleiben bei den offenen,
+//     erledigte bei den erledigten (die Liste zeigt offene immer oben).
+function dragListItem(event, row) {
+ const list = row.parentElement;
+ const task = getTask(row.querySelector('.lcheck')?.dataset.id);
+ if (!task) return;
+ const sameKind = () => [...list.querySelectorAll('.litem')].filter(el => el.classList.contains('ldone') === row.classList.contains('ldone'));
+ startDrag(event, {
+  source: row,
+  mode: 'lift',
+  others: sameKind,
+  move(d) {
+   const items = sameKind();
+   const target = itemBelow(items, row, d.y);
+   if (target) {
+    if (target.previousElementSibling !== row) d.slide(() => target.before(row));
+   } else {
+    const last = items[items.length - 1];
+    if (last !== row) d.slide(() => last.after(row));
+   }
+  },
+  drop(d) {
+   const order = [...list.querySelectorAll('.litem')].map(el => el.dataset.i);
+   d.later(() => moveListItems(task, order));
+  },
+  cancel: () => render()
+ });
+}
+// Übernimmt die neue Reihenfolge (Liste von Punkt-IDs) in task.list
+function moveListItems(task, order) {
+ const byId = new Map((task.list || []).map(item => [item.id, item]));
+ const sorted = order.map(id => byId.get(id)).filter(Boolean);
+ const rest = (task.list || []).filter(item => !sorted.includes(item));
+ const next = [...sorted, ...rest];
+ if (next.every((item, i) => item === task.list[i])) { render(); return; }
+ undoSnapshot = snapshot();
+ task.list = next;
+ save();
+ render();
+}
+
+// 3) Karte ziehen (Übersicht, Filter „Alles“ oder „Nur Startklares“).
+//    Ablageziele (data-drop im HTML): Listen einer Spalte (Zeitnah, Backlog, Sammlung), Knöpfe der
+//    Kategorie-Navigation, Bereich-Leisten. In den Listen öffnet sich eine Lücke an der Stelle, an der die Karte landet.
+// Karten, die direkt in dieser Ablagefläche liegen (ohne skip)
+const dropItems = (zone, skip) => [...zone.querySelectorAll('.card')]
+ .filter(el => el !== skip && el.closest('[data-drop]') === zone);
+// Ablagefläche unter dem Zeiger. Steht er in einer Spalte, aber auf keiner Liste (Spaltenkopf, „Zeitnah“,
+// Feld „+ Neues To-Do“, Freiraum unten), zählt die nächstgelegene Liste dieser Spalte: So kommt man leicht an
+// den Anfang und das Ende einer Spalte.
+function dropZoneAt(under, y) {
+ const zone = under?.closest('[data-drop]');
+ if (zone || !under) return zone || null;
+ const col = under.closest('#acc .cat.open .col:not(.coladd)');
+ if (!col) return null;
+ const distance = el => { const box = el.getBoundingClientRect(); return y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0; };
+ const lists = [...col.querySelectorAll('[data-drop][data-bl]')].filter(gapList);
+ return lists.sort((a, b) => distance(a) - distance(b))[0] || null;
+}
+// Die Liste einer Ablagefläche, in der sich eine Lücke öffnen kann (zugeklapptes Backlog, Knöpfe, Leisten: keine)
+function gapList(zone) {
+ if (!zone || zone.dataset.bl === undefined) return null;
+ if (zone.matches('.list')) return zone;
+ return zone.matches('details[open]') ? zone.querySelector(':scope > .list') : null;
+}
+/* Lücke beim Ziehen von Karten und To-Dos zwischen die Karten einer Liste. Die Karten rücken sanft
+   auseinander, die Lücke steht genau da, wo das Gezogene beim Loslassen landet (auch vor der ersten und hinter der
+   letzten Karte). Die gezogene Karte (hide) macht beim Aufnehmen der Lücke Platz, damit nichts springt.
+   Steht der Zeiger über einer Karte (To-Do hineinziehen), bleibt die Lücke blass stehen (idle): Würde sie sich
+   schließen, rutschte die Karte unter dem Zeiger weg, und die Lücke ginge auf und zu.
+   Wichtige Karten stehen immer oben (byImportantThenPrio): Die Lücke geht deshalb für eine nicht wichtige Karte
+   nie über eine wichtige und für eine wichtige nie unter eine nicht wichtige.
+   d = startDrag-Objekt, height = Höhe der Lücke, important = das Gezogene ist wichtig. */
+function dropGap(d, { height, important, hide = null }) {
+ const el = document.createElement('div');
+ el.className = 'dropgap';
+ el.style.height = height + 'px';
+ const cardsAround = () => [...document.querySelectorAll('#acc .cat.open .col .card')];
+ const isImportant = cardEl => hasImportant(getTask(cardEl.dataset.id));
+ let started = false;
+ const gap = {
+  zone: null,   // Ablagefläche, in der die Lücke gerade steht
+  hidden: hide, // die Karte, die der Lücke Platz gemacht hat
+  // Beim ersten Mal: Die Lücke nimmt den Platz der gezogenen Karte ein
+  start() {
+   if (started || !hide) return;
+   started = true;
+   hide.before(el);
+   hide.classList.add('src-gone');
+   gap.zone = hide.closest('[data-drop]');
+  },
+  // Zeiger über einer Karte: Lücke bleibt, wo sie ist, nur blass
+  idle() {
+   gap.start();
+   el.classList.add('idle');
+  },
+  // Lücke in zone an die Stelle für die Zeigerhöhe y setzen (keine Liste: Lücke schließen). Gibt true zurück,
+  // wenn sie jetzt in einer Liste steht.
+  place(zone, y) {
+   gap.start();
+   el.classList.remove('idle');
+   const list = gapList(zone);
+   if (!list) {
+    if (el.isConnected) d.slide(() => el.remove(), cardsAround());
+    gap.zone = null;
+    return false;
+   }
+   const items = dropItems(zone, hide);
+   let beforeEl = itemBelow(items, null, y);
+   const firstPlain = items.find(c => !isImportant(c)) || null;
+   if (!important && beforeEl && isImportant(beforeEl)) beforeEl = firstPlain;
+   if (important && firstPlain && (!beforeEl || items.indexOf(beforeEl) > items.indexOf(firstPlain))) beforeEl = firstPlain;
+   const last = items.at(-1);
+   const there = beforeEl ? el.nextElementSibling === beforeEl : last ? last.nextElementSibling === el : el.parentNode === list;
+   if (!there || gap.zone !== zone) {
+    d.slide(() => {
+     if (beforeEl) beforeEl.before(el);
+     else if (last) last.after(el);
+     else list.prepend(el);
+    }, cardsAround());
+   }
+   gap.zone = zone;
+   return true;
+  },
+  // IDs der Karten der Liste von oben nach unten, an der Stelle der Lücke steht id
+  order(id) {
+   return [...gap.zone.querySelectorAll('.card, .dropgap')]
+    .filter(x => x === el || (x !== hide && x.closest('[data-drop]') === gap.zone))
+    .map(x => x === el ? id : x.dataset.id);
+  },
+  // Aufräumen (nach dem Loslassen oder Abbruch)
+  remove() {
+   el.remove();
+   hide?.classList.remove('src-gone');
+  }
+ };
+ return gap;
+}
+// Reihenfolge der Ablagefläche zone mit id an der Stelle der Lücke, bei zugeklapptem Backlog ans Ende.
+// skip = Karte, die nicht mehr dort steht (die gezogene)
+function dropOrder(gap, zone, id, skip) {
+ if (gap.zone === zone) return gap.order(id);
+ return [...dropItems(zone, skip).map(el => el.dataset.id), id];
+}
+// Landet die Karte cardId (in order unter id) genau dort, wo sie schon steht? Dann ändert sich nichts.
+const sameOrder = (zone, order, id, cardId) =>
+ order.map(x => x === id ? cardId : x).join() === dropItems(zone, null).map(el => el.dataset.id).join();
+// To-Do ziehen: Karte einer Liste unter dem Zeiger, nach ihrer Lage ohne Gleit-Animation (sonst würde die Lücke
+// flackern). Der Rand oben und unten (DROP_EDGE) gehört schon zum Zwischenraum, so trifft man ihn leichter.
+const DROP_EDGE = 10;
+function cardInZoneAt(zone, y, skip) {
+ if (!gapList(zone)) return null;
+ return dropItems(zone, skip).find(el => {
+  const box = naturalBox(el);
+  return y >= box.top + DROP_EDGE && y <= box.bottom - DROP_EDGE;
+ }) || null;
+}
+function dragCard(event, grip) {
+ const id = grip.dataset.id;
+ const source = grip.closest('.card');
+ const card = getTask(id);
+ // Schwebebild: eine Kopie der Karte (ohne aufgeklappte Unterlisten)
+ const ghost = source.cloneNode(true);
+ ghost.classList.add('dragghost');
+ ghost.querySelectorAll(':scope > ul').forEach(el => el.remove());
+ let over = null;          // Ablageziel ohne Lücke (Knopf, Leiste, zugeklapptes Backlog) unter dem Zeiger
+ let zone = null;          // Ablagefläche unter dem Zeiger
+ let gap = null;
+ const setOver = el => {
+  if (el === over) return;
+  over?.classList.remove('over');
+  over = el;
+  over?.classList.add('over');
+ };
+ startDrag(event, {
+  source,
+  mode: 'ghost',
+  ghost,
+  ghostAt: 'grab',
+  bodyClass: 'dnd',
+  scrollX: () => colsAt(event.clientY),
+  move(d) {
+   gap ||= dropGap(d, { height: source.offsetHeight, important: hasImportant(card), hide: source });
+   zone = dropZoneAt(document.elementFromPoint(d.x, d.y), d.y);
+   setOver(gap.place(zone, d.y) ? null : zone);
+  },
+  end() {
+   setOver(null);
+   gap?.remove();
+  },
+  drop() {
+   if (!zone) return;
+   const drop = zone.dataset;
+   if (drop.drop === 'cat') {
+    // Auf eine Bereich-Leiste: an den Eingangsort des Bereichs (eingangOf)
+    moveToPlace(id, { cat: drop.cat, area: eingangOf(getBereich(drop.cat)) });
+   } else if (drop.bl !== undefined) {
+    // In Zeitnah, Backlog oder Sammlung einer Spalte: an die Stelle der Lücke
+    const order = dropOrder(gap, zone, id, source);
+    if (!sameOrder(zone, order, id, id)) dropCard(id, { cat: drop.cat, area: drop.area, bl: drop.bl === '1' }, order);
+   } else {
+    moveToPlace(id, { cat: drop.cat, area: drop.area });
+   }
+  }
+ });
+}
+
+// 4) Kategorie-Spalten am Griff im Spaltenkopf ziehen. Eine farbige Kante zeigt, wo die Spalte landet.
+//    Erreicht der Zeiger den Rand der Spalten, wird automatisch seitlich gescrollt.
+function dragColumn(event, grip) {
+ const source = grip.closest('.col');
+ const cols = source.parentElement;
+ const columns = [...cols.children].filter(c => !c.classList.contains('coladd'));
+ const from = columns.indexOf(source);
+ const kategorieId = grip.dataset.s;
+ const bereichId = grip.dataset.cat;
+ let to = from;              // Zielstelle
+ const clearMarks = () => columns.forEach(c => c.classList.remove('dropl', 'dropr'));
+ startDrag(event, {
+  source,
+  mode: 'ghost',
+  ghost: dragTag(source.querySelector('h2').textContent, getComputedStyle(source).getPropertyValue('--c')),
+  bodyClass: 'coldrag',
+  scrollX: () => cols,
+  // Zielstelle aus der Zeigerposition bestimmen und die Kante anzeigen
+  move(d) {
+   clearMarks();
+   let before = columns.findIndex(c => {
+    const box = c.getBoundingClientRect();
+    return d.x < box.left + box.width / 2;
+   });
+   if (before < 0) before = columns.length;   // hinter die letzte Spalte
+   to = before > from ? before - 1 : before;
+   if (to === from) return;
+   if (before < columns.length) columns[before].classList.add('dropl');
+   else columns[columns.length - 1].classList.add('dropr');
+  },
+  end: clearMarks,
+  drop: () => moveKategorie(bereichId, kategorieId, to)
+ });
+}
+// Tastatur: Griff im Spaltenkopf fokussieren, Pfeil links/rechts verschiebt die Spalte
+document.addEventListener('keydown', event => {
+ const grip = event.target.closest && event.target.closest('.colgrip');
+ if (!grip || !$('#modal').hidden || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+ event.preventDefault();
+ const { cat: bereichId, s: kategorieId } = grip.dataset;
+ const bereich = getBereich(bereichId);
+ if (!bereich) return;
+ const index = columnsOf(bereich).findIndex(k => k.id === kategorieId);
+ moveKategorie(bereichId, kategorieId, index + (event.key === 'ArrowRight' ? 1 : -1));
+ document.querySelector(`.colgrip[data-cat="${bereichId}"][data-s="${kategorieId}"]`)?.focus({ preventScroll: true });
+});
+
+// 4b) Bereiche untereinander umsortieren. Maus: Kopf bzw. Leiste drücken und ziehen.
+//     Finger: lange drücken, dann ziehen (siehe headPress oben). Eine farbige Linie zeigt die Zielstelle.
+//     Tastatur: Kopf bzw. Leiste fokussieren, Alt + Pfeil hoch/runter.
+//     Die Reihenfolge steckt in state.cats (gespeichert und in der Sicherung).
+function bereichRows() {
+ return [...$('#acc').children].filter(el => el.matches('.cat.open, .catbar:not(.new)')
+  && getBereich(el.matches('.catbar') ? el.dataset.cat : bereichIdOf(el.querySelector('.cathead'))));
+}
+const rowBereichId = row => row.matches('.catbar') ? row.dataset.cat : bereichIdOf(row.querySelector('.cathead'));
+function dragBereich(event, head) {
+ const id = bereichIdOf(head);
+ const bereich = getBereich(id);
+ const source = head.matches('.catbar') ? head : head.closest('.cat');
+ if (!bereich || !source) return;
+ const rows = bereichRows();
+ let beforeRow = null;   // Zeile, vor der der Bereich landet (null = ans Ende)
+ startDrag(event, {
+  source,
+  mode: 'ghost',
+  ghost: dragTag(bereich.name, bereich.color, 'catghost'),
+  color: bereich.color,
+  bodyClass: 'catdrag',
+  move(d) {
+   beforeRow = itemBelow(rows, source, d.y);
+   const others = rows.filter(r => r !== source);
+   if (!others.length) return;
+   const y = beforeRow ? beforeRow.getBoundingClientRect().top - 4 : others.at(-1).getBoundingClientRect().bottom + 4;
+   const box = $('#acc').getBoundingClientRect();
+   d.showLine(box.left + 8, box.width - 16, y);
+  },
+  drop: () => moveBereich(id, beforeRow ? rowBereichId(beforeRow) : null)
+ });
+}
+document.addEventListener('pointerdown', event => {
+ if (event.pointerType !== 'mouse' || event.button > 0 || !$('#modal').hidden) return;
+ const head = bereichHeadAt(event.target);
+ if (!head) return;
+ event.preventDefault();   // keine Textauswahl; der Klick (auf-/zuklappen) kommt trotzdem an
+ dragBereich(event, head);
+});
+document.addEventListener('keydown', event => {
+ if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || !$('#modal').hidden) return;
+ const head = event.target.closest && bereichHeadAt(event.target.closest('.catbar, .cathead [data-act="opencat"]') || document.body);
+ if (!head) return;
+ event.preventDefault();
+ const id = bereichIdOf(head);
+ const ids = bereichRows().map(rowBereichId);
+ const i = ids.indexOf(id);
+ if (i < 0) return;
+ if (event.key === 'ArrowUp' && i > 0) moveBereich(id, ids[i - 1]);
+ if (event.key === 'ArrowDown' && i < ids.length - 1) moveBereich(id, ids[i + 2] ?? null);
+ document.querySelector(`#acc .catbar[data-cat="${id}"], #acc .cathead [data-act="opencat"][data-cat="${id}"]`)?.focus({ preventScroll: true });
+});
+
+
+// 5b) Ein To-Do ziehen. Auf eine Karte (dieselbe oder eine andere): an die markierte Stelle; liegt sie
+//     mitten in einer Kette, kommt es in die Kette. Unter/zwischen die Karten einer Spalte, auf einen Kategorie-Knopf
+//     oder eine Bereich-Leiste: wird eine eigene Karte (steht es allein auf einer Karte ohne Kopf, zieht die Karte um).
+// Einsortieren beim Ziehen. Über einem To-Do hinhalten = parallel; eine kleine Bewegung nach rechts
+// (Einrücken, INDENT_ON px ab der Stelle, an der man über dem Ziel am weitesten links war) = in die Kette.
+// Zurück nach links (unter INDENT_OFF) = wieder parallel. Eine neue Karte fängt immer parallel an (vorher
+// jedes neue To-Do, siehe dragTodo).
+const INDENT_ON = 22;
+const INDENT_OFF = 12;
+const CHAIN_INDENT = 26;   // so weit rückt die Ziel-Linie für „in die Kette“ ein
+function dropIndent(prev, key, x) {
+ if (!prev || prev.key !== key) return { key, anchor: x, chain: false };
+ if (!prev.chain) {
+  const anchor = Math.min(prev.anchor, x);
+  return { key, anchor, chain: x - anchor >= INDENT_ON };
+ }
+ if (x - prev.anchor < INDENT_OFF) return { key, anchor: x, chain: false };
+ return prev;
+}
+// Sichtbares To-Do am Anfang (side 'before') bzw. Ende ('after') der Kette, in der task auf cardEl steht.
+// Das gezogene To-Do (skipId) und eingeklappte To-Dos zählen nicht.
+function chainEdgeEl(cardEl, task, side, skipId) {
+ if (!task) return null;
+ const elOf = t => t.id !== skipId && cardEl.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(t.id)}"]`);
+ // parallel davor = über den Anfang von task (samt allem davor), parallel danach = direkt unter task
+ if (side !== 'before') return elOf(task) || null;
+ return subtreeOf(task).map(elOf).find(Boolean) || null;
+}
+/* Vorschau beim Ziehen eines To-Dos auf eine Karte. Statt nur einer Linie mit Haken zeigt die Karte
+   schon beim Ziehen, wie sie nach dem Loslassen aussähe: Das To-Do steht als blasse Zeile (.dropph) genau an seiner
+   künftigen Stelle, mit genau den Verbindungslinien, die es dort bekäme (Kette davor/danach, Zweig einer
+   Zusammenführung, parallel ohne Linie). Dafür wird das Ablegen zur Probe ausgeführt (placeTodo + normalizeCards
+   wie beim echten Loslassen), die Karte gezeichnet und der Zustand danach wiederhergestellt (trialRun). */
+// Führt fn aus und stellt danach alle To-Dos und Karten genau so wieder her, wie sie vorher waren
+// (dieselben Objekte, dieselbe Reihenfolge). Gibt zurück, was fn zurückgibt.
+function trialRun(fn) {
+ const saved = Object.entries(state.tasks).map(([id, task]) => [id, task, JSON.stringify(task)]);
+ try {
+  return fn();
+ } finally {
+  Object.keys(state.tasks).forEach(id => { delete state.tasks[id]; });
+  saved.forEach(([id, task, json]) => {
+   Object.keys(task).forEach(key => { delete task[key]; });
+   Object.assign(task, JSON.parse(json));
+   state.tasks[id] = task;
+  });
+ }
+}
+const dropLabel = t => !t.refId ? 'hierher' : t.chain ? (t.side === 'before' ? 'Kette · davor' : 'Kette · danach') : 'parallel';
+// Die To-Do-Liste (.tlist) der Karte t.cardId, so wie sie nach dem Ablegen von id an t aussähe, mit der Zeile des
+// To-Dos als Vorschau. null = geht nicht (würde sich selbst blockieren o. Ä.).
+function dropPreview(id, t, color, collapse) {
+ return trialRun(() => {
+  if (placeTodo(id, t.cardId, t.refId, t.side, t.chain) !== true) return null;
+  normalizeCards();
+  const card = getTask(t.cardId);
+  const task = getTask(id);
+  if (!isCard(card) || !task || task.in !== card.id) return null;
+  // „Nur Startklares“: Landet das To-Do unter einem eingeklappten Anker, ist dieser in der Vorschau aufgeklappt
+  const { followers } = visibleTodos(todosOf(card).filter(x => !x.done), collapse);
+  const anchor = [...followers].find(([, after]) => after.includes(task))?.[0];
+  const unfold = anchor && !foldOpen.has(anchor);
+  if (unfold) foldOpen.add(anchor);
+  let html;
+  try { html = todoCardHtml(card, color, { collapse }); } finally { if (unfold) foldOpen.delete(anchor); }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const list = tpl.content.querySelector('.tlist');
+  const row = list && list.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(id)}"]`);
+  if (!row) return null;
+  row.classList.add('dropph');
+  row.querySelector('.trow')?.insertAdjacentHTML('beforeend', `<em class="phtag">${esc(dropLabel(t))}</em>`);
+  list.classList.add('dropsim');
+  list.setAttribute('aria-hidden', 'true');
+  return list;
+ });
+}
+function dragTodo(event, item) {
+ const id = item.dataset.id;
+ const task = getTask(id);
+ const srcCard = cardOf(task);
+ if (!task || !srcCard) return;
+ const color = item.style.getPropertyValue('--c');
+ // Steht es allein auf einer Karte ohne Kopf, zieht die ganze Karte um: Sie macht der Lücke Platz
+ const alone = todosOf(srcCard).length === 1 && !isTheme(srcCard);
+ const srcCardEl = item.closest('.card');
+ let target = null;
+ let over = null;
+ const setOver = el => {
+  if (el === over) return;
+  over?.classList.remove('over');
+  over = el;
+  over?.classList.add('over');
+ };
+ let indent = null;   // Einrück-Bewegung über dem Ziel (dropIndent)
+ let gap = null;      // Lücke zwischen den Karten (dropGap)
+ // Vorschau auf einer Karte: { cardEl, key, list } (list = Vorschau-Liste, die echte ist ausgeblendet)
+ let preview = null;
+ const clearPreview = () => {
+  if (!preview) return;
+  preview.list.remove();
+  preview.cardEl.querySelector('.tlist.simhide')?.classList.remove('simhide');
+  preview = null;
+ };
+ // Zeigt die Vorschau für target auf cardEl. false = keine Vorschau möglich (dann die Linie zeigen).
+ const showPreview = (cardEl, t) => {
+  const key = [t.cardId, t.refId, t.side, t.chain].join('|');
+  if (preview && preview.cardEl === cardEl && preview.key === key) return true;
+  const real = cardEl.querySelector('.tlist:not(.dropsim)');
+  if (!real || cardEl.classList.contains('cclosed')) return false;
+  const list = dropPreview(id, t, cardEl.style.getPropertyValue('--c') || color, state.view === 'jetzt');
+  if (!list) return false;
+  if (preview && preview.cardEl === cardEl && preview.list.innerHTML === list.innerHTML) { preview.key = key; return true; }
+  clearPreview();
+  real.classList.add('simhide');
+  real.after(list);
+  preview = { cardEl, key, list };
+  return true;
+ };
+ startDrag(event, {
+  source: item,
+  mode: 'ghost',
+  ghost: dragTag(shownTitle(task), color),
+  color,
+  bodyClass: 'treedrag',
+  scrollX: () => colsAt(event.clientY),
+  move(d) {
+   const { x, y } = d;
+   gap ||= dropGap(d, {
+    height: alone ? srcCardEl.offsetHeight : Math.max(48, item.offsetHeight + 14),
+    important: alone ? hasImportant(srcCard) : !!task.important,
+    hide: alone ? srcCardEl : null
+   });
+   const under = document.elementFromPoint(x, y);
+   const zone = dropZoneAt(under, y);
+   // In einer Liste zählt die Lage der Karten ohne Gleit-Animation, und ihr Rand gehört schon zum Zwischenraum
+   const cardEl = zone ? cardInZoneAt(zone, y, gap.hidden) : under && under.closest('#acc .tc:not(.hc)');
+   if (cardEl) {
+    gap.idle();
+    setOver(null);
+    document.body.classList.remove('dnd');
+    const cardId = cardEl.dataset.id;
+    // Steht schon eine Vorschau auf dieser Karte, zählen deren Zeilen (die echte Liste ist ausgeblendet)
+    const list = preview && preview.cardEl === cardEl ? preview.list : cardEl.querySelector('.tlist');
+    const items = list ? [...list.querySelectorAll('.titem:not(.mirror):not(.dropph)')].filter(el => el !== item) : [];  // nicht neben einen Spiegel
+    // Die Einrück-Bewegung gilt für die ganze Karte: Sonst würde die Vorschau beim
+    // Weiterrücken zur Nachbarzeile wieder auf „parallel“ springen und die Zeilen hin- und herschieben.
+    indent = dropIndent(indent, cardId, x);
+    const placeholder = preview && preview.cardEl === cardEl ? preview.list.querySelector('.dropph') : null;
+    const phBox = placeholder && placeholder.getBoundingClientRect();
+    let refEl = null;
+    if (phBox && target && target.cardId === cardId && y >= phBox.top && y <= phBox.bottom) {
+     // Zeiger auf der Vorschau-Zeile selbst: Stelle bleibt, nur parallel/Kette kann wechseln
+     target = { ...target, chain: !!target.refId && indent.chain };
+    } else if (!items.length) {
+     target = { cardId, refId: '', side: 'after', chain: false };
+    } else {
+     // Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
+     // Hinhalten = parallel, kleine Bewegung nach rechts (Einrücken) = in die Kette.
+     const boxes = items.map(el => [el, el.getBoundingClientRect()]);
+     const hit = boxes.find(([, b]) => y >= b.top && y <= b.bottom)
+      || boxes.reduce((best, cur) => Math.abs(y - (cur[1].top + cur[1].height / 2)) < Math.abs(y - (best[1].top + best[1].height / 2)) ? cur : best);
+     refEl = hit[0];
+     const side = y < hit[1].top + hit[1].height / 2 ? 'before' : 'after';
+     target = { cardId, refId: refEl.dataset.id, side, chain: indent.chain };
+    }
+    // Vorschau = die Karte so, wie sie nach dem Loslassen aussähe, mit dem To-Do als blasser Zeile
+    // samt seinen Verbindungslinien (dropPreview). Nur wenn das nicht geht (würde sich selbst blockieren,
+    // zugeklappte Karte), die farbige Linie.
+    if (showPreview(cardEl, target)) d.hideLine();
+    else {
+     clearPreview();
+     const cardBox = cardEl.getBoundingClientRect();
+     const ref = target.refId && cardEl.querySelector(`.tlist .titem:not(.mirror)[data-id="${CSS.escape(target.refId)}"]`);
+     if (!ref) {
+      const listBox = (cardEl.querySelector('.tlist') || cardEl).getBoundingClientRect();
+      d.showLine(cardBox.left + 10, cardBox.width - 20, listBox.top, 'hierher');
+     } else {
+      const { side, chain } = target;
+      const refBox = ref.getBoundingClientRect();
+      // in einem eingerückten Zweig beginnt die Linie auf dessen Höhe
+      const depth = +(ref.style.getPropertyValue('--d') || 0);
+      const left = cardBox.left + 10 + depth * 22 + (chain ? CHAIN_INDENT : 0);
+      let lineY;
+      if (chain) lineY = side === 'before' ? refBox.top : refBox.bottom;
+      else {
+       // Parallel kommt nicht mitten in eine Kette: davor = über ihren Anfang, danach = unter ihr Ende
+       const edge = chainEdgeEl(cardEl, getTask(ref.dataset.id), side, id) || ref;
+       lineY = side === 'before' ? edge.getBoundingClientRect().top : edge.getBoundingClientRect().bottom;
+      }
+      d.showLine(left, cardBox.right - 10 - left, lineY, dropLabel(target), chain);
+     }
+    }
+   } else {
+    // Zwischen die Karten (Lücke), auf einen Kategorie-Knopf oder eine Bereich-Leiste
+    indent = null;
+    clearPreview();
+    d.hideLine();
+    document.body.classList.toggle('dnd', !!zone);
+    setOver(gap.place(zone, y) ? null : zone);
+    target = zone ? { zone } : null;
+   }
+  },
+  end() {
+   document.body.classList.remove('dnd');
+   setOver(null);
+   gap?.remove();
+   clearPreview();
+  },
+  drop() {
+   if (!target) return;
+   const before = snapshot();
+   if (target.cardId) {
+    const placed = placeTodo(id, target.cardId, target.refId, target.side, target.chain);
+    if (placed === 'cycle') { state = JSON.parse(before); toast('Geht nicht: Das würde sich selbst blockieren.'); return; }
+    if (!placed || snapshot() === before) return;
+    undoSnapshot = before;
+    save();
+    render();
+    const ref = getTask(target.refId);
+    toast(target.chain && ref ? `In der Kette ${target.side === 'before' ? 'vor' : 'nach'} „${esc(shownTitle(ref))}“.`
+     : target.cardId === srcCard.id ? 'Parallel einsortiert.' : `„${esc(task.t)}“ steht jetzt parallel auf einer anderen Karte.`, true);
+    return;
+   }
+   const drop = target.zone.dataset;
+   const area = drop.drop === 'cat' ? eingangOf(getBereich(drop.cat)) : drop.area;
+   const bl = drop.bl === undefined ? undefined : drop.bl === '1';
+   // Reihenfolge genau so, wie die Lücke es gezeigt hat (die Karte des To-Dos bleibt mitgezählt, wenn sie bleibt)
+   const order = drop.bl !== undefined ? dropOrder(gap, target.zone, id, gap.hidden) : null;
+   if (alone) {
+    // Die Karte selbst zieht um (gleiche Karte, nur anderer Platz)
+    if (!order) moveToPlace(srcCard.id, { cat: drop.cat, area });
+    else if (!sameOrder(target.zone, order, id, srcCard.id)) dropCard(srcCard.id, { cat: drop.cat, area, bl }, order.map(x => x === id ? srcCard.id : x));
+    return;
+   }
+   todoToNewCard(id, { cat: drop.cat, area, bl }, order);
+   undoSnapshot = before;
+   save();
+   render();
+   toast(`„${esc(task.t)}“ ist jetzt eine eigene Karte.`, true);
+  }
+ });
+}
+
+// 6) Gezogen wird, wo man anfasst – keine Griffe mehr.
+//    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
+//    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen. Ein kurzer Klick auf den Text bearbeitet ihn.
+// .titem.mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon).
+// Im Tagesplan zieht man am Spiegel die ganze Karte (dort wird nie ein einzelnes To-Do gezogen).
+const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline, .tc:not(.hc) .titem.mirror';
+document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
+// Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
+function dragTargetAt(target) {
+ if (!target.closest || target.closest(NO_DRAG) || !target.closest('#acc')) return null;
+ // Punkt einer Abhak-Liste (vor dem To-Do prüfen, sonst würde das ganze To-Do gezogen)
+ const listRow = target.closest('.llist .litem');
+ if (listRow) return [dragListItem, listRow];
+ // To-Do auf einer Karte (nicht in „Heute“, dort wird die ganze Karte gezogen)
+ const todoItem = target.closest('.tc:not(.hc) .titem');
+ if (todoItem && !todoItem.classList.contains('editing')) return [dragTodo, todoItem];
+ const dayCard = target.closest('#daylist .card');
+ if (dayCard) return [dragDayCard, dayCard];
+ const card = target.closest('.card');
+ if (card) return [dragCard, card];
+ const head = target.closest('.colhead');
+ if (head && head.querySelector('.colgrip')) return [dragColumn, head.querySelector('.colgrip')];
+ return null;
+}
+document.addEventListener('pointerdown', event => {
+ if (event.button > 0 || !$('#modal').hidden) return;
+ // Wird gerade ein Text bearbeitet: nicht ziehen. Auch nicht gleich speichern und schließen, damit man mit
+ // offener Bearbeitung scrollen kann. Erst ein Tipp woanders hin (der Browser nimmt dem Feld dann den Fokus)
+ // oder die Zurück-Taste beendet die Bearbeitung.
+ if (document.activeElement && document.activeElement.classList.contains('tinput') && !document.activeElement.classList.contains('linput') && event.target !== document.activeElement) {
+  return;
+ }
+ const found = dragTargetAt(event.target);
+ if (!found) return;
+ const [dragHere, element] = found;
+ if (event.pointerType === 'mouse') {
+  event.preventDefault();   // keine Textauswahl beim Ziehen; der Klick kommt trotzdem an
+  dragHere(event, element);
+  return;
+ }
+ // Finger oder Stift: erst nach kurzem Halten (anheben, aufräumen und „kein Klick danach“ macht startDrag)
+ const startX = event.clientX;
+ const startY = event.clientY;
+ const stop = () => {
+  clearTimeout(timer);
+  removeEventListener('pointermove', onMove);
+  removeEventListener('pointerup', stop);
+  removeEventListener('pointercancel', stop);
+ };
+ const onMove = moveEvent => {
+  if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > HOLD_SLOP) stop();
+ };
+ const timer = setTimeout(() => {
+  stop();
+  try { navigator.vibrate?.(12); } catch (e) {}
+  // Langes Drücken macht nur noch eins: anheben und ziehen. Verschieben und Abhängigkeiten: Doppeltipp
+  // auf den Text → ⋯ (todoActions).
+  dragHere(event, element);
+ }, HOLD_MS);
+ addEventListener('pointermove', onMove);
+ addEventListener('pointerup', stop);
+ addEventListener('pointercancel', stop);
+});
+// Langes Drücken soll auf dem Handy kein Kontextmenü öffnen
+document.addEventListener('contextmenu', event => { if (touchDragging) event.preventDefault(); });
