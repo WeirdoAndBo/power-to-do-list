@@ -18,7 +18,7 @@
      task.needs           = Vorher-To-Dos „geht sonst nicht“ (sperren)
      task.soft            = Vorher-To-Dos „würde nur helfen“ (sperren nicht)
      state.view           = 'baum' (Übersicht, Filter „Alles“), 'jetzt' (Übersicht, Filter „Nur Startklares“), 'heute' (Heute)
-     state.machbar        = 1.1.8: merkt sich den Filter der Übersicht (true = Nur Startklares), auch während „Heute“
+     state.machbar        = merkt sich den Filter der Übersicht (true = Nur Startklares), auch während „Heute“
      state.planen         = Schalter „Planen“ an/aus: nur wenn an, stehen hinter To-Dos und Kartenköpfen die Heute-Schalter
      state.openCat        = ID des aufgeklappten Bereichs
 
@@ -39,14 +39,14 @@ const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
 // Farben, die beim Anlegen eines Bereichs zur Auswahl stehen.
-// 1.1.11: Bereichsfarben dunkler und ruhiger: als große Fläche blenden sie nicht, weiße Schrift hat mindestens 4,8 : 1.
+// Bereichsfarben dunkler und ruhiger: als große Fläche blenden sie nicht, weiße Schrift hat mindestens 4,8 : 1.
 const COLORS = ['#4b70b9', '#8f6c35', '#7b67a5', '#3f7d6a', '#a45f57', '#367b8a', '#966184', '#69727e',
- // 1.15.0 (Bo): ein paar mehr in derselben Reihe, dazu Grau als unbunte Farbe
+ // ein paar mehr in derselben Reihe, dazu Grau als unbunte Farbe
  '#5a7f3a', '#b07a2e', '#5b5fae', '#ad5a7a', '#7a7a7a'];
-// 1.15.0 (Bo): Blasse Reihe für weniger Farbe und Reiz: dieselben Farben, halb durchsichtig (Hex mit Alpha), damit
+// Blasse Reihe für weniger Farbe und Reiz: dieselben Farben, halb durchsichtig (Hex mit Alpha), damit
 // sie im hellen und im dunklen Modus passen (der Hintergrund scheint durch)
 const PALE_COLORS = COLORS.map(c => c + '80');
-// Die hellen Farben bis 1.1.10 werden beim Laden auf die neuen umgestellt (migrate).
+// Hellere Farben aus älteren Ständen werden beim Laden auf diese umgestellt (migrate).
 const OLD_COLORS = { '#5b8def': '#4b70b9', '#e0a03a': '#8f6c35', '#9b7fd1': '#7b67a5', '#4fae8c': '#3f7d6a', '#e07a6a': '#a45f57', '#3fa3b5': '#367b8a', '#d27fb0': '#966184', '#8a96a3': '#69727e' };
 // Grau für alles ohne Bereich
 const GRAY = '#69727e';
@@ -84,11 +84,11 @@ let state;                      // die ganze Liste (siehe seed() und DEVELOPING.
 let undoSnapshot = null;        // Kopie von state als Text, für „Rückgängig“
 let toastTimer;                 // Timer des Hinweises unten
 let currentColumn = 0;          // Nummer der sichtbaren Kategorie-Spalte
-let deskTarget = null;          // 1.2.0, Desktop: zuletzt angeklickte Spalte in einem anderen offenen Bereich { cat, area }
+let deskTarget = null;          // Desktop: zuletzt angeklickte Spalte in einem anderen offenen Bereich { cat, area }
 let columnJumpUntil = 0;        // bis wann gerade per Kategorie-Navigation gescrollt wird
 let lastRenderedBereich;        // welcher Bereich beim letzten render() offen war
 let ignoreClicksUntil = 0;      // Zeitpunkt, bis zu dem Klicks ignoriert werden (direkt nach dem Ziehen)
-const openBacklogs = new Set(); // aufgeklappte Backlog-Abschnitte (Version C: sonst zu)
+const openBacklogs = new Set(); // aufgeklappte Backlog-Abschnitte (sonst zu)
 const openChains = new Set();   // aufgeklappte Ziel-Ketten auf Karten
 
 /* ---------- Tag ---------- */
@@ -103,14 +103,14 @@ function dayStart() {
  const shift = DAY_STARTS_AT_HOUR * ONE_HOUR;
  return midnightOf(Date.now() - shift) + shift;
 }
-/* 1.5.0: Einstellungen für „Heute“ (⋯ im Kopf von „Heute“ → heuteSettingsDialog)
+/* Einstellungen für „Heute“ (⋯ im Kopf von „Heute“ → heuteSettingsDialog)
    state.heuteClear  = wann „Heute“ geleert wird: 'morning' (jeden Morgen um 4 Uhr, Standard), 'midnight' (0 Uhr),
                        'weekly' (am Wochentag state.heuteClearDay um 23:59 Uhr; 0 = Sonntag … 6 = Samstag), 'never'.
    state.planDays    = Planungszeitraum: 'today' (Standard), 'tomorrow', '3', '7' (Tage ab heute), 'week' (Mo–So),
                        'workweek' (Mo–Fr; am Wochenende die nächste).
    task.todayDay     = Tag, für den das To-Do geplant ist ('JJJJ-MM-TT'). Fehlt er (ältere Daten), zählt es als heute.
    Geleert werden nur To-Dos, deren Tag vorbei ist. Was für später geplant ist (z. B. „Morgen“), bleibt stehen.
-   1.6.0: „Heute“ heißt in der App „Tagesplan“ (im Code bleibt es bei heute/today).
+   „Heute“ heißt in der App „Tagesplan“ (im Code bleibt es bei heute/today).
    state.planDays 'tomorrow' umfasst heute UND morgen; neu Eingeplantes landet standardmäßig auf morgen (planDefaultDay).
    state.heuteCarry  = was bei Mehrtagesplanung mit Nicht-Erledigtem vergangener Tage passiert:
                        'remove' (Standard): zum Leerungszeitpunkt fliegt der vergangene Tag heraus (wie bisher).
@@ -119,9 +119,9 @@ function dayStart() {
 const heuteClear = () => ['morning', 'midnight', 'weekly', 'never'].includes(state.heuteClear) ? state.heuteClear
  : (state.dailyReset === false ? 'never' : 'morning');
 const planDaysSetting = () => ['today', 'tomorrow', '3', '7', 'week', 'workweek'].includes(state.planDays) ? state.planDays : 'today';
-// 1.6.0: Mehrtagesplanung = jeder Planungszeitraum außer „Nur heute“ (auch am Sonntag in „Diese Woche“)
+// Mehrtagesplanung = jeder Planungszeitraum außer „Nur heute“ (auch am Sonntag in „Diese Woche“)
 const isMultiDay = () => planDaysSetting() !== 'today';
-// 1.15.0 (Bo): Übertragen geht bei jedem Planungszeitraum, auch bei „Nur heute“ (Häkchen unter dem Zeitraum)
+// Übertragen geht bei jedem Planungszeitraum, auch bei „Nur heute“ (Häkchen unter dem Zeitraum)
 const carryOver = () => state.heuteCarry === 'carry';
 // Hinweis unter „Liste leeren“, solange Übertragen an ist
 const CARRY_CLEAR_NOTE = 'Übertragen ist an: Nicht Erledigtes wandert jeden Tag weiter und wird dabei nicht geleert. „Liste leeren“ räumt Erledigtes weg und leert den Rest erst am Ende des Zeitraums (bei „Diese Woche“ und „Arbeitswoche“) bzw. am gewählten Wochentag.';
@@ -143,7 +143,7 @@ function planWindow(mode = planDaysSetting()) {
  const weekday = (today.getDay() + 6) % 7;  // 0 = Montag … 6 = Sonntag
  const range = (from, count) => Array.from({ length: count }, (_, i) => dayKeyOf(planDate(from + i)));
  switch (mode) {
-  case 'tomorrow': return range(0, 2);  // 1.6.0: heute bleibt planbar
+  case 'tomorrow': return range(0, 2);  // heute bleibt planbar
   case '3': return range(0, 3);
   case '7': return range(0, 7);
   case 'week': return range(0, 7 - weekday);
@@ -151,7 +151,7 @@ function planWindow(mode = planDaysSetting()) {
   default: return range(0, 1);
  }
 }
-// 1.6.0: Tag, auf den ein To-Do ohne Tageswahl kommt: bei „Morgen“ morgen, sonst der erste Tag des Zeitraums
+// Tag, auf den ein To-Do ohne Tageswahl kommt: bei „Morgen“ morgen, sonst der erste Tag des Zeitraums
 function planDefaultDay() {
  const keys = planWindow();
  return planDaysSetting() === 'tomorrow' ? keys[1] : keys[0];
@@ -171,7 +171,7 @@ function dayLabel(key, short = false) {
  const weekday = date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
  return short ? weekday : `${weekday} ${date.getDate()}.${date.getMonth() + 1}.`;
 }
-/* ---------- 1.10.0 (Bo): Wiederholte To-Dos ----------
+/* ---------- Wiederholte To-Dos ----------
    Optionales Feld task.rep (fehlt = einmaliges To-Do), wird wie alle Felder auf andere Geräte mitgenommen:
      rep = { days: [0 … 6]   Wochentage, an denen es dran ist (0 = Montag … 6 = Sonntag; alle sieben = täglich),
              from: 'JJJJ-MM-TT'  erster Tag (der Tag, an dem die Wiederholung eingestellt wurde),
@@ -215,7 +215,7 @@ function lastDueOnOrBefore(rep, key) {
  return null;
 }
 // Wiederholt sich das To-Do (noch)? Nach dem letzten Tag nicht mehr.
-// 1.12.0: Auch Themenkarten können sich wiederholen (card.rep, gleiches Format)
+// Auch Themenkarten können sich wiederholen (card.rep, gleiches Format)
 function isRepeating(task) {
  if (!task || !validRep(task.rep)) return false;
  const last = repLastDay(task.rep);
@@ -231,10 +231,9 @@ function repText(rep, long = false) {
  const date = dateOfKey(last);
  return `${what}, bis ${WEEKDAY_NAMES[weekdayOfKey(last)]} ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear() === planDate(0).getFullYear() ? '' : date.getFullYear()}`;
 }
-const repSummary = rep => repText(rep, true).replace(/\.?$/, '.');
 // Öffnet wiederholte To-Dos am nächsten fälligen Tag wieder und legt sie an fälligen Tagen in den Tagesplan.
 // Gibt true zurück, wenn sich etwas geändert hat (dann speichern und neu zeichnen).
-// 1.12.0 (Bo): Wiederholte Themenkarten (card.rep) kommen danach dran: Am fälligen Tag ist die Karte wieder offen und
+// Wiederholte Themenkarten (card.rep) kommen danach dran: Am fälligen Tag ist die Karte wieder offen und
 // steht mit allen ihren offenen To-Dos im Tagesplan (über den Schalter am Kopf, setToday). Die To-Dos darin sind
 // normale To-Dos (einmal erledigt = erledigt) oder haben eine eigene Wiederholung (dann zuerst die To-Dos, damit
 // die heute fälligen schon wieder offen sind, wenn die Karte sie mitnimmt).
@@ -283,7 +282,7 @@ function lastClearMoment(now = Date.now()) {
  }
  return midnightOf(now - dayShiftHours() * ONE_HOUR) + dayShiftHours() * ONE_HOUR;
 }
-// 1.6.0: Beim Übertragen wird nur am Ende des Gesamtzeitraums geleert. „Einmal pro Woche“ und „Nie“ gelten wie gewählt.
+// Beim Übertragen wird nur am Ende des Gesamtzeitraums geleert. „Einmal pro Woche“ und „Nie“ gelten wie gewählt.
 // Bei täglichem Leeren: „Diese Woche“ endet nach Sonntag (geleert Montag früh), „Arbeitswoche“ nach Freitag
 // (Samstag früh). Rollende Zeiträume (Morgen, 3 oder 7 Tage) haben kein Ende, dort wird nicht automatisch geleert.
 function carryClearMoment(now = Date.now()) {
@@ -300,7 +299,7 @@ function carryClearMoment(now = Date.now()) {
 }
 // Ist seit der letzten Prüfung ein Zeitpunkt zum Leeren vorbeigekommen? Dann kommen alle To-Dos aus „Heute“,
 // deren Tag vorbei ist. Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
-// 1.10.0: Danach kommen wiederholte To-Dos, die heute dran sind, wieder (offen) in den Tagesplan (applyRepeats).
+// Danach kommen wiederholte To-Dos, die heute dran sind, wieder (offen) in den Tagesplan (applyRepeats).
 // repeatedOnNewDay = true, wenn sich dabei etwas geändert hat (dann neu zeichnen).
 let repeatedOnNewDay = false;
 function startNewDayIfNeeded() {
@@ -315,7 +314,7 @@ function clearPastDays() {
  const moment = carryOver() ? carryClearMoment(now) : lastClearMoment(now);
  state.day = dayStart();
  if (!moment || moment <= state.clearCheck) {
-  // 1.6.0: Übertragen: Seit der letzten Prüfung hat ein neuer Tag begonnen → Offenes vergangener Tage auf heute,
+  // Übertragen: Seit der letzten Prüfung hat ein neuer Tag begonnen → Offenes vergangener Tage auf heute,
   // Erledigtes vergangener Tage aus dem Tagesplan
   const dayChange = midnightOf(now - dayShiftHours() * ONE_HOUR) + dayShiftHours() * ONE_HOUR;
   if (carryOver() && dayChange > state.clearCheck) {
@@ -336,9 +335,9 @@ function clearPastDays() {
  const keep = heuteClear() === 'weekly' ? dayKeyOf(next) : todayKey(moment);
  const past = task => task.today && (task.todayDay || '') < keep;
  const hadOpenToday = allTasks().some(task => past(task) && !task.done);
- // 1.1.2: auch der Heute-Schalter am Kopf einer Karte
+ // auch der Heute-Schalter am Kopf einer Karte
  Object.values(state.tasks).forEach(task => { if (past(task)) { task.today = false; task.todayDay = null; } });
- // 1.6.0: Übertragen: Was danach noch von vergangenen Tagen übrig ist (in diesem Zeitraum), wandert auf heute
+ // Übertragen: Was danach noch von vergangenen Tagen übrig ist (in diesem Zeitraum), wandert auf heute
  if (carryOver()) {
   const today = todayKey(now);
   Object.values(state.tasks).filter(task => task.today && !task.done && (task.todayDay || '') < today).forEach(task => { task.todayDay = today; });
@@ -387,7 +386,7 @@ function seed() {
   format: FORMAT
  };
 }
-/* Version C: „Sammlung“ = voreingestellte Kategorie in jedem Bereich zum schnellen Notieren, ohne Zeitnah und
+/* „Sammlung“ = voreingestellte Kategorie in jedem Bereich zum schnellen Notieren, ohne Zeitnah und
    Backlog (kategorie.inbox). Sie lässt sich umbenennen und löschen und mit dem Auge im Kategorie-Knopf ein- und
    ausblenden (kategorie.hidden). bereich.sammlung merkt sich, dass sie schon einmal angelegt wurde, damit sie
    nach dem Löschen nicht wiederkommt. */
@@ -402,17 +401,17 @@ function addSammlung(bereich) {
 function migrate(data) {
  data.inbox = data.inbox || [];
  data.cats.forEach(bereich => { bereich.subs = bereich.subs || []; addSammlung(bereich); });
- // 1.1.11: alte, helle Bereichsfarben auf die ruhigeren umstellen
+ // alte, helle Bereichsfarben auf die ruhigeren umstellen
  data.cats.forEach(bereich => { const c = String(bereich.color || '').toLowerCase(); if (OLD_COLORS[c]) bereich.color = OLD_COLORS[c]; });
  if (data.openCat === undefined) data.openCat = data.cats[0] ? data.cats[0].id : null;
- // Version C: „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter in der Übersicht.
+ // „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter in der Übersicht.
  // Wer bisher im Tab „Machbar“ war (view 'jetzt'), landet in der Übersicht mit Schalter an.
  if (typeof data.machbar !== 'boolean') data.machbar = data.view === 'jetzt';
  Object.values(data.tasks).forEach(task => {
   task.needs = task.needs || [];
   task.soft = task.soft || [];
  });
- // Version D (Format 2): Karten. Alte Haupt-To-Dos mit Unter-To-Dos werden zu Karten ohne Kopf (adoptLoose).
+ // Format 2: Karten. Alte Haupt-To-Dos mit Unter-To-Dos werden zu Karten ohne Kopf (adoptLoose).
  // Die Hilfsfunktionen arbeiten mit `state`, deshalb kurz auf die neuen Daten umstellen.
  const current = state;
  state = data;
@@ -427,14 +426,14 @@ function load() {
   if (data && data.tasks && data.cats) {
    const older = (data.format || 1) < FORMAT;
    const migrated = migrate(data);
-   // Umgestellte Daten gleich so speichern (Version D: Karten), damit sie nicht bei jedem Start neu umgebaut werden
+   // Umgestellte Daten gleich so speichern (Karten), damit sie nicht bei jedem Start neu umgebaut werden
    if (older) PowerStore.write(migrated);
    return migrated;
   }
  } catch (e) {}
  return migrate(seed());
 }
-// 1.15.1 (Bo): Regel „Wird ein To-Do geplant, kommt alles mit, was davor erledigt werden muss“ gilt auch, wenn
+// Regel „Wird ein To-Do geplant, kommt alles mit, was davor erledigt werden muss“ gilt auch, wenn
 // das Davor erst nachträglich dazukommt (davor eingefügt, hingezogen, verknüpft, auf einem anderen Gerät ergänzt).
 // Dafür merkt sich die App bei jedem Speichern, was vor jedem geplanten To-Do steht (beforeBaseline). Was seitdem
 // neu davor steht und noch nicht geplant ist, wird an denselben Tag mitgeplant. Was schon vorher davor stand und
@@ -479,19 +478,19 @@ const snapshot = () => JSON.stringify(state);
    vor denen es erledigt werden soll. */
 const getTask = id => state.tasks[id];
 const getBereich = id => state.cats.find(bereich => bereich.id === id);
-// Version D: In state.tasks liegen auch die Karten (kind: 'card'). allTasks() sind nur die To-Dos.
+// In state.tasks liegen auch die Karten (kind: 'card'). allTasks() sind nur die To-Dos.
 const isCard = task => !!task && task.kind === 'card';
 const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
 const allCards = () => Object.values(state.tasks).filter(isCard);
 // Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
-// 1.8.5: „Direkt machbar“ (task.free) gibt es nicht mehr, daraus sind Zusammenführungen geworden (migrateFree).
+// „Direkt machbar“ (task.free) gibt es nicht mehr, daraus sind Zusammenführungen geworden (migrateFree).
 const isOpen = id => getTask(id) && !getTask(id).done;
 const openNeeds = task => task.needs.filter(isOpen);
-// 1.8.5 (Bo): Machbar von Hand (optionales Feld task.ready, im ⋯ eines To-Dos): 'yes' = direkt machbar, auch wenn es
+// Machbar von Hand (optionales Feld task.ready, im ⋯ eines To-Dos): 'yes' = direkt machbar, auch wenn es
 // noch auf etwas wartet; 'no' = noch nicht machbar, auch ohne Abhängigkeit; fehlt = automatisch (nach den Linien).
 // Gilt nur fürs Ausgrauen, „Nur Startklares“ und den Tagesplan. Die Linien (openNeeds) bleiben, wie sie sind.
 const isWaiting = task => !task.done && (task.ready === 'no' || (task.ready !== 'yes' && openNeeds(task).length > 0));
-// 1.0.47: Alle noch offenen Unter-To-Dos (needs und soft). Für „Nur Startklares“ und das Ausgrauen in der
+// Alle noch offenen Unter-To-Dos (needs und soft). Für „Nur Startklares“ und das Ausgrauen in der
 // Übersicht: Ein To-Do ist erst startklar, wenn keines seiner Unter-To-Dos mehr offen ist.
 const openBefore = task => isWaiting(task) ? openNeeds(task) : [];
 // Alle To-Dos, vor denen id kommt (needs und soft)
@@ -534,20 +533,15 @@ function pathsToGoals(id, seen = new Set()) {
  if (!parents.length || (task.goal && !isStart)) return [[id]];
  return parents.flatMap(parent => pathsToGoals(parent.id, seenWithMe).map(path => [id, ...path]));
 }
-// Welche To-Dos als Vorher-To-Do (canPrecede) bzw. als Ziel (canFollow) verknüpft werden dürfen,
-// ohne dass ein Kreis entsteht
+// Welche To-Dos als Vorher-To-Do verknüpft werden dürfen, ohne dass ein Kreis entsteht
 function canPrecede(parentId) {
  const parent = getTask(parentId);
  return allTasks().filter(t => !t.done && t.id !== parentId && !taskAndAllBefore(t.id).has(parentId)
   && !parent.needs.includes(t.id) && !parent.soft.includes(t.id));
 }
-function canFollow(id) {
- return allTasks().filter(t => !t.done && t.id !== id && !taskAndAllBefore(id).has(t.id)
-  && !t.needs.includes(id) && !t.soft.includes(id));
-}
 // Macht task zum Vorher-To-Do von parent. kind: 'hard' = geht sonst nicht, 'help' = würde nur helfen.
 // Bei „geht sonst nicht“ rutscht task in der Sortierung über parent.
-// 1.7.7: „Würde nur helfen“ gibt es nicht mehr, kind wird nicht mehr beachtet.
+// „Würde nur helfen“ gibt es nicht mehr, kind wird nicht mehr beachtet.
 function linkBefore(parent, task) {
  parent.needs.push(task.id);
  task.prio = Math.max(task.prio, parent.prio + 1);
@@ -558,12 +552,12 @@ function createTask(title, extra = {}) {
   id: uid(), t: title, needs: [], soft: [], done: false, goal: false, cat: null, prio: 0,
   created: Date.now(), doneAt: null, ...extra
  };
- // 1.5.0: Neu in „Heute“ angelegt = für den Standardtag des Planungszeitraums (bei „Morgen“ also für morgen)
+ // Neu in „Heute“ angelegt = für den Standardtag des Planungszeitraums (bei „Morgen“ also für morgen)
  if (task.today && !task.todayDay) task.todayDay = planDefaultDay();
  state.tasks[task.id] = ensureList(task);
  return task;
 }
-/* Version C: Listen. Beginnt der Text eines To-Dos mit „Liste:“, hat es eine einfache Abhak-Liste (task.list,
+/* Listen. Beginnt der Text eines To-Dos mit „Liste:“, hat es eine einfache Abhak-Liste (task.list,
    Einträge {id, t, done}). Die Einträge sind keine eigenen To-Dos. Nimmt man „Liste:“ wieder weg, ist die Liste
    ausgeblendet, aber nicht gelöscht; mit „Liste:“ ist sie wieder da. */
 const LIST_PATTERN = /^\s*liste\s*:\s*/i;
@@ -575,11 +569,11 @@ function ensureList(task) {
 }
 // Sortierung: höhere prio zuerst, sonst das ältere zuerst
 const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
-// 1.7.2: Hat eine Karte ein wichtiges offenes To-Do? 1.7.5: oder ist die ganze Karte wichtig (card.important)?
+// Hat eine Karte ein wichtiges offenes To-Do? oder ist die ganze Karte wichtig (card.important)?
 const hasImportant = card => !!(card && card.important && !card.done) || openTodosOf(card).some(t => t.important);
 const byImportantThenPrio = (a, b) => hasImportant(b) - hasImportant(a) || byPrio(a, b);
 
-/* ---------- Version D: Karten und Ketten ----------
+/* ---------- Karten und Ketten ----------
    Eine Karte (kind: 'card') liegt wie ein To-Do in state.tasks, damit Speichern, Sicherung und Abgleich sie wie
    jedes andere Ding behandeln. Felder der Karte: id, kind, t (Titel des Kopfs, '' = kein Kopf), cat/area (Ort),
    backlog, prio (Reihenfolge in der Spalte), created, done/doneAt (nur mit Kopf: Kopf abgehakt), needs/soft (leer).
@@ -598,7 +592,7 @@ function cardOf(task) {
 const todosOf = card => card ? allTasks().filter(t => t.in === card.id).sort(byOrd) : [];
 const openTodosOf = card => todosOf(card).filter(t => !t.done);
 const hasHead = card => !!(card && typeof card.t === 'string' && card.t.trim());
-// 1.1.12: Themenkarte = Karte mit Kopf (der Kopf darf leer sein). Aus einem einzelnen To-Do wird eine, sobald ein
+// Themenkarte = Karte mit Kopf (der Kopf darf leer sein). Aus einem einzelnen To-Do wird eine, sobald ein
 // zweites To-Do dazukommt (Kette oder parallel). Sie bleibt Themenkarte, auch wenn nur noch ein To-Do darauf steht.
 const isTheme = card => !!(card && (card.theme || hasHead(card)));
 // Lesbarer Name einer Karte: Kopf, sonst das erste offene To-Do
@@ -609,7 +603,7 @@ function newCard(extra = {}) {
  state.tasks[card.id] = card;
  return card;
 }
-/* 1.8.5 (Bo): Zusammenführung. Ein To-Do kann auf mehrere To-Dos derselben Karte warten, die nicht aufeinander
+/* Zusammenführung. Ein To-Do kann auf mehrere To-Dos derselben Karte warten, die nicht aufeinander
    aufbauen (Bewerbung abschicken wartet auf „Lebenslauf schreiben“ und „Bewerbungsfoto machen“). Jedes davon ist
    das Ende eines eigenen Zweigs (der wieder eine Kette sein kann). Auf der Karte gilt dafür (treeifyCard):
    jedes offene To-Do wird höchstens von einem To-Do derselben Karte gebraucht (chainNext), und die Zweige stehen
@@ -640,7 +634,7 @@ const renumber = list => list.forEach((t, i) => { t.ord = i; });
 const replaceNeed = (task, oldId, newId) => {
  task.needs = [...new Set(task.needs.map(x => x === oldId ? newId : x).filter(Boolean))];
 };
-// Nimmt ein To-Do aus seiner Kette: A → B → C, B raus = A → C. 1.8.5: Wartete B auf mehrere (Zusammenführung),
+// Nimmt ein To-Do aus seiner Kette: A → B → C, B raus = A → C. Wartete B auf mehrere (Zusammenführung),
 // wartet C danach auf alle diese.
 function unhook(task) {
  const preds = chainPreds(task).map(p => p.id);
@@ -651,8 +645,8 @@ function unhook(task) {
 // Setzt ein (schon ausgehängtes) To-Do auf eine Karte. kind:
 //   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref),
 //   'parallel' = direkt unter ref, ohne Linie zu ref, 'parbefore' = über den Anfang von ref (samt allem davor).
-//   1.8.5: Wartet etwas auf ref, wartet es bei 'parallel' und 'parbefore' auch auf das neue To-Do (Zusammenführung,
-//   ein zweiter Zweig neben ref). Am Ende einer Kette (es wartet nichts auf ref) ist es wie bisher ganz unabhängig.
+//   Wartet etwas auf ref, wartet es bei 'parallel' und 'parbefore' auch auf das neue To-Do (Zusammenführung,
+//   ein zweiter Zweig neben ref). Am Ende einer Kette (es wartet nichts auf ref) ist es ganz unabhängig.
 //   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein,
 //   zwischen zwei Zweigen einer Zusammenführung wird es ein weiterer Zweig.
 function hookTodo(task, card, kind, refId) {
@@ -661,7 +655,7 @@ function hookTodo(task, card, kind, refId) {
  let index = 0;
  if (kind === 'before' && ref) {
   index = list.indexOf(ref);
-  // 1.8.5: Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
+  // Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
   const preds = chainPreds(ref).map(p => p.id);
   task.needs.push(...preds);
   ref.needs = [...ref.needs.filter(x => !preds.includes(x)), task.id];
@@ -671,7 +665,7 @@ function hookTodo(task, card, kind, refId) {
   if (next) replaceNeed(next, ref.id, task.id);
   task.needs.push(ref.id);
  } else if (kind === 'parbefore' && ref) {
-  // 1.4.1: parallel davor = über den Anfang von ref (samt allem davor), ohne Linie
+  // parallel davor = über den Anfang von ref (samt allem davor), ohne Linie
   index = list.indexOf(subtreeOf(ref).filter(t => t !== task)[0] || ref);
   const next = chainNext(ref);
   if (next && next !== task) next.needs.push(task.id);
@@ -692,7 +686,7 @@ function hookTodo(task, card, kind, refId) {
  }
  if (index < 0) index = list.length;
  task.needs = [...new Set(task.needs)].filter(x => x !== task.id);
- delete task.free;   // 1.7.7-Rest (gibt es seit 1.8.5 nicht mehr)
+ delete task.free;   // altes Feld „direkt machbar“ (siehe migrateFree)
  task.in = card.id;
  task.goal = false;
  task.cat = null;
@@ -708,7 +702,7 @@ function insertTodo(text, card, kind, refId) {
  const ref = refId && getTask(refId);
  // Neues To-Do vor einem To-Do in „Heute“: kommt mit nach „Heute“ (wie beim Heute-Schalter)
  if (ref && ref.today && !ref.done && kind === 'before') { task.today = true; task.todayBy = ref.todayBy || ref.id; task.todayDay = ref.todayDay || null; task.todayOrder = nextTodayOrder(); }
- // 1.1.9: Karte mit Themenkopf ist für heute: neues To-Do darauf auch
+ // Karte mit Themenkopf ist für heute: neues To-Do darauf auch
  else if (card.today && !card.done) { task.today = true; task.todayBy = card.id; task.todayDay = card.todayDay || null; task.todayOrder = card.todayOrder; }
  hookTodo(task, card, kind, refId);
  return task;
@@ -722,7 +716,7 @@ function moveTodo(id, cardId, afterId) {
  hookTodo(task, card, 'at', afterId || '');
  return true;
 }
-// 1.4.1: To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
+// To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
 // chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie; liegt ref in
 // einer Kette, kommt es über deren Anfang bzw. unter deren Ende. Ohne ref: ganz oben auf die Karte.
 // Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
@@ -767,10 +761,10 @@ function normalizeCards() {
   treeifyCard(card);
   todos.forEach(t => { t.backlog = !!card.backlog; });
  });
- // 1.7.7: „Würde nur helfen“ gibt es nicht mehr (wurde seit Version D nirgends mehr angezeigt). Reste aus alten Daten weg.
+ // „Würde nur helfen“ gibt es nicht. Reste aus alten Daten weg.
  allTasks().forEach(t => { if (t.soft && t.soft.length) t.soft = []; });
 }
-/* 1.11.0 (Bo): Abschnitt „Regelmäßig“ (über dem Backlog). Karten, auf denen nur wiederholte To-Dos stehen, haben
+/* Abschnitt „Regelmäßig“ (über dem Backlog). Karten, auf denen nur wiederholte To-Dos stehen, haben
    karte.regel = true und stehen dort (nie im Backlog). Wiederholte To-Dos dürfen überall hin (einfügen, ziehen,
    „Wiederholen …“), rutschen aber beim Speichern von selbst dorthin: Steht ein wiederholtes To-Do auf einer Karte mit
    offenen normalen To-Dos, kommt jedes wiederholte To-Do dieser Karte auf eine eigene Karte in derselben Spalte.
@@ -783,7 +777,7 @@ function sortRegular() {
  };
  allCards().forEach(card => {
   const todos = todosOf(card);
-  // 1.12.0 (Bo): Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
+  // Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
   // (normale und wiederholte To-Dos). Nichts rutscht heraus.
   if (isRepeating(card)) { card.regel = true; card.backlog = false; return; }
   const reps = todos.filter(isRepeating);
@@ -794,10 +788,10 @@ function sortRegular() {
   else split(card, reps, { regel: true, backlog: false });
  });
 }
-/* 1.8.5: „Direkt machbar“ (task.free, 1.7.7 bis 1.8.4) wird zur Zusammenführung. Ein freies Glied F wartete nicht
+/* „Direkt machbar“ (task.free, aus älteren Ständen) wird zur Zusammenführung. Ein freies Glied F wartete nicht
    auf das To-Do darüber, wer darunter hing, wartete aber auf beide. Jetzt: F wartet auf nichts, das nächste normale
    Glied darunter wartet direkt auf F und auf alles, was es über F hinweg brauchte. Belege → Login (direkt machbar)
-   → abschicken wird: abschicken wartet auf Belege und auf Login (zwei Zweige). Weil 1.7.7 alte Karten, auf denen
+   → abschicken wird: abschicken wartet auf Belege und auf Login (zwei Zweige). Weil ältere Stände Karten, auf denen
    ein To-Do auf zwei unabhängige To-Dos wartete, genau so in eine Kette gelegt hat, kommen diese damit zurück.
    Läuft bei jedem Speichern, also auch für Daten von Geräten mit älterer Version. */
 function migrateFree() {
@@ -821,7 +815,7 @@ function migrateFree() {
  });
  extra.forEach((add, t) => { t.needs.push(...add); });
 }
-/* 1.8.5 (Bo): Auf einer Karte gibt es Ketten (1 → 2 → 3), Paralleles und Zusammenführungen (ein To-Do wartet auf
+/* Auf einer Karte gibt es Ketten (1 → 2 → 3), Paralleles und Zusammenführungen (ein To-Do wartet auf
    mehrere Zweige direkt darüber). Abhängigkeiten von anderen Karten bleiben in needs und werden beim Zeichnen
    gespiegelt (mirrorIds). Läuft bei jedem Speichern und beim Laden (normalizeCards), bringt also auch alte Daten und
    Daten von anderen Geräten in diese Form. Nur offene To-Dos zählen:
@@ -941,7 +935,7 @@ function adoptLoose() {
 // mit raus, die mitgenommen wurden – selbst markierte bleiben. Gibt die Anzahl der
 // mitgenommenen bzw. mit entfernten Vorher-To-Dos zurück.
 const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0)) + 1;
-// 1.5.0: day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
+// day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
 // geplant, wechselt es (mit allem, was es mitgenommen hat) auf den neuen Tag.
 function setToday(id, on, day = planDefaultDay()) {
  const task = getTask(id);
@@ -951,9 +945,9 @@ function setToday(id, on, day = planDefaultDay()) {
  task.todayDay = on ? day : null;
  task.todayBy = null;
  if (on) task.backlog = false;
- // Version D: Backlog gilt für die ganze Karte. Ein To-Do für heute holt seine Karte aus dem Backlog.
+ // Backlog gilt für die ganze Karte. Ein To-Do für heute holt seine Karte aus dem Backlog.
  if (on && cardOf(task)) cardOf(task).backlog = false;
- // 1.1.9: Schalter am Themenkopf = alle offenen To-Dos der Karte nach „Heute“ (und beim Ausschalten wieder raus,
+ // Schalter am Themenkopf = alle offenen To-Dos der Karte nach „Heute“ (und beim Ausschalten wieder raus,
  // sofern sie über den Kopf mitgekommen sind). Neue To-Dos auf so einer Karte kommen gleich mit (insertTodo).
  if (isCard(task)) {
   if (on) task.backlog = false;
@@ -1005,7 +999,7 @@ function setToday(id, on, day = planDefaultDay()) {
 
 // In welchem Bereich (oder welchen Bereichen) ein To-Do angezeigt wird (Liste von IDs)
 function bereicheOf(task) {
- // Version D: Karten haben ihren Ort, To-Dos stehen dort, wo ihre Karte steht
+ // Karten haben ihren Ort, To-Dos stehen dort, wo ihre Karte steht
  if (isCard(task)) return task.cat && getBereich(task.cat) ? [task.cat] : [];
  if (cardOf(task)) return bereicheOf(cardOf(task));
  if (task.cat && getBereich(task.cat)) return [task.cat];
@@ -1045,7 +1039,7 @@ function columnsOf(bereich) {
  if (shown.length) return shown;
  return [{ id: '', name: bereich ? bereich.name : '' }];
 }
-// 1.15.4: Eingangsort eines Bereichs. Die eine Regel für alles, was ohne genaue Kategorie in einen Bereich kommt
+// Eingangsort eines Bereichs. Die eine Regel für alles, was ohne genaue Kategorie in einen Bereich kommt
 // (Schnelleingabe mit Bereichswahl, runder „+“-Knopf, Eingabe im Tagesplan, Karte oder To-Do auf eine Bereich-Leiste
 // ziehen): die Sammlung, wenn sie zu sehen ist, sonst die erste sichtbare Spalte. Gibt die Kategorie-ID zurück
 // ('' = Bereich ohne Kategorien).
@@ -1062,17 +1056,17 @@ function visibleBereiche() {
  }
  return list;
 }
-// 1.0.53: Reihenfolge auf dem Bildschirm. Der aufgeklappte Bereich steht immer oben, die übrigen in der
+// Reihenfolge auf dem Bildschirm. Der aufgeklappte Bereich steht immer oben, die übrigen in der
 // gespeicherten Reihenfolge (state.cats, anfangs so, wie man sie angelegt hat; per Ziehen änderbar).
 // Die gespeicherte Reihenfolge selbst ändert sich beim Aufklappen nicht.
 function displayedBereiche() {
  const list = visibleBereiche();
- // 1.2.0, Desktop: mehrere Bereiche können offen sein, alle bleiben in der gespeicherten Reihenfolge stehen
+ // Desktop: mehrere Bereiche können offen sein, alle bleiben in der gespeicherten Reihenfolge stehen
  if (!isNarrow()) return list;
  const open = list.find(b => b.id === state.openCat);
  return open ? [open, ...list.filter(b => b !== open)] : list;
 }
-// 1.0.53: Bereich `id` in der gespeicherten Reihenfolge vor den Bereich `beforeId` setzen, so wie er auf dem
+// Bereich `id` in der gespeicherten Reihenfolge vor den Bereich `beforeId` setzen, so wie er auf dem
 // Bildschirm vor ihm abgelegt wurde (null = ans Ende). Liegt der aufgeklappte Bereich oben und wird davor
 // abgelegt, kommt der gezogene ganz nach vorne. Gibt true zurück, wenn sich etwas geändert hat.
 function moveBereich(id, beforeId) {
@@ -1080,7 +1074,7 @@ function moveBereich(id, beforeId) {
  if (!bereich || beforeId === id) return false;
  const before = state.cats.map(b => b.id);
  const others = state.cats.filter(b => b.id !== id);
- // Desktop (1.2.0): Offene Bereiche rücken nicht nach oben, also gilt die gespeicherte Reihenfolge ohne Ausnahme
+ // Desktop : Offene Bereiche rücken nicht nach oben, also gilt die gespeicherte Reihenfolge ohne Ausnahme
  const openId = isNarrow() ? state.openCat : null;
  let at;
  if (beforeId && beforeId === openId && openId !== id) at = 0;
@@ -1107,7 +1101,7 @@ function placeOf(task) {
  return bereichId + '|' + (bereichId ? kategorieIn(task, bereichId) : '');
 }
 // Lesbarer Name eines Orts, z. B. „Arbeit · Akquise“
-// Version C: Kategorien können ein Symbol vor dem Namen haben (kategorie.icon, optional).
+// Kategorien können ein Symbol vor dem Namen haben (kategorie.icon, optional).
 // Dezente Linien-Symbole (SVG, 24er-Raster), sie nehmen die Farbe des Bereichs an.
 const KATEGORIE_ICONS = {
  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
@@ -1141,7 +1135,7 @@ const KATEGORIE_ICONS = {
  camera: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/>',
  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
  inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
- // 1.15.0 (Bo): mehr Symbole für Lebens-, Hobby- und Alltagsbereiche
+ // mehr Symbole für Lebens-, Hobby- und Alltagsbereiche
  broom: '<path d="M19 3l-7.5 7.5"/><path d="M11.5 10.5l2 2c-.5 3-2.5 6-5.5 8.5L3 15.5c2.5-3 5.5-5 8.5-5z"/><path d="M6.5 18l2-2M9 20l1.5-1.5"/>',
  paw: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12.5 11.5c-3 0-5.5 3.5-5.5 6 0 1.5 1 2.5 2.5 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.5 0 2.5-1 2.5-2.5 0-2.5-2.5-6-5.5-6z"/>',
  dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
@@ -1191,7 +1185,7 @@ function placeName(bereichId, kategorieId) {
 }
 // Der gerade sichtbare Ort, als Vorbelegung für „Neues To-Do“
 function currentPlace() {
- // 1.2.0, Desktop: zuletzt angeklickte Spalte eines anderen offenen Bereichs (deskTarget)
+ // Desktop: zuletzt angeklickte Spalte eines anderen offenen Bereichs (deskTarget)
  if (deskTarget && !isNarrow() && openBereichIds().includes(deskTarget.cat)
   && getBereich(deskTarget.cat)?.subs.some(k => k.id === deskTarget.area && !k.hidden)) return deskTarget.cat + '|' + deskTarget.area;
  const bereichId = state.openCat ?? (state.cats[0] ? state.cats[0].id : '');
@@ -1244,28 +1238,28 @@ function kindChoiceHtml(preselected = 'hard') {
    Jede Funktion hier gibt ein Stück HTML als Text zurück. Die Variable `color` ist
    die Farbe des Bereichs; sie landet als CSS-Variable --c im HTML. */
 
-// 1.10.0: Kontur eines wiederholten To-Dos: zwei halbkreisförmige Pfeile im Uhrzeigersinn, Lücken links und rechts
+// Kontur eines wiederholten To-Dos: zwei halbkreisförmige Pfeile im Uhrzeigersinn, Lücken links und rechts
 const ICON_REPEAT_RING = '<svg class="repsvg" viewBox="0 0 24 24" aria-hidden="true"><circle class="rfill" cx="12" cy="12" r="8"/>'
  + '<path class="rarrows" d="M2.42 8.51A10.2 10.2 0 0 1 21.24 7.69M18.3 5.62L21.24 7.69L21.56 4.1M21.58 15.49A10.2 10.2 0 0 1 2.76 16.31M5.7 18.38L2.76 16.31L2.44 19.9"/></svg>';
 // Runder Abhak-Knopf
-// 1.7.2: Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
+// Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
- // 1.7.5: Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
- // 1.12.0 (Bo): Wiederholte Listen: Kontur wie beim wiederholten To-Do (zwei Pfeile), innen das Listensymbol
+ // Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
+ // Wiederholte Listen: Kontur wie beim wiederholten To-Do (zwei Pfeile), innen das Listensymbol
  const repList = isList(task) && !isCard(task) && isRepeating(task);
  if (isList(task) && !isCard(task) && !task.done && !repList) return listRingHtml(task, color, (task.list || []).length, (task.list || []).filter(item => item.done).length);
  const imp = task.important && !task.done;
- // 1.10.0: Wiederholte To-Dos: Statt der Kreislinie zwei halbrunde Pfeile (Symbol für Wiederholung)
+ // Wiederholte To-Dos: Statt der Kreislinie zwei halbrunde Pfeile (Symbol für Wiederholung)
  const rep = isRepeating(task);
  return `<button class="check${imp ? ' imp' : ''}${rep ? ' rep' : ''}" role="checkbox" aria-checked="${!!task.done}"`
   + ` aria-label="${task.done ? 'Wieder öffnen' : 'Abhaken'}: ${imp ? 'Wichtig: ' : ''}${rep ? `Wiederholt (${repText(task.rep)}): ` : ''}${esc(task.t)}"`
   + ` data-act="check" data-id="${task.id}" style="--c:${color}">${rep ? ICON_REPEAT_RING : ''}${repList ? ICON_REPEAT_LIST : ''}${ICON_TICK}</button>`;
 }
 const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
-// 1.12.0: Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist: die Pfeile als Anzeige (abhaken geht
+// Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist: die Pfeile als Anzeige (abhaken geht
 // erst, wenn nichts mehr offen ist, wie bei jeder Themenkarte)
 const repeatMarkHtml = (card, color) => `<span class="check rep rmark" role="img" style="--c:${color}" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${ICON_REPEAT_RING}</span>`;
-/* 1.7.5: Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
+/* Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
    Liste Punkte hat; abgehakte Punkte sind farbig gefüllt, im Uhrzeigersinn ab oben. In der Mitte steht leicht
    durchsichtig ein Listensymbol. Ab RING_MAX_DASHES Punkten wären die Striche zu kurz: dann ein durchgehender Ring,
    der sich füllt. Antippen hakt die ganze Liste ab wie bisher der Kreis (data-act="check").
@@ -1304,10 +1298,10 @@ function listRingHtml(task, color, total, done, asButton = true) {
  return `<${tag} class="check ring${imp ? ' imp' : ''}"${attrs} style="--c:${color}">${listRingSvg(total, done)}${asButton ? ICON_TICK : ''}</${tag}>`;
 }
 // Schalter „Heute“ auf Karten und (klein, mini = true) in der Übersicht.
-// 1.1.4: Nur zu sehen, wenn der Schalter „Planen“ an ist (state.planen), und ohne das Wort „Heute“.
-// 1.5.0: Umfasst der Planungszeitraum mehrere Tage, steht am eingeschalteten Schalter klein der Tag („Mo“).
+// Nur zu sehen, wenn der Schalter „Planen“ an ist (state.planen), und ohne das Wort „Heute“.
+// Umfasst der Planungszeitraum mehrere Tage, steht am eingeschalteten Schalter klein der Tag („Mo“).
 // Antippen klappt dann die Tagesschalter auf (openDayPicker).
-// 1.12.0: previewDay = { key, id, on } solange eine kommende Wiederholung im Mehrtagesplan gezeichnet wird. Ihre
+// previewDay = { key, id, on } solange eine kommende Wiederholung im Mehrtagesplan gezeichnet wird. Ihre
 // Schalter zeigen dann diesen Tag und schalten nur ihn (data-act="repskip", siehe toggleRepeatSkip).
 let previewDay = null;
 function todaySwitchHtml(task, mini) {
@@ -1318,7 +1312,7 @@ function todaySwitchHtml(task, mini) {
    + ` aria-label="${esc(task.t)}: ${on ? `kommt ${dayLabel(key)} von selbst` : `${dayLabel(key)} ausgelassen`}" title="${on ? 'Diesmal auslassen' : 'Doch einplanen'}">`
    + `<span>${esc(dayLabel(key, true))}</span><i></i></button>`;
  }
- // 1.1.7: In „Heute“ stehen die Schalter immer da (dort gibt es kein „Planen“)
+ // In „Heute“ stehen die Schalter immer da (dort gibt es kein „Planen“)
  if (!state.planen && state.view !== 'heute') return '';
  const day = task.today ? shownDayOf(task) : '';
  const showDay = task.today && (planWindow().length > 1 || day !== todayKey());
@@ -1328,13 +1322,13 @@ function todaySwitchHtml(task, mini) {
   + ` title="${planWindow().length > 1 ? 'Tag wählen' : 'Für heute'} – mit allen Vorher-To-Dos">`
   + `${showDay ? `<span>${esc(dayLabel(day, true))}</span>` : ''}<i></i></button>`;
 }
-// Titel eines To-Dos. 1.15.2-d: Einmal antippen = direkt hier bearbeiten (vorher seit 1.0.47 doppelt) (Enter speichert, Escape bricht ab),
+// Titel eines To-Dos. Einmal antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
 function titleHtml(task, noFold = false) {
- // 1.7.5: Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
+ // Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
  // „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
  // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt. Einmal auf den Titel tippen klappt weiter auch.
- // 1.8.9: Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
+ // Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
  const listItems = task.list || [];
  const count = `<small class="lcount">${listItems.filter(item => item.done).length}/${listItems.length}</small>`;
  const chip = isList(task) && !noFold
@@ -1343,7 +1337,7 @@ function titleHtml(task, noFold = false) {
   : '';
  return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Antippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten">${esc(shownTitle(task))}</span>${chip}`;
 }
-// 1.9.0: Themenkarte ein- oder ausklappen (Pfeil rechts im Kopf)
+// Themenkarte ein- oder ausklappen (Pfeil rechts im Kopf)
 function toggleCardFold(id) {
  const card = getTask(id);
  if (!isCard(card)) return;
@@ -1366,7 +1360,7 @@ function toggleListFold(id, wait = DOUBLE_TAP_MS) {
   render();
  }, wait);
 }
-// 1.7.2: Eine Liste, an der in „Nur Startklares“ eingeklappte To-Dos hängen, hatte zwei Pfeile (Liste und Kette).
+// Eine Liste, an der in „Nur Startklares“ eingeklappte To-Dos hängen, hatte zwei Pfeile (Liste und Kette).
 // Jetzt steht nur noch der Pfeil der Kette (mit Anzahl) da; er klappt Listenpunkte und Kette zusammen auf und zu.
 // Offen = Punkte oder Kette sichtbar; Zuklappen schließt beides, Aufklappen öffnet beides.
 const listHasChainFold = id => !!document.querySelector(`.titem[data-id="${CSS.escape(id)}"]>.trow .fcount`);
@@ -1381,7 +1375,7 @@ function toggleListAndChain(id) {
 }
 // Abhak-Liste unter einem Listen-To-Do: offene Punkte oben, erledigte blass darunter, ganz unten ein Feld für
 // den nächsten Punkt (Enter = hinzufügen und gleich weiter). Punkt doppelt antippen = Text bearbeiten (leer = löschen).
-// 1.1.1: Einmal auf den Titel einer Liste tippen klappt die Punkte ein oder aus (toggleListFold). Optionales Feld
+// Einmal auf den Titel einer Liste tippen klappt die Punkte ein oder aus (toggleListFold). Optionales Feld
 // task.listClosed (fehlt = offen); es wird wie alle Felder auf andere Geräte mitgenommen.
 function listHtml(task, color) {
  if (!isList(task) || task.listClosed) return '';
@@ -1393,13 +1387,13 @@ function listHtml(task, color) {
  const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off"></textarea>`;
  return `<div class="llist" data-act="none" style="--c:${color}">${itemsHtml}${add}</div>`;
 }
-// 1.0.45: Liste als Text, z. B. „Baumarkt“ und darunter „- Schrauben“. Erledigte Punkte stehen mit „✓“ unten,
+// Liste als Text, z. B. „Baumarkt“ und darunter „- Schrauben“. Erledigte Punkte stehen mit „✓“ unten,
 // in derselben Reihenfolge wie auf der Karte.
 function listAsText(task) {
  const items = [...(task.list || [])].sort((a, b) => a.done - b.done);
  return [shownTitle(task), ...items.map(item => (item.done ? '✓ ' : '- ') + item.t)].join('\n');
 }
-// In die Zwischenablage. 1.0.46: Am Handy robuster. Erst navigator.clipboard (gibt es nur bei https), sonst ein
+// In die Zwischenablage. Am Handy robuster. Erst navigator.clipboard (gibt es nur bei https), sonst ein
 // unsichtbares Textfeld mit execCommand (so wie es auch iPhones annehmen). Klappt beides nicht, zeigt
 // copyList den Text in einem Popup zum Selbst-Kopieren.
 function copyViaTextarea(text) {
@@ -1476,7 +1470,7 @@ function deleteListItem(taskId, itemId) {
  toast('Punkt gelöscht.', true);
 }
 // Punkt direkt bearbeiten: Enter speichert, Escape bricht ab, leer = löschen
-// 1.0.50: Bearbeitungsfeld für Titel und Listenpunkte. Ein Textfeld (textarea), das so viele Zeilen hoch ist wie
+// Bearbeitungsfeld für Titel und Listenpunkte. Ein Textfeld (textarea), das so viele Zeilen hoch ist wie
 // der Text (wächst beim Tippen mit). Zeilenumbrüche gibt es nicht: Enter speichert, eingefügte Umbrüche werden Leerzeichen.
 function editField(value, label) {
  const field = document.createElement('textarea');
@@ -1486,8 +1480,8 @@ function editField(value, label) {
  field.setAttribute('aria-label', label);
  field.setAttribute('autocomplete', 'off');
  field.setAttribute('enterkeyhint', 'done');
- // 1.1.2: Das Feld ist immer genau so hoch wie der Text. Ändert sich seine Breite (z. B. weil im Bearbeitungsmodus
- // der Heute-Schalter verschwindet), wird neu gemessen; vorher blieb es oft eine Zeile zu hoch.
+ // Das Feld ist immer genau so hoch wie der Text. Ändert sich seine Breite (z. B. weil im Bearbeitungsmodus
+ // der Heute-Schalter verschwindet), wird neu gemessen (sonst bleibt es oft eine Zeile zu hoch).
  let measuredWidth = 0;
  if (window.ResizeObserver) new ResizeObserver(() => {
   if (!field.isConnected || field.clientWidth === measuredWidth) return;
@@ -1508,38 +1502,92 @@ function fitEditField(field) {
  field.style.height = 'auto';
  field.style.height = field.scrollHeight + 'px';
 }
-function startItemEdit(el) {
- const task = getTask(el.dataset.id);
- const item = listItem(task, el.dataset.i);
- if (!item || el.querySelector('.tinput')) return;
- const input = editField(item.t, 'Punkt bearbeiten');
+/* ---------- Text an Ort und Stelle bearbeiten (gemeinsamer Kern) ----------
+   editInPlace gilt für To-Do-Text, Listenpunkt, Kartenthema sowie Bereichs- und Kategorienamen. Überall gleich:
+   - Enter oder woanders hintippen speichert, Escape bricht ab
+   - gespeichert wird nur, was sich geändert hat (mit Rückgängig), danach wird neu angezeigt
+   - neben dem Feld optional ⋯ (speichert erst, dann öffnet es das Menü) und Mülleimer (löscht, ohne zu speichern)
+   - Tippen ins Feld löst nichts dahinter aus (kein Auf-/Zuklappen, kein Ziehen)
+   Was „leer“ bedeutet, sagt jede Stelle selbst (empty): 'keep' = alter Text bleibt, 'allow' = leer speichern
+   (Listenpunkt: weg, Kartenthema: kein Kopf mehr).
+   o = { value, label, save(text), empty, after(text), name, placeholder, selectAll, editClass,
+         menu: { run, title, label, cls }, trash: { run, title } }
+   name = true: einzeiliges Namensfeld (.renin), sonst das mitwachsende Textfeld (editField).
+   Gibt { field, commit() } zurück: commit speichert ohne neu anzuzeigen und beendet die Bearbeitung (für eigene Knöpfe). */
+function editInPlace(el, o) {
+ let field;
+ if (o.name) {
+  field = document.createElement('input');
+  field.className = 'renin';
+  field.value = o.value;
+  field.setAttribute('aria-label', o.label);
+  field.setAttribute('autocomplete', 'off');
+  field.setAttribute('enterkeyhint', 'done');
+ } else field = editField(o.value, o.label);
+ if (o.placeholder) field.placeholder = o.placeholder;
  el.textContent = '';
- el.append(input);
- fitEditField(input);
- input.focus();
- input.setSelectionRange(input.value.length, input.value.length);
+ el.append(field);
  let finished = false;
+ const store = () => {
+  const text = field.value.trim();
+  if (text === o.value || (!text && o.empty !== 'allow')) return null;
+  undoSnapshot = snapshot();
+  o.save(text);
+  save();
+  return text;
+ };
+ const commit = () => {
+  if (finished) return null;
+  finished = true;
+  return store();
+ };
  const finish = keep => {
   if (finished) return;
   finished = true;
-  const text = input.value.trim();
-  if (keep && text !== item.t) {
-   undoSnapshot = snapshot();
-   if (text) item.t = text;
-   else task.list = task.list.filter(x => x !== item);
-   save();
-  }
+  const text = keep ? store() : null;
   render();
+  if (text !== null && o.after) o.after(text);
  };
- input.addEventListener('keydown', event => {
+ // Knöpfe neben dem Feld: Fokus bleibt im Feld (sonst würde es schon beim Antippen schließen)
+ const button = (cls, icon, title, label, onClick) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = title; b.setAttribute('aria-label', label || title);
+  b.addEventListener('mousedown', event => event.preventDefault());
+  b.addEventListener('pointerdown', event => event.stopPropagation());
+  b.addEventListener('click', event => { event.stopPropagation(); onClick(); });
+  el.append(b);
+  return b;
+ };
+ if (o.menu) {
+  const m = o.menu;
+  button(m.cls || 'mini linkbtn editpen editdots', ICON_DOTS, m.title || 'Alle Aktionen', m.label, () => { commit(); render(); m.run(); })
+   .setAttribute('aria-haspopup', 'menu');
+ }
+ if (o.trash) button('mini del editdel', ICON_TRASH, o.trash.title || 'Löschen', o.trash.label, () => { finished = true; o.trash.run(); });
+ el.classList.add(o.editClass || 'editing');
+ if (!o.name) fitEditField(field);
+ field.focus();
+ if (o.selectAll) field.select();
+ else field.setSelectionRange(field.value.length, field.value.length);
+ field.addEventListener('keydown', event => {
   event.stopPropagation();
   if (event.key === 'Enter') { event.preventDefault(); finish(true); }
   if (event.key === 'Escape') { event.preventDefault(); finish(false); }
  });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
+ field.addEventListener('blur', () => finish(true));
+ ['click', 'pointerdown', 'dblclick'].forEach(type => field.addEventListener(type, event => event.stopPropagation()));
+ return { field, commit };
 }
-// 1.7.2: Feld „+ Punkt“ ist ein mehrzeiliges Textfeld (textarea), das mit dem Text wächst. So bleibt ein langer
+function startItemEdit(el) {
+ const task = getTask(el.dataset.id);
+ const item = listItem(task, el.dataset.i);
+ if (!item || el.querySelector('.tinput')) return;
+ editInPlace(el, {
+  value: item.t, label: 'Punkt bearbeiten', empty: 'allow',
+  save: text => { if (text) item.t = text; else task.list = task.list.filter(x => x !== item); }
+ });
+}
+// Feld „+ Punkt“ ist ein mehrzeiliges Textfeld (textarea), das mit dem Text wächst. So bleibt ein langer
 // Punkt beim Tippen ganz lesbar. Zeilenumbrüche gibt es nicht (Enter fügt hinzu, eingefügte Umbrüche = Leerzeichen).
 document.addEventListener('input', event => {
  const field = event.target;
@@ -1581,7 +1629,7 @@ document.addEventListener('focusout', event => {
  save();
  setTimeout(render);
 });
-// Version C: Backlog-Abschnitt einer Spalte, wie „Zeitnah“ aufgebaut (gleiche Karten), aber einklappbar.
+// Backlog-Abschnitt einer Spalte, wie „Zeitnah“ aufgebaut (gleiche Karten), aber einklappbar.
 // Karten lassen sich zwischen Zeitnah und Backlog hin und her ziehen (auch auf die zugeklappte Überschrift).
 function backlogSectionHtml(bereich, kategorie, count, inner) {
  const key = bereich.id + '|' + kategorie.id;
@@ -1589,9 +1637,9 @@ function backlogSectionHtml(bereich, kategorie, count, inner) {
   + `<summary class="zlabel">Backlog · ${count}</summary>${inner}</details>`;
 }
 // Unsichtbarer Streifen zwischen den Karten einer Spalte: neues To-Do ganz oben (eigene Karte) an dieser Stelle.
-// Version C: Die Frage aus dem Eingabefeld steht beim Drüberfahren klein neben dem „+“ (insertLabelHtml).
+// Die Frage aus dem Eingabefeld steht beim Drüberfahren klein neben dem „+“ (insertLabelHtml).
 const ROOT_QUESTION = 'Neues To-Do';
-// Version C 1.0.34: Am Handy gibt es das Wort „zeitnah“ nicht. Was nicht im Backlog liegt, ist einfach dran.
+// Am Handy gibt es das Wort „zeitnah“ nicht. Was nicht im Backlog liegt, ist einfach dran.
 // wideNarrow(a, b) zeigt a am Desktop und b am Handy (CSS-Klassen .wide/.narrow, Grenze 600px).
 const wideNarrow = (wide, narrow) => `<span class="wide">${wide}</span>` + (narrow ? `<span class="narrow">${narrow}</span>` : '');
 const BACK_FROM_BACKLOG = wideNarrow('in Zeitnah', 'aus dem Backlog');
@@ -1606,9 +1654,9 @@ function deleteMiniHtml(task) {
  return `<button class="mini del" data-act="del" data-id="${task.id}" aria-label="${esc(task.t)} löschen">${ICON_TRASH}</button>`;
 }
 // Aufklappbarer Kasten „Erledigt · N“
-// 1.1.11: Erledigte To-Dos stehen wie in „Heute“ auf eigenen Karten (das Häkchen ist so sichtbar), mit dem
+// Erledigte To-Dos stehen wie in „Heute“ auf eigenen Karten (das Häkchen ist so sichtbar), mit dem
 // Thema ihrer Karte klein darunter; der Text ist durchgestrichen und grau.
-// 1.10.1 (Bo): ⋯ vor dem Mülleimer öffnet die Einstellungen (todoActions bzw. cardActions), auch Doppeltipp auf den Text
+// ⋯ vor dem Mülleimer öffnet die Einstellungen (todoActions bzw. cardActions), auch Doppeltipp auf den Text
 function doneRowHtml(task, color) {
  const card = cardOf(task);
  const label = card && hasHead(card) && card !== task ? `<small class="hlabel">${esc(card.t)}</small>` : '';
@@ -1621,7 +1669,7 @@ function doneBoxHtml(tasks, color) {
  const rows = tasks.map(task => doneRowHtml(task, color)).join('');
  return `<details class="done"><summary>Erledigt · ${tasks.length}</summary>${rows}</details>`;
 }
-/* ---------- Version D: Karte mit To-Dos ----------
+/* ---------- Karte mit To-Dos ----------
    Oben ein dicker farbiger Rand, in dem der Fortschritt läuft. Darunter optional der Kopf (Titel ohne Kästchen;
    ein Kästchen erst, wenn keine offenen To-Dos mehr auf der Karte stehen). Dann die offenen To-Dos, das erste
    oben. Hängt ein To-Do am To-Do darüber, verbindet sie eine senkrechte Linie zwischen den Häkchen, und es ist
@@ -1630,7 +1678,7 @@ function doneBoxHtml(tasks, color) {
    To-Dos davor klappt sie auf (foldOpen, gilt nur für diese Sitzung). */
 const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
-// 1.8.5: o.depth = Einrückung (Zweig einer Zusammenführung), o.rails = Linien weiter links, die durch die Zeile laufen:
+// o.depth = Einrückung (Zweig einer Zusammenführung), o.rails = Linien weiter links, die durch die Zeile laufen:
 // [Spalte, 'full' (senkrecht durch), 'tee' (durch, mit kurzer Linie zum eigenen Häkchen), 'corner' (oberster Zweig:
 // vom Häkchen nach links und dann nach unten)]
 function todoItemHtml(task, color, o = {}) {
@@ -1643,19 +1691,19 @@ function todoItemHtml(task, color, o = {}) {
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${list}</div>`;
 }
-/* ---------- 1.7.0: Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
+/* ---------- Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
    Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen To-Do X (auf einer anderen Karte), steht X direkt
    über ihm wie ein ganz normales Kettenglied, mit Linie. Ist X selbst noch ausgegraut (in seiner Kette oder mit
    eigener Abhängigkeit), stehen auch alle noch offenen To-Dos davor dabei, das Erste zuerst.
-   1.7.1 (Bo): kein eigenes Aussehen, keine Einrückung. Der Spiegel ist ein normales .titem mit der Klasse .mirror.
+   kein eigenes Aussehen, keine Einrückung. Der Spiegel ist ein normales .titem mit der Klasse .mirror.
    Er ist keine Kopie: dieselbe ID, Abhaken, Heute-Schalter und Bearbeiten (Doppeltipp) wirken auf dasselbe To-Do,
    also an beiden Stellen. Gespeichert wird nichts, der Spiegel entsteht beim Zeichnen aus needs: Datenformat,
    Sicherung und Synchronisation bleiben gleich, Löschen (deleteTask nimmt X aus allen needs) lässt ihn verschwinden.
    Nicht gespiegelt werden die eigene Kettenlinie (aboveId) und To-Dos derselben Karte (die stehen schon da).
    Ziehen geht nur am Original (NO_DRAG), „+“-Linien beim Drüberfahren gibt es am Spiegel nicht (rowSpot). */
-// 1.7.7: present = IDs, die in dieser Kette schon dastehen (werden nicht noch einmal gespiegelt). Gespiegelt wird jedes
+// present = IDs, die in dieser Kette schon dastehen (werden nicht noch einmal gespiegelt). Gespiegelt wird jedes
 // offene Vorher-To-Do, das hier nicht schon steht, auch von derselben Karte (im Tagesplan fehlt z. B. ein Glied,
-// das nicht für heute geplant ist). Ohne present wie bisher: alles außer der eigenen Karte.
+// das nicht für heute geplant ist). Ohne present: alles außer der eigenen Karte.
 function mirrorIds(task, aboveId, present = null) {
  if (!task || task.done || isCard(task)) return [];
  const ids = [];
@@ -1675,8 +1723,8 @@ function mirrorIds(task, aboveId, present = null) {
  openNeeds(task).filter(x => x !== aboveId).forEach(visit);
  return ids;
 }
-// 1.4.0, Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
-// 1.1.2: Kein Knopf mehr rechts neben dem Heute-Schalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
+// Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
+// Kein Knopf mehr rechts neben dem Heute-Schalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
 // der Anzahl der eingeklappten Glieder. Einmal auf das To-Do tippen klappt die Kette auf und zu (toggleFoldSoon),
 // wie bei einer Liste; doppelt tippen bearbeitet weiter den Text.
 const foldButtonHtml = (task, count) => {
@@ -1706,10 +1754,10 @@ function visibleTodos(todos, collapse) {
 }
 // Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
 // withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
-// firstNum (1.7.2, Tagesplan): Positionszahl vor der ersten Zeile
+// firstNum (Tagesplan): Positionszahl vor der ersten Zeile
 function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false, firstNum = '') {
- /* 1.7.0: Vor jedes To-Do kommen seine gespiegelten Vorher-To-Dos (mirrorIds), als normale Zeilen.
-    1.8.5 (Bo): Die Zeilen bilden Bäume. Jede Zeile hängt an der ersten Zeile darunter, die auf sie wartet. Hängt an
+ /* Vor jedes To-Do kommen seine gespiegelten Vorher-To-Dos (mirrorIds), als normale Zeilen.
+    Die Zeilen bilden Bäume. Jede Zeile hängt an der ersten Zeile darunter, die auf sie wartet. Hängt an
     einer Zeile genau eine andere, ist das eine Kette (senkrechte Linie zwischen den Häkchen, gleiche Einrückung).
     Hängen mehrere daran (Zusammenführung), sind diese Zweige leicht eingerückt: Vom Häkchen des wartenden To-Dos
     geht eine Linie senkrecht nach oben, von jedem Zweigende eine kurze Linie nach links an diese Linie.
@@ -1772,7 +1820,7 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
   });
  }).join('') + (between && shown.length ? between(order.filter(r => !r.mirror).at(-1).task) : '');
 }
-// 1.1.1: „Heute“ zeigt unter dem To-Do ganz klein, in der Farbe des Bereichs, den Kopf seiner Karte (falls es einen gibt)
+// „Heute“ zeigt unter dem To-Do ganz klein, in der Farbe des Bereichs, den Kopf seiner Karte (falls es einen gibt)
 function headLabelHtml(task, above) {
  const card = cardOf(task);
  if (!card || !hasHead(card) || (above && cardOf(above) === card)) return '';
@@ -1784,24 +1832,24 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
  const theme = isTheme(card);
- // 1.7.5: Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
+ // Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
  // Abhaken lässt er sich erst, wenn nichts mehr offen ist (wie das Kästchen sonst).
  const listHead = theme && isList(card) && !card.done;
  const headCheck = listHead && !isRepeating(card) ? listRingHtml(card, color, all.length, doneCount, !open.length)
   : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : '';
- // 1.1.12: Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
+ // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(shownTitle(card))}</span>`
   : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
-  // 1.4.3, Desktop: Ein leerer Kopf ist gleich ein offenes Textfeld (ein Klick, tippen, Enter = Kartentitel)
+  // Desktop: Ein leerer Kopf ist gleich ein offenes Textfeld (ein Klick, tippen, Enter = Kartentitel)
   + `<input class="hin" data-id="${card.id}" placeholder="Kartenthema" autocomplete="off" enterkeyhint="done" aria-label="Kartenthema eingeben">`;
- // 1.9.0: Themenkarten lassen sich mit dem Pfeil am rechten Rand des Kopfs einklappen (card.closed, fehlt = offen;
+ // Themenkarten lassen sich mit dem Pfeil am rechten Rand des Kopfs einklappen (card.closed, fehlt = offen;
  // wird wie alle Felder auf andere Geräte mitgenommen). Zugeklappt zeigt der Chip erledigt/alle vor dem Pfeil.
  const closed = theme && !!card.closed;
  const fold = theme
   ? `<button type="button" class="lchip cfold${closed ? '' : ' lopen'}" data-act="cfold" data-id="${card.id}" aria-expanded="${!closed}"`
    + ` aria-label="Karte ${esc(shownTitle(card) || 'ohne Thema')} ${closed ? 'aufklappen' : 'zuklappen'}" title="${closed ? 'Karte aufklappen' : 'Karte zuklappen'}">`
-   // 1.12.0 (Bo): Neben dem Pfeil steht nur, wie viele To-Dos noch offen sind (nichts, wenn alles erledigt ist)
+   // Neben dem Pfeil steht nur, wie viele To-Dos noch offen sind (nichts, wenn alles erledigt ist)
    + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} offen">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
  const head = theme
@@ -1813,7 +1861,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
  return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
-  // 1.1.7: Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
+  // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
   + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
 }
 // Eine Kategorie-Spalte (gleich für Übersicht und „Nur Startklares“): Zeitnah, Backlog und Erledigt.
@@ -1821,7 +1869,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
 function cardColumnHtml(bereich, kategorie) {
  const collapse = state.view === 'jetzt';
  const here = card => isIn(card, bereich.id, kategorie.id);
- // 1.7.2: Karten mit einem wichtigen offenen To-Do stehen ganz oben (in Zeitnah, Backlog und Sammlung)
+ // Karten mit einem wichtigen offenen To-Do stehen ganz oben (in Zeitnah, Backlog und Sammlung)
  const shownCards = allCards().filter(c => here(c) && !c.done && (isTheme(c) || openTodosOf(c).length)).sort(byImportantThenPrio);
  const doneItems = [
   ...allTasks().filter(t => t.done && cardOf(t) && here(cardOf(t))),
@@ -1843,15 +1891,15 @@ function cardColumnHtml(bereich, kategorie) {
   : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
  const backlogHtml = `<div class="list">${backlog.length ? cardsHtml(backlog, true)
   : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
- // 1.11.0 (Bo): „Regelmäßig“ über dem Backlog, nur wenn es dort etwas gibt (siehe sortRegular)
+ // „Regelmäßig“ über dem Backlog, nur wenn es dort etwas gibt (siehe sortRegular)
  const regularHtml = regular.length ? `<p class="zlabel zreg">Regelmäßig · ${regular.length}</p>`
   + `<div class="list zone regsec" ${dropTarget} data-bl="0">${regular.map(c => todoCardHtml(c, bereich.color, { collapse })).join('')}</div>` : '';
  return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${soonHtml}</div>${colNewHtml(bereich, kategorie)}
  ${regularHtml}${backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)}${doneBoxHtml(doneItems, bereich.color)}`;
 }
-// 1.3.0, Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
+// Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).
-// 1.4.0: Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen weicht das
+// Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen weicht das
 // „+“ links einem Haken rechts (der macht dasselbe wie Enter), wie bei der Schnelleingabe.
 function colNewHtml(bereich, kategorie) {
  return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
@@ -1859,7 +1907,7 @@ function colNewHtml(bereich, kategorie) {
   + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
-// 1.7.2: Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …]. Sortiert nach todayOrder (gleiche
+// Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …]. Sortiert nach todayOrder (gleiche
 // Zahl, z. B. über den Schalter am Themenkopf: in Kartenreihenfolge). Danach bekommen die To-Dos einer Themenkarte
 // an einem Tag ihre Plätze in Kartenreihenfolge, damit Umsortieren auf der Karte auch im Tagesplan gilt.
 function dayPlanOrder(entries) {
@@ -1885,14 +1933,13 @@ function dayPlanOrder(entries) {
 // (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Heute-Schalter klappt es auf.
 function heuteViewHtml() {
  const today = allTasks().filter(t => t.today && !t.done);
- // 1.1.9: To-Dos derselben Karte stehen in der Reihenfolge der Karte (seit 1.7.2 über dayPlanOrder, ohne Zwang,
+ // To-Dos derselben Karte stehen in der Reihenfolge der Karte (über dayPlanOrder, ohne Zwang,
  // direkt beieinander zu stehen)
  const multi = isMultiDay();
- // 1.7.7: Eine Kette ist im Tagesplan eine Karte mit einer Positionszahl. Jedes To-Do hängt unter dem obersten
+ // Eine Kette ist im Tagesplan eine Karte mit einer Positionszahl. Jedes To-Do hängt unter dem obersten
  // To-Do seiner Kette, das (am selben Tag) im Tagesplan steht, auch wenn dieses selbst noch wartet (hwait).
- // Bis 1.7.6 hingen To-Dos nur unter freien To-Dos; zwei wartende Glieder derselben Kette waren zwei Karten.
  const inPlan = new Set(today.map(t => t.id));
- // 1.8.5 (Bo): Wartet ein To-Do auf mehrere Zweige (Zusammenführung), hängt es unter dem Zweig, der im Plan am
+ // Wartet ein To-Do auf mehrere Zweige (Zusammenführung), hängt es unter dem Zweig, der im Plan am
  // spätesten dran ist (höchste Position). Es kommt erst dran, wenn alle Zweige erledigt sind, und rückt nie auf die
  // Position eines Zweigs vor, solange ein anderer noch offen ist (siehe passDayPosition).
  const tops = new Map();
@@ -1920,7 +1967,7 @@ function heuteViewHtml() {
  const orphans = entries.filter(isWaiting);
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
- // 1.7.2: Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
+ // Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
  const numbers = state.heuteNumbers === true;
  const dayCard = (task, waiting, n) => {
   const color = colorOf(task);
@@ -1928,19 +1975,19 @@ function heuteViewHtml() {
   const shown = [task, ...(foldOpen.has(task.id) ? after : [])];
   const fol = new Map([[task.id, after]]);
   const num = numbers && n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
-  // 1.12.0 (Bo): Mehrtagesplanung: alles, was für einen späteren Tag geplant ist, hat einen gestrichelten Rand (.dlater)
+  // Mehrtagesplanung: alles, was für einen späteren Tag geplant ist, hat einen gestrichelten Rand (.dlater)
   const later = multi && shownDayOf(task) > todayKey();
   return `<article class="card tc hc${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${task.id}" style="--c:${color}">`
    + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
    + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true, num)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
- // 1.7.2: Innerhalb eines Tages gilt die eigene Reihenfolge des Tagesplans (todayOrder), auch für Wartende (hwait).
+ // Innerhalb eines Tages gilt die eigene Reihenfolge des Tagesplans (todayOrder), auch für Wartende (hwait).
  // So bleibt eine Karte genau dort, wo man sie hingezogen hat, auch zwischen To-Dos anderer Themenkarten.
  // To-Dos derselben Themenkarte am selben Tag behalten dabei die Reihenfolge der Karte: Sie tauschen nur
- // untereinander die Plätze, die sie im Tagesplan belegen (umgekehrte Kopplung zu saveDayOrder, siehe 1.1.9).
+ // untereinander die Plätze, die sie im Tagesplan belegen (umgekehrte Kopplung zu saveDayOrder).
  const cards = dayPlanOrder([...free.map(t => [t, false]), ...orphans.map(t => [t, true])]);
- // 1.6.0: Bei Mehrtagesplanung eine Spalte pro Tag des Zeitraums (auch leere Tage), dazu Tage außerhalb des
+ // Bei Mehrtagesplanung eine Spalte pro Tag des Zeitraums (auch leere Tage), dazu Tage außerhalb des
  // Zeitraums, für die noch etwas geplant ist (z. B. nach dem Umstellen des Zeitraums). Karten lassen sich
  // zwischen den Spalten ziehen (dragDayCard → saveDayOrder setzt den Tag).
  const days = [...new Set([...(multi ? planWindow() : []), ...cards.map(([t]) => shownDayOf(t))])].sort();
@@ -1951,10 +1998,10 @@ function heuteViewHtml() {
   const weekday = date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
   return label === 'Heute' || label === 'Morgen' ? `${label} · ${weekday} ${date.getDate()}.${date.getMonth() + 1}.` : label;
  };
- // 1.10.1 (Bo): Wiederholte To-Dos stehen bei Mehrtagesplanung an jedem späteren Tag des Zeitraums, an dem sie dran
- // sind. In den Plan kommen sie wie bisher erst an dem Tag selbst (applyRepeats). Wer es für diesen Tag schon von Hand
+ // Wiederholte To-Dos stehen bei Mehrtagesplanung an jedem späteren Tag des Zeitraums, an dem sie dran
+ // sind. In den Plan kommen sie erst an dem Tag selbst (applyRepeats). Wer es für diesen Tag schon von Hand
  // eingeplant hat, sieht nur die echte Karte.
- // 1.12.0 (Bo): Sie sehen aus wie die anderen Karten späterer Tage (gestrichelt, .dlater), mit Tagesschalter. Ihn
+ // Sie sehen aus wie die anderen Karten späterer Tage (gestrichelt, .dlater), mit Tagesschalter. Ihn
  // ausschalten = an diesem Tag nicht von selbst einplanen (task.repSkip), die Karte bleibt blass stehen (.rskip),
  // einschalten = doch. Wiederholte Themenkarten stehen dort mit allen To-Dos, die an dem Tag mitkämen.
  const repeating = multi ? [...allTasks(), ...allCards()].filter(isRepeating) : [];
@@ -1968,7 +2015,7 @@ function heuteViewHtml() {
  const repeatCard = (task, key) => {
   const color = colorOf(task);
   const skipped = (task.repSkip || []).includes(key);
-  // 1.12.1 (Bo): Heute abgehakt gilt nur für heute. An einem späteren fälligen Tag steht die Wiederholung offen da
+  // Heute abgehakt gilt nur für heute. An einem späteren fälligen Tag steht die Wiederholung offen da
   // (gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt).
   const fresh = t => t.done && isRepeating(t) && isDueOn(t.rep, key) ? { ...t, done: false, doneAt: null } : t;
   const rows = (isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task]).map(fresh);
@@ -1986,8 +2033,8 @@ function heuteViewHtml() {
   return `<article class="tc hc rnext dlater${skipped ? ' rskip' : ''}" data-id="${task.id}" style="--c:${color}" aria-label="Wiederholt sich: ${esc(shownTitle(task) || cardLabel(task))}">`
    + `<div class="tlist">${html}</div></article>`;
  };
- // 1.14.1 (Bo): Bei mehreren Tagen steht „Heute geschafft“ ganz unten in der Heute-Spalte (scrollt mit ihr), damit
- // die Spalten so hoch wie möglich sein können. Mit nur einem Tag wie bisher unter der Liste.
+ // Bei mehreren Tagen steht „Heute geschafft“ ganz unten in der Heute-Spalte (scrollt mit ihr), damit
+ // die Spalten so hoch wie möglich sein können. Mit nur einem Tag unter der Liste.
  const doneHtml = doneToday.length
   ? `<details class="done"><summary>Heute geschafft · ${doneToday.length}</summary>`
    + doneToday.map(t => doneRowHtml(t, colorOf(t))).join('')
@@ -2013,19 +2060,19 @@ function heuteViewHtml() {
   : !sectioned ? cards.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')
   : days.map(key => `<p class="dsec">${esc(sectionTitle(key))}</p>`
    + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')).join('');
- // 1.1.7: Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
- // 1.5.0: Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
+ // Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
+ // Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
  const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
- // 1.1.6, Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
- // Am Desktop bleibt die alte Zeile (.dayhead); am Handy steht dort nur noch „Jeden Tag leeren“.
- // 1.6.3: Bei Mehrtagesplanung steht im Kopf der Zeitraum (heuteRangeHtml), sonst das heutige Datum
+ // Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
+ // Am Desktop steht die Zeile .dayhead; am Handy steht dort nur noch „Jeden Tag leeren“.
+ // Bei Mehrtagesplanung steht im Kopf der Zeitraum (heuteRangeHtml), sonst das heutige Datum
  const headText = multi ? heuteRangeHtml() : date;
  const dayview = `<div class="dayview" style="--c:${GRAY}"><div class="cathead dayhd"><span class="cname">${headText}</span>${dayMenu}</div></div>`;
  return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${headText}</p>${dayMenu}</div>
  <div class="list${multi ? ' daycols' : ''}" id="daylist">${freeHtml}</div>
  ${multi ? '' : doneHtml}</section>`;
 }
-// 1.13.0 (Bo), Desktop: Unter jeder Tagesspalte ein eigenes Eingabefeld, wie „+ Neues To-Do“ in den Spalten der
+// Desktop: Unter jeder Tagesspalte ein eigenes Eingabefeld, wie „+ Neues To-Do“ in den Spalten der
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
 // ausgeblendet (CSS), dort schreibt die Schnelleingabe unten in den Tag, der gerade zu sehen ist (shownPlanDay).
 function dayNewHtml(key, title) {
@@ -2034,7 +2081,7 @@ function dayNewHtml(key, title) {
   + ` aria-label="Neues To-Do im Tagesplan für ${esc(title)}">`
   + `<button type="button" class="cnok" data-act="dnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
-// 1.6.3: Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
+// Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
 // Lang (breite Fenster): „Samstag, 6. bis Montag, 8. Dezember“. Kurz (Handy, passt in den Kopf): „Sa 6. – Mo 8.12.“.
 // Beide stehen im HTML, CSS zeigt je nach Breite eine davon (.rlong / .rshort).
 function heuteRangeText(keys = planWindow()) {
@@ -2067,15 +2114,14 @@ function bereichBarHtml(bereich) {
  return `<button class="catbar" data-act="opencat" data-cat="${bereich.id}" data-drop="cat" style="--c:${bereich.color}" aria-expanded="false">`
   + `<span class="cball" aria-hidden="true">${ICON_CHEVRON}</span><b>${esc(bereich.name)}</b><small>${bereichCountsText(bereich)}</small>${ICON_CHEVRON}</button>`;
 }
-// 1.1.4: Schalter „Planen“ im Kopf eines aufgeklappten Bereichs (und oben in „Heute“), dort, wo bis 1.1.3
-// „Nur Startklares“ stand (das ist jetzt ein eigener Modus oben). An = hinter allen To-Dos und Kartenköpfen
+// Schalter „Planen“ im Kopf eines aufgeklappten Bereichs (und oben in „Heute“). An = hinter allen To-Dos und Kartenköpfen
 // stehen die Heute-Schalter. Aus = keine Heute-Schalter. Gilt überall gleich, gemerkt nur auf diesem Gerät.
 function planenSwitchHtml(color) {
  const on = !!state.planen;
  return `<button class="mswitch planen" role="switch" aria-checked="${on}" data-act="planen" style="--c:${color}"`
   + ` title="${on ? 'Fertig mit Planen: Schalter ausblenden' : 'Schalter einblenden, um To-Dos für heute einzuplanen'}"><span>${wideNarrow('Planungsmodus', 'Planen')}</span><i></i></button>`;
 }
-// 1.8.9, Handy: Filtersymbol im Bereichskopf rechts neben „Planen“. Es blendet die Zeile „Alles / Nur Startklares“
+// Handy: Filtersymbol im Bereichskopf rechts neben „Planen“. Es blendet die Zeile „Alles / Nur Startklares“
 // unter dem Kopf ein und aus (gemerkt nur auf diesem Gerät, FILTER_ROW_KEY). Ist „Nur Startklares“ an, während die
 // Zeile zu ist, zeigt ein Punkt am Symbol, dass gefiltert wird.
 const FILTER_ROW_KEY = 'powerliste-filterzeile';
@@ -2093,8 +2139,8 @@ function filterButtonHtml() {
  return `<button class="iconbtn mfbtn${filtered ? ' filtered' : ''}" data-act="filter" aria-pressed="${filterRow}" aria-label="Filter ${filterRow ? 'ausblenden' : 'einblenden'}"`
   + ` title="${filtered ? 'Gefiltert: nur Startklares. ' : ''}Tippen: Filter ${filterRow ? 'ausblenden' : 'einblenden'}">${ICON_FILTER}</button>`;
 }
-// 1.1.5, Handy: die drei Modi unter dem Bereichskopf (und ab 1.1.6 unter dem Tageskopf in „Heute“)
-// 1.1.8 (Variante A): Oben wechselt man nur noch zwischen Übersicht und Heute. „Startklares“ ist ein Filter der
+// Handy: die drei Modi unter dem Bereichskopf (und unter dem Tageskopf in „Heute“)
+// Oben wechselt man zwischen Übersicht und Heute. „Startklares“ ist ein Filter der
 // Übersicht unter dem Bereichskopf: Alles / Nur Startklares.
 function modesHtml() {
  return `<div class="mfilter" role="group" aria-label="Filter">`
@@ -2105,17 +2151,17 @@ function modesHtml() {
 function bereichOpenHtml(bereich, primary = true) {
  const name = esc(bereich.name);
  const editButton = bereich.id
-  // 1.6.0: Kein Stift mehr. Doppeltipp auf den Namen = Bearbeitungsmodus mit ⋯ (Overlay) und Mülleimer.
+  // Kein Stift mehr. Doppeltipp auf den Namen = Bearbeitungsmodus mit ⋯ (Overlay) und Mülleimer.
   ? '' : '';
- // Handy (Version C 1.0.40): Der farbige Kreis links trägt den Pfeil und klappt den Bereich zu.
- // Daneben Name und „Planen“. 1.6.0: Doppeltipp auf den Namen = Bearbeitungsmodus (Textfeld, ⋯, Mülleimer).
+ // Handy : Der farbige Kreis links trägt den Pfeil und klappt den Bereich zu.
+ // Daneben Name und „Planen“. Doppeltipp auf den Namen = Bearbeitungsmodus (Textfeld, ⋯, Mülleimer).
  const editing = false;
  const mobileTitle = !bereich.id ? ''
   : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen"><i>${ICON_CHEVRON}</i></button>`
    + `<span class="cname" title="Doppelt tippen: umbenennen">${name}</span></div>`;
  const head = `<div class="cathead${editing ? ' editing' : ''}"><button class="ct${bereich.id ? '' : ' keep'}" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" title="Zuklappen">`
   + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : planenSwitchHtml(bereich.color) + filterButtonHtml() + editButton}`
-  // Version C: Pfeil zum Auf- und Zuklappen ganz rechts außen
+  // Pfeil zum Auf- und Zuklappen ganz rechts außen
   + (editing ? '' : `<button class="iconbtn cattog" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen">${ICON_CHEVRON}</button>`) + `</div>`;
  const tabs = bereich.id
   ? `<nav class="subtabs" aria-label="Kategorien von ${name}">`
@@ -2141,7 +2187,7 @@ function bereichOpenHtml(bereich, primary = true) {
   const columnGrip = columnsOf(bereich).length > 1
    ? `<button class="colgrip" data-cat="${bereich.id}" data-s="${kategorie.id}" aria-label="Kategorie ${esc(kategorie.name)} verschieben, mit Pfeil links oder rechts">${ICON_GRIP}</button>`
    : '';
-  // 1.0.41: Das Auge oben in der Sammlung (1.0.38) ist wieder weg. Am Handy ist die Sammlung immer zu sehen.
+  // Das Auge oben in der Sammlung ist wieder weg. Am Handy ist die Sammlung immer zu sehen.
   const hideEye = '';
   const columnHead = bereich.subs.length
    ? `<div class="colhead">${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2>${hideEye}</div>`
@@ -2149,10 +2195,10 @@ function bereichOpenHtml(bereich, primary = true) {
   const content = cardColumnHtml(bereich, kategorie);
   return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
  }).join('')
-  // Handy (Version C 1.0.35): nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
+  // Handy : nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
   + (bereich.id ? `<section class="col coladd" aria-label="Neue Kategorie"><button class="addcol" data-act="newsub" data-id="${bereich.id}">`
    + `<span aria-hidden="true">+</span>Neue Kategorie</button></section>` : '');
- // 1.1.5, Handy: Bei offenem Bereich steht der Bereichskopf ganz oben, darunter die drei Modi, darunter die Spalten.
+ // Handy: Bei offenem Bereich steht der Bereichskopf ganz oben, darunter die drei Modi, darunter die Spalten.
  // Der Umschalter oben und das Menü ⋯ sind dann ausgeblendet (CSS body.compact), hier steht eine Kopie der Modi.
  return `<section class="cat open" data-cat="${bereich.id}" style="--c:${bereich.color}" aria-label="${name}">
  ${head}
@@ -2167,22 +2213,22 @@ function render() {
  closeKatMenu();
  document.body.classList.toggle('noanim', !state.anim);
  document.body.classList.toggle('vheute', state.view === 'heute');
- // 1.15.1 (Bo): Der runde „+“-Knopf steht auch im Tagesplan mit mehreren Tagen. Seine Zeilen schließen nur beim
+ // Der runde „+“-Knopf steht auch im Tagesplan mit mehreren Tagen. Seine Zeilen schließen nur beim
  // Wechsel zwischen Übersicht und Tagesplan, und wenn der Knopf gerade nicht zu sehen ist (Tagesplan nur heute)
  if (fabOpen && (state.view !== fabView || (state.view === 'heute' && !isMultiDay()))) setFabOpen(false, false);
  fabView = state.view;
  hot = null;
- // 1.1.2, Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der
+ // Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der
  // Umschalter Übersicht/Heute an seine Stelle (CSS body.compact). Gilt auch in „Heute“, damit nichts springt.
  document.body.classList.toggle('compact', state.openCat !== null && visibleBereiche().some(b => b.id === state.openCat));
- // 1.1.5, Handy: Bereich offen (nicht in „Heute“) = Bereichskopf ganz oben, Modi darunter, kein Menü ⋯ (CSS body.areaopen)
- // 1.1.6: In „Heute“ genauso (oben der Tageskopf statt des Bereichskopfs)
+ // Handy: Bereich offen (nicht in „Heute“) = Bereichskopf ganz oben, Modi darunter, kein Menü ⋯ (CSS body.areaopen)
+ // In „Heute“ genauso (oben der Tageskopf statt des Bereichskopfs)
  document.body.classList.toggle('areaopen', state.view === 'heute' || (document.body.classList.contains('compact') && state.view !== 'heute'));
  const nameField = $('#name');
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
- // 1.1.4: drei Modi oben: Übersicht ('baum'), Startklares ('jetzt'), Heute ('heute')
- // 1.1.8: oben nur Übersicht / Heute; „Übersicht“ ist gedrückt bei Alles und bei Nur Startklares
+ // drei Modi oben: Übersicht ('baum'), Startklares ('jetzt'), Heute ('heute')
+ // oben nur Übersicht / Heute; „Übersicht“ ist gedrückt bei Alles und bei Nur Startklares
  document.querySelectorAll('.wrap>.switch [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (state.view === 'heute' ? 'heute' : 'baum')));
  document.body.classList.toggle('planen', !!state.planen);
  document.body.classList.toggle('filterrow', filterRow);
@@ -2190,9 +2236,9 @@ function render() {
   ? `<button class="inbox" data-act="inbox">Später einsortieren · <b>${state.inbox.length}</b></button>`
   : '';
  if (state.view === 'heute') {
-  // 1.7.2: Tagesspalten bleiben seitlich, wo sie waren (z. B. nach dem Ziehen auf den dritten Tag am Handy)
+  // Tagesspalten bleiben seitlich, wo sie waren (z. B. nach dem Ziehen auf den dritten Tag am Handy)
   const dayScroll = $('#daylist.daycols')?.scrollLeft || 0;
-  // 1.13.1 (Bo): Jede Tagesspalte scrollt in sich. Senkrechte Position jeder Spalte (nach Tag) merken
+  // Jede Tagesspalte scrollt in sich. Senkrechte Position jeder Spalte (nach Tag) merken
   const dayTops = new Map([...document.querySelectorAll('#daylist.daycols .dcards')].map(el => [el.dataset.day, el.scrollTop]));
   $('#acc').innerHTML = heuteViewHtml();
   const dayCols = $('#daylist.daycols');
@@ -2208,14 +2254,14 @@ function render() {
   const first = visibleBereiche()[0];
   state.openCat = first ? first.id : null;
  }
- // 1.0.53: aufgeklappter Bereich oben, die übrigen in der gespeicherten Reihenfolge
+ // aufgeklappter Bereich oben, die übrigen in der gespeicherten Reihenfolge
  const bereiche = displayedBereiche();
  const openBereich = bereiche.find(b => b.id === state.openCat);
  currentColumn = Math.max(0, Math.min(currentColumn, columnsOf(openBereich).length - 1));
  const scrollBefore = $('#cols')?.scrollLeft || 0;
  // Spalten scrollen in sich (Höhe = Bildschirm): senkrechte Position jeder Spalte merken
  const columnScrollBefore = [...document.querySelectorAll('#cols > .col')].map(col => col.scrollTop);
- // 1.2.0, Desktop: weitere offene Bereiche behalten ihre Scroll-Positionen ebenfalls
+ // Desktop: weitere offene Bereiche behalten ihre Scroll-Positionen ebenfalls
  const otherScroll = new Map([...document.querySelectorAll('#acc .cat.open[data-cat]')].map(section => {
   const sectionCols = section.querySelector('.cols');
   return [section.dataset.cat, { left: sectionCols ? sectionCols.scrollLeft : 0, tops: sectionCols ? [...sectionCols.children].map(col => col.scrollTop) : [] }];
@@ -2238,7 +2284,7 @@ function render() {
    cols.scrollLeft = scrollBefore;
    [...cols.children].forEach((col, i) => { if (columnScrollBefore[i]) col.scrollTop = columnScrollBefore[i]; });
   } else if (otherScroll.has(state.openCat)) {
-   // 1.2.0, Desktop: war schon offen (als weiterer Bereich), also bleibt alles, wie es war
+   // Desktop: war schon offen (als weiterer Bereich), also bleibt alles, wie es war
    const before = otherScroll.get(state.openCat);
    cols.scrollLeft = before.left;
    [...cols.children].forEach((col, i) => { if (before.tops[i]) col.scrollTop = before.tops[i]; });
@@ -2266,7 +2312,7 @@ function markTouchStrips() {
 }
 // Blendet die Kanten der Spalten aus, wenn man seitlich weiterwischen kann (CSS-Klassen ovf, ovf-l, ovf-r)
 function updateColumnEdges() {
- // 1.3.0, Desktop: in jedem offenen Bereich (dort stehen die Randpfeile nur, wenn es in der Richtung weitergeht)
+ // Desktop: in jedem offenen Bereich (dort stehen die Randpfeile nur, wenn es in der Richtung weitergeht)
  const all = isNarrow() ? [$('#cols')] : [...document.querySelectorAll('#acc .cat.open .cols')];
  all.forEach(cols => {
   if (!cols) return;
@@ -2279,7 +2325,7 @@ function updateColumnEdges() {
 }
 // Markiert den Knopf der Kategorie-Spalte Nr. index in der Kategorie-Navigation als aktuell
 function markCurrentTab(index) {
- // 1.2.0: über den Ort (Bereich und Kategorie), damit es auch mit mehreren offenen Bereichen stimmt
+ // über den Ort (Bereich und Kategorie), damit es auch mit mehreren offenen Bereichen stimmt
  const [cat, area] = currentPlace().split('|');
  document.querySelectorAll('.tab[data-i]').forEach(b => b.setAttribute('aria-current', b.dataset.cat === cat && b.dataset.area === area));
  updateQuickBar();
@@ -2307,7 +2353,7 @@ function goToColumn(index, highlight = false) {
 }
 addEventListener('resize', updateColumnEdges);
 
-/* ---------- Handy: Pfeile neben den Spalten und Menü mit allen Kategorien (Version C 1.0.34) ----------
+/* ---------- Handy: Pfeile neben den Spalten und Menü mit allen Kategorien ----------
    Kurz tippen auf ‹ oder › = eine Spalte weiter (am Ende geht es vorne wieder los).
    Lange drücken (oder Rechtsklick) = kleines Menü mit allen Kategorien, ausgeblendeten zum Einblenden
    und „+ Kategorie“. Die Einträge sind normale Knöpfe mit data-act und laufen durch den Klick-Verteiler unten. */
@@ -2324,13 +2370,13 @@ function closeKatMenu() {
  if (menu) menu.remove();
  popMenuKey = null;
 }
-// 1.1.2: Ein Menü (z. B. ⋯) geht beim erneuten Tippen auf denselben Knopf wieder zu. Das Tippen schließt es schon
+// Ein Menü (z. B. ⋯) geht beim erneuten Tippen auf denselben Knopf wieder zu. Das Tippen schließt es schon
 // beim Aufsetzen (pointerdown, siehe unten); der Klick danach darf es dann nicht gleich wieder öffnen.
 let popMenuKey = null;
 let skipMenuKey = null, skipMenuUntil = 0;
 const menuKey = el => el && el.dataset ? `${el.dataset.act || ''}:${el.dataset.id || ''}` : '';
 // Kleines Menü neben einem Knopf (anchor). html = Inhalt. Links vom Bildschirm-Mittelpunkt öffnet es nach rechts.
-// 1.2.1: Ist der Knopf ein ⋯ (drei Punkte), geht das Menü von den Punkten aus auf: Die Punkte liegen dann rechts oben
+// Ist der Knopf ein ⋯ (drei Punkte), geht das Menü von den Punkten aus auf: Die Punkte liegen dann rechts oben
 // im Menü, genau an ihrer alten Stelle (passt es unten nicht hin, rechts unten und das Menü geht nach oben auf).
 const isDotsButton = el => !!el && el.querySelectorAll(':scope > svg circle').length === 3;
 function openPopMenu(anchor, html, label) {
@@ -2418,10 +2464,10 @@ document.addEventListener('pointermove', event => {
 ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => {
  if (longPress) { clearTimeout(longPress.timer); longPress = null; }
 }, true));
-// Version C 1.0.40, Handy: Bereichskopf (oder zugeklappte Leiste) lange drücken = Popup „Bereich bearbeiten“
+// Handy: Bereichskopf (oder zugeklappte Leiste) lange drücken = Popup „Bereich bearbeiten“
 // (Name, Farbe, Löschen). Nicht auf dem Schalter „Nur Startklares“.
 let headPress = null;
-// 1.0.44: Nach dem langen Drücken markiert das Handy sonst Text im Popup (z. B. „bearbeiten“). Kurz keine Textauswahl.
+// Nach dem langen Drücken markiert das Handy sonst Text im Popup (z. B. „bearbeiten“). Kurz keine Textauswahl.
 let noSelectUntil = 0;
 let swallowHoldClick = false;  // der Klick, der beim Loslassen nach dem langen Drücken noch kommt
 document.addEventListener('selectstart', event => { if (Date.now() < noSelectUntil) event.preventDefault(); }, true);
@@ -2430,8 +2476,8 @@ document.addEventListener('selectstart', event => { if (Date.now() < noSelectUnt
  if (swallowHoldClick) setTimeout(() => { swallowHoldClick = false; }, 350);
  if (Date.now() < noSelectUntil) setTimeout(() => { if (!document.activeElement?.matches?.('input,textarea')) getSelection()?.removeAllRanges(); }, 0);
 }, true));
-// 1.0.53: Nach dem langen Drücken hebt sich der Kopf an. Jetzt ziehen = Reihenfolge der Bereiche ändern
-// (dragBereich). Loslassen, ohne zu bewegen = Popup „Bereich bearbeiten“ (am Handy, wie bisher).
+// Nach dem langen Drücken hebt sich der Kopf an. Jetzt ziehen = Reihenfolge der Bereiche ändern
+// (dragBereich). Loslassen, ohne zu bewegen = Popup „Bereich bearbeiten“ (am Handy).
 // Gilt für jeden Finger, auch auf Tablets; das Popup nur am Handy (am Desktop gibt es den Stift).
 document.addEventListener('pointerdown', event => {
  swallowHoldClick = false;  // neuer Finger = neuer Klick
@@ -2453,7 +2499,7 @@ document.addEventListener('pointerdown', event => {
    try { navigator.vibrate?.(12); } catch (e) {}
    noSelectUntil = Date.now() + 1500;
    swallowHoldClick = true;
-   // 1.1.6: Lange drücken nur noch zum Umsortieren. „Bereich bearbeiten“ öffnet sich per Doppeltipp auf den Kopf.
+   // Lange drücken nur noch zum Umsortieren. „Bereich bearbeiten“ öffnet sich per Doppeltipp auf den Kopf.
    dragBereich(event, head);
   }, HOLD_MS)
  };
@@ -2500,7 +2546,7 @@ document.addEventListener('keydown', event => {
  }
 }, true);
 
-/* ---------- Version C 1.0.35, Handy: Schnelleingabe unten ----------
+/* ---------- Handy: Schnelleingabe unten ----------
    Statt des Knopfs „+ Neues To-Do“ steht unten eine Eingabezeile. Was man dort tippt, landet mit Enter in
    der Spalte, die gerade zu sehen ist (deren Name steht klein darüber), unten an der Liste. Das Feld bleibt
    offen, man kann gleich das nächste tippen.
@@ -2509,14 +2555,14 @@ document.addEventListener('keydown', event => {
    ein, wohin es geht (Bereich, Kategorie, oben/unten, Backlog). Solange ausgefahren, gilt diese Wahl.
    „Mit davor/danach …“ öffnet das große Popup mit dem getippten Text. Nur am Handy (bis 600 px). */
 let quickOpen = false;   // Einsortier-Optionen ausgefahren?
-// 1.0.54: Fragt das „+“ nach dem Bereich? In „Heute“ und wenn kein Bereich aufgeklappt ist (ohne ausgefahrene Optionen).
+// Fragt das „+“ nach dem Bereich? In „Heute“ und wenn kein Bereich aufgeklappt ist (ohne ausgefahrene Optionen).
 const quickAsksBereich = () => !quickOpen && (state.view === 'heute' || state.openCat === null);
 function quickTargetPlace() {
  return quickOpen ? $('#qopts [name=place]').value : currentPlace();
 }
-// 1.13.0 (Bo): Tag, für den die Schnelleingabe im Tagesplan einträgt. Bei Mehrtagesplanung, wenn immer nur eine
-// Tagesspalte zu sehen ist (Handy), der Tag dieser Spalte, wie in der Übersicht die sichtbare Kategorie. Sonst wie
-// bisher der Standardtag (planDefaultDay).
+// Tag, für den die Schnelleingabe im Tagesplan einträgt. Bei Mehrtagesplanung, wenn immer nur eine
+// Tagesspalte zu sehen ist (Handy), der Tag dieser Spalte, wie in der Übersicht die sichtbare Kategorie. Sonst
+// der Standardtag (planDefaultDay).
 function shownPlanDay() {
  const cols = $('#daylist.daycols');
  const first = cols && cols.querySelector('.dcol');
@@ -2541,25 +2587,25 @@ function updateQuickBar() {
  const [bereichId, kategorieId] = quickTargetPlace().split('|');
  const bereich = getBereich(bereichId);
  const backlog = quickOpen && $('#qopts [name=bl]')?.checked;
- // Version C 1.0.36: Wohin es geht, steht im Hinweistext des Felds (kein Schild mehr darüber)
+ // Wohin es geht, steht im Hinweistext des Felds (kein Schild mehr darüber)
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  const where = kategorie ? kategorie.name : placeName(bereichId, kategorieId);
- // 1.0.37: kurz halten, das Feld ist schmal. Für Vorlesehilfen steht es ausführlich im aria-label.
+ // kurz halten, das Feld ist schmal. Für Vorlesehilfen steht es ausführlich im aria-label.
  const asks = quickAsksBereich();
  const hint = heute && !quickOpen ? `für ${dayLabel(shownPlanDay()).replace(/^(Heute|Morgen)$/, w => w.toLowerCase())}` : asks ? 'Neues To-Do' : `in „${where}“${backlog ? ' · Backlog' : ''}`;
  const input = $('#qin');
  input.placeholder = hint;
  input.setAttribute('aria-label', heute && !quickOpen ? `Neues To-Do im Tagesplan für ${dayLabel(shownPlanDay())}` : asks ? 'Neues To-Do (fragt nach dem Bereich)' : `Neues To-Do in ${where}${backlog ? ', Backlog' : ''}`);
- // 1.0.53: Ist kein Bereich aufgeklappt (und nichts ausdrücklich gewählt), bleibt das Plus neutral (Anthrazit).
- // 1.0.54: in „Heute“ ebenso.
+ // Ist kein Bereich aufgeklappt (und nichts ausdrücklich gewählt), bleibt das Plus neutral (Anthrazit).
+ // in „Heute“ ebenso.
  const neutral = asks;
  bar.style.setProperty('--c', neutral ? 'var(--neutral)' : bereich ? bereich.color : GRAY);
  bar.classList.toggle('qneutral', neutral);
  const open = visibleBereiche().find(b => b.id === state.openCat);
  const count = open && !heute ? columnsOf(open).length : 0;
- // 1.0.43: In „Heute“ keine Pfeile, das Feld nimmt ihren Platz ein
+ // In „Heute“ keine Pfeile, das Feld nimmt ihren Platz ein
  bar.classList.toggle('qheute', heute);
- // 1.2.1: In der Übersicht mit allen Bereichen zu ebenfalls ohne Pfeile (Feld so breit wie in „Heute“)
+ // In der Übersicht mit allen Bereichen zu ebenfalls ohne Pfeile (Feld so breit wie in „Heute“)
  bar.classList.toggle('qwide', !heute && !open);
  bar.querySelectorAll('.qarrow').forEach(arrow => {
   const d = +arrow.dataset.d;
@@ -2577,7 +2623,7 @@ function syncDockHeight() {
  if (dock) document.documentElement.style.setProperty('--dockh', dock.offsetHeight + 'px');
 }
 addEventListener('resize', () => { syncDockHeight(); fitColumns(); fitDayColumns(); });
-/* 1.1.1: Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
+/* Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
    ihrer Oberkante auf der Seite (nicht im Fenster). So sieht man das Ende der Spalte, ohne die Seite zu schieben.
    Steht der Bereich weit unten, ist die Spalte mindestens 300 px hoch; dann schiebt man die Seite ein Stück. */
 const DOCK_OVERLAP = 22; // = Rundung der Leiste unten (.qbar, border-radius in app.css)
@@ -2587,14 +2633,14 @@ function fitColumns() {
  const dock = document.querySelector('.dock');
  const dockHeight = dock ? dock.offsetHeight : 96;
  const top = col.getBoundingClientRect().top + window.scrollY;
- // 1.1.2, Handy: Die Spalte reicht ohne Lücke bis an die Leiste unten, sogar etwas unter ihre runden Ecken
+ // Handy: Die Spalte reicht ohne Lücke bis an die Leiste unten, sogar etwas unter ihre runden Ecken
  const room = window.innerHeight - dockHeight - top + (isNarrow() ? DOCK_OVERLAP : -10);
  document.documentElement.style.setProperty('--colmax', Math.max(300, Math.round(room)) + 'px');
 }
-/* 1.13.1 (Bo): Tagesplan mit mehreren Tagen. Die beiden Leisten oben (Umschalter und Tageskopf) bleiben stehen
-   (CSS „1.13.1“), jede Tagesspalte ist höchstens so hoch, dass sie über der Leiste unten endet, und scrollt in sich
-   (.dcards), „Heute geschafft“ steht ganz unten in der Heute-Spalte (seit 1.14.1). Ihr Kopf mit dem Datum und das Feld „+ Neues To-Do“ darunter bleiben dabei stehen. So schiebt eine
-   lange Spalte die kürzeren nicht mehr aus dem Bild. --daymax = Höhe einer Spalte, --swh = Höhe des Umschalters
+/* Tagesplan mit mehreren Tagen. Die beiden Leisten oben (Umschalter und Tageskopf) bleiben stehen
+   (CSS), jede Tagesspalte ist höchstens so hoch, dass sie über der Leiste unten endet, und scrollt in sich
+   (.dcards), „Heute geschafft“ steht ganz unten in der Heute-Spalte. Ihr Kopf mit dem Datum und das Feld „+ Neues To-Do“ darunter bleiben dabei stehen. So schiebt eine
+   lange Spalte die kürzeren nicht aus dem Bild. --daymax = Höhe einer Spalte, --swh = Höhe des Umschalters
    am Handy (dort steht der Tageskopf direkt darunter). */
 function fitDayColumns() {
  const root = document.documentElement.style;
@@ -2604,7 +2650,7 @@ function fitDayColumns() {
  if (!list) return;
  const dock = document.querySelector('.dock');
  let dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
- // 1.15.1 (Bo): Mit mehreren Tagen steht am Desktop statt der Leiste der runde „+“-Knopf; die Spalten enden über ihm
+ // Mit mehreren Tagen steht am Desktop statt der Leiste der runde „+“-Knopf; die Spalten enden über ihm
  const fab = $('#fab');
  if (fab && getComputedStyle(fab).display !== 'none') dockHeight = Math.max(dockHeight, window.innerHeight - fab.getBoundingClientRect().top);
  const top = list.getBoundingClientRect().top + window.scrollY;
@@ -2612,11 +2658,11 @@ function fitDayColumns() {
  const room = window.innerHeight - dockHeight - top - pad + (isNarrow() ? DOCK_OVERLAP : 0);
  root.setProperty('--daymax', Math.max(240, Math.round(room)) + 'px');
 }
-// Version C 1.0.37: Tastatur. Der Viewport-Tag (interactive-widget=resizes-visual) sorgt dafür, dass die Tastatur
+// Tastatur. Der Viewport-Tag (interactive-widget=resizes-visual) sorgt dafür, dass die Tastatur
 // die Seite nicht neu anordnet (Spalten bleiben, wie sie sind), aber der sichtbare Teil (visualViewport) kleiner
 // wird. Daraus berechnet die App, wie viel die Tastatur verdeckt, und schiebt die Leiste unten (und Popups)
-// genau darüber. --kb = verdeckte Höhe. (1.0.36 hatte overlays-content: Dann meldet Android die Tastatur gar
-// nicht, und sie lag über dem Feld.)
+// genau darüber. --kb = verdeckte Höhe. (Nicht overlays-content verwenden: Dann meldet Android die Tastatur gar
+// nicht, und sie liegt über dem Feld.)
 let lastCovered = 0;  // wie viel die Tastatur zuletzt verdeckt hat
 let typingSince = 0;  // wann zuletzt ein Textfeld den Fokus bekommen hat
 document.addEventListener('focusin', () => { if (isTyping()) typingSince = Date.now(); }, true);
@@ -2626,11 +2672,11 @@ function placeDockAboveKeyboard() {
  const dock = document.querySelector('.dock');
  if (!view || !dock) return;
  const covered = Math.max(0, Math.round(innerHeight - view.height - view.offsetTop));
- // 1.0.38: Nur wenn das eigene Feld (oder die Optionen) aktiv ist, rutscht die Leiste über die Tastatur.
+ // Nur wenn das eigene Feld (oder die Optionen) aktiv ist, rutscht die Leiste über die Tastatur.
  // Tippt man woanders (Titel, Popup …), bleibt sie unten und ist ausgeblendet.
- // 1.0.39: Geht die Tastatur zu (am Handy meist mit der Zurück-Taste), endet auch die Eingabe:
+ // Geht die Tastatur zu (am Handy meist mit der Zurück-Taste), endet auch die Eingabe:
  // Das Feld verliert den Fokus (Text bearbeiten speichert dabei wie beim Wegtippen).
- // 1.1.1: Nicht, wenn das Feld eben erst den Fokus bekommen hat. Sonst schloss sich die gerade geöffnete Bearbeitung
+ // Nicht, wenn das Feld eben erst den Fokus bekommen hat. Sonst schloss sich die gerade geöffnete Bearbeitung
  // gleich wieder, wenn die Tastatur vom vorigen Feld noch am Zugehen war (kurzes Aufflackern).
  if (lastCovered > 80 && covered < 20 && isTyping() && Date.now() - typingSince > 1200) document.activeElement.blur();
  lastCovered = covered;
@@ -2649,7 +2695,7 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu')) event.preventDefault();
 });
-// 1.0.57: Solange man in der Leiste tippt (oder Text im Feld steht), weicht das „+“ links einem Haken rechts.
+// Solange man in der Leiste tippt (oder Text im Feld steht), weicht das „+“ links einem Haken rechts.
 // Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: das „+“ ist zurück.
 function syncQuickTyping() {
  const bar = $('#qbar');
@@ -2693,9 +2739,9 @@ function closeQuickOptions() {
  setQuickOpen(false);
  return true;
 }
-// 1.0.43: In „Heute“ fragt das „+“ (oder Enter), zu welchem Bereich das To-Do gehört.
+// In „Heute“ fragt das „+“ (oder Enter), zu welchem Bereich das To-Do gehört.
 // Es landet in der Sammlung dieses Bereichs und steht für heute. Bei nur einem Bereich ohne Frage.
-// 1.0.54: Genauso, wenn in der Übersicht kein Bereich aufgeklappt ist (dann nicht für heute).
+// Genauso, wenn in der Übersicht kein Bereich aufgeklappt ist (dann nicht für heute).
 function quickAdd(bereichId, asTheme = false) {
  const input = $('#qin');
  if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
@@ -2735,8 +2781,8 @@ document.addEventListener('keydown', event => {
 document.addEventListener('change', event => {
  if (event.target.closest && event.target.closest('#qopts')) setTimeout(updateQuickBar, 0);
 });
-/* ---------- 1.4.0, Desktop: runder „+“-Knopf rechts unten ----------
-   Ersetzt in der Übersicht die Schnelleingabe unten, seit 1.15.1 auch im Tagesplan mit mehreren Tagen (nur heute: Leiste). Ein Klick öffnet für jeden Bereich eine
+/* ---------- Desktop: runder „+“-Knopf rechts unten ----------
+   Ersetzt in der Übersicht die Schnelleingabe unten, auch im Tagesplan mit mehreren Tagen (nur heute: Leiste). Ein Klick öffnet für jeden Bereich eine
    Eingabezeile (wie die Schnelleingabe am Handy: dunkle Pille, links „+“ in der Bereichsfarbe, beim Tippen rechts
    ein Haken = Enter). Was man dort einträgt, landet in der Sammlung des Bereichs (ohne Sammlung: erste Spalte).
    Das „+“ des Knopfs dreht sich dabei zum „×“, das schließt die Zeilen wieder (ebenso Escape). */
@@ -2806,54 +2852,15 @@ document.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.fabok')) event.preventDefault();
 });
-/* ---------- 1.6.0: Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
-   Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen. Wie beim To-Do-Text:
-   Enter oder woanders hintippen speichert, Escape bricht ab, leer = alter Name bleibt. */
+/* ---------- Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
+   Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen (editInPlace, leer = alter Name). */
 function renameInPlace(el, value, label, commit, { onMenu, onDelete } = {}) {
  if (!el || el.querySelector('.renin')) return;
- const input = document.createElement('input');
- input.className = 'renin';
- input.value = value;
- input.setAttribute('aria-label', label);
- input.setAttribute('autocomplete', 'off');
- input.setAttribute('enterkeyhint', 'done');
- el.textContent = '';
- el.append(input);
- // 1.6.0: Bearbeitungsmodus wie beim To-Do: ⋯ (Overlay mit allen Aktionen) und Mülleimer neben dem Feld
- const extra = (cls, icon, title, run) => {
-  if (!run) return;
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = title; b.setAttribute('aria-label', title);
-  b.addEventListener('mousedown', event => event.preventDefault());
-  b.addEventListener('pointerdown', event => event.stopPropagation());
-  b.addEventListener('click', event => { event.stopPropagation(); finish(true); run(); });
-  el.append(b);
- };
- extra('mini linkbtn editdots', ICON_DOTS, 'Alle Aktionen', onMenu);
- extra('mini del editdel', ICON_TRASH, 'Löschen', onDelete);
- el.classList.add('renaming');
- input.focus();
- input.select();
- let finished = false;
- const finish = keep => {
-  if (finished) return;
-  finished = true;
-  const text = input.value.trim();
-  if (keep && text && text !== value) {
-   undoSnapshot = snapshot();
-   commit(text);
-   save();
-  }
-  render();
- };
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+ editInPlace(el, {
+  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit,
+  menu: onMenu && { run: onMenu, cls: 'mini linkbtn editdots' },
+  trash: onDelete && { run: onDelete }
  });
- input.addEventListener('blur', () => finish(true));
- // Tippen ins Feld klappt nichts auf oder zu und startet kein Ziehen
- ['click', 'pointerdown', 'dblclick'].forEach(type => input.addEventListener(type, event => event.stopPropagation()));
 }
 // Name eines Bereichs: im offenen Kopf (sichtbarer Name) oder in der Leiste des zugeklappten Bereichs
 function startBereichRename(id) {
@@ -2880,7 +2887,7 @@ document.addEventListener('scroll', event => {
  const cols = event.target;
  if (!cols || cols.id !== 'cols') return;
  updateColumnEdges();
- // 1.2.0, Desktop: mehrere Spalten sind zugleich zu sehen; aktuell ist die zuletzt angeklickte, nicht die ganz links
+ // Desktop: mehrere Spalten sind zugleich zu sehen; aktuell ist die zuletzt angeklickte, nicht die ganz links
  if (!isNarrow()) return;
  if (Date.now() < columnJumpUntil) return;
  const columnWidth = cols.firstElementChild?.offsetWidth || 1;
@@ -2890,26 +2897,20 @@ document.addEventListener('scroll', event => {
   markCurrentTab(index);
  }
 }, { capture: true, passive: true });
-// Desktop: die zuletzt angetippte Spalte gilt als aktuelle Kategorie (Ziel der Schnelleingabe unten, Vorbelegung
-// bei „Neues To-Do“). 1.2.0: auch in weiteren offenen Bereichen (deskTarget); die Spalte bekommt einen hellen Rand.
+// Handy: Die zuletzt angetippte Spalte gilt als aktuelle Kategorie (Ziel der Schnelleingabe unten, Vorbelegung
+// bei „Neues To-Do“). Am Desktop nicht nötig: Dort schreibt die Schnelleingabe in die erste sichtbare Spalte des
+// Bereichs, der oben steht (deskSyncTarget).
 document.addEventListener('pointerdown', event => {
- // 1.3.0, Desktop: Spalten muss man nicht mehr anklicken; die Schnelleingabe schreibt in die erste sichtbare
- // Spalte des Bereichs, der oben steht (deskSyncTarget)
  if (!isNarrow()) return;
  const column = event.target.closest && event.target.closest('#acc .cat.open .cols > .col:not(.coladd)');
- if (!column) return;
- if (column.parentElement.id === 'cols') {
-  currentColumn = [...column.parentElement.children].indexOf(column);
-  deskTarget = null;
- } else if (!isNarrow()) {
-  deskTarget = { cat: column.closest('.cat').dataset.cat, area: column.dataset.area };
- }
- if (!isNarrow()) { markCurrentTab(currentColumn); markQuickTarget(); }
+ if (!column || column.parentElement.id !== 'cols') return;
+ currentColumn = [...column.parentElement.children].indexOf(column);
+ deskTarget = null;
 }, true);
-// 1.2.0, Desktop: Die Spalte, in die die Schnelleingabe unten schreibt, hat einen hellen Rand (.qtarget)
+// Desktop: Die Spalte, in die die Schnelleingabe unten schreibt, hat einen hellen Rand (.qtarget)
 function markQuickTarget() {
  document.querySelectorAll('#acc .col.qtarget').forEach(col => col.classList.remove('qtarget'));
- // 1.3.0: Der Rand erscheint nur, solange man unten tippt
+ // Der Rand erscheint nur, solange man unten tippt
  if (isNarrow() || state.view === 'heute' || quickAsksBereich() || !$('#qbar')?.classList.contains('qtyping')) return;
  const [cat, area] = quickTargetPlace().split('|');
  const section = [...document.querySelectorAll('#acc .cat.open[data-cat]')].find(el => el.dataset.cat === cat);
@@ -2917,11 +2918,11 @@ function markQuickTarget() {
  if (col) col.classList.add('qtarget');
 }
 
-/* ---------- 1.3.0, Desktop: Bereiche über die volle Breite, Randpfeile, Eingabe per Drüberfahren ----------
+/* ---------- Desktop: Bereiche über die volle Breite, Randpfeile, Eingabe per Drüberfahren ----------
    - Randpfeile: nur wenn es seitlich weitergeht, und erst wenn die Maus in die Nähe des Rands kommt (.near-l/.near-r).
      Klick = eine Spalte weiter, lange drücken oder Rechtsklick = Menü mit allen Kategorien (openKatMenu).
    - Zwischen zwei Spalten erscheint beim Drüberfahren eine senkrechte gestrichelte Linie mit „+“ (neue Kategorie).
-   - 1.4.0: Waagerechte „+“-Linien liegen als eine schwebende Linie (.rowins, je Spalte eine) über dem Zwischenraum,
+   - Waagerechte „+“-Linien liegen als eine schwebende Linie (.rowins, je Spalte eine) über dem Zwischenraum,
      nichts rückt mehr auseinander. Sie erscheinen nur, wenn die Maus im Zwischenraum ist (oberer bzw. unterer Rand
      eines To-Dos, ROW_BAND), nicht auf dem To-Do selbst. Immer nur eine Stelle auf einmal (hot):
        über dem ersten To-Do einer Kette „+ davor“, zwischen zwei Gliedern und unter einer Kette „+ danach“
@@ -2964,7 +2965,7 @@ function setHot(spot) {
 function rowSpot(col, card, event) {
  const items = [...card.querySelectorAll('.titem')].filter(el => !el.classList.contains('tdone') && !el.classList.contains('src-drag') && !el.classList.contains('mirror'));
  const y = event.clientY;
- // 1.4.3: Richtung der Maus. Liegen „danach“ des oberen und „davor“ des unteren To-Dos beide in Reichweite,
+ // Richtung der Maus. Liegen „danach“ des oberen und „davor“ des unteren To-Dos beide in Reichweite,
  // gewinnt nach unten „danach“ (oberes To-Do) und nach oben „davor“ (unteres To-Do).
  const down = y >= lastHoverY;
  let best = null;
@@ -2975,7 +2976,7 @@ function rowSpot(col, card, event) {
   if (y > r.bottom - ROW_BAND && y < r.bottom + ROW_BAND && (!best || bottom < best.d)) best = { d: bottom, i, edge: 'bottom' };
  });
  if (!best) return null;
- // 1.4.3: Zwischen zwei To-Dos, die nicht verkettet sind, liegen „danach“ (oberes) und „davor“ (unteres) an derselben
+ // Zwischen zwei To-Dos, die nicht verkettet sind, liegen „danach“ (oberes) und „davor“ (unteres) an derselben
  // Stelle. Es bleibt die Linie des To-Dos, von dem die Maus in den Zwischenraum kommt: von oben „danach“, von unten „davor“.
  if (hot && hot.col === col && hot.edge) {
   const j = items.findIndex(el => el.dataset.id === hot.id);
@@ -3136,7 +3137,7 @@ function deskHover(event) {
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;
  if (target.closest('.rowins')) return;
- // 1.7.0: Über gespiegelten To-Dos keine „+“-Linien
+ // Über gespiegelten To-Dos keine „+“-Linien
  if (target.closest('.titem.mirror')) { setHot(null); return; }
  const col = target.closest('#acc .cat.open .col:not(.coladd)');
  if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
@@ -3144,7 +3145,7 @@ function deskHover(event) {
  setHot(card ? rowSpot(col, card, event) : gapSpot(col, target, event));
  lastHoverY = event.clientY;
 }
-// 1.4.0: Kein Einrasten an den Bereichen mehr. Die Seite scrollt ganz normal; links und rechts bleibt ein
+// Kein Einrasten an den Bereichen mehr. Die Seite scrollt ganz normal; links und rechts bleibt ein
 // fingerbreiter Rand frei, über dem das Mausrad immer die Seite (und nicht eine Spalte) bewegt.
 // Feld „+ Neues To-Do“ am Ende einer Spalte: Enter = neue Karte ganz unten, Escape = leeren
 document.addEventListener('keydown', event => {
@@ -3160,15 +3161,15 @@ document.addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
  if (event.target.closest && event.target.closest('.cnok')) event.preventDefault();
 });
-/* ---------- 1.7.2: Themenkarte direkt anlegen ----------
+/* ---------- Themenkarte direkt anlegen ----------
    Langes Drücken (oder Rechtsklick) auf den Haken einer Eingabe (Schnelleingabe unten, Desktop-„+“, „+ Neues To-Do“
    am Spaltenende) zeigt „Als Themenkarte erstellen“. Der getippte Text wird dann nicht zum To-Do, sondern zum Kopf
    einer neuen, leeren Themenkarte; darin öffnet sich gleich das Feld für das erste To-Do.
    Am Desktop geht dasselbe mit Umschalt+Enter im Feld. */
-/* 1.12.0 (Bo): Das Menü am Haken zeigt alle drei Arten (Einzel-To-Do, Liste, Themenkarte) und darunter den Schalter
+/* Das Menü am Haken zeigt alle drei Arten (Einzel-To-Do, Liste, Themenkarte) und darunter den Schalter
    „Wiederholen“. pendingEntry merkt sich die Wahl für den Text, der gerade eingetragen wird (auch über die Frage nach
    dem Bereich hinweg). Liste = „Liste: “ vor dem Text. Mit „Wiederholen“ öffnet sich danach gleich „Wiederholen …“. */
-/* ---------- 1.15.5: Gemeinsamer Kern aller Eingabefelder ----------
+/* ---------- Gemeinsamer Kern aller Eingabefelder ----------
    Schnelleingabe, runder „+“-Knopf, Feld am Spaltenende und Feld unter einer Tagesspalte tragen alle über enterEntry
    ein. Jedes Feld sagt nur, wohin es geht (place); gleich ist überall:
    - leeres Feld: nichts eintragen, nur den Cursor hineinsetzen
@@ -3229,7 +3230,7 @@ function enterWithBereich(input, bereichId, asTheme) {
  else if (input.matches('.daynewin')) dayNewAdd(input, bereichId, asTheme);
 }
 let pendingEntry = null;  // { text, kind: 'single' | 'list' | 'theme' }
-// source = Eingabefeld, aus dem eingetragen wird: Seine Wahl im Menü am „+“ (entryChoice, 1.14.0) gilt, solange
+// source = Eingabefeld, aus dem eingetragen wird: Seine Wahl im Menü am „+“ (entryChoice) gilt, solange
 // nicht das Menü am Haken (pendingEntry) etwas anderes sagt, und ist danach verbraucht.
 function createEntry(text, extra, asTheme, source) {
  const pick = pendingEntry && pendingEntry.text === text ? pendingEntry : null;
@@ -3242,7 +3243,7 @@ function createEntry(text, extra, asTheme, source) {
   if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); }
  } else entry = createTask(kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
  if (choice && choice.rep) entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
- // 1.13.1 (Bo): Wird ein To-Do gleich mit Wiederholung angelegt und ist es heute dran, steht es sofort im Tagesplan
+ // Wird ein To-Do gleich mit Wiederholung angelegt und ist es heute dran, steht es sofort im Tagesplan
  // (nicht erst am nächsten fälligen Tag). applyRepeats ändert innerhalb eines Tages nur, was noch nicht dran war.
  if (validRep(entry.rep)) applyRepeats();
  return entry;
@@ -3262,7 +3263,7 @@ function openThemeMenu(tick) {
  if (!input) return;
  if (!input.value.trim()) { toast('Erst das Thema eintippen, dann den Haken lange drücken.'); input.focus({ preventScroll: true }); return; }
  themeSource = input;
- // 1.14.0 (Bo): ohne „Wiederholen“ (ein Tipp auf eine Art trägt sofort ein). Wiederholen geht im Menü am „+“.
+ // ohne „Wiederholen“ (ein Tipp auf eine Art trägt sofort ein). Wiederholen geht im Menü am „+“.
  const kind = (k, label) => `<button role="menuitem" data-act="askind" data-kind="${k}">${KIND_ICONS[k]}${label}</button>`;
  openPopMenu(tick, `<p class="qhq">Eintragen als</p>` + kind('single', KIND_NAMES.single) + kind('list', KIND_NAMES.list) + kind('theme', KIND_NAMES.theme), 'Eintragen als');
  const menu = document.querySelector('.ctxmenu');
@@ -3291,7 +3292,7 @@ function addAsTheme(kind = 'theme') {
 }
 const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
  + '<path d="M2.42 8.51A10.2 10.2 0 0 1 21.24 7.69M18.3 5.62L21.24 7.69L21.56 4.1M21.58 15.49A10.2 10.2 0 0 1 2.76 16.31M5.7 18.38L2.76 16.31L2.44 19.9"/></svg>';
-/* ---------- 1.14.0 (Bo): Menü am „+“ der Eingabe ----------
+/* ---------- Menü am „+“ der Eingabe ----------
    Das „+“ links in einer Eingabe (Schnelleingabe unten am Handy, Feld am Spaltenende und unter den Tagesspalten am
    Desktop, Zeilen des runden „+“-Knopfs) öffnet die Wahl der Art (Einzel-To-Do, Liste, Themenkarte) und darunter
    kompakt „Wiederholen“ mit Täglich oder Wochentagen. Anders als am Haken trägt ein Tipp auf eine Art nichts ein:
@@ -3455,7 +3456,7 @@ function colNewAdd(input, asTheme = false) {
  refocusAfterEntry(task, `#acc .colnewin[data-cat="${CSS.escape(cat)}"][data-area="${CSS.escape(area)}"]`);
 }
 
-// 1.13.0 (Bo), Desktop: Feld unter einer Tagesspalte. Enter = neues To-Do für diesen Tag, unten in der Spalte. Wie die
+// Desktop: Feld unter einer Tagesspalte. Enter = neues To-Do für diesen Tag, unten in der Spalte. Wie die
 // Schnelleingabe im Tagesplan fragt es (bei mehr als einem Bereich) zuerst nach dem Bereich und legt das To-Do in
 // dessen Sammlung (ohne Sammlung: erste Kategorie).
 function dayNewAdd(input, bereichId, asTheme = false) {
@@ -3506,7 +3507,7 @@ function readModalValues(modalEl) {
    Ist ein Popup offen, legt die App einen eigenen Eintrag in den Verlauf („popup“).
    Die Zurück-Taste nimmt dann diesen Eintrag weg: Das schließt das Popup (wie „Abbrechen“).
    Wird ein Popup auf anderem Weg geschlossen (Knopf, Escape), nimmt die App ihren Eintrag selbst wieder weg.
-   Version C 1.0.35: Am Handy fliegt man mit „Zurück“ nicht mehr aus der App. Unter allem liegen zwei eigene
+   Am Handy fliegt man mit „Zurück“ nicht mehr aus der App. Unter allem liegen zwei eigene
    Einträge: „base“ und darüber „home“. Zurück ohne offenes Popup landet auf „base“, die App legt „home“
    sofort wieder darauf. Ist die Schnelleingabe ausgefahren, klappt sie zuerst ein. Zweimal schnell
    hintereinander fragt die App „App verlassen?“. Ja = die App geht wirklich zurück (bzw. schließt sich). */
@@ -3545,7 +3546,7 @@ function syncBackGuard() {
 addEventListener('popstate', () => {
  const kind = history.state?.powerliste;
  if (leaving) { if (kind === 'base' || kind === 'home') history.back(); return; }
- // 1.0.39: Steht man in einem Eingabefeld (Tastatur schon zu), beendet „Zurück“ zuerst nur die Eingabe
+ // Steht man in einem Eingabefeld (Tastatur schon zu), beendet „Zurück“ zuerst nur die Eingabe
  if (!ignoreNextPop && isTyping()) {
   document.activeElement.blur();
   if (backGuard) { backGuard = false; syncBackGuard(); }  // Popup bleibt offen, Eintrag neu anlegen
@@ -3599,12 +3600,12 @@ async function askLeave() {
 //   v = data-v des gedrückten Knopfs (null bei Escape/Klick daneben)
 //   vals = Werte aller Felder mit name="…" im Popup, _pre = Einträge der Vorher-Liste
 // Benutzung: const r = await modal(`<h2>…</h2> … ${buttonHtml('ok', 'Fertig', 'pri')}`); if (r.v === 'ok') …
-// 1.6.0: Zwei Arten, auf Handy und Desktop gleich:
+// Zwei Arten, auf Handy und Desktop gleich:
 //   Overlay (Standard): fast ganzer Bildschirm, kleiner Rand rundum, X rechts oben. Einstellungen gelten sofort,
 //     das X schließt. Nur beim Neu anlegen bzw. Verschieben gibt es zusätzlich einen Hauptknopf (X = verwerfen).
 //   Frage ({ ask: true }): kleines Kästchen in der Mitte für Ja/Nein-Fragen wie „Löschen?“, ohne X.
 // Die Tastatur geht nie von selbst auf: Der Cursor kommt erst, wenn man ins Feld tippt (Handy und Desktop).
-// 1.15.0: sticky = true: Klick daneben schließt nicht (Overlay mit Entwurf, sonst wäre alles weg).
+// sticky = true: Klick daneben schließt nicht (Overlay mit Entwurf, sonst wäre alles weg).
 // data-enter="selektor" an einem Feld: Enter drückt diesen Knopf statt des Hauptknopfs.
 function modal(html, { ask = false, sticky = false } = {}) {
  return new Promise(resolve => {
@@ -3649,7 +3650,7 @@ function modal(html, { ask = false, sticky = false } = {}) {
    }
    const mainButton = modalEl.querySelector('.btn.pri');
    if (mainButton) close(mainButton.dataset.v);
-   else event.target.blur();  // 1.6.0: Einstellungen gelten sofort, Enter schließt nur die Tastatur
+   else event.target.blur();  // Einstellungen gelten sofort, Enter schließt nur die Tastatur
   };
   document.addEventListener('keydown', onKeyDown);
   modalEl.onclick = event => {
@@ -3665,7 +3666,7 @@ function modal(html, { ask = false, sticky = false } = {}) {
  });
 }
 // Rückgängig: state auf den Stand vor der letzten Änderung (undoSnapshot) zurücksetzen.
-// Version C 1.0.39: Der Knopf „Rückgängig“ erscheint nur noch, wenn etwas gelöscht oder geändert wurde,
+// Der Knopf „Rückgängig“ erscheint nur noch, wenn etwas gelöscht oder geändert wurde,
 // nicht beim Anlegen. undoSnapshot wird trotzdem auch beim Anlegen gesetzt.
 function undoLast() {
  if (!undoSnapshot) return;
@@ -3677,7 +3678,7 @@ function undoLast() {
 }
 // toast: kurzer Hinweis unten, verschwindet nach 7 Sekunden.
 // withUndo = true zeigt „Rückgängig“ (undoLast).
-// 1.1.2: Am Handy erscheinen Hinweise nach Änderungen nicht mehr (sie störten mehr, als sie halfen). Nur was
+// Am Handy erscheinen keine Hinweise nach Änderungen (sie stören mehr, als sie helfen). Nur was
 // man wirklich wissen muss (important = true: Fehler, Kopieren, Zurück-Taste, neuer Tag, Synchronisation) kommt noch.
 function toast(message, withUndo, important) {
  if (!important && isNarrow()) return;
@@ -3772,7 +3773,7 @@ function createPreTasks(root, entries, today) {
  });
 }
 
-/* ---------- Version C: Popup „Neues To-Do“ wie eine Karte ----------
+/* ---------- Popup „Neues To-Do“ wie eine Karte ----------
    Oben Bereich, Kategorie und „Erst mal ins Backlog“. Darunter eine Karte: Titel und Unter-To-Dos.
    Enter = nächstes Unter-To-Do (Enter in einer leeren Zeile legt alles an), Tab = kommt davor (eine Ebene
    tiefer), Umschalt+Tab = eine Ebene zurück, Rücktaste in leerer Zeile = Zeile weg.
@@ -3825,7 +3826,7 @@ function addNewRow(list, where, level) {
  row.querySelector('input').focus();
  return row;
 }
-/* ---------- Version C 1.0.35, Handy: Popup „Neues To-Do“ für mehrere To-Dos ----------
+/* ---------- Handy: Popup „Neues To-Do“ für mehrere To-Dos ----------
    Enter legt kein Unter-To-Do an, sondern ein weiteres To-Do (eigene Karte). Unter der Zeile, in der man
    gerade tippt, steht eine Leiste „+ davor / + danach“:
    davor  = neue Zeile eine Ebene tiefer direkt darunter (muss vorher passieren),
@@ -3834,7 +3835,7 @@ function addNewRow(list, where, level) {
    Enter in einer leeren Zeile = fertig (Anlegen). Rücktaste in einer leeren Zeile = Zeile weg.
    Gilt am Handy (bis 600 px). Am Desktop bleibt das Popup wie bisher (newTaskDialog). */
 const isNarrow = () => matchMedia('(max-width:600px)').matches;
-// 1.2.0: Bedienung nach Eingabegerät, Aussehen nach Breite. isTouch = Gerät ohne Maus (kein Drüberfahren).
+// Bedienung nach Eingabegerät, Aussehen nach Breite. isTouch = Gerät ohne Maus (kein Drüberfahren).
 const isTouch = () => matchMedia('(hover:none)').matches;
 const M_PLACEHOLDER = { top: 'Was ist zu tun?', before: 'Was muss vorher passieren?', after: 'Was kommt danach?' };
 function mRowHtml(level, kind = level ? 'before' : 'top') {
@@ -3951,7 +3952,7 @@ async function newTasksDialogMobile(text = '', place = currentPlace()) {
  const box = modalEl.querySelector('.mcards');
  const first = box.querySelector('.mrow');
  first.querySelector('input').value = text;
- // 1.2.1: Am Handy keine Tastatur von selbst (siehe modal)
+ // Am Handy keine Tastatur von selbst (siehe modal)
  if (isTouch()) mShowBar(first); else mFocus(first);
  const listening = new AbortController();
  const once = { signal: listening.signal };
@@ -4096,7 +4097,7 @@ async function newTaskDialog(text = '', place = currentPlace()) {
 }
 
 /* ---------- Ziehen mit Maus oder Finger ---------- */
-/* 1.8.7: Gemeinsames Grundgerüst. Alle Zieh-Stellen laufen über startDrag(), damit sich Ziehen überall gleich anfühlt:
+/* Gemeinsames Grundgerüst. Alle Zieh-Stellen laufen über startDrag(), damit sich Ziehen überall gleich anfühlt:
    - Start: erst ab DRAG_START px Bewegung zählt es als Ziehen, sonst bleibt es ein Klick.
      Am Finger vorher kurz halten (HOLD_MS), wer gleich wischt, scrollt normal.
    - Anheben: Entweder hebt sich das Element selbst an und folgt dem Zeiger, die anderen rücken sanft zur Seite
@@ -4397,7 +4398,7 @@ document.addEventListener('pointerdown', event => {
 function saveDayOrder() {
  const list = $('#daylist');
  if (!list) return;
- // 1.6.0: Liegt eine Karte jetzt in einer anderen Tagesspalte, wandert sie auf diesen Tag
+ // Liegt eine Karte jetzt in einer anderen Tagesspalte, wandert sie auf diesen Tag
  list.querySelectorAll('.dcards .card').forEach(cardEl => {
   const task = getTask(cardEl.dataset.id);
   const day = cardEl.closest('.dcards').dataset.day;
@@ -4405,8 +4406,8 @@ function saveDayOrder() {
  });
  const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
  tasks.forEach((task, i) => { task.todayOrder = i + 1; });
- // 1.1.9: Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
- // 1.7.2: nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
+ // Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
+ // nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
  const byCard = new Map();
  tasks.forEach(task => {
   if (!task.in) return;
@@ -4416,13 +4417,13 @@ function saveDayOrder() {
  byCard.forEach((anchors, key) => { if (anchors.length > 1) reorderCardByAnchors(getTask(key.split('|')[0]), anchors); });
  save();
 }
-// 1.1.9: Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
+// Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
 // dieser Reihenfolge stehen. Ketten ohne eines dieser To-Dos bleiben an ihrem Platz.
 function reorderCardByAnchors(card, anchors) {
  if (!isCard(card)) return;
  const list = todosOf(card);
  const segments = [];
- // 1.8.5: Eine Zusammenführung ist mit allen ihren Zweigen ein Abschnitt
+ // Eine Zusammenführung ist mit allen ihren Zweigen ein Abschnitt
  list.forEach(t => {
   const segs = [...new Set(chainPreds(t).map(p => segments.find(s => s.includes(p))).filter(Boolean))];
   if (!segs.length) { segments.push([t]); return; }
@@ -4438,7 +4439,7 @@ function reorderCardByAnchors(card, anchors) {
  slots.forEach((slot, k) => { result[slot] = moving[k]; });
  renumber(result.flat());
 }
-// 1.6.0: Verschiebt ein To-Do im Tagesplan auf einen anderen Tag, mit allem, was es mitgenommen hat (todayBy)
+// Verschiebt ein To-Do im Tagesplan auf einen anderen Tag, mit allem, was es mitgenommen hat (todayBy)
 // und was am selben Tag in seiner Kette wartet
 function moveToDay(task, day) {
  const from = shownDayOf(task);
@@ -4455,9 +4456,9 @@ function dayColumnAt(x) {
   return x >= box.left && x <= box.right;
  }) || null;
 }
-// 1.7.2: Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
-// 1.7.5: Die Karte hebt sich beim Aufnehmen an und folgt dem Zeiger, die anderen Karten rücken sanft zur Seite.
-// 1.8.7: Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
+// Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
+// Die Karte hebt sich beim Aufnehmen an und folgt dem Zeiger, die anderen Karten rücken sanft zur Seite.
+// Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
 function dragDayCard(event, grip) {
  const cardEl = grip.closest('.card');
  let list = cardEl.parentElement;
@@ -4494,7 +4495,7 @@ document.addEventListener('keydown', event => {
  const cardEl = grip.closest('.card');
  if (event.key === 'ArrowUp' && cardEl.previousElementSibling) cardEl.previousElementSibling.before(cardEl);
  if (event.key === 'ArrowDown' && cardEl.nextElementSibling?.matches('.card')) cardEl.nextElementSibling.after(cardEl);
- // 1.6.0: Pfeil links/rechts = in die Tagesspalte davor/danach
+ // Pfeil links/rechts = in die Tagesspalte davor/danach
  const column = cardEl.closest('.dcol');
  const next = column && (event.key === 'ArrowLeft' ? column.previousElementSibling : event.key === 'ArrowRight' ? column.nextElementSibling : null);
  if (next) next.querySelector('.dcards').prepend(cardEl);
@@ -4550,7 +4551,7 @@ function moveListItems(task, order) {
 // Karten, die direkt in dieser Ablagefläche liegen (ohne skip)
 const dropItems = (zone, skip) => [...zone.querySelectorAll('.card')]
  .filter(el => el !== skip && el.closest('[data-drop]') === zone);
-// 1.8.8: Ablagefläche unter dem Zeiger. Steht er in einer Spalte, aber auf keiner Liste (Spaltenkopf, „Zeitnah“,
+// Ablagefläche unter dem Zeiger. Steht er in einer Spalte, aber auf keiner Liste (Spaltenkopf, „Zeitnah“,
 // Feld „+ Neues To-Do“, Freiraum unten), zählt die nächstgelegene Liste dieser Spalte: So kommt man leicht an
 // den Anfang und das Ende einer Spalte.
 function dropZoneAt(under, y) {
@@ -4568,7 +4569,7 @@ function gapList(zone) {
  if (zone.matches('.list')) return zone;
  return zone.matches('details[open]') ? zone.querySelector(':scope > .list') : null;
 }
-/* 1.8.8: Lücke beim Ziehen von Karten und To-Dos zwischen die Karten einer Liste. Die Karten rücken sanft
+/* Lücke beim Ziehen von Karten und To-Dos zwischen die Karten einer Liste. Die Karten rücken sanft
    auseinander, die Lücke steht genau da, wo das Gezogene beim Loslassen landet (auch vor der ersten und hinter der
    letzten Karte). Die gezogene Karte (hide) macht beim Aufnehmen der Lücke Platz, damit nichts springt.
    Steht der Zeiger über einer Karte (To-Do hineinziehen), bleibt die Lücke blass stehen (idle): Würde sie sich
@@ -4757,10 +4758,10 @@ document.addEventListener('keydown', event => {
  document.querySelector(`.colgrip[data-cat="${bereichId}"][data-s="${kategorieId}"]`)?.focus({ preventScroll: true });
 });
 
-// 4b) 1.0.53: Bereiche untereinander umsortieren. Maus: Kopf bzw. Leiste drücken und ziehen.
+// 4b) Bereiche untereinander umsortieren. Maus: Kopf bzw. Leiste drücken und ziehen.
 //     Finger: lange drücken, dann ziehen (siehe headPress oben). Eine farbige Linie zeigt die Zielstelle.
 //     Tastatur: Kopf bzw. Leiste fokussieren, Alt + Pfeil hoch/runter.
-//     Die Reihenfolge steckt in state.cats (wie bisher gespeichert und in der Sicherung).
+//     Die Reihenfolge steckt in state.cats (gespeichert und in der Sicherung).
 function bereichRows() {
  return [...$('#acc').children].filter(el => el.matches('.cat.open, .catbar:not(.new)')
   && getBereich(el.matches('.catbar') ? el.dataset.cat : bereichIdOf(el.querySelector('.cathead'))));
@@ -4812,12 +4813,12 @@ document.addEventListener('keydown', event => {
 });
 
 
-// 5b) Version D: Ein To-Do ziehen. Auf eine Karte (dieselbe oder eine andere): an die markierte Stelle; liegt sie
+// 5b) Ein To-Do ziehen. Auf eine Karte (dieselbe oder eine andere): an die markierte Stelle; liegt sie
 //     mitten in einer Kette, kommt es in die Kette. Unter/zwischen die Karten einer Spalte, auf einen Kategorie-Knopf
 //     oder eine Bereich-Leiste: wird eine eigene Karte (steht es allein auf einer Karte ohne Kopf, zieht die Karte um).
-// 1.4.1: Einsortieren beim Ziehen. Über einem To-Do hinhalten = parallel; eine kleine Bewegung nach rechts
+// Einsortieren beim Ziehen. Über einem To-Do hinhalten = parallel; eine kleine Bewegung nach rechts
 // (Einrücken, INDENT_ON px ab der Stelle, an der man über dem Ziel am weitesten links war) = in die Kette.
-// Zurück nach links (unter INDENT_OFF) = wieder parallel. Eine neue Karte fängt immer parallel an (1.10.1: vorher
+// Zurück nach links (unter INDENT_OFF) = wieder parallel. Eine neue Karte fängt immer parallel an (vorher
 // jedes neue To-Do, siehe dragTodo).
 const INDENT_ON = 22;
 const INDENT_OFF = 12;
@@ -4836,11 +4837,11 @@ function dropIndent(prev, key, x) {
 function chainEdgeEl(cardEl, task, side, skipId) {
  if (!task) return null;
  const elOf = t => t.id !== skipId && cardEl.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(t.id)}"]`);
- // 1.8.5: parallel davor = über den Anfang von task (samt allem davor), parallel danach = direkt unter task
+ // parallel davor = über den Anfang von task (samt allem davor), parallel danach = direkt unter task
  if (side !== 'before') return elOf(task) || null;
  return subtreeOf(task).map(elOf).find(Boolean) || null;
 }
-/* 1.10.1 (Bo): Vorschau beim Ziehen eines To-Dos auf eine Karte. Statt nur einer Linie mit Haken zeigt die Karte
+/* Vorschau beim Ziehen eines To-Dos auf eine Karte. Statt nur einer Linie mit Haken zeigt die Karte
    schon beim Ziehen, wie sie nach dem Loslassen aussähe: Das To-Do steht als blasse Zeile (.dropph) genau an seiner
    künftigen Stelle, mit genau den Verbindungslinien, die es dort bekäme (Kette davor/danach, Zweig einer
    Zusammenführung, parallel ohne Linie). Dafür wird das Ablegen zur Probe ausgeführt (placeTodo + normalizeCards
@@ -4906,9 +4907,9 @@ function dragTodo(event, item) {
   over = el;
   over?.classList.add('over');
  };
- let indent = null;   // 1.4.1: Einrück-Bewegung über dem Ziel (dropIndent)
- let gap = null;      // 1.8.8: Lücke zwischen den Karten (dropGap)
- // 1.10.1: Vorschau auf einer Karte: { cardEl, key, list } (list = Vorschau-Liste, die echte ist ausgeblendet)
+ let indent = null;   // Einrück-Bewegung über dem Ziel (dropIndent)
+ let gap = null;      // Lücke zwischen den Karten (dropGap)
+ // Vorschau auf einer Karte: { cardEl, key, list } (list = Vorschau-Liste, die echte ist ausgeblendet)
  let preview = null;
  const clearPreview = () => {
   if (!preview) return;
@@ -4947,17 +4948,17 @@ function dragTodo(event, item) {
    });
    const under = document.elementFromPoint(x, y);
    const zone = dropZoneAt(under, y);
-   // 1.8.8: In einer Liste zählt die Lage der Karten ohne Gleit-Animation, und ihr Rand gehört schon zum Zwischenraum
+   // In einer Liste zählt die Lage der Karten ohne Gleit-Animation, und ihr Rand gehört schon zum Zwischenraum
    const cardEl = zone ? cardInZoneAt(zone, y, gap.hidden) : under && under.closest('#acc .tc:not(.hc)');
    if (cardEl) {
     gap.idle();
     setOver(null);
     document.body.classList.remove('dnd');
     const cardId = cardEl.dataset.id;
-    // 1.10.1: Steht schon eine Vorschau auf dieser Karte, zählen deren Zeilen (die echte Liste ist ausgeblendet)
+    // Steht schon eine Vorschau auf dieser Karte, zählen deren Zeilen (die echte Liste ist ausgeblendet)
     const list = preview && preview.cardEl === cardEl ? preview.list : cardEl.querySelector('.tlist');
-    const items = list ? [...list.querySelectorAll('.titem:not(.mirror):not(.dropph)')].filter(el => el !== item) : [];  // 1.7.0: nicht neben einen Spiegel
-    // 1.10.1: Die Einrück-Bewegung gilt für die ganze Karte (vorher je To-Do): Sonst würde die Vorschau beim
+    const items = list ? [...list.querySelectorAll('.titem:not(.mirror):not(.dropph)')].filter(el => el !== item) : [];  // nicht neben einen Spiegel
+    // Die Einrück-Bewegung gilt für die ganze Karte: Sonst würde die Vorschau beim
     // Weiterrücken zur Nachbarzeile wieder auf „parallel“ springen und die Zeilen hin- und herschieben.
     indent = dropIndent(indent, cardId, x);
     const placeholder = preview && preview.cardEl === cardEl ? preview.list.querySelector('.dropph') : null;
@@ -4969,7 +4970,7 @@ function dragTodo(event, item) {
     } else if (!items.length) {
      target = { cardId, refId: '', side: 'after', chain: false };
     } else {
-     // 1.4.1: Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
+     // Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
      // Hinhalten = parallel, kleine Bewegung nach rechts (Einrücken) = in die Kette.
      const boxes = items.map(el => [el, el.getBoundingClientRect()]);
      const hit = boxes.find(([, b]) => y >= b.top && y <= b.bottom)
@@ -4978,9 +4979,9 @@ function dragTodo(event, item) {
      const side = y < hit[1].top + hit[1].height / 2 ? 'before' : 'after';
      target = { cardId, refId: refEl.dataset.id, side, chain: indent.chain };
     }
-    // 1.10.1 (Bo): Vorschau = die Karte so, wie sie nach dem Loslassen aussähe, mit dem To-Do als blasser Zeile
+    // Vorschau = die Karte so, wie sie nach dem Loslassen aussähe, mit dem To-Do als blasser Zeile
     // samt seinen Verbindungslinien (dropPreview). Nur wenn das nicht geht (würde sich selbst blockieren,
-    // zugeklappte Karte), wie bisher die farbige Linie.
+    // zugeklappte Karte), die farbige Linie.
     if (showPreview(cardEl, target)) d.hideLine();
     else {
      clearPreview();
@@ -4992,7 +4993,7 @@ function dragTodo(event, item) {
      } else {
       const { side, chain } = target;
       const refBox = ref.getBoundingClientRect();
-      // 1.8.5: in einem eingerückten Zweig beginnt die Linie auf dessen Höhe
+      // in einem eingerückten Zweig beginnt die Linie auf dessen Höhe
       const depth = +(ref.style.getPropertyValue('--d') || 0);
       const left = cardBox.left + 10 + depth * 22 + (chain ? CHAIN_INDENT : 0);
       let lineY;
@@ -5039,7 +5040,7 @@ function dragTodo(event, item) {
    const drop = target.zone.dataset;
    const area = drop.drop === 'cat' ? eingangOf(getBereich(drop.cat)) : drop.area;
    const bl = drop.bl === undefined ? undefined : drop.bl === '1';
-   // 1.8.8: Reihenfolge genau so, wie die Lücke es gezeigt hat (die Karte des To-Dos bleibt mitgezählt, wenn sie bleibt)
+   // Reihenfolge genau so, wie die Lücke es gezeigt hat (die Karte des To-Dos bleibt mitgezählt, wenn sie bleibt)
    const order = drop.bl !== undefined ? dropOrder(gap, target.zone, id, gap.hidden) : null;
    if (alone) {
     // Die Karte selbst zieht um (gleiche Karte, nur anderer Platz)
@@ -5056,11 +5057,11 @@ function dragTodo(event, item) {
  });
 }
 
-// 6) Version C: Gezogen wird, wo man anfasst – keine Griffe mehr.
+// 6) Gezogen wird, wo man anfasst – keine Griffe mehr.
 //    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
 //    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen. Ein kurzer Klick auf den Text bearbeitet ihn.
-// 1.7.0: .titem.mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon).
-// 1.7.7: Im Tagesplan zieht man am Spiegel die ganze Karte (dort wird nie ein einzelnes To-Do gezogen).
+// .titem.mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon).
+// Im Tagesplan zieht man am Spiegel die ganze Karte (dort wird nie ein einzelnes To-Do gezogen).
 const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline, .tc:not(.hc) .titem.mirror';
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
@@ -5069,7 +5070,7 @@ function dragTargetAt(target) {
  // Punkt einer Abhak-Liste (vor dem To-Do prüfen, sonst würde das ganze To-Do gezogen)
  const listRow = target.closest('.llist .litem');
  if (listRow) return [dragListItem, listRow];
- // Version D: To-Do auf einer Karte (nicht in „Heute“, dort wird die ganze Karte gezogen)
+ // To-Do auf einer Karte (nicht in „Heute“, dort wird die ganze Karte gezogen)
  const todoItem = target.closest('.tc:not(.hc) .titem');
  if (todoItem && !todoItem.classList.contains('editing')) return [dragTodo, todoItem];
  const dayCard = target.closest('#daylist .card');
@@ -5082,7 +5083,7 @@ function dragTargetAt(target) {
 }
 document.addEventListener('pointerdown', event => {
  if (event.button > 0 || !$('#modal').hidden) return;
- // Wird gerade ein Text bearbeitet: nicht ziehen. 1.1.1: Auch nicht gleich speichern und schließen, damit man mit
+ // Wird gerade ein Text bearbeitet: nicht ziehen. Auch nicht gleich speichern und schließen, damit man mit
  // offener Bearbeitung scrollen kann. Erst ein Tipp woanders hin (der Browser nimmt dem Feld dann den Fokus)
  // oder die Zurück-Taste beendet die Bearbeitung.
  if (document.activeElement && document.activeElement.classList.contains('tinput') && !document.activeElement.classList.contains('linput') && event.target !== document.activeElement) {
@@ -5111,7 +5112,7 @@ document.addEventListener('pointerdown', event => {
  const timer = setTimeout(() => {
   stop();
   try { navigator.vibrate?.(12); } catch (e) {}
-  // 1.0.54: Langes Drücken macht nur noch eins: anheben und ziehen. Verschieben und Abhängigkeiten: Doppeltipp
+  // Langes Drücken macht nur noch eins: anheben und ziehen. Verschieben und Abhängigkeiten: Doppeltipp
   // auf den Text → ⋯ (todoActions).
   dragHere(event, element);
  }, HOLD_MS);
@@ -5160,110 +5161,47 @@ function startInsertRoot(button) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
-// Text eines To-Dos direkt an Ort und Stelle bearbeiten. Enter (oder woanders hintippen) speichert, Escape bricht ab.
+// Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace). Daneben ⋯ (Overlay todoActions) und Mülleimer.
+// Auf der Karte zusätzlich „+ To-Do davor“ (über dem To-Do), „+ To-Do danach“ und „+ To-Do parallel“
+// (darunter). Antippen speichert den Text und öffnet dort ein Eingabefeld (openTodoInsert).
 function startRename(titleEl) {
  const task = getTask(titleEl.dataset.id);
  if (!task || titleEl.querySelector('.tinput')) return;
- const input = editField(task.t, 'Text bearbeiten');
- titleEl.textContent = '';
- titleEl.append(input);
- // 1.0.54: Stift im Bearbeitungsfeld (vorher 🔗) öffnet „Ordnen“: wohin (Bereich, Kategorie, Zeitnah/Backlog)
- // und Abhängigkeiten (kommt erst nach … / gehört auch zu …). Ersetzt das Menü beim langen Drücken.
- const linkButton = document.createElement('button');
- linkButton.type = 'button';
- // 1.1.7: drei Punkte statt Stift. Seit 1.6.0 öffnen sie das Overlay todoActions.
- linkButton.className = 'mini linkbtn editpen editdots';
- linkButton.innerHTML = ICON_DOTS;
- linkButton.title = 'Verschieben, Abhängigkeit';
- linkButton.setAttribute('aria-label', 'Menü: Verschieben, Abhängigkeit');
- linkButton.setAttribute('aria-haspopup', 'menu');
- titleEl.append(linkButton);
- // 1.0.48: Mülleimer im Bearbeitungsfeld, ganz rechts: gelöscht wird dort, wo man bearbeitet
- const deleteButton = document.createElement('button');
- deleteButton.type = 'button';
- deleteButton.className = 'mini del editdel';
- deleteButton.innerHTML = ICON_TRASH;
- deleteButton.title = 'Löschen';
- deleteButton.setAttribute('aria-label', `${task.t} löschen`);
- titleEl.append(deleteButton);
- titleEl.classList.add('editing');
- fitEditField(input);
- input.focus();
- input.setSelectionRange(input.value.length, input.value.length);
- let finished = false;
- // Version D: kleiner Bearbeitungsmodus auf der Karte. Über dem To-Do „+ To-Do davor“, darunter „+ To-Do danach“
- // und über die ganze Breite „+ To-Do parallel“. Antippen speichert den Text und öffnet dort ein Eingabefeld.
- const item = titleEl.closest('.titem');
- const card = cardOf(task);
- // 1.13.1 (Bo): auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
- if (item && card && !item.closest('.rnext')) {
-  item.classList.add('editing');
-  const line = (kind, label) => {
-   const b = document.createElement('button');
-   b.type = 'button';
-   b.className = 'eline e' + kind;
-   b.style.setProperty('--c', item.style.getPropertyValue('--c'));
-   // 1.7.2: gestrichelte Linie mit „+ …“ darauf statt Kasten (CSS .eline)
-   b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
-   b.addEventListener('mousedown', event => event.preventDefault());
-   b.addEventListener('pointerdown', event => event.stopPropagation());
-   b.addEventListener('click', event => {
-    event.stopPropagation();
-    finished = true;
-    const text = input.value.trim();
-    if (text && text !== task.t) { undoSnapshot = snapshot(); task.t = text; ensureList(task); save(); }
-    openTodoInsert(card.id, kind, task.id);
-   });
-   return b;
-  };
-  item.before(line('before', 'To-Do davor'));
-  item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
- }
- // Fokus im Feld lassen, damit das Antippen des Stifts nicht erst das Feld schließt
- linkButton.addEventListener('mousedown', event => event.preventDefault());
- linkButton.addEventListener('pointerdown', event => event.stopPropagation());
- deleteButton.addEventListener('mousedown', event => event.preventDefault());
- deleteButton.addEventListener('pointerdown', event => event.stopPropagation());
- deleteButton.addEventListener('click', event => {
-  event.stopPropagation();
-  finished = true;            // nichts speichern, das To-Do kommt weg (mit Rückgängig)
-  deleteWithUndo(task.id);
- });
- linkButton.addEventListener('click', event => {
-  event.stopPropagation();
-  finished = true;
-  const text = input.value.trim();
-  const before = snapshot();
-  if (text && text !== task.t) { undoSnapshot = before; task.t = text; ensureList(task); save(); }
-  render();
-  todoActions(task.id);  // 1.6.0: Overlay statt kleinem Menü
- });
- const finish = keep => {
-  if (finished) return;
-  finished = true;
-  const text = input.value.trim();
-  if (keep && text && text !== task.t) {
-   undoSnapshot = snapshot();
-   const becameList = !isList(task) && LIST_PATTERN.test(text);
-   task.t = text;
-   ensureList(task);
-   save();
-   render();
+ let becameList = false;
+ const edit = editInPlace(titleEl, {
+  value: task.t, label: 'Text bearbeiten', empty: 'keep',
+  save: text => { becameList = !isList(task) && LIST_PATTERN.test(text); task.t = text; ensureList(task); },
+  after: () => {
    toast(becameList ? 'Jetzt eine Liste. Punkte unten eintippen.' : 'Gespeichert.', true);
    if (becameList) focusListInput(task.id);
-  } else {
-   render();
-  }
- };
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  },
+  menu: { run: () => todoActions(task.id), title: 'Verschieben, Abhängigkeit', label: 'Menü: Verschieben, Abhängigkeit' },
+  trash: { run: () => deleteWithUndo(task.id), label: `${task.t} löschen` }
  });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
+ const item = titleEl.closest('.titem');
+ const card = cardOf(task);
+ // auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
+ if (!item || !card || item.closest('.rnext')) return;
+ item.classList.add('editing');
+ const line = (kind, label) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'eline e' + kind;
+  b.style.setProperty('--c', item.style.getPropertyValue('--c'));
+  b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
+  b.addEventListener('mousedown', event => event.preventDefault());
+  b.addEventListener('pointerdown', event => event.stopPropagation());
+  b.addEventListener('click', event => {
+   event.stopPropagation();
+   edit.commit();
+   openTodoInsert(card.id, kind, task.id);
+  });
+  return b;
+ };
+ item.before(line('before', 'To-Do davor'));
+ item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
 }
-// Version D: Eingabefeld für ein neues To-Do auf der Karte cardId. kind/refId wie bei hookTodo.
+// Eingabefeld für ein neues To-Do auf der Karte cardId. kind/refId wie bei hookTodo.
 // Enter legt an und öffnet gleich das nächste Feld (davor: wieder davor, sonst hinter dem neuen).
 function openTodoInsert(cardId, kind, refId) {
  const card = getTask(cardId);
@@ -5271,7 +5209,7 @@ function openTodoInsert(cardId, kind, refId) {
  // Mit „Nur Startklares“ die Karte ganz aufklappen, sonst wäre das neue To-Do gleich wieder eingeklappt
  todosOf(card).forEach(t => foldOpen.add(t.id));
  render();
- // 1.13.1 (Bo): Im Tagesplan gibt es die Themenkarte nicht als Ganzes. Das Feld kommt dort an das To-Do, an dem man
+ // Im Tagesplan gibt es die Themenkarte nicht als Ganzes. Das Feld kommt dort an das To-Do, an dem man
  // bearbeitet hat (in dessen Tageskarte .hc), und das neue To-Do kommt an denselben Tag (planInsertedLikeRef).
  const inHeute = state.view === 'heute';
  const dayItem = inHeute && refId ? document.querySelector(`#acc .hc:not(.rnext) .titem:not(.mirror)[data-id="${CSS.escape(refId)}"]`)
@@ -5302,7 +5240,7 @@ function openTodoInsert(cardId, kind, refId) {
   if (inHeute) planInsertedLikeRef(task, getTask(refId), kind, getTask(cardEl.dataset.id));
   save();
   if (isList(task)) { render(); focusListInput(task.id); return; }
-  // 1.1.2: Das nächste Feld „davor“ kommt vor das eben angelegte To-Do (vorher landete es dahinter)
+  // Das nächste Feld „davor“ kommt vor das eben angelegte To-Do (vorher landete es dahinter)
   if (kind === 'before') openTodoInsert(cardId, 'before', task.id);
   else openTodoInsert(cardId, kind === 'at' ? 'at' : kind, task.id);
  };
@@ -5314,7 +5252,7 @@ function openTodoInsert(cardId, kind, refId) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
-// 1.13.1 (Bo): Neues To-Do aus dem Bearbeitungsmodus im Tagesplan kommt an denselben Tag wie das To-Do, an dem es
+// Neues To-Do aus dem Bearbeitungsmodus im Tagesplan kommt an denselben Tag wie das To-Do, an dem es
 // angelegt wurde, und an dieselbe Stelle: davor = übernimmt den Platz der Tageskarte (das bisherige hängt jetzt
 // darunter), danach = hängt in derselben Tageskarte, parallel = eigene Tageskarte direkt hinter dieser (dayCardTask).
 function planInsertedLikeRef(task, ref, kind, dayCardTask) {
@@ -5330,7 +5268,8 @@ function planInsertedLikeRef(task, ref, kind, dayCardTask) {
   task.todayOrder = kind === 'parallel' ? ((dayCardTask || ref).todayOrder ?? 0) + 0.5 : (ref.todayOrder ?? nextTodayOrder());
  }
 }
-// Version D: Kopf einer Karte bearbeiten (oder neu anlegen). Leer = kein Kopf.
+// Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
+// Daneben ⋯ (Overlay der Karte) und Mülleimer (ganze Karte löschen).
 function startHeadEdit(cardId) {
  const card = getTask(cardId);
  const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
@@ -5342,58 +5281,14 @@ function startHeadEdit(cardId) {
   cardEl.prepend(head);
   cardEl.classList.add('hashead');
  }
- const input = editField(card.t || '', 'Kartenthema');
- input.placeholder = 'Kartenthema';
- head.textContent = '';
- head.append(input);
- // 1.1.12: Wie beim To-Do: drei Punkte (Karte verschieben) und Mülleimer (ganze Karte löschen)
- const mk = (cls, icon, label) => {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = cls; b.innerHTML = icon; b.title = label; b.setAttribute('aria-label', label);
-  b.addEventListener('mousedown', event => event.preventDefault());
-  b.addEventListener('pointerdown', event => event.stopPropagation());
-  head.append(b);
-  return b;
- };
- const dots = mk('mini linkbtn editpen editdots', ICON_DOTS, 'Menü der Karte');
- dots.setAttribute('aria-haspopup', 'menu');
- const trash = mk('mini del editdel', ICON_TRASH, 'Ganze Karte löschen');
- head.classList.add('editing');
- fitEditField(input);
- input.focus();
- input.setSelectionRange(input.value.length, input.value.length);
- let finished = false;
- const finish = keep => {
-  if (finished) return;
-  finished = true;
-  const text = input.value.trim();
-  if (keep && text !== (card.t || '')) {
-   undoSnapshot = snapshot();
-   card.t = text;
-   card.theme = true;
-   save();
-  }
-  render();
- };
- trash.addEventListener('click', event => {
-  event.stopPropagation();
-  finished = true;
-  deleteWithUndo(cardId);
+ editInPlace(head, {
+  value: card.t || '', label: 'Kartenthema', placeholder: 'Kartenthema', empty: 'allow',
+  save: text => { card.t = text; card.theme = true; },
+  menu: { run: () => cardActions(cardId), title: 'Menü der Karte' },
+  trash: { run: () => deleteWithUndo(cardId), title: 'Ganze Karte löschen' }
  });
- dots.addEventListener('click', event => {
-  event.stopPropagation();
-  finish(true);
-  cardActions(cardId);  // 1.6.0: Overlay mit allem zur Karte (vorher nur „Karte verschieben …“)
- });
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
- });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
 }
-// 1.4.3, Desktop: offenes Textfeld im leeren Kopf. Enter (oder Feld verlassen) macht den Text zum Kartentitel,
+// Desktop: offenes Textfeld im leeren Kopf. Enter (oder Feld verlassen) macht den Text zum Kartentitel,
 // Escape leert es wieder.
 function commitHeadInput(input) {
  const card = getTask(input.dataset.id);
@@ -5416,14 +5311,14 @@ document.addEventListener('keydown', event => {
 document.addEventListener('focusout', event => {
  if (event.target.matches && event.target.matches('.hin') && event.target.value.trim()) setTimeout(() => commitHeadInput(event.target), 0);
 });
-// Einträge im Menü ⋯ einer Karte (auch beim Rechtsklick auf die Karte, 1.2.0)
-// 1.15.0 (Bo): wie das Akkordeon im Overlay der Themenkarte
+// Einträge im Menü ⋯ einer Karte (auch beim Rechtsklick auf die Karte)
+// wie das Akkordeon im Overlay der Themenkarte
 function cardMenuItemsHtml(card) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${card.id}">${label}</button>`;
  return item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …')
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
-// 1.1.2: Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
+// Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
 let foldTimer = null;
 function toggleFoldSoon(id) {
  clearTimeout(foldTimer);
@@ -5437,9 +5332,9 @@ function toggleFold(id) {
  else foldOpen.add(id);
  render();
 }
-// Abhaken oder wieder öffnen. Version D: kein Popup mehr danach. Das To-Do, das in der Kette darunter wartet,
+// Abhaken oder wieder öffnen. kein Popup mehr danach. Das To-Do, das in der Kette darunter wartet,
 // ist danach von selbst nicht mehr ausgegraut. Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
-// 1.7.0: mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
+// mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
 async function toggleDone(id, mirrorEl = null) {
  const task = getTask(id);
  if (!task) return;
@@ -5460,10 +5355,10 @@ async function toggleDone(id, mirrorEl = null) {
   });
   await new Promise(resolve => setTimeout(resolve, 320));
  }
- // 1.2.1: Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
+ // Ein ausgegrautes To-Do (davor ist noch etwas offen) abhaken: Nur dieses To-Do fällt heraus,
  // die Kette drumherum bleibt bestehen (A → B → C, B abhaken = A → C, C bleibt gesperrt).
  passDayPosition(task);
- // 1.10.0: Ein wiederholtes To-Do bleibt in seiner Kette (am nächsten fälligen Tag ist es wieder offen) und merkt
+ // Ein wiederholtes To-Do bleibt in seiner Kette (am nächsten fälligen Tag ist es wieder offen) und merkt
  // sich den Tag, an dem es abgehakt wurde (applyRepeats)
  if (isRepeating(task)) task.repDone = todayKey();
  else spliceOutOfChain(task);
@@ -5472,21 +5367,21 @@ async function toggleDone(id, mirrorEl = null) {
  save();
  render();
 }
-// 1.7.7: Positionszahl im Tagesplan gehört der ganzen Kette. Wird ein geplantes To-Do abgehakt, übernimmt das
+// Positionszahl im Tagesplan gehört der ganzen Kette. Wird ein geplantes To-Do abgehakt, übernimmt das
 // nächste Glied seiner Kette (am selben Tag geplant, wartet direkt darauf) seinen Platz (todayOrder). So rückt in
 // „1 → 2 → 3“ das nachfolgende Glied auf die 1, bevor die nächste Karte aufrückt.
 function passDayPosition(task) {
  if (!task.today || task.todayOrder == null) return;
  const day = shownDayOf(task);
  allTasks().forEach(other => {
-  // 1.8.5: Wartet other noch auf einen anderen Zweig, bekommt es die Position erst von dem, der zuletzt fertig wird
+  // Wartet other noch auf einen anderen Zweig, bekommt es die Position erst von dem, der zuletzt fertig wird
   if (other !== task && other.today && !other.done && other.needs.includes(task.id) && shownDayOf(other) === day
    && !openNeeds(other).some(x => x !== task.id)) {
    other.todayOrder = task.todayOrder;
   }
  });
 }
-// 1.2.1: Nimmt ein noch gesperrtes To-Do aus allen Ketten, bevor es abgehakt wird. Wer es brauchte, braucht danach
+// Nimmt ein noch gesperrtes To-Do aus allen Ketten, bevor es abgehakt wird. Wer es brauchte, braucht danach
 // das, was davor noch offen war (needs bleibt needs, soft bleibt soft). Ohne offene Vorher-To-Dos ändert sich nichts.
 function spliceOutOfChain(task) {
  const hard = openNeeds(task);
@@ -5538,7 +5433,7 @@ async function addTask({ text = '', parent = null, mode = null, place = currentP
  const context = parent;
  const candidates = allTasks().filter(t => !t.done);
  const asSub = mode ? mode === 'sub' : !!context;
- // Version C: Neues To-Do ohne Zusammenhang (weißer Knopf unten, „Später einsortieren“) = Popup wie eine Karte
+ // Neues To-Do ohne Zusammenhang (weißer Knopf unten, „Später einsortieren“) = Popup wie eine Karte
  if (!asSub) return newTaskDialog(text, place);
  // Vorauswahl bei „Kommt vor“: das To-Do aus dem Zusammenhang, sonst das erste Ziel im offenen Bereich
  const preselected = context || (candidates.find(p => p.goal && isIn(p, openBereichId)) || {}).id;
@@ -5618,54 +5513,13 @@ function unlinkBefore(task, beforeId) {
  task.soft = task.soft.filter(id => id !== beforeId);
  if (getTask(beforeId) && !parentsOf(beforeId).length) getTask(beforeId).goal = true;
 }
-// Ein vorhandenes To-Do verknüpfen: asBefore = true „kommt vorher“, sonst „zahlt auch ein auf“
-async function linkExisting(task, asBefore) {
- const choices = asBefore ? canPrecede(task.id) : canFollow(task.id);
- const pending = modal(`<h2>${asBefore ? 'Was muss vorher erledigt sein?' : 'Wozu gehört es noch?'}</h2><p>Auch aus anderen Bereichen.</p>`
-  + (choices.length ? `<label class="lbl">Bereich</label><select class="field" name="lb" aria-label="Bereich"></select>`
-   + `<div class="lkat"><label class="lbl">Kategorie</label><select class="field" name="lk" aria-label="Kategorie"></select></div>`
-   + `<label class="lbl">To-Do</label><select class="field" name="o" aria-label="To-Do"></select>` : '<p>Gerade passt nichts.</p>')
-  + `${choices.length ? `<div class="btns">${buttonHtml('ok', 'Verknüpfen', 'pri')}</div>` : ''}`);
- // Version C: Schritt für Schritt wählen – erst Bereich, dann Kategorie, dann das To-Do.
- // Es stehen nur Bereiche und Kategorien zur Wahl, in denen auch etwas Passendes liegt.
- const bereichSelect = $('#modal [name=lb]');
- const kategorieSelect = $('#modal [name=lk]');
- const taskSelect = $('#modal [name=o]');
- if (bereichSelect) {
-  const option = (value, text, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${esc(text)}</option>`;
-  const [ownBereich, ownKategorie] = placeOf(task).split('|');
-  const bereiche = visibleBereiche().filter(b => choices.some(t => isIn(t, b.id)));
-  const fillTasks = () => {
-   const bereich = getBereich(bereichSelect.value);
-   const inPlace = choices.filter(t => isIn(t, bereichSelect.value, bereich && bereich.subs.length ? kategorieSelect.value : ''));
-   taskSelect.innerHTML = taskOptionsHtml(inPlace);
-  };
-  const fillKategorien = preferred => {
-   const bereich = getBereich(bereichSelect.value);
-   const kategorien = bereich ? bereich.subs.filter(k => choices.some(t => isIn(t, bereich.id, k.id))) : [];
-   const chosen = kategorien.find(k => k.id === preferred) || kategorien[0];
-   kategorieSelect.innerHTML = kategorien.map(k => option(k.id, k.name, k === chosen)).join('');
-   kategorieSelect.closest('.lkat').hidden = !kategorien.length;
-   fillTasks();
-  };
-  const startBereich = bereiche.find(b => b.id === ownBereich) || bereiche[0];
-  bereichSelect.innerHTML = bereiche.map(b => option(b.id, b.name, b === startBereich)).join('');
-  fillKategorien(ownKategorie);
-  bereichSelect.addEventListener('change', () => fillKategorien(''));
-  kategorieSelect.addEventListener('change', fillTasks);
- }
- const q = await pending;
- if (q.v !== 'ok' || !q.vals.o || !getTask(q.vals.o)) return;
- if (asBefore) unlockAfter(task, getTask(q.vals.o));
- else linkBefore(getTask(q.vals.o), task, 'hard');
-}
-// Version D: task erst freischalten, wenn other erledigt ist. Steht other auf derselben Karte weiter unten,
+// task erst freischalten, wenn other erledigt ist. Steht other auf derselben Karte weiter unten,
 // rutscht task unter das Ende von others Kette (parallel), damit die Reihenfolge oben → unten stimmt.
 function unlockAfter(task, other) {
  if (!task.needs.includes(other.id)) task.needs.push(other.id);
  const card = cardOf(task);
  if (card && other.in === card.id && byOrd(other, task) > 0) {
-  // 1.8.5: task kommt unter das Ende von others Kette (wartet auf other, treeifyCard hängt es ans Ende)
+  // task kommt unter das Ende von others Kette (wartet auf other, treeifyCard hängt es ans Ende)
   const keep = task.needs.filter(x => !chainPreds(task).some(p => p.id === x));
   unhook(task);
   task.needs = [...new Set([...task.needs, ...keep])];
@@ -5686,7 +5540,7 @@ function deleteWithUndo(id) {
  render();
  toast(isCard(task) ? `Karte „${esc(label)}“ gelöscht${count ? ` – mit ${count} To-Do${pluralS(count)}` : ''}.` : `„${esc(label)}“ gelöscht.`, true);
 }
-// Version D: Löscht ein To-Do (die Kette schließt sich: A → B → C, B weg = A → C) oder eine ganze Karte
+// Löscht ein To-Do (die Kette schließt sich: A → B → C, B weg = A → C) oder eine ganze Karte
 // mit allen ihren To-Dos. Verbindungen anderer To-Dos dorthin fallen weg.
 function deleteTask(id) {
  const task = getTask(id);
@@ -5705,11 +5559,11 @@ function deleteTask(id) {
 const colorChoicesHtml = (currentColor, list = COLORS) => list.map((color, i) => `<label style="--c:${color}" aria-label="${list === PALE_COLORS ? 'Blasse ' : ''}Farbe ${i + 1}">`
  + `<input type="radio" name="color" value="${color}"${currentColor === color ? ' checked' : ''}></label>`).join('');
 // Bereich anlegen (ohne id) oder seine Einstellungen (mit id): Name und Farbe.
-// 1.6.0: Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
+// Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
 async function bereichDialog(id) {
  const bereich = id ? getBereich(id) : null;
  if (id && !bereich) return;
- if (bereich) { await bereichActions(id); return; }  // 1.15.0: Einstellungen = Overlay des Bereichs
+ if (bereich) { await bereichActions(id); return; }  // Einstellungen = Overlay des Bereichs
  const r = await modal(`<h2>Neuer Bereich</h2>
   <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" placeholder="z. B. Freund*innen" aria-label="Name" autocomplete="off">
   <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(COLORS[state.cats.length % COLORS.length])}</div>
@@ -5725,7 +5579,7 @@ async function bereichDialog(id) {
  save();
  render();
 }
-/* ---------- 1.12.0 (Bo): Art eines To-Dos ----------
+/* ---------- Art eines To-Dos ----------
    Es gibt drei Arten: Einzel-To-Do, Liste (Text beginnt mit „Liste:“, Punkte in task.list) und Themenkarte (Karte
    mit Kopf). Wiederholen ist ein Zusatz, den jede Art haben kann (task.rep bzw. card.rep).
    Umstellen (⋯ → „Art: … “ bzw. Rechtsklick → „Art ändern …“):
@@ -5781,7 +5635,7 @@ function changeKind(id, kind) {
  // Themenkarte mit genau einem offenen To-Do → dieses To-Do ist dann ein Einzel-To-Do (der Kopf fällt weg).
  // Erledigte To-Dos der Karte kommen je auf eine eigene Karte am selben Ort (bleiben unter „Erledigt“).
  const openOnCard = todos.filter(t => !t.done);
- // 1.15.0 (Bo): Mit mehreren offenen To-Dos zerfällt die Karte in Einzel-To-Dos, jedes auf einer eigenen Karte direkt
+ // Mit mehreren offenen To-Dos zerfällt die Karte in Einzel-To-Dos, jedes auf einer eigenen Karte direkt
  // darunter (das Overlay sagt es vorher). Die Verbindungen zwischen ihnen fallen weg, das erste bleibt auf dieser Karte.
  if (kind === 'single' && openOnCard.length > 1) {
   const ids = new Set(todos.map(t => t.id));
@@ -5826,7 +5680,7 @@ function changeKind(id, kind) {
  delete task.regel;
  return todo;
 }
-/* ---------- 1.15.0 (Bo): Ein Overlay für alles. Das ⋯ öffnet es direkt (kein Zwischenmenü). ----------
+/* ---------- Ein Overlay für alles. Das ⋯ öffnet es direkt (kein Zwischenmenü). ----------
    Grundaufbau, für jedes Ding gleich, nur verschieden „bestückt“ (ovShellHtml):
      1. oben klein in Großbuchstaben die Art: Bereich, Kategorie, Themenkarte, Einzel-To-Do, Liste, Tagesplan.
         Bei To-Dos und Themenkarten ist das ein Auswahlmenü (mit Symbol): Art umstellen.
@@ -5869,7 +5723,7 @@ function cleanTagRefs() {
 }
 
 // ---- Bausteine ----
-// 1.15.3 (Bo): Alle Punkte sind beim Öffnen zugeklappt. Offen ist nur ein Punkt, den man gezielt gewählt hat
+// Alle Punkte sind beim Öffnen zugeklappt. Offen ist nur ein Punkt, den man gezielt gewählt hat
 // (z. B. „Markierung setzen …“ im Menü oder Löschen per Wischen). Die aktuelle Einstellung (.accv) steht am Handy
 // klein und grau unter dem Titel statt dahinter, damit der Titel nicht hässlich umbricht.
 const ovAccHtml = (sec, title, body, { value = '', open = false, cls = '', icon = '' } = {}) =>
@@ -5992,7 +5846,7 @@ const ovPosRowHtml = (list, ownId, label) => {
  return `<span class="ovinl">Position</span><button type="button" class="ovposbtn" data-ov="pos" aria-expanded="false" aria-label="${label}: Position ändern"><b>${index + 1}</b>${ICON_CHEVRON}</button>`;
 };
 
-/* ---- Wiederkehren (Wiederholung, 1.10.0) im Akkordeon ----
+/* ---- Wiederkehren (Wiederholung) im Akkordeon ----
    Wie oft: Nie / Täglich / An bestimmten Wochentagen. Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
    Übernommen wird es erst mit „Fertig“; nur eine echte Änderung zählt ab heute (rep.from). */
 function repBodyHtml(task) {
@@ -6392,7 +6246,7 @@ async function applyPlace(item, d, ownC) {
  if (c && !wantDone && !c.done && !!c.backlog !== bl && !(d.c && d.c === c.id && d.c !== ownC)) await moveTo(c.id, { bl });
  if (wantDone && getTask(id) && !getTask(id).done && !(isCard(getTask(id)) && openTodosOf(getTask(id)).length)) await toggleDone(id);
 }
-// Seit 1.15.0 öffnen ⋯ und Doppeltipp auf Erledigtes direkt das Overlay
+// ⋯ und Doppeltipp auf Erledigtes öffnen direkt das Overlay
 const todoActions = (id, openSec) => itemOverlay(id, openSec);
 const cardActions = (id, openSec) => itemOverlay(id, openSec);
 const doneActions = id => itemOverlay(id);
@@ -6502,7 +6356,7 @@ function removeKategorie(bereichId, kategorieId, keep) {
  render();
  toast(keep ? `Kategorie gelöscht. Die To-Dos liegen jetzt in der Sammlung.` : 'Kategorie mit allen To-Dos gelöscht.', true, true);
 }
-// Bisherige Aufrufe (Mülleimer im Bearbeitungsmodus): öffnen das Overlay mit der Rückfrage
+// Mülleimer im Bearbeitungsmodus: öffnet das Overlay mit der Rückfrage
 const deleteKategorie = (bereichId, kategorieId) => kategorieActions(bereichId, kategorieId, 'del');
 
 /* ---- Overlay eines Bereichs ----
@@ -6654,10 +6508,10 @@ async function heuteSettingsDialog(openSec = '') {
  if (snapshot() !== before) undoSnapshot = before;
 }
 
-// 1.6.0: Menü ⋯ eines Bereichs (rechts oben im Kopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
+// Menü ⋯ eines Bereichs (rechts oben im Kopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
 function bereichMenuItemsHtml(bereich, withToggle = false) {
  const open = openBereichIds().includes(bereich.id);
- // 1.15.0 (Bo): wie das Akkordeon im Overlay des Bereichs
+ // wie das Akkordeon im Overlay des Bereichs
  return `<button role="menuitem" data-act="editcat" data-id="${bereich.id}">Einstellungen …</button>`
   + `<button role="menuitem" data-act="bren" data-id="${bereich.id}">Umbenennen</button>`
   + (withToggle ? `<button role="menuitem" data-act="opencat" data-cat="${bereich.id}">${open ? 'Zuklappen' : 'Aufklappen'}</button>` : '')
@@ -6704,7 +6558,7 @@ function duplicateKategorie(fromBereichId, kategorieId, toBereichId, index, with
  render();
  goToColumn(currentColumn);
 }
-// Version D: Karten einer Kategorie mit ihren offenen To-Dos kopieren (Kopf, Ketten, Listen, Markierungen; ohne „Heute“)
+// Karten einer Kategorie mit ihren offenen To-Dos kopieren (Kopf, Ketten, Listen, Markierungen; ohne „Heute“)
 function copyCardsInto(fromBereichId, kategorieId, toBereichId, toKategorieId) {
  const cards = allCards().filter(c => !c.done && isIn(c, fromBereichId, kategorieId));
  const originals = cards.flatMap(c => openTodosOf(c));
@@ -6742,14 +6596,14 @@ function setIcon(kategorie, icon) {
  return kategorie;
 }
 // Kategorie anlegen (ohne kategorieId) oder ihre Einstellungen (mit kategorieId): Name und Symbol.
-// 1.6.0: Einstellungen gelten sofort (X schließt). Verschieben, Duplizieren und Löschen stehen im ⋯ der Kategorie.
-// afterId (1.3.0, Desktop): neue Kategorie direkt hinter dieser Kategorie einfügen (Plus zwischen den Spalten)
+// Einstellungen gelten sofort (X schließt). Verschieben, Duplizieren und Löschen stehen im ⋯ der Kategorie.
+// afterId (Desktop): neue Kategorie direkt hinter dieser Kategorie einfügen (Plus zwischen den Spalten)
 async function kategorieDialog(bereichId, kategorieId, afterId) {
  const bereich = getBereich(bereichId);
  if (!bereich) return;
  const kategorie = kategorieId ? bereich.subs.find(k => k.id === kategorieId) : null;
  if (kategorieId && !kategorie) return;
- if (kategorie) { await kategorieActions(bereichId, kategorieId); return; }  // 1.15.0: Overlay der Kategorie
+ if (kategorie) { await kategorieActions(bereichId, kategorieId); return; }  // Overlay der Kategorie
  const firstHint = !bereich.subs.length && allTasks().some(t => isIn(t, bereichId))
   ? `<p class="prehint">Was schon in ${esc(bereich.name)} liegt, kommt erst mal in diese erste Kategorie.</p>`
   : '';
@@ -6771,10 +6625,10 @@ async function kategorieDialog(bereichId, kategorieId, afterId) {
  render();
  goToColumn(currentColumn);
 }
-// 1.6.0: Menü ⋯ einer Kategorie (rechts im Spaltenkopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
+// Menü ⋯ einer Kategorie (rechts im Spaltenkopf; am Desktop auch per Rechtsklick). Löschen immer ganz unten.
 function kategorieMenuItemsHtml(bereich, kategorie, withNew = false) {
  const item = (act, label, cls = '') => `<button role="menuitem"${cls ? ` class="${cls}"` : ''} data-act="${act}" data-id="${bereich.id}" data-s="${kategorie.id}">${label}</button>`;
- // 1.15.0 (Bo): wie das Akkordeon im Overlay der Kategorie
+ // wie das Akkordeon im Overlay der Kategorie
  return item('editsub', 'Einstellungen …') + item('kren', 'Umbenennen')
   + '<hr>' + item('kdup', 'Kategorie duplizieren …')
   + (withNew ? `<button role="menuitem" data-act="newsubat" data-id="${bereich.id}" data-after="${kategorie.id}">Neue Kategorie erstellen …</button>` : '')
@@ -6783,7 +6637,7 @@ function kategorieMenuItemsHtml(bereich, kategorie, withNew = false) {
 // Setzt eine Kategorie an Stelle `to` (0 = ganz links). Die Reihenfolge der Spalten ist einfach die
 // Reihenfolge in bereich.subs und wird damit gespeichert und in der Sicherung mitgenommen.
 // hasSnapshot = true: undoSnapshot wurde schon gesetzt (aus dem Popup), dann auch ohne Bewegung speichern.
-// Version C: `to` zählt nur die sichtbaren Spalten; ausgeblendete Kategorien bleiben an ihrem Platz.
+// `to` zählt nur die sichtbaren Spalten; ausgeblendete Kategorien bleiben an ihrem Platz.
 function moveKategorie(bereichId, kategorieId, to, hasSnapshot) {
  const bereich = getBereich(bereichId);
  if (!bereich) return;
@@ -6815,7 +6669,7 @@ function moveKategorie(bereichId, kategorieId, to, hasSnapshot) {
 async function moveTo(id, { cat, area, bl }) {
  const task = getTask(id);
  if (!task) return;
- // Version D: Ein To-Do auf einer Karte an einen anderen Ort = es wird dort eine eigene Karte (steht es allein
+ // Ein To-Do auf einer Karte an einen anderen Ort = es wird dort eine eigene Karte (steht es allein
  // auf einer Karte ohne Kopf, zieht einfach die Karte um). Zeitnah/Backlog gilt immer für die ganze Karte.
  if (!isCard(task) && cardOf(task)) {
   const card = cardOf(task);
@@ -6901,8 +6755,8 @@ async function askWhatGoesToBacklog(task) {
  return [id];
 }
 // Einstellungen (Knopf ··· oben rechts)
-// Version C 1.0.43: Die drei Punkte neben dem Namen der Liste öffnen ein kleines Menü.
-// 1.1.3: Die Wolke der Synchronisation (Zustand: Punkt grün/blau/grau/rot) steht nicht mehr oben im Kopf, sondern
+// Die drei Punkte neben dem Namen der Liste öffnen ein kleines Menü.
+// Die Wolke der Synchronisation (Zustand: Punkt grün/blau/grau/rot) steht
 // hier hinter „Synchronisation“. js/sync.js legt sie weiter unsichtbar in #syncSlot ab; hier wird sie kopiert.
 function openAppMenu(anchor) {
  if (document.querySelector('.ctxmenu.appmenu')) { closeKatMenu(); return; }
@@ -6914,11 +6768,11 @@ function openAppMenu(anchor) {
   + `<button role="menuitem" data-act="theme">Darstellung …</button>`
   + `<button role="menuitem" data-act="kurzbefehle">Kurzbefehle …</button>`
   + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`
-  // 1.2.0: Übersicht der Tastenkürzel, nur mit Maus und Tastatur
+  // Übersicht der Tastenkürzel, nur mit Maus und Tastatur
   + (isTouch() ? '' : `<button role="menuitem" data-act="keys">Tastenkürzel</button>`), 'Menü');
  document.querySelector('.ctxmenu')?.classList.add('appmenu');
 }
-// 1.8.0: Darstellung Hell / Dunkel / Automatisch (folgt dem System). Pro Gerät gespeichert, nicht synchronisiert:
+// Darstellung Hell / Dunkel / Automatisch (folgt dem System). Pro Gerät gespeichert, nicht synchronisiert:
 // Jedes Gerät hat eigenes Licht und eigene Systemeinstellung. Eigener Schlüssel statt state, damit das Inline-Skript
 // im <head> von index.html das Design vor dem ersten Zeichnen setzen kann. Die Farben selbst: light-dark() in app.css.
 const THEME_KEY = 'powerliste-theme';
@@ -6959,7 +6813,7 @@ function toggleAnim(button) {
  document.body.classList.toggle('noanim', !state.anim);
  button.setAttribute('aria-checked', state.anim);
 }
-// 1.5.0: Einstellungen von „Heute“ (⋯ im Kopf von „Heute“). Am Handy Vollbild mit X wie alle Popups.
+// Einstellungen von „Heute“ (⋯ im Kopf von „Heute“). Am Handy Vollbild mit X wie alle Popups.
 // Jede Auswahl gilt sofort.
 const HEUTE_CLEAR_CHOICES = [
  ['morning', `Jeden Morgen um ${DAY_STARTS_AT_HOUR} Uhr`, 'Späte Abende zählen noch zum Vortag'],
@@ -6981,12 +6835,7 @@ function planRangeText(mode) {
  if (mode === 'tomorrow') return `${text(keys[1])} · Heute ${text(keys[0])} lässt sich weiter planen`;
  return range;
 }
-// 1.6.0: „Nicht Erledigtes“ bei Mehrtagesplanung
-const HEUTE_CARRY_CHOICES = [
- ['remove', 'Entfernen', 'Der vergangene Tag wird geleert'],
- ['carry', 'Auf den nächsten Tag übertragen', 'Bis es erledigt ist']
-];
-// 1.6.0: Ein Satz unter den Einstellungen, was die gewählte Kombination bewirkt
+// Ein Satz unter den Einstellungen, was die gewählte Kombination bewirkt
 function heuteSummaryText() {
  const clear = heuteClear();
  const time = clear === 'midnight' ? '0 Uhr' : `${DAY_STARTS_AT_HOUR} Uhr`;
@@ -7023,7 +6872,7 @@ function aboutDialog() {
   <p><b>Datensicherung:</b> Weil nichts in einer Cloud liegt, speichere ab und zu eine Sicherung als Datei (Menü ⋯ → Datensicherung). Damit holst du deine Liste auch auf ein anderes Gerät. Löschst du die Website-Daten des Browsers, ist die Liste sonst weg.</p>
   <p><b>Funktioniert offline:</b> Einmal geöffnet, läuft die App auch ohne Internet.</p>`);
 }
-/* ---------- 1.8.6: Kurzbefehle: Schnelleingabe direkt in die Sammlung eines Bereichs ----------
+/* ---------- Kurzbefehle: Schnelleingabe direkt in die Sammlung eines Bereichs ----------
    Ein Link mit ?neu=<Bereich> öffnet die App gleich mit dem Eingabefeld für die Sammlung dieses Bereichs
    (Handy: Schnelleingabe unten, Desktop: Eingabezeilen am runden „+“). <Bereich> darf die ID, der Name oder die
    Nummer (1 = erster Bereich) sein. ?neu= ohne Bereich öffnet nur das Feld (es fragt dann nach dem Bereich).
@@ -7197,7 +7046,7 @@ function readBackup(text) {
  }
  if (data.inbox != null && !isValidInbox(data.inbox)) return damaged;
  if (!isOptionalId(data.openCat) || !['heute', 'jetzt', 'baum', undefined].includes(data.view)) return damaged;
- // 1.2.0: weitere offene Bereiche am Desktop (nur auf diesem Gerät); Unbrauchbares einfach weglassen
+ // weitere offene Bereiche am Desktop (nur auf diesem Gerät); Unbrauchbares einfach weglassen
  if (data.openMore !== undefined && !(Array.isArray(data.openMore) && data.openMore.every(isOptionalId))) delete data.openMore;
  return { data: migrate(data), when: wrapped && parsed.exportedAt };
 }
@@ -7263,8 +7112,8 @@ document.addEventListener('toggle', event => {
  }
 }, true);
 // Heute-Schalter geklickt
-// 1.5.0: Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
-// 1.12.0: Kommende Wiederholung an einem Tag auslassen oder doch einplanen (Schalter im Mehrtagesplan)
+// Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
+// Kommende Wiederholung an einem Tag auslassen oder doch einplanen (Schalter im Mehrtagesplan)
 function toggleRepeatSkip(id, day) {
  const task = getTask(id);
  if (!task || !DAY_KEY_PATTERN.test(day || '')) return;
@@ -7300,7 +7149,7 @@ function toggleToday(id, button, day) {
  }
  render();
 }
-// 1.5.0: Tagesschalter. Der Schalter faltet sich nach links zu einem Schalter pro Tag des Planungszeitraums auf.
+// Tagesschalter. Der Schalter faltet sich nach links zu einem Schalter pro Tag des Planungszeitraums auf.
 // Antippen eines Tages plant das To-Do dort ein (oder nimmt es, wenn es dort schon steht, wieder heraus) und faltet
 // alles wieder zu dem einen Schalter zusammen. Tippen daneben schließt, ohne etwas zu ändern.
 function openDayPicker(button, id) {
@@ -7327,7 +7176,7 @@ function openDayPicker(button, id) {
  (menu.querySelector('[aria-checked=true]') || menu.querySelector('button'))?.focus({ preventScroll: true });
 }
 // Ansicht wechseln: 'baum' (Übersicht, Alles), 'jetzt' (Übersicht, Nur Startklares), 'heute' (Tagesplan).
-// 1.4.3: „Nur Startklares“ zeigt immer nur die startklaren To-Dos, alle aufgeklappten Ketten gehen zu.
+// „Nur Startklares“ zeigt immer nur die startklaren To-Dos, alle aufgeklappten Ketten gehen zu.
 function setView(view) {
  state.view = view;
  if (view === 'jetzt') foldOpen.clear();
@@ -7339,14 +7188,14 @@ function setFilter(view) {
  state.machbar = view === 'jetzt';
  setView(view);
 }
-// Schalter „Planen“ an/aus (1.1.4)
+// Schalter „Planen“ an/aus 
 function setPlanen(on) {
  state.planen = on;
  save();
  render();
  document.querySelector('.mswitch.planen')?.focus();
 }
-/* 1.2.0, Desktop: Mehrere Bereiche können gleichzeitig offen sein. state.openCat ist der „erste“ offene Bereich
+/* Desktop: Mehrere Bereiche können gleichzeitig offen sein. state.openCat ist der „erste“ offene Bereich
    (zuletzt geöffnet; seine Spalten haben id="cols"), state.openMore die übrigen offenen (nur auf diesem Gerät,
    LOCAL_ONLY in store.js). Am Handy zählt nur state.openCat, dort ist immer höchstens ein Bereich offen. */
 function openBereichIds() {
@@ -7385,7 +7234,7 @@ function toggleBereich(bereichId) {
   }
   save();
   render();
-  // 1.3.0: Der geöffnete Bereich rastet oben an der Kopfleiste ein
+  // Der geöffnete Bereich rastet oben an der Kopfleiste ein
   if (state.openCat === bereichId) deskScrollBereichToTop(bereichId);
   return;
  }
@@ -7395,8 +7244,8 @@ function toggleBereich(bereichId) {
  render();
  if (state.openCat !== null) document.querySelector('.cat.open')?.scrollIntoView({ block: 'nearest', behavior: state.anim ? 'smooth' : 'auto' });
 }
-// 1.7.2, Desktop: Der Kopf des eben geöffneten Bereichs steht wie am Handy direkt unter der App-Kopfzeile (8px Abstand).
-// Vorher rutschte er unter die feste Kopfzeile. Reicht die Seite nach unten nicht, kommt unten Platz dazu.
+// Desktop: Der Kopf des eben geöffneten Bereichs steht wie am Handy direkt unter der App-Kopfzeile (8px Abstand).
+// Er rutscht so nicht unter die feste Kopfzeile. Reicht die Seite nach unten nicht, kommt unten Platz dazu.
 function deskScrollBereichToTop(bereichId) {
  const el = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"]`);
  if (!el) return;
@@ -7409,9 +7258,9 @@ function deskScrollBereichToTop(bereichId) {
  if (missing > 0) acc.style.minHeight = (acc.offsetHeight + missing) + 'px';
  scrollTo({ top: y, behavior: state.anim ? 'smooth' : 'auto' });
 }
-// 1.1.6: Tipp auf den Kopf des offenen Bereichs. Einmal = zuklappen (nach kurzer Wartezeit), zweimal = bearbeiten.
+// Tipp auf den Kopf des offenen Bereichs. Einmal = zuklappen (nach kurzer Wartezeit), zweimal = bearbeiten.
 let headTapTimer = null;
-// 1.1.12: Gilt auch für die Leiste eines zugeklappten Bereichs: einmal = aufklappen, zweimal = bearbeiten.
+// Gilt auch für die Leiste eines zugeklappten Bereichs: einmal = aufklappen, zweimal = bearbeiten.
 // Ein Tipp direkt auf den Pfeil klappt sofort (arrowTap), ohne auf einen zweiten Tipp zu warten.
 let headTapKey = '';
 function headTap(bereichId) {
@@ -7437,7 +7286,7 @@ function arrowTap(bereichId) {
  toggleBereich(bereichId);
 }
 const HEAD_TAP_MS = 320;
-// 1.0.47: Text bearbeiten erst beim zweiten Antippen desselben Titels bzw. Listenpunkts kurz hintereinander.
+// Text bearbeiten erst beim zweiten Antippen desselben Titels bzw. Listenpunkts kurz hintereinander.
 // Einmal antippen tut nichts; so lassen sich Karten mit viel Text auch am Text anfassen und verschieben.
 const DOUBLE_TAP_MS = 450;
 let lastTap = { key: '', at: 0 };
@@ -7455,7 +7304,7 @@ document.addEventListener('click', event => {
  if (event.target.closest('details.chain')) return;
  const viewButton = event.target.closest('[data-view]');
  if (viewButton) {
-  // 1.1.8: Oben Übersicht / Heute. „Übersicht“ öffnet sich mit dem zuletzt gewählten Filter (state.machbar).
+  // Oben Übersicht / Heute. „Übersicht“ öffnet sich mit dem zuletzt gewählten Filter (state.machbar).
   // Der Filter unter dem Bereichskopf schaltet zwischen Alles ('baum') und Nur Startklares ('jetzt').
   const wanted = viewButton.dataset.view;
   if (viewButton.closest('.mfilter')) setFilter(wanted === 'jetzt' ? 'jetzt' : 'baum');
@@ -7463,11 +7312,11 @@ document.addEventListener('click', event => {
   return;
  }
  const button = event.target.closest('[data-act]');
- // 1.1.5: Ein Tipp irgendwo auf den Kopf des offenen Bereichs (Name, Pfeil, Hintergrund) klappt ihn zu.
- // Ausnahme: Knöpfe im Kopf (Planen, Stift). 1.1.6, Handy: Doppeltipp = „Bereich bearbeiten“; deshalb klappt
+ // Ein Tipp irgendwo auf den Kopf des offenen Bereichs (Name, Pfeil, Hintergrund) klappt ihn zu.
+ // Ausnahme: Knöpfe im Kopf (Planen, Stift). Handy: Doppeltipp = „Bereich bearbeiten“; deshalb klappt
  // ein einzelner Tipp erst nach kurzer Wartezeit zu (headTap).
- // 1.2.0: Mit der Maus (breites Fenster) klappt ein Klick sofort; ein Klick auf den Namen tut nichts, denn
- // Doppelklick auf den Namen = „Bereich bearbeiten“ (dblclick-Listener unten). Mit Finger wie bisher (headTap).
+ // Mit der Maus (breites Fenster) klappt ein Klick sofort; ein Klick auf den Namen tut nichts, denn
+ // Doppelklick auf den Namen = „Bereich bearbeiten“ (dblclick-Listener unten). Mit Finger: headTap.
  const openHead = state.openCat !== null && event.target.closest('.cat.open > .cathead');
  if (openHead && !event.target.closest('.mswitch, .iconbtn:not(.cdot), input')) {
   const headId = bereichIdOf(openHead) ?? state.openCat;
@@ -7475,14 +7324,14 @@ document.addEventListener('click', event => {
   if (event.target.closest('.cname')) return;
   if (!button) { toggleBereich(headId); return; }
  }
- // 1.1.12, Handy: Leiste eines zugeklappten Bereichs. Pfeil = sofort aufklappen, sonst wie beim offenen Kopf.
+ // Handy: Leiste eines zugeklappten Bereichs. Pfeil = sofort aufklappen, sonst wie beim offenen Kopf.
  const bar = (isNarrow() || isTouch()) && event.target.closest('#acc .catbar:not(.new)');
  if (bar) {
   if (event.target.closest('.cball, .catbar > svg')) arrowTap(bar.dataset.cat);
   else headTap(bar.dataset.cat);
   return;
  }
- // 1.6.0: Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle (vorher Popup)
+ // Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle
  const colHead = event.target.closest('.cat .col > .colhead');
  if (colHead && !button) {
   const h2 = colHead.querySelector('h2');
@@ -7495,20 +7344,20 @@ document.addEventListener('click', event => {
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim' && !button.closest('.kindmenu')) closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
   case 'check': toggleDone(id, button.closest('.mirror')); break;
-  case 'closemenu': break;  // 1.2.1: ⋯ im offenen Menü schließt es (schon oben erledigt)
+  case 'closemenu': break;  // ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'block': askBefore(id); break;
   case 'today': toggleToday(id, button); break;
   case 'repskip': toggleRepeatSkip(id, button.dataset.day); break;
   case 'del': deleteWithUndo(id); break;
   case 'add': addTask(); break;
   case 'rename':
-   // 1.15.2-d (Bo, zum Ausprobieren): Einmal auf den Text tippen öffnet sofort den Bearbeitungsmodus.
+   // Einmal auf den Text tippen öffnet sofort den Bearbeitungsmodus.
    // Listen und Ketten klappen nur noch über den Pfeil daneben (.lfold bzw. .fcount) auf und zu.
    clearTimeout(listFoldTimer); clearTimeout(foldTimer);
    startRename(button.matches('.t') ? button : button.querySelector('.t'));
    break;
   case 'lcopy': copyList(id); break;
-  // 1.10.1: Erledigte To-Dos (Kasten „Erledigt“, „Heute geschafft“): ⋯ oder Doppeltipp auf den Text = Einstellungen
+  // Erledigte To-Dos (Kasten „Erledigt“, „Heute geschafft“): ⋯ oder Doppeltipp auf den Text = Einstellungen
   case 'dmenu': doneActions(id); break;
   case 'dren': if (secondTap(button)) doneActions(id); break;
   case 'lfold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleListFold(id, 0); break;
@@ -7534,9 +7383,9 @@ document.addEventListener('click', event => {
   case 'filter': toggleFilterRow(); break;
   case 'daymenu': heuteSettingsDialog(); break;
   case 'gocol': {
-   // 1.3.0, Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs
+   // Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs
    if (!isNarrow() && button.dataset.cat) { closeKatMenu(); deskGoColumn(button.dataset.cat, +button.dataset.i); break; }
-   // 1.2.0, Desktop: Knopf in einem weiteren offenen Bereich macht diesen zum ersten
+   // Desktop: Knopf in einem weiteren offenen Bereich macht diesen zum ersten
    const section = button.closest('#acc .cat.open[data-cat]');
    deskTarget = null;
    if (section && !section.querySelector('#cols') && makePrimaryBereich(section.dataset.cat)) { currentColumn = +button.dataset.i; save(); render(); }
@@ -7555,7 +7404,7 @@ document.addEventListener('click', event => {
    break;
   case 'qmore': setQuickOpen(!quickOpen); break;
   case 'qadd': quickAdd(); break;
-  // 1.15.1 (Bo): Keine Zeile ist gleich aktiv, so zeigt jede ihr „+“ mit der Auswahl der Kartenart
+  // Keine Zeile ist gleich aktiv, so zeigt jede ihr „+“ mit der Auswahl der Kartenart
   case 'fab': setFabOpen(!fabOpen, false); break;
   case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
   case 'dnok': dayNewAdd(button.parentElement.querySelector('.daynewin')); break;
@@ -7582,7 +7431,7 @@ document.addEventListener('click', event => {
   case 'kdel': kategorieActions(id, button.dataset.s, 'del'); break;
   case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); if (isList(getTask(id))) toggleListAndChain(id); else toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
-  // 1.2.0: „+ To-Do davor / danach / parallel“ beim Drüberfahren (Desktop) und im Rechtsklick-Menü
+  // „+ To-Do davor / danach / parallel“ beim Drüberfahren (Desktop) und im Rechtsklick-Menü
   case 'rowroot': { const root = button.rootButton; setHot(null); if (root) root.click(); break; }
   case 'hline': case 'tbefore': case 'tafter': case 'tpar': {
    const kind = button.dataset.k || { tbefore: 'before', tafter: 'after', tpar: 'parallel' }[button.dataset.act];
@@ -7616,7 +7465,7 @@ document.addEventListener('keydown', event => {
   startHeadEdit(event.target.dataset.id);
   return;
  }
- // 1.2.0: Leertaste hakt ab (siehe Tastenkürzel unten), Enter und F2 bearbeiten
+ // Leertaste hakt ab (siehe Tastenkürzel unten), Enter und F2 bearbeiten
  if ((event.key === 'Enter' || event.key === 'F2') && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey
   && event.target.matches('.t[data-act="rename"]')) {
   event.preventDefault();
@@ -7640,7 +7489,7 @@ document.addEventListener('keydown', event => {
   document.querySelector(`.tab[data-i="${currentColumn}"]`)?.focus();
  }
 });
-/* ---------- 1.2.0, Desktop: Rechtsklick, Doppelklick, Tastenkürzel ----------
+/* ---------- Desktop: Rechtsklick, Doppelklick, Tastenkürzel ----------
    Mit der Maus gibt es dieselben Menüs wie ⋯ bzw. langes Drücken am Handy, nur zusätzlich per Rechtsklick.
    Keine Funktion gibt es nur per Rechtsklick oder nur per Taste. Mit Finger (isTouch) bleibt alles wie am Handy. */
 // Kleines Menü an der Stelle des Mauszeigers (at = {x, y}) oder unter dem Element anchor (Kontextmenü-Taste)
@@ -7663,7 +7512,7 @@ function openContextMenu(html, label, anchor, at) {
 }
 // Menü eines To-Dos: Bearbeiten, „+ To-Do davor / danach / parallel“ (nicht in „Heute“), Heute,
 // Verschieben, Abhängigkeiten und Löschen
-// 1.15.0 (Bo): Unter dem Bearbeiten die Punkte wie im Akkordeon des Overlays (öffnen es mit dem Punkt aufgeklappt)
+// Unter dem Bearbeiten die Punkte wie im Akkordeon des Overlays (öffnen es mit dem Punkt aufgeklappt)
 function todoContextMenuHtml(task, inHeute) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${task.id}">${label}</button>`;
  return item('tedit', 'Bearbeiten')
@@ -7714,7 +7563,7 @@ document.addEventListener('contextmenu', event => {
   openContextMenu(bereichContextMenuHtml(bereich), 'Bereich', head, at);
  }
 });
-// Doppelklick auf den Namen im Bereichskopf = umbenennen (1.6.0, wie Doppeltipp am Handy). Spaltenkopf: secondTap im Klick-Listener
+// Doppelklick auf den Namen im Bereichskopf = umbenennen (wie Doppeltipp am Handy). Spaltenkopf: secondTap im Klick-Listener
 document.addEventListener('dblclick', event => {
  if (isNarrow() || isTouch() || !$('#modal').hidden || !event.target.closest) return;
  const name = event.target.closest('#acc .cat.open > .cathead .cname');
@@ -7843,7 +7692,7 @@ document.addEventListener('keydown', event => {
  const pressView = view => document.querySelector(`.wrap>.switch [data-view="${view}"]`)?.click();
  switch (event.key) {
   case 'n': case 'N': {
-   // 1.4.0, Desktop-Übersicht: öffnet die Eingaben des runden „+“-Knopfs
+   // Desktop-Übersicht: öffnet die Eingaben des runden „+“-Knopfs
    if ($('#fab') && getComputedStyle($('#fab')).display !== 'none') { event.preventDefault(); setFabOpen(true); break; }
    const input = $('#qin');
    if (!input || !input.offsetParent) return;
@@ -7885,8 +7734,8 @@ new MutationObserver(changes => changes.forEach(change => change.addedNodes.forE
 applyTheme();
 state = load();
 resetBeforeBaseline();
-const neuLink = takeNeuLink(); // 1.8.6: Kurzbefehl ?neu=<Bereich>
-// 1.0.41: Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
+const neuLink = takeNeuLink(); // Kurzbefehl ?neu=<Bereich>
+// Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
 if (isNarrow()) {
  let shown = false;
  state.cats.forEach(b => (b.subs || []).forEach(k => { if (k.inbox && k.hidden) { k.hidden = false; shown = true; } }));
