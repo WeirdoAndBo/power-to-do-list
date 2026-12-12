@@ -13,6 +13,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
+- **Pastellige Bereichsfarben, ab 1.19.0**: Unter „Bunt“ steht eine vierte Reihe „Pastell“ mit denselben zwölf Farbtönen, heller und etwas sanfter, aber deutlich farbiger als „Blass“. Die Schrift darauf ist dunkel und hell wie dunkel gut lesbar.
 - **Bunte Bereichsfarben, ab 1.18.0**: In der Farbauswahl eines Bereichs gibt es unter „Kräftig“ und „Blass“ eine dritte Reihe „Bunt“ mit zwölf sehr farbenfrohen Farben (sonnig, blumig, himmel- und meerfarben, waldgrün). Auf hellen Farben ist die Schrift automatisch dunkel statt weiß, damit sie hell und dunkel gut lesbar bleibt. Die gedeckten Farben sehen aus wie vorher.
 - **Erledigt leeren, ab 1.17.2**: Ganz unten im aufgeklappten Abschnitt „Erledigt“ einer Spalte steht klein „Erledigt leeren“. Nach einer kurzen Frage löscht es alles Erledigte dieser Spalte auf einmal (andere Spalten und Bereiche bleiben). Im Hinweis unten gibt es „Rückgängig“.
 - **Ein Tipp auf den Text bearbeitet, ab 1.15.2 (zum Ausprobieren)**: Einmal auf den Text eines To-Dos tippen (oder klicken) öffnet sofort den Bearbeitungsmodus, kein Doppeltipp mehr. Ketten und Listen klappen nur noch über den kleinen Pfeil hinter dem Text auf und zu. Listenpunkte, Themenköpfe, Bereiche und Kategorien bleiben beim Doppeltipp.

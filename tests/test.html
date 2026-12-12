@@ -4325,6 +4325,56 @@ test('1.18.0: Bunte Farbreihe: wählbar, ohne Farbnamen, Schrift auf der Farbe g
  probe.parentNode.removeChild(probe);
  await undoLast();
 });
+// 1.19.0 (Bo): Pastellige Farbreihe, aus der bunten abgeleitet, satter als die blasse
+test('1.19.0: Pastell-Farbreihe: wählbar, ohne Farbnamen, satter als blass, Schrift gut lesbar', async () => {
+ await freshApp();
+ await bereichActions('arbeit');
+ await ovAct('col');
+ const pastel = $$('#modal .swatches.pastel input[name=color]');
+ const bright = win.eval('BRIGHT_COLORS');
+ expect(pastel.length === bright.length, 'Pastell-Reihe fehlt oder passt nicht zur bunten Reihe');
+ const shown = pastel.map(i => i.closest('label').getAttribute('aria-label') + ' ' + i.closest('label').textContent).join(' ') + $('#modal .ovcols').textContent;
+ expect(!/gelb|blau|grün|lila|orange|rot|türkis|rosa|pink|flieder/i.test(shown), 'Farbnamen stehen in der Oberfläche');
+ // Heller als die bunte Farbe, aber noch kräftig: Abstand der Kanäle (max − min) deutlich über dem der blassen Reihe
+ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+ const spread = h => { const c = rgb(h); return Math.max(...c) - Math.min(...c); };
+ const light = h => rgb(h).reduce((a, b) => a + b, 0);
+ pastel.forEach((inp, i) => {
+  expect(light(inp.value) > light(bright[i]), `Pastell ${i + 1} ist nicht heller als die bunte Farbe`);
+ });
+ // Blass = halb durchsichtig, auf Weiß also halbe Buntheit. Pastell soll im Schnitt deutlich bunter sein.
+ const avg = list => list.reduce((a, h) => a + spread(h), 0) / list.length;
+ const paleOnWhite = avg(win.eval('COLORS')) / 2, pastelAvg = avg(pastel.map(i => i.value));
+ expect(pastelAvg > paleOnWhite * 1.8, `Pastell ist kaum bunter als blass (${pastelAvg.toFixed(0)} zu ${paleOnWhite.toFixed(0)})`);
+ const pick = pastel[7];
+ pick.click();
+ await sleep(30);
+ await ovOk();
+ expect(saved().cats.find(b => b.id === 'arbeit').color === pick.value, 'Pastell-Farbe wird nicht gespeichert');
+ win.eval("state.openCat = 'arbeit'; render()");
+ await sleep(80);
+ const head = ($('.cathead [data-cat="arbeit"]') || { closest: () => null }).closest('.cathead');
+ const name = head && head.querySelector('.cname');
+ expect(name, 'Kopf des Bereichs nicht gefunden');
+ const ratio = contrastOf(win.getComputedStyle(name).color, win.getComputedStyle(head).backgroundColor);
+ expect(ratio >= 4.5, `Name auf Pastell-Farbe schlecht lesbar (${ratio.toFixed(1)} : 1)`);
+ // Schrift auf jeder Pastell-Farbe mindestens 4,5 : 1, im hellen und im dunklen Modus
+ const probe = doc.createElement('b');
+ doc.body.append(probe);
+ const theme = doc.documentElement.dataset.theme;
+ for (const mode of ['light', 'dark']) {
+  doc.documentElement.dataset.theme = mode;
+  for (const c of win.eval('PASTEL_COLORS')) {
+   probe.style.setProperty('--c', c);
+   probe.style.color = 'var(--on,#fff)';
+   const on = win.getComputedStyle(probe).color;
+   expect(contrastOf(on, c) >= 4.5, `Schrift auf ${c} (${mode}) nur ${contrastOf(on, c).toFixed(1)} : 1`);
+  }
+ }
+ if (theme) doc.documentElement.dataset.theme = theme; else delete doc.documentElement.dataset.theme;
+ probe.parentNode.removeChild(probe);
+ await undoLast();
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';

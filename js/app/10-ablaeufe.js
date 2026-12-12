@@ -283,7 +283,7 @@ function deleteTask(id) {
 }
 // Bereich löschen, nach Sicherheitsfrage. Die To-Dos bleiben und stehen danach unter „Ohne Bereich“.
 // Gibt true zurück, wenn gelöscht wurde.
-const colorChoicesHtml = (currentColor, list = COLORS) => list.map((color, i) => `<label style="--c:${color}" aria-label="${list === PALE_COLORS ? 'Blasse ' : list === BRIGHT_COLORS ? 'Bunte ' : ''}Farbe ${i + 1}">`
+const colorChoicesHtml = (currentColor, list = COLORS) => list.map((color, i) => `<label style="--c:${color}" aria-label="${list === PALE_COLORS ? 'Blasse ' : list === BRIGHT_COLORS ? 'Bunte ' : list === PASTEL_COLORS ? 'Pastell-' : ''}Farbe ${i + 1}">`
  + `<input type="radio" name="color" value="${color}"${currentColor === color ? ' checked' : ''}></label>`).join('');
 // Bereich anlegen (ohne id) oder seine Einstellungen (mit id): Name und Farbe.
 // Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
@@ -296,6 +296,7 @@ async function bereichDialog(id) {
   <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(COLORS[state.cats.length % COLORS.length])}</div>
   <p class="ovsub">Blass</p><div class="swatches pale">${colorChoicesHtml('', PALE_COLORS)}</div>
   <p class="ovsub">Bunt</p><div class="swatches bright">${colorChoicesHtml('', BRIGHT_COLORS)}</div>
+  <p class="ovsub">Pastell</p><div class="swatches pastel">${colorChoicesHtml('', PASTEL_COLORS)}</div>
   <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
  if (r.v !== 'ok' || !r.vals.name) return;
  undoSnapshot = snapshot();

@@ -38,7 +38,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.18.0-d';
+const APP_VERSION = '1.19.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -67,6 +67,11 @@ const BRIGHT_COLORS = [
  '#9ccc3c', // Lindengrün
  '#1f7a4a'  // Tannengrün
 ];
+// Pastellige Reihe (1.19.0): aus der bunten abgeleitet, heller und etwas weniger satt, aber deutlich farbiger als
+// die blasse Reihe. Gleiche Reihenfolge wie BRIGHT_COLORS (in oklch: Helligkeit 0,5 × L + 0,44, Buntheit 62 %,
+// Farbton gleich). Alle sind hell genug für dunkle Schrift (--on) mit mindestens 6 : 1.
+const PASTEL_COLORS = ['#f1d17f', '#f9b07b', '#fd9f91', '#ee8189', '#fe93be', '#d1afe9',
+ '#b193e8', '#7d9ff9', '#8fc8f7', '#83d1c9', '#b6d586', '#7aab8b'];
 // Hellere Farben aus älteren Ständen werden beim Laden auf diese umgestellt (migrate).
 const OLD_COLORS = { '#5b8def': '#4b70b9', '#e0a03a': '#8f6c35', '#9b7fd1': '#7b67a5', '#4fae8c': '#3f7d6a', '#e07a6a': '#a45f57', '#3fa3b5': '#367b8a', '#d27fb0': '#966184', '#8a96a3': '#69727e' };
 // Grau für alles ohne Bereich
