@@ -34,7 +34,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.15.1-d';
+const APP_VERSION = '1.15.2-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
@@ -434,10 +434,39 @@ function load() {
  } catch (e) {}
  return migrate(seed());
 }
+// 1.15.1 (Bo): Regel „Wird ein To-Do geplant, kommt alles mit, was davor erledigt werden muss“ gilt auch, wenn
+// das Davor erst nachträglich dazukommt (davor eingefügt, hingezogen, verknüpft, auf einem anderen Gerät ergänzt).
+// Dafür merkt sich die App bei jedem Speichern, was vor jedem geplanten To-Do steht (beforeBaseline). Was seitdem
+// neu davor steht und noch nicht geplant ist, wird an denselben Tag mitgeplant. Was schon vorher davor stand und
+// bewusst nicht geplant ist, bleibt so.
+let beforeBaseline = new Map();
+function plannedBeforeSets() {
+ const sets = new Map();
+ allTasks().forEach(task => { if (task.today && !task.done) sets.set(task.id, taskAndAllBefore(task.id)); });
+ return sets;
+}
+const resetBeforeBaseline = () => { beforeBaseline = plannedBeforeSets(); };
+function planNewBefore() {
+ beforeBaseline.forEach((oldSet, id) => {
+  const task = getTask(id);
+  if (!task || isCard(task) || !task.today || task.done) return;
+  // Mitgenommenes hängt am selben, der es mitgenommen hat (so geht es beim Ausschalten mit raus)
+  const by = task.todayBy && getTask(task.todayBy) && !isCard(getTask(task.todayBy)) ? task.todayBy : task.id;
+  taskAndAllBefore(id).forEach(otherId => {
+   if (oldSet.has(otherId)) return;
+   const other = getTask(otherId);
+   if (!other || isCard(other) || other.done || other.today) return;
+   Object.assign(other, { today: true, todayBy: by, todayDay: task.todayDay || null, todayOrder: nextTodayOrder(), backlog: false });
+   if (cardOf(other)) cardOf(other).backlog = false;
+  });
+ });
+ resetBeforeBaseline();
+}
 // Speichert die Liste (js/store.js). Der Speicher merkt sich dabei auch, was sich geändert hat,
 // damit die Synchronisation es auf andere Geräte bringen kann.
 function save() {
  normalizeCards();
+ planNewBefore();
  PowerStore.write(state);
  syncShortcuts();
 }
@@ -1290,7 +1319,7 @@ function todaySwitchHtml(task, mini) {
   + ` title="${planWindow().length > 1 ? 'Tag wählen' : 'Für heute'} – mit allen Vorher-To-Dos">`
   + `${showDay ? `<span>${esc(dayLabel(day, true))}</span>` : ''}<i></i></button>`;
 }
-// Titel eines To-Dos. 1.15.1-d: Einmal antippen = direkt hier bearbeiten (vorher seit 1.0.47 doppelt) (Enter speichert, Escape bricht ab),
+// Titel eines To-Dos. 1.15.2-d: Einmal antippen = direkt hier bearbeiten (vorher seit 1.0.47 doppelt) (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
 function titleHtml(task, noFold = false) {
  // 1.7.5: Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
@@ -2129,7 +2158,10 @@ function render() {
  closeKatMenu();
  document.body.classList.toggle('noanim', !state.anim);
  document.body.classList.toggle('vheute', state.view === 'heute');
- if (state.view === 'heute' && fabOpen) setFabOpen(false, false);
+ // 1.15.1 (Bo): Der runde „+“-Knopf steht auch im Tagesplan mit mehreren Tagen. Seine Zeilen schließen nur beim
+ // Wechsel zwischen Übersicht und Tagesplan, und wenn der Knopf gerade nicht zu sehen ist (Tagesplan nur heute)
+ if (fabOpen && (state.view !== fabView || (state.view === 'heute' && !isMultiDay()))) setFabOpen(false, false);
+ fabView = state.view;
  hot = null;
  // 1.1.2, Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der
  // Umschalter Übersicht/Heute an seine Stelle (CSS body.compact). Gilt auch in „Heute“, damit nichts springt.
@@ -2562,7 +2594,10 @@ function fitDayColumns() {
  const list = $('#daylist.daycols');
  if (!list) return;
  const dock = document.querySelector('.dock');
- const dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
+ let dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
+ // 1.15.1 (Bo): Mit mehreren Tagen steht am Desktop statt der Leiste der runde „+“-Knopf; die Spalten enden über ihm
+ const fab = $('#fab');
+ if (fab && getComputedStyle(fab).display !== 'none') dockHeight = Math.max(dockHeight, window.innerHeight - fab.getBoundingClientRect().top);
  const top = list.getBoundingClientRect().top + window.scrollY;
  const pad = 16;  // Innenabstand von #daylist unten (Schatten der Spalten)
  const room = window.innerHeight - dockHeight - top - pad + (isNarrow() ? DOCK_OVERLAP : 0);
@@ -2710,11 +2745,12 @@ document.addEventListener('change', event => {
  if (event.target.closest && event.target.closest('#qopts')) setTimeout(updateQuickBar, 0);
 });
 /* ---------- 1.4.0, Desktop: runder „+“-Knopf rechts unten ----------
-   Ersetzt in der Übersicht die Schnelleingabe unten (in „Heute“ bleibt sie). Ein Klick öffnet für jeden Bereich eine
+   Ersetzt in der Übersicht die Schnelleingabe unten, seit 1.15.1 auch im Tagesplan mit mehreren Tagen (nur heute: Leiste). Ein Klick öffnet für jeden Bereich eine
    Eingabezeile (wie die Schnelleingabe am Handy: dunkle Pille, links „+“ in der Bereichsfarbe, beim Tippen rechts
    ein Haken = Enter). Was man dort einträgt, landet in der Sammlung des Bereichs (ohne Sammlung: erste Spalte).
    Das „+“ des Knopfs dreht sich dabei zum „×“, das schließt die Zeilen wieder (ebenso Escape). */
 let fabOpen = false;
+let fabView = null;  // Ansicht beim letzten Zeichnen (render schließt die Zeilen beim Wechsel der Ansicht)
 const ICON_PLUS_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICON_CHECK_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Wohin der Knopf einträgt: die Sammlung des Bereichs, sonst seine erste sichtbare Spalte
@@ -3620,6 +3656,7 @@ function modal(html, { ask = false, sticky = false } = {}) {
 function undoLast() {
  if (!undoSnapshot) return;
  state = JSON.parse(undoSnapshot);
+ resetBeforeBaseline();
  save();
  render();
  $('#toast').hidden = true;
@@ -7448,7 +7485,7 @@ document.addEventListener('click', event => {
   case 'del': deleteWithUndo(id); break;
   case 'add': addTask(); break;
   case 'rename':
-   // 1.15.1-d (Bo, zum Ausprobieren): Einmal auf den Text tippen öffnet sofort den Bearbeitungsmodus.
+   // 1.15.2-d (Bo, zum Ausprobieren): Einmal auf den Text tippen öffnet sofort den Bearbeitungsmodus.
    // Listen und Ketten klappen nur noch über den Pfeil daneben (.lfold bzw. .fcount) auf und zu.
    clearTimeout(listFoldTimer); clearTimeout(foldTimer);
    startRename(button.matches('.t') ? button : button.querySelector('.t'));
@@ -7501,7 +7538,8 @@ document.addEventListener('click', event => {
    break;
   case 'qmore': setQuickOpen(!quickOpen); break;
   case 'qadd': quickAdd(); break;
-  case 'fab': setFabOpen(!fabOpen); break;
+  // 1.15.1 (Bo): Keine Zeile ist gleich aktiv, so zeigt jede ihr „+“ mit der Auswahl der Kartenart
+  case 'fab': setFabOpen(!fabOpen, false); break;
   case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
   case 'dnok': dayNewAdd(button.parentElement.querySelector('.daynewin')); break;
   case 'dheute': if (dayNewSource && dayNewSource.isConnected) dayNewAdd(dayNewSource, button.dataset.id, button.dataset.theme === '1'); dayNewSource = null; break;
@@ -7830,6 +7868,7 @@ new MutationObserver(changes => changes.forEach(change => change.addedNodes.forE
  .observe(document.body, { childList: true, subtree: true });
 applyTheme();
 state = load();
+resetBeforeBaseline();
 const neuLink = takeNeuLink(); // 1.8.6: Kurzbefehl ?neu=<Bereich>
 // 1.0.41: Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
 if (isNarrow()) {
@@ -7850,6 +7889,7 @@ PowerSync.init({
  // Liste von einem anderen Gerät übernehmen
  applyState(next) {
   state = migrate(next);
+  resetBeforeBaseline(); // Was das andere Gerät geplant hat, gilt so (nur eigene Änderungen danach planen mit)
   undoSnapshot = null; // „Rückgängig“ würde sonst die Änderungen vom anderen Gerät zurückdrehen
   if ($('#undo')) $('#toast').hidden = true;
   startNewDayIfNeeded();

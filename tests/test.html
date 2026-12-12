@@ -76,7 +76,7 @@ const todoCount = () => todos().length;
 // Ort eines To-Dos = Ort seiner Karte ({cat, area, backlog, prio})
 const where = t => { const s = saved(); const task = typeof t === 'string' ? s.tasks[t] : t; return (task && s.tasks[task.in]) || task || {}; };
 const cardIdOf = id => saved().tasks[id] && saved().tasks[id].in;
-// 1.15.1-d: Einmal antippen öffnet den kleinen Bearbeitungsmodus eines To-Dos auf der Karte
+// 1.15.2-d: Einmal antippen öffnet den kleinen Bearbeitungsmodus eines To-Dos auf der Karte
 const titleOf = id => $(`.titem[data-id="${id}"] .t`);
 // 1.6.0: Doppeltipp auf einen Namen = Bearbeitungsmodus mit ⋯ und Mülleimer. Das ⋯ öffnet das Aktions-Overlay.
 async function katEdit(s) {
@@ -837,7 +837,7 @@ test('Löschen in „Heute geschafft“', async () => {
 test('Text direkt bearbeiten: antippen, tippen, Enter', async () => {
  const title = $('.titem[data-id="g8"] h3 .t');
  expect(title, 'Titel zum Antippen fehlt');
- // 1.15.1-d: Einmal antippen öffnet sofort den Bearbeitungsmodus
+ // 1.15.2-d: Einmal antippen öffnet sofort den Bearbeitungsmodus
  await click(title);
  const input = $('.titem[data-id="g8"] .tinput');
  expect(input && doc.activeElement === input, 'Eingabefeld erscheint nicht');
@@ -2308,7 +2308,7 @@ test('1.1.2/1.7.2: Kette über den Pfeil mit Anzahl auf- und zuklappen (nur übe
  expect(!$('.trow>.fold'), 'Alter Pfeil-Knopf rechts ist noch da');
  const id = count.dataset.id;
  const before = $$('.titem').length;
- // 1.15.1-d: Ein Klick auf den Text klappt nicht mehr, sondern öffnet den Bearbeitungsmodus
+ // 1.15.2-d: Ein Klick auf den Text klappt nicht mehr, sondern öffnet den Bearbeitungsmodus
  await click(titleOf(id));
  await sleep(550);
  expect($$('.titem').length === before, 'Klick auf den Text klappt die Kette noch auf');
@@ -2500,7 +2500,9 @@ test('1.4.0, Desktop: Bereich füllt die Höhe, Filter mittig im Kopf, kein Einr
  expect(Math.abs(open.getBoundingClientRect().top - head) < 2, 'Bereich schließt oben nicht bündig an die Kopfleiste an');
  expect(open.getBoundingClientRect().bottom > win.innerHeight - 70, 'Offener Bereich füllt die Höhe nicht');
  const nextBar = $('#acc > .catbar:not(.new)');
- expect(nextBar.getBoundingClientRect().top < win.innerHeight, 'Vom nächsten Bereich schaut kein Streifen hervor');
+ // 1.15.1 (Bo): Der offene Bereich füllt die ganze Höhe, der nächste beginnt erst unter dem Fensterrand
+ expect(nextBar.getBoundingClientRect().top >= win.innerHeight - 1, 'Vom nächsten Bereich schaut noch ein Streifen hervor');
+ expect(open.getBoundingClientRect().bottom > win.innerHeight - 12, 'Offener Bereich reicht nicht bis unten');
  const filter = open.querySelector('.mfilter').getBoundingClientRect(), cathead = open.querySelector('.cathead').getBoundingClientRect();
  expect(filter.top >= cathead.top && filter.bottom <= cathead.bottom && Math.abs((filter.left + filter.right) / 2 - (cathead.left + cathead.right) / 2) < 3, '„Alles / Nur Startklares“ sitzt nicht mittig im Kopf');
  expect(filter.height <= 34, '„Alles / Nur Startklares“ ist nicht flach');
@@ -2521,6 +2523,8 @@ test('1.4.0, Desktop: runder „+“-Knopf rechts unten öffnet Eingaben für di
  expect(win.getComputedStyle(button).boxShadow !== 'none', 'Knopf hat keinen Schatten');
  await click(button);
  const fields = $$('.fabin');
+ // 1.15.1 (Bo): Keine Zeile ist gleich aktiv, jede zeigt ihr „+“ (Auswahl der Kartenart)
+ expect(!fields.includes(doc.activeElement) && $$('.fabfield').every(f => !f.classList.contains('typing') && f.querySelector('.fabplus').offsetParent !== null), 'Nach dem Klick ist schon eine Zeile aktiv, statt überall das „+“ zu zeigen');
  expect(fab.classList.contains('open') && fields.length === saved().cats.length, 'Nicht für jeden Bereich eine Eingabezeile');
  expect(fields[0].placeholder === 'Neues To-Do Arbeit' && fields[1].placeholder === 'Neues To-Do Privat', 'Hinweistext „Neues To-Do <Bereich>“ fehlt');
  expect(button.getAttribute('aria-expanded') === 'true' && /schließen/.test(button.getAttribute('aria-label')), 'Knopf wird nicht zum Schließen-Knopf');
@@ -2542,6 +2546,21 @@ test('1.4.0, Desktop: runder „+“-Knopf rechts unten öffnet Eingaben für di
  expect(shows($('.fabbtn')), 'Mit allen Bereichen zu fehlt der Knopf');
  await click('.wrap>.switch [data-view="heute"]');
  expect(!shows($('.fabbtn')) && shows($('#qin')), 'In „Heute“ steht der Knopf statt der eigenen Eingabezeile');
+ // 1.15.1 (Bo): Tagesplan mit mehreren Tagen: keine Leiste unten (jede Spalte hat ihr Feld), dafür der runde Knopf
+ localStorage.setItem(KEY, JSON.stringify({ ...testData(), view: 'heute', planDays: '3' }));
+ await loadApp();
+ expect(shows($('.fabbtn')) && !shows($('.dock')), 'Im Tagesplan mit mehreren Tagen fehlt der runde Knopf oder die Leiste unten ist noch da');
+ const lastCol = $$('#daylist .dcol').pop().getBoundingClientRect();
+ expect(lastCol.bottom <= $('.fabbtn').getBoundingClientRect().top + 1, 'Die Tagesspalten reichen unter den runden Knopf');
+ await click('.fabbtn');
+ expect($('#fab').classList.contains('open') && !$$('.fabin').includes(doc.activeElement), 'Knopf öffnet die Zeilen nicht oder aktiviert gleich eine');
+ const inTag = $('.fabin');
+ inTag.value = 'Aus dem Tagesplan in die Sammlung';
+ await pressKey(inTag, 'Enter');
+ const ausTag = todos().find(t => t.t === 'Aus dem Tagesplan in die Sammlung');
+ expect(ausTag && where(ausTag).cat === 'arbeit' && !ausTag.today, 'To-Do aus dem Tagesplan landet nicht ungeplant in der Sammlung von Arbeit');
+ expect($('#fab').classList.contains('open'), 'Nach dem Eintragen schließen die Zeilen im Tagesplan');
+ await undoLast();
 });
 test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async () => {
  await freshApp();
@@ -3862,6 +3881,36 @@ test('1.15.0: Rechtsklick auf ein To-Do: Punkte wie im Akkordeon, öffnen das Ov
  await click('.ctxmenu [data-act="trep"]');
  expect(modalOpen() && !$('#modal [data-sec="rep"] .accb').hidden, '„Wiederkehren einstellen …“ öffnet den Punkt nicht');
  await ovCancel();
+});
+// 1.15.1 (Bo): Kommt vor ein schon geplantes To-Do nachträglich etwas davor, wird es mitgeplant
+test('1.15.1: Nachträglich davor verknüpftes To-Do wird mitgeplant, bewusst Ausgeplantes bleibt draußen', async () => {
+ planToday(['g8'], { view: 'baum', machbar: false });
+ await loadApp();
+ await zeige(false);
+ // g8 ist geplant; über das Overlay muss jetzt „f1“ (andere Karte, anderer Bereich) vorher erledigt sein
+ await dblclick('.titem[data-id="g8"] h3 .t');
+ await click($('.titem[data-id="g8"] .linkbtn'));
+ await ovSec('dep');
+ await ovAct('linknew');
+ const lb = $('#modal [name=_lb]');
+ lb.value = 'hobby';
+ lb.dispatchEvent(new Event('change', { bubbles: true }));
+ const lo = $('#modal [name=_lo]');
+ expect([...lo.options].some(o => o.value === 'f1'), '„f1“ steht nicht zur Auswahl');
+ lo.value = 'f1';
+ await ovAct('linkok');
+ await ovOk();
+ let s = saved();
+ expect(s.tasks.g8.needs.includes('f1'), 'Verbindung wurde nicht angelegt');
+ expect(s.tasks.f1.today && s.tasks.f1.todayBy === 'g8' && s.tasks.f1.todayDay === s.tasks.g8.todayDay, 'Nachträglich davor verknüpftes To-Do ist nicht mitgeplant');
+ // Ausschalten von g8 nimmt es wieder mit raus
+ win.eval("setToday('g8', false); save(); render();");
+ s = saved();
+ expect(!s.tasks.g8.today && !s.tasks.f1.today, 'Ausschalten nimmt nachträglich Mitgeplantes nicht mit raus');
+ // Was schon vorher davor stand und bewusst ausgeplant wurde, bleibt beim nächsten Speichern draußen
+ win.eval("setToday('a', true); save(); setToday('desk', false); save(); save(); render();");
+ s = saved();
+ expect(s.tasks.a.today && !s.tasks.desk.today, 'Bewusst ausgeplantes To-Do davor wurde wieder eingeplant');
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
