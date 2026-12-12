@@ -223,6 +223,24 @@ function applyRep(task, vals) {
 }
 const repValueText = rep => rep ? repText(rep) : 'Nie';
 
+/* ---- Getimt im Akkordeon ----
+   Nicht getimt / An einem Tag (Datum). Wird es getimt, ist Wiederkehren aus (und umgekehrt). Gilt mit „Fertig“. */
+function dueBodyHtml(task) {
+ const today = todayKey();
+ const on = hasDue(task);
+ const value = on ? task.due : addDaysToKey(today, 1);
+ const radio = (value, label, sub, checked) => `<label class="srow"><input type="radio" name="timed" value="${value}"${checked ? ' checked' : ''}>`
+  + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
+ return `<div class="hset dueset"><div class="sgrp">`
+  + radio('none', 'Nicht getimt', '', !on)
+  + radio('on', 'An einem bestimmten Tag', 'liegt bis dahin unter „Getimt“', on)
+  + `<div class="repn rdue"><input class="field" type="date" name="due" min="${on && task.due < today ? task.due : today}" value="${value}" aria-label="An welchem Tag"></div>`
+  + `</div><p class="snote">${isCard(task) ? 'An dem Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan.'
+   : 'An dem Tag steht es von selbst im Tagesplan, bei Planung über mehrere Tage in der Spalte dieses Tages.'}</p></div>`;
+}
+const dueFromVals = vals => vals.timed === 'on' && DAY_KEY_PATTERN.test(vals.due || '') ? vals.due : null;
+const dueValueText = key => key ? dueText(key) : 'Nein';
+
 /* ---- Markierung setzen ----
    „Wichtig!“ (wie bisher: roter Kreis, steht ganz oben; bei der Themenkarte rote Linie) und eigene Markierungen.
    Eigene Markierungen sind eine schmale Linie am linken Rand: an der To-Do-Zeile, bei einer Themenkarte am ganzen
@@ -408,6 +426,7 @@ async function itemOverlay(id, openSec = '') {
  const rep = validRep(item.rep) ? item.rep : null;
  const accHtml = ovAccHtml('mark', 'Markierung setzen', markBodyHtml(checked), { value: esc(markValueText(checked)), open: openSec === 'mark' })
   + ovAccHtml('rep', 'Wiederkehren einstellen', repBodyHtml(item), { value: repValueText(rep), open: openSec === 'rep' })
+  + ovAccHtml('due', 'Getimt', dueBodyHtml(item), { value: dueValueText(hasDue(item) ? item.due : null), open: openSec === 'due', icon: ICON_CLOCK_SMALL })
   + (asCard || item.done ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep' }))
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
@@ -505,7 +524,20 @@ async function itemOverlay(id, openSec = '') {
   if (name === 'every' || name === 'end' || /^wd\d$/.test(name) || name === 'n' || name === 'until') {
    const vals = readModalValues(box);
    box.querySelector('.rhow').hidden = !vals.every || vals.every === 'none';
+   // Wiederkehrend und getimt schließen sich aus
+   if (vals.every && vals.every !== 'none' && vals.timed === 'on') box.querySelector('[name=timed][value=none]').checked = true;
    box.querySelector('[data-sec=rep] .accv').textContent = repValueText(repFromVals(vals));
+   box.querySelector('[data-sec=due] .accv').textContent = dueValueText(dueFromVals(readModalValues(box)));
+  }
+  if (name === 'timed' || name === 'due') {
+   if (name === 'due' && event.type === 'change') box.querySelector('[name=timed][value=on]').checked = true;
+   const vals = readModalValues(box);
+   if (vals.timed === 'on' && vals.every !== 'none') {
+    box.querySelector('[name=every][value=none]').checked = true;
+    box.querySelector('.rhow').hidden = true;
+    box.querySelector('[data-sec=rep] .accv').textContent = repValueText(null);
+   }
+   box.querySelector('[data-sec=due] .accv').textContent = dueValueText(dueFromVals(readModalValues(box)));
   }
   if (event.target.closest('.tags')) box.querySelector('[data-sec=mark] .accv').textContent = markValueText(markChecked(box));
  };
@@ -531,6 +563,7 @@ async function itemOverlay(id, openSec = '') {
  if (v.note) item.note = v.note; else delete item.note;
  applyMarks(item, v);
  applyRep(item, v);
+ setDue(item, dueFromVals(v));
  // Art (Einzel-To-Do, Liste, Themenkarte)
  if (v.kind && v.kind !== kindNow && !item.done) {
   const result = changeKind(item.id, v.kind);

@@ -2166,3 +2166,34 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  .colnew.colnew:has(input:focus) .cnok{background:var(--c);color:#fff}
  .colnew.colnew.daynew:has(input:focus) .cnok{background:var(--ink);color:var(--card)}
 }
+
+/* ============================================================================
+   Getimte To-Dos und die Abschnitte unter Zeitnah
+   .zsecs  = Regelmäßig, Getimt, Backlog, Erledigt (alle einklappbar); zugeklappt stehen sie dicht untereinander.
+   .zdone  = „Erledigt“ in einer Spalte: dieselbe Überschrift wie die anderen, nur ausgegraut.
+   .check.due = Abhak-Knopf eines getimten To-Dos: Kreis mit Uhrzeigern (.duesvg); abgehakt das Häkchen.
+   .duelbl = Datum klein unter dem Titel (.duenow = heute dran oder überfällig).
+   ============================================================================ */
+.zsecs{display:grid;gap:0;margin-top:14px}
+.zsecs>details.blsec{margin-top:0}
+.zsecs>details.blsec>summary{min-height:30px;margin-bottom:0}
+.zsecs>details[open]{margin-bottom:12px}
+.zsecs>details[open]>summary{margin-bottom:4px}
+.zsec .empty{padding:14px 16px;font-size:14px}
+.zsecs>details.zdone{margin:0}
+.zsecs>details.zdone>summary{padding:0;font-size:12px;opacity:.5}
+.zsecs>details.zdone>summary::before{content:none}
+.zsecs>details.zdone[open]>summary{opacity:.7}
+.check.due{position:relative}
+.check.due .duesvg{position:absolute;inset:0;width:100%;height:100%;opacity:1;fill:none;stroke:color-mix(in srgb,var(--c) 70%,var(--mute));stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .2s}
+.check.due>svg:not(.duesvg){position:relative}
+.check.due[aria-checked=true] .duesvg{opacity:0}
+.check.due.imp .duesvg{stroke:#e5261c}
+span.check.due.rmark{display:grid;place-items:center;cursor:default;flex:none}
+span.check.due.rmark:hover{background:transparent}
+.duelbl{display:flex;align-items:center;gap:4px;margin-top:1px;font:600 12px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--c) 65%,var(--mute))}
+.duelbl svg{flex:none}
+.duelbl.duenow{color:var(--c)}
+.ht .duelbl{margin-top:2px}
+.dueset .sgrp:not(:has(input[name=timed][value=on]:checked)) .rdue{display:none}
+.zsec>.list.zone{min-height:0}

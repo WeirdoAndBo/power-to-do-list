@@ -102,6 +102,54 @@ function applyRepeats() {
    changed = true;
   }
  });
+ if (applyTimed()) changed = true;
+ return changed;
+}
+/* ---------- Getimte To-Dos ----------
+   Optionales Feld task.due = 'JJJJ-MM-TT' (fehlt = nicht getimt), geht auch an Themenkarten (card.due).
+   Ein getimtes To-Do liegt in seiner Spalte im Abschnitt „Getimt“ (karte.zeit, siehe sortTimed), bis es erledigt ist.
+   Sobald sein Tag im Planungszeitraum liegt, steht es von selbst in der Tagesspalte dieses Tages (bei „Nur heute“
+   also am Tag selbst). Ist der Tag schon vorbei, ohne dass es eingeplant wurde, kommt es auf heute.
+   task.dueAuto = Tag (= due), für den es schon von selbst eingeplant wurde. Wer es danach wieder herausnimmt,
+   bekommt es nicht noch einmal. Wiederkehrend und getimt schließen sich aus (das zuletzt Eingestellte gilt). */
+const hasDue = task => !!task && DAY_KEY_PATTERN.test(task.due || '');
+// Getimt und noch offen (nur dann liegt es im Abschnitt „Getimt“)
+const isTimed = task => hasDue(task) && !task.done && !isRepeating(task);
+// „Fr 18.12.“ (mit Jahr, wenn es nicht dieses Jahr ist); heute/morgen als Wort
+function dueText(key) {
+ const word = dayLabel(key);
+ if (word === 'Heute' || word === 'Morgen') return word;
+ const date = dateOfKey(key);
+ return `${WEEKDAY_NAMES[weekdayOfKey(key)]} ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear() === planDate(0).getFullYear() ? '' : date.getFullYear()}`;
+}
+// Neues Datum setzen (null = nicht mehr getimt). War es für das alte Datum schon von selbst eingeplant,
+// kommt es dort wieder heraus; applyTimed plant es dann für das neue Datum ein.
+function setDue(task, key) {
+ const old = hasDue(task) ? task.due : null;
+ const next = DAY_KEY_PATTERN.test(key || '') ? key : null;
+ if (old === next) return false;
+ if (old && task.dueAuto === old && task.today && !task.done) setToday(task.id, false);
+ delete task.dueAuto;
+ if (next) {
+  task.due = next;
+  delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip;
+ } else delete task.due;
+ return true;
+}
+function applyTimed() {
+ const today = todayKey();
+ const last = planWindow().at(-1);
+ let changed = false;
+ [...allTasks(), ...allCards()].forEach(task => {
+  if (task.due === undefined) return;
+  if (!hasDue(task)) { delete task.due; delete task.dueAuto; changed = true; return; }
+  if (task.done || task.dueAuto === task.due || task.due > last || isRepeating(task)) return;
+  task.dueAuto = task.due;
+  changed = true;
+  const day = task.due < today ? today : task.due;
+  if (isCard(task)) setToday(task.id, true, day);
+  else if (!task.today) setToday(task.id, true, day);
+ });
  return changed;
 }
 // Letzter Zeitpunkt (bis jetzt), an dem laut Einstellung geleert wird. null = nie.

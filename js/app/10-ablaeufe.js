@@ -25,7 +25,7 @@ document.addEventListener('focusout', event => {
 // wie das Akkordeon im Overlay der Themenkarte
 function cardMenuItemsHtml(card) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${card.id}">${label}</button>`;
- return item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …')
+ return item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …') + item('tdue', 'Getimt einstellen …')
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
 // Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
@@ -309,7 +309,7 @@ const KIND_ICONS = {
  theme: ICON_CARD_SMALL
 };
 const kindOf = task => isCard(task) ? 'theme' : isList(task) ? 'list' : 'single';
-const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
+const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'due', 'dueAuto', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
 // Wiederholung, Wichtig und Tagesplan von from auf to übertragen (bei from danach weg)
 function passKindFields(from, to) {
  KIND_FIELDS.forEach(key => {

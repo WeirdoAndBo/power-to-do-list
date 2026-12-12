@@ -4,7 +4,7 @@
 // Neue Dateien unter js/app/ auch hier in FILES eintragen (gleiche Reihenfolge wie in index.html).
 // Die neue VERSION sorgt dafür, dass der Browser den neuen Service Worker installiert und die App
 // sich einmal neu lädt. Die Dateien selbst holt der Service Worker immer zuerst aus dem Netz.
-const VERSION = '1.16.6-d';
+const VERSION = '1.17.0-d';
 const CACHE = 'powerliste-' + VERSION;
 const FILES = [
   './',

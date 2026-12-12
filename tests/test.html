@@ -792,10 +792,10 @@ test('Ins Backlog verschieben (⋯ im Bearbeitungsmodus eines einzelnen To-Dos) 
  await ovPick('os', 'bl');
  await ovOk();
  expect(where('g8').backlog && saved().tasks.g8.backlog, '„g8“ ist nicht im Backlog');
- const section = $('.col[aria-label="Orga"] details.blsec');
+ const section = $('.col[aria-label="Orga"] details.blsec[data-bl="1"]');
  expect(section && !section.open, 'Backlog-Abschnitt ist nicht eingeklappt');
  await click(section.querySelector('summary'));
- const item = $('.col[aria-label="Orga"] details.blsec .titem[data-id="g8"]');
+ const item = $('.col[aria-label="Orga"] details.blsec[data-bl="1"] .titem[data-id="g8"]');
  expect(item, '„g8“ steht nicht im aufgeklappten Backlog-Abschnitt');
  await click('.subtabs .tab[data-area="orga"]');
  await sleep(150);
@@ -1775,7 +1775,7 @@ test('1.15.0: To-Do-Overlay: Art oben, „In“, Text, Notiz, Akkordeon, Abbrech
  expect($('#modal [name=ob]') && $('#modal [name=ok]') && $('#modal [name=oc]') && $('#modal [name=os]'), 'Zeile „In“ mit Bereich, Kategorie, Themenkarte und Zeitnah/Backlog/Erledigt fehlt');
  expect($('#modal [name=text]') && $('#modal textarea[name=note]'), 'Text oder Notizen fehlen');
  const secs = $$('#modal .ovacc > .acc, #modal .ovacc > .accact').map(x => x.dataset.sec || x.dataset.ov);
- expect(secs.join() === 'mark,rep,dep,del', 'Akkordeon ist nicht Markierung, Wiederkehren, Freischaltung, Löschen: ' + secs.join());
+ expect(secs.join() === 'mark,rep,due,dep,del', 'Akkordeon ist nicht Markierung, Wiederkehren, Getimt, Freischaltung, Löschen: ' + secs.join());
  expect($('#modal .ovbtns [data-v=""]') && $('#modal .ovbtns [data-v="ok"]') && $('#modal .mclose'), '„Abbrechen“, „Fertig“ oder X fehlen');
  // Text und Notiz gelten erst mit „Fertig“, „Abbrechen“ verwirft
  await setField('#modal [name=text]', 'Anders');
@@ -3515,9 +3515,9 @@ test('1.11.0: Abschnitt „Regelmäßig“: wiederholte To-Dos rutschen von selb
  expect(reg && reg.id !== 'K1' && reg.regel && reg.cat === 'arbeit' && reg.area === 'akq' && !reg.backlog, 'Wiederholtes To-Do steht nicht auf einer eigenen Regelmäßig-Karte in derselben Spalte');
  expect(d.tasks.b.in === 'K1' && !d.tasks.K1.regel, 'Die übrigen To-Dos sind nicht auf ihrer Karte geblieben');
  expect($(`.regsec .titem[data-id="ex"]`), 'Das To-Do steht nicht im Abschnitt „Regelmäßig“');
- const label = $('.zreg');
+ const label = $('.regsec > summary');
  expect(label && /Regelmäßig/.test(label.textContent), 'Überschrift „Regelmäßig“ fehlt');
- const blsec = label.parentElement.querySelector('.blsec');
+ const blsec = label.closest('.zsecs').querySelector('.blsec[data-bl="1"]');
  expect(blsec && (label.compareDocumentPosition(blsec) & 4), '„Regelmäßig“ steht nicht über dem Backlog');
  // Auch im Backlog abgelegt: kommt zurück nach „Regelmäßig“
  d = saved(); d.tasks[reg.id].backlog = true; win.localStorage.setItem(KEY, JSON.stringify(d));
@@ -4033,6 +4033,109 @@ test('1.16.6: Übersicht rutscht nicht von selbst (Heute und zurück, neu aufbau
  await click('.wrap>.switch [data-view="baum"]');
  await sleep(200);
  expect(top() === moved, `Die selbst gescrollte Stelle hält nicht: ${top()} statt ${moved}`);
+});
+// 1.17.0 (Bo): Getimte To-Dos: Datum, eigener Abschnitt, am Tag im Tagesplan, Uhr als Abhak-Knopf
+test('1.17.0: Getimt über das „+“ anlegen: Abschnitt „Getimt“, Uhr, am Tag im Tagesplan', async () => {
+ await freshApp();
+ await zeige(false);
+ const input = () => $('.colnewin[data-area="fin"]');
+ const plus = () => input().parentElement.querySelector('.cnplus');
+ await click(plus());
+ await click('.kindmenu [data-act="kindrep"]');
+ await click('.kindmenu [data-act="kinddue"]');
+ expect($('.kindmenu [data-act="kinddue"]')?.getAttribute('aria-checked') === 'true', '„Getimt“ schaltet nicht');
+ expect($('.kindmenu [data-act="kindrep"]')?.getAttribute('aria-checked') === 'false', '„Wiederkehrend“ bleibt neben „Getimt“ an');
+ const date = $('.kindmenu .kdate');
+ expect(date, 'Kein Datumsfeld unter „Getimt“');
+ const inThree = win.eval('addDaysToKey(todayKey(), 3)');
+ date.value = inThree;
+ date.dispatchEvent(new win.Event('change', { bubbles: true }));
+ await sleep(30);
+ expect($('.kindmenu .kdate'), 'Datum wählen schließt das Menü');
+ input().value = 'Steuer abgeben';
+ await pressKey(input(), 'Enter');
+ await sleep(60);
+ const task = todos().find(t => t.t === 'Steuer abgeben');
+ expect(task && task.due === inThree && !task.rep, 'Datum nicht übernommen: ' + JSON.stringify(task && task.due));
+ expect(!task.today, 'Getimtes To-Do steht schon vor seinem Tag im Tagesplan (Nur heute)');
+ const card = saved().tasks[task.in];
+ expect(card.zeit && !card.backlog && card.area === 'fin', 'Karte liegt nicht im Abschnitt „Getimt“ der Spalte');
+ const sec = $('.col[aria-label="Finanzen"] details.zeitsec');
+ expect(sec && sec.querySelector(`.titem[data-id="${task.id}"]`), 'To-Do steht nicht im Abschnitt „Getimt“');
+ expect(sec.querySelector(`.titem[data-id="${task.id}"] .check.due .duesvg`), 'Abhak-Knopf ist keine Uhr');
+ expect(sec.querySelector(`.titem[data-id="${task.id}"] .duelbl`), 'Datum steht nicht unter dem Titel');
+ // Reihenfolge der Abschnitte: Regelmäßig, Getimt, Backlog, Erledigt; alle einklappbar
+ const order = $$('.col[aria-label="Finanzen"] .zsecs > details').map(d => d.classList.contains('regsec') ? 'R' : d.classList.contains('zeitsec') ? 'G' : d.classList.contains('zdone') ? 'E' : d.dataset.bl === '1' ? 'B' : '?').join('');
+ expect(order === 'RGBE', 'Reihenfolge der Abschnitte: ' + order);
+ // Am Tag steht es im Tagesplan: Planungszeitraum 7 Tage
+ let d = saved(); d.planDays = '7'; win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ let t = saved().tasks[task.id];
+ expect(t.today && t.todayDay === inThree && t.dueAuto === inThree, 'Nicht in der Tagesspalte seines Tages: ' + t.todayDay);
+ // Herausgenommen bleibt es draußen
+ win.eval(`setToday('${task.id}', false); save(); applyRepeats(); save();`);
+ expect(!saved().tasks[task.id].today, 'Herausgenommenes getimtes To-Do kommt wieder');
+ // Erledigt: nach „Erledigt“, raus aus „Getimt“
+ await zeige(false);
+ win.eval(`toggleDone('${task.id}')`);
+ await sleep(200);
+ t = saved().tasks[task.id];
+ expect(t.done && !(saved().tasks[t.in] || {}).zeit, 'Erledigtes getimtes To-Do bleibt in „Getimt“');
+ expect($(`.col[aria-label="Finanzen"] details.zdone [data-id="${task.id}"]`), 'Erledigtes steht nicht unter „Erledigt“');
+});
+test('1.17.0: Getimt im Overlay: Datum setzen, schaltet Wiederkehren aus, überfällig kommt auf heute', async () => {
+ await freshApp();
+ await zeige(false);
+ win.eval("itemOverlay('b', 'due')");
+ await sleep(80);
+ expect(modalOpen() && !$('#modal [data-sec="due"] .accb').hidden, 'Punkt „Getimt“ ist nicht offen');
+ const past = win.eval('addDaysToKey(todayKey(), -2)');
+ const field = $('#modal [name=due]');
+ field.value = past;
+ field.dispatchEvent(new win.Event('change', { bubbles: true }));
+ await sleep(30);
+ expect($('#modal [name=timed][value=on]').checked, 'Datum wählen schaltet „An einem bestimmten Tag“ nicht ein');
+ await ovOk();
+ const s = saved();
+ expect(s.tasks.b.due === past, 'Datum nicht gespeichert');
+ expect(s.tasks.b.today && s.tasks.b.todayDay === win.eval('todayKey()'), 'Überfälliges getimtes To-Do steht nicht heute im Tagesplan');
+ // Wiederkehren einstellen nimmt das Datum weg
+ win.eval("itemOverlay('b', 'rep')");
+ await sleep(80);
+ const daily = $('#modal [name=every][value=daily]');
+ daily.checked = true;
+ daily.dispatchEvent(new win.Event('change', { bubbles: true }));
+ await sleep(30);
+ expect($('#modal [name=timed][value=none]').checked, 'Wiederkehrend lässt „Getimt“ an');
+ await ovOk();
+ expect(saved().tasks.b.rep && !saved().tasks.b.due, 'Wiederholung und Datum zugleich gespeichert');
+ // Rechtsklick-Menü hat „Getimt einstellen …“
+ $('.titem[data-id="c"]').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 }));
+ await sleep(60);
+ expect($('.ctxmenu [data-act="tdue"]'), '„Getimt einstellen …“ fehlt im Rechtsklick-Menü');
+ await click('.ctxmenu [data-act="tdue"]');
+ expect(modalOpen() && !$('#modal [data-sec="due"] .accb').hidden, '„Getimt einstellen …“ öffnet den Punkt nicht');
+ await ovCancel();
+});
+test('1.17.0: Getimtes To-Do auf einer Karte mit anderen bekommt eine eigene Karte, Datum verschieben plant um', async () => {
+ await freshApp();
+ const later = win.eval('addDaysToKey(todayKey(), 1)');
+ win.eval(`setDue(getTask('ex'), '${later}'); save(); render();`);
+ let s = saved();
+ const own = s.tasks[s.tasks.ex.in];
+ expect(own.id !== 'K1' && own.zeit && own.area === 'akq', 'Getimtes To-Do steht nicht auf einer eigenen Getimt-Karte');
+ expect(s.tasks.b.in === 'K1' && !s.tasks.K1.zeit, 'Die übrigen To-Dos sind nicht auf ihrer Karte geblieben');
+ // Planungszeitraum „Morgen“: kommt morgen in den Plan; Datum verschieben nimmt es dort heraus
+ s.planDays = 'tomorrow'; win.localStorage.setItem(KEY, JSON.stringify(s));
+ await loadApp();
+ expect(saved().tasks.ex.today && saved().tasks.ex.todayDay === later, 'Nicht für morgen eingeplant');
+ const far = win.eval('addDaysToKey(todayKey(), 10)');
+ win.eval(`setDue(getTask('ex'), '${far}'); applyRepeats(); save();`);
+ expect(!saved().tasks.ex.today, 'Nach dem Verschieben steht es noch am alten Tag');
+ // Datum weg: wieder normale Karte (Zeitnah)
+ win.eval(`setDue(getTask('ex'), null); save();`);
+ s = saved();
+ expect(!s.tasks.ex.due && !s.tasks[s.tasks.ex.in].zeit, 'Ohne Datum bleibt es in „Getimt“');
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
