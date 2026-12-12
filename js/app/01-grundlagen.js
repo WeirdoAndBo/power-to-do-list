@@ -38,7 +38,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.16.5-d';
+const APP_VERSION = '1.16.6-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';

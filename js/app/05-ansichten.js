@@ -889,6 +889,53 @@ function bereichOpenHtml(bereich, primary = true) {
 }
 
 /* ---------- Seite aufbauen ---------- */
+/* Desktop: Die Übersicht bleibt stehen, wo man sie hingescrollt hat. Gemerkt wird der oberste sichtbare Bereich
+   (offen oder zugeklappt) und wie weit sein Rand unter dem oberen Fensterrand steht. Neu aufbauen (render),
+   der Wechsel Heute → Übersicht und Neuladen (auch das automatische nach einem Update) stellen genau das wieder her.
+   Ohne das setzt der Browser die Seite zurück, sobald sie kurz kürzer ist (z. B. in „Heute“), und der offene Bereich
+   rutscht nach unten, die zugeklappten darüber kommen ins Bild. Scrollt man selbst, wird einfach neu gemerkt.
+   Am Handy steht der offene Bereich immer ganz oben, dort braucht es das nicht. */
+const SCROLL_KEY = 'powerliste-scroll';
+let scrollAnchor = (() => {
+ try { return PowerStore.isTest ? null : JSON.parse(sessionStorage.getItem(SCROLL_KEY) || 'null'); } catch (e) { return null; }
+})();
+// Oberer Rand der Übersicht im Fenster: unter der festen Kopfzeile
+function overviewTopEdge() {
+ const bar = document.querySelector('.wrap>.switch');
+ return bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().bottom : 0;
+}
+// Misst den obersten sichtbaren Bereich der Übersicht (null in „Heute“, am Handy oder ohne Bereiche)
+function measureScrollAnchor() {
+ if (isNarrow() || state.view === 'heute') return null;
+ const edge = overviewTopEdge();
+ const el = [...document.querySelectorAll('#acc>[data-cat]')].find(e => e.getBoundingClientRect().bottom > edge + 1);
+ return el ? { cat: el.dataset.cat, top: Math.round(el.getBoundingClientRect().top) } : null;
+}
+function rememberScrollAnchor() {
+ const anchor = measureScrollAnchor();
+ if (!anchor) return;
+ scrollAnchor = anchor;
+ if (!PowerStore.isTest) try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(anchor)); } catch (e) {}
+}
+// Schiebt die Seite so, dass der gemerkte Bereich wieder an derselben Stelle steht. Reicht die Seite
+// nach unten nicht, kommt unten Platz dazu (wie beim Aufklappen, deskScrollBereichToTop).
+function restoreScrollAnchor() {
+ if (!scrollAnchor || isNarrow() || state.view === 'heute') return;
+ const el = document.querySelector(`#acc>[data-cat="${CSS.escape(scrollAnchor.cat)}"]`);
+ if (!el) return;
+ const y = Math.max(0, Math.round(el.getBoundingClientRect().top + scrollY - scrollAnchor.top));
+ if (Math.abs(y - scrollY) < 1) return;
+ const acc = $('#acc');
+ const missing = y + innerHeight - document.documentElement.scrollHeight;
+ if (missing > 0) acc.style.minHeight = (acc.offsetHeight + missing) + 'px';
+ scrollTo({ top: y, behavior: 'instant' });
+}
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+let scrollAnchorFrame = 0;
+addEventListener('scroll', () => {
+ if (scrollAnchorFrame) return;
+ scrollAnchorFrame = requestAnimationFrame(() => { scrollAnchorFrame = 0; rememberScrollAnchor(); });
+}, { passive: true });
 // Baut die ganze Seite aus state neu auf. Nach jeder Änderung an state aufrufen (nach save()).
 function render() {
  closeKatMenu();
@@ -947,6 +994,9 @@ function render() {
   const sectionCols = section.querySelector('.cols');
   return [section.dataset.cat, { left: sectionCols ? sectionCols.scrollLeft : 0, tops: sectionCols ? [...sectionCols.children].map(col => col.scrollTop) : [] }];
  }));
+ // Wo die Übersicht gerade steht (frisch gemessen; kommt man aus „Heute“, gilt das zuletzt Gemerkte)
+ const anchorNow = measureScrollAnchor();
+ if (anchorNow) scrollAnchor = anchorNow;
  const openIds = openBereichIds();
  $('#acc').innerHTML = bereiche.map(b => b === openBereich ? bereichOpenHtml(b, true)
   : openIds.includes(b.id) ? bereichOpenHtml(b, false) : bereichBarHtml(b)).join('')
@@ -975,6 +1025,7 @@ function render() {
   }
  }
  lastRenderedBereich = state.openCat;
+ restoreScrollAnchor();
  updateColumnEdges();
  markTouchStrips();
  deskSyncTarget(true);
