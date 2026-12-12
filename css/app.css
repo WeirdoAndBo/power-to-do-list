@@ -2142,13 +2142,14 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
    1.16.3 (Bo): Feld „Neues To-Do“ am Spaltenende (Desktop, Übersicht .colnew und Tagesplan .colnew.daynew)
    - Ein einziges großes, gestricheltes Feld, so breit wie die To-Dos der Spalte. Der „+“-Kreis steht links IM Feld,
      das eigentliche Eingabefeld hat keinen eigenen Rand mehr. Kein stehender Strich (Cursor) mehr vor „Neues To-Do“.
+   - Ecken so rund wie die To-Do-Karten (16px).
    - Beim Tippen: weißes Feld mit durchgezogenem Rand in der Bereichsfarbe, das „+“ weicht dem Haken rechts im Feld.
    - Text steht drin, Feld nicht angeklickt: Rand durchgezogen, sonst wie im Ruhezustand.
    Die Selektoren sind absichtlich so lang, damit sie die älteren Regeln (1.14.2 und das „+“ mit Fokus) sicher schlagen.
    ===================================================================== */
 @media(min-width:601px){
  .colnew.colnew.colnew,.colnew.colnew.colnew:focus-within:has(.cnplus:focus){
-  padding:0 6px;min-height:42px;gap:6px;border-radius:12px;border:1.5px dashed rgb(255 255 255/.7);
+  padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed rgb(255 255 255/.7);
   background:transparent;box-shadow:none;color:#fff;cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
  .colnew.colnew.colnew:hover{background:rgb(255 255 255/.08)}
  .colnew.colnew.colnew.daynew,.colnew.colnew.colnew.daynew:focus-within:has(.cnplus:focus){
