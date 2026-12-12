@@ -125,6 +125,7 @@ Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------
 | Wer gehört zu wem                      | `goalsOf`, `taskAndAllBefore`, `parentsOf`, `openNeeds`, `pathsToGoals` |
 | In welchem Bereich/welcher Kategorie   | `bereicheOf`, `kategorieIn`, `isIn`, `placeOf` |
 | Wohin Neues ohne genaue Kategorie kommt | `eingangOf(bereich)`: sichtbare Sammlung, sonst erste sichtbare Spalte. Gilt für Schnelleingabe, runden „+“-Knopf, Eingabe im Tagesplan und Ziehen auf eine Bereich-Leiste |
+| Eintragen aus einem Eingabefeld | `enterEntry(input, place)` für alle vier Felder (Schnelleingabe `quickAdd`, runder Knopf `fabAdd`, Spaltenende `colNewAdd`, Tagesspalte `dayNewAdd`); Platz in der Spalte `entryPrio`, Frage nach dem Bereich `askBereich` |
 | Tab „Heute“                            | `heuteViewHtml`, `setToday`, `saveDayOrder`    |
 | Schalter „Machbar“                     | `machbarSwitchHtml`, `setMachbar`; Spalten: `machbarColumnHtml`, `cardHtml`, `backlogRowHtml` |
 | Karten ziehen (Reihenfolge, andere Kategorie) | Abschnitt „Ziehen“ Nr. 3 (`dragCard`, `dropItems`), `dropCard` speichert die Reihenfolge über `prio` |
