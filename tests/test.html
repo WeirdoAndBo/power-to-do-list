@@ -2504,7 +2504,9 @@ test('1.4.0, Desktop: Bereich füllt die Höhe, Filter mittig im Kopf, kein Einr
  expect(Math.abs(open.getBoundingClientRect().top - head) < 2, 'Bereich schließt oben nicht bündig an die Kopfleiste an');
  expect(open.getBoundingClientRect().bottom > win.innerHeight - 70, 'Offener Bereich füllt die Höhe nicht');
  const nextBar = $('#acc > .catbar:not(.new)');
- expect(nextBar.getBoundingClientRect().top < win.innerHeight, 'Vom nächsten Bereich schaut kein Streifen hervor');
+ // 1.15.1 (Bo): Der offene Bereich füllt die ganze Höhe, der nächste beginnt erst unter dem Fensterrand
+ expect(nextBar.getBoundingClientRect().top >= win.innerHeight - 1, 'Vom nächsten Bereich schaut noch ein Streifen hervor');
+ expect(open.getBoundingClientRect().bottom > win.innerHeight - 12, 'Offener Bereich reicht nicht bis unten');
  const filter = open.querySelector('.mfilter').getBoundingClientRect(), cathead = open.querySelector('.cathead').getBoundingClientRect();
  expect(filter.top >= cathead.top && filter.bottom <= cathead.bottom && Math.abs((filter.left + filter.right) / 2 - (cathead.left + cathead.right) / 2) < 3, '„Alles / Nur Startklares“ sitzt nicht mittig im Kopf');
  expect(filter.height <= 34, '„Alles / Nur Startklares“ ist nicht flach');
@@ -2525,6 +2527,8 @@ test('1.4.0, Desktop: runder „+“-Knopf rechts unten öffnet Eingaben für di
  expect(win.getComputedStyle(button).boxShadow !== 'none', 'Knopf hat keinen Schatten');
  await click(button);
  const fields = $$('.fabin');
+ // 1.15.1 (Bo): Keine Zeile ist gleich aktiv, jede zeigt ihr „+“ (Auswahl der Kartenart)
+ expect(!fields.includes(doc.activeElement) && $$('.fabfield').every(f => !f.classList.contains('typing') && f.querySelector('.fabplus').offsetParent !== null), 'Nach dem Klick ist schon eine Zeile aktiv, statt überall das „+“ zu zeigen');
  expect(fab.classList.contains('open') && fields.length === saved().cats.length, 'Nicht für jeden Bereich eine Eingabezeile');
  expect(fields[0].placeholder === 'Neues To-Do Arbeit' && fields[1].placeholder === 'Neues To-Do Privat', 'Hinweistext „Neues To-Do <Bereich>“ fehlt');
  expect(button.getAttribute('aria-expanded') === 'true' && /schließen/.test(button.getAttribute('aria-label')), 'Knopf wird nicht zum Schließen-Knopf');
@@ -2546,6 +2550,21 @@ test('1.4.0, Desktop: runder „+“-Knopf rechts unten öffnet Eingaben für di
  expect(shows($('.fabbtn')), 'Mit allen Bereichen zu fehlt der Knopf');
  await click('.wrap>.switch [data-view="heute"]');
  expect(!shows($('.fabbtn')) && shows($('#qin')), 'In „Heute“ steht der Knopf statt der eigenen Eingabezeile');
+ // 1.15.1 (Bo): Tagesplan mit mehreren Tagen: keine Leiste unten (jede Spalte hat ihr Feld), dafür der runde Knopf
+ localStorage.setItem(KEY, JSON.stringify({ ...testData(), view: 'heute', planDays: '3' }));
+ await loadApp();
+ expect(shows($('.fabbtn')) && !shows($('.dock')), 'Im Tagesplan mit mehreren Tagen fehlt der runde Knopf oder die Leiste unten ist noch da');
+ const lastCol = $$('#daylist .dcol').pop().getBoundingClientRect();
+ expect(lastCol.bottom <= $('.fabbtn').getBoundingClientRect().top + 1, 'Die Tagesspalten reichen unter den runden Knopf');
+ await click('.fabbtn');
+ expect($('#fab').classList.contains('open') && !$$('.fabin').includes(doc.activeElement), 'Knopf öffnet die Zeilen nicht oder aktiviert gleich eine');
+ const inTag = $('.fabin');
+ inTag.value = 'Aus dem Tagesplan in die Sammlung';
+ await pressKey(inTag, 'Enter');
+ const ausTag = todos().find(t => t.t === 'Aus dem Tagesplan in die Sammlung');
+ expect(ausTag && where(ausTag).cat === 'arbeit' && !ausTag.today, 'To-Do aus dem Tagesplan landet nicht ungeplant in der Sammlung von Arbeit');
+ expect($('#fab').classList.contains('open'), 'Nach dem Eintragen schließen die Zeilen im Tagesplan');
+ await undoLast();
 });
 test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async () => {
  await freshApp();
