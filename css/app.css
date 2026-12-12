@@ -1461,6 +1461,13 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .renin{font:inherit;color:inherit;background:color-mix(in srgb,#fff 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,#fff 60%,transparent);letter-spacing:inherit;text-transform:none}
 .colhead h2:has(.renin){flex:1;min-width:0}
 .catbar b:has(.renin),.cathead .cname:has(.renin){flex:1;min-width:0}
+/* 1.16.2 (Bo): Bereichsname bearbeiten am Desktop (Doppelklick auf den Kopf): das Eingabefeld liegt über der ganzen
+   Kopfzeile. Filter „Alles / Nur Startklares“ (mittig darübergelegt), Planungsmodus, Trichter und Pfeil treten so lange zurück. */
+@media(min-width:601px){
+ .cat.open:has(>.cathead .renaming)>.mfilter,
+ .cat.open>.cathead:has(.renaming)>:not(.ctm){display:none}
+ .cat.open>.cathead:has(.renaming) .ctm{flex:1 1 auto}
+}
 
 .renaming{display:flex;align-items:center;gap:2px}
 .colhead h2.renaming{flex:1;min-width:0}
