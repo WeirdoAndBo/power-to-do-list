@@ -184,7 +184,7 @@ function kindMenuHtml(key) {
  const kind = k => `<button role="menuitemradio" data-act="kindpick" data-kind="${k}" aria-checked="${choice.kind === k}">${KIND_ICONS[k]}${KIND_NAMES[k]}<b class="kmark" aria-hidden="true"></b></button>`;
  const pressed = (on, attrs, label) => `<button type="button" ${attrs} aria-pressed="${!!on}">${label}</button>`;
  return `<p class="qhq">Neuer Eintrag als</p>` + kind('single') + kind('list') + kind('theme')
-  + `<hr><button role="menuitemcheckbox" class="repitem" data-act="kindrep" aria-checked="${!!rep}">${ICON_REPEAT_SMALL}Wiederholen<i></i></button>`
+  + `<hr><button role="menuitemcheckbox" class="repitem" data-act="kindrep" aria-checked="${!!rep}">${ICON_REPEAT_SMALL}Wiederkehrend<i></i></button>`
   + (rep ? `<div class="krepset"><div class="kmode" role="group" aria-label="Wie oft">`
     + pressed(rep.daily, 'data-act="kindmode" data-v="daily"', 'Täglich') + pressed(!rep.daily, 'data-act="kindmode" data-v="weekly"', 'Wochentage') + `</div>`
     + (rep.daily ? '' : `<div class="kdays" role="group" aria-label="Wochentage">`

@@ -3566,7 +3566,7 @@ test('1.14.0: Menü am „+“: Art und Wiederholung wählen, Menü bleibt offen
  expect($('.kindmenu'), 'Tipp auf eine Art schließt das Menü');
  expect(plus().classList.contains('kchosen') && plus().querySelector('svg path[d^="M9.6"]'), 'Das „+“ zeigt nicht das Listensymbol');
  await click('.kindmenu [data-act="kindrep"]');
- expect($('.kindmenu [data-act="kindrep"]')?.getAttribute('aria-checked') === 'true', '„Wiederholen“ schaltet nicht');
+ expect($('.kindmenu [data-act="kindrep"]')?.getAttribute('aria-checked') === 'true', '„Wiederkehrend“ schaltet nicht');
  await click('.kindmenu [data-act="kindmode"][data-v="weekly"]');
  const days = $$('.kindmenu [data-act="kindday"]');
  expect(days.length === 7, 'Keine Wochentage nach „Wochentage“');
