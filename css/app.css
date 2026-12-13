@@ -2472,3 +2472,10 @@ span.check.due.rmark:hover{background:transparent}
 .ad-eingabe .h1{height:auto}
 .anl-demo.play .h1{animation-name:anl-newcard}
 @keyframes anl-newcard{0%,52%{max-height:0;opacity:0;margin-top:0}64%,100%{max-height:30px;opacity:1;margin-top:5px}}
+/* Tagesplan: Der Planungsschalter tritt hinter den Abhakkreis zurück. Eingeschaltet ist er Ton in Ton mit der
+   Karte (helle Spur in der Bereichsfarbe, Knopf etwas kräftiger), damit der Kreis das Auffälligste in der Zeile bleibt. */
+.vheute .today[aria-checked=true] i{background:color-mix(in srgb,var(--c) 18%,var(--card))}
+.vheute .today[aria-checked=true] i::after{background:color-mix(in srgb,var(--c) 45%,var(--card));box-shadow:none}
+.vheute .today:not([aria-checked=true]) i{background:color-mix(in srgb,var(--mute) 22%,var(--card))}
+.vheute .today:not([aria-checked=true]) i::after{background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--mute) 30%,transparent)}
+.vheute .today.hasday span{color:var(--mute);font-weight:500}
