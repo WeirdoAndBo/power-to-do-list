@@ -12,7 +12,8 @@
                   wer es an dem Tag wieder herausnimmt, bekommt es erst am nächsten fälligen Tag wieder.
    Beides erledigt applyRepeats() beim Öffnen, beim Zurückkehren zur App und nach dem Einstellen.
    Abhaken (toggleDone) nimmt ein wiederholtes To-Do nicht aus seiner Kette: Am nächsten fälligen Tag wartet, was
-   danach kommt, wieder darauf. Nach dem letzten Tag ist es ein ganz normales To-Do (bleibt so, wie es ist). */
+   danach kommt, wieder darauf. Bis dahin steht es abgehakt an seiner Stelle, nicht in „Erledigt“ (doneUntilNext);
+   nur am letzten fälligen Tag einer begrenzten Wiederholung kommt es beim Abhaken nach „Erledigt“. Nach dem letzten Tag ist es ein ganz normales To-Do (bleibt so, wie es ist). */
 const WEEKDAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 function addDaysToKey(key, days) {
@@ -55,6 +56,22 @@ function isRepeating(task) {
  const last = repLastDay(task.rep);
  return !last || todayKey() <= last;
 }
+// Nächster fälliger Tag nach key ('JJJJ-MM-TT'); null = keiner mehr, die Wiederholung endet vorher.
+// Das Muster wiederholt sich spätestens nach 21 Tagen (Wochentage × jeder 2. oder 3. Tag).
+function nextDueAfter(rep, key) {
+ const start = key < rep.from ? rep.from : addDaysToKey(key, 1);
+ const last = repLastDay(rep);
+ for (let ahead = 0; ahead < 21; ahead++) {
+  const day = addDaysToKey(start, ahead);
+  if (last && day > last) return null;
+  if (isDueOn(rep, day)) return day;
+ }
+ return null;
+}
+// Abgehakt, kommt aber noch einmal wieder: bleibt abgehakt an seiner Stelle (meist „Regelmäßig“) stehen und kommt
+// nicht nach „Erledigt“. Erst wer es am letzten fälligen Tag einer begrenzten Wiederholung abhakt, findet es in
+// „Erledigt“ (dann gibt es keinen nächsten fälligen Tag mehr).
+const doneUntilNext = task => !!task && task.done && isRepeating(task) && !!nextDueAfter(task.rep, todayKey());
 const isDaily = rep => rep.days.length === 7 && repEvery(rep) === 1;
 // „Täglich“, „Jeden 2. Tag“, „Jede Woche Mo, Do“; mit long zusätzlich das Ende („, bis Fr 18.12.“)
 function repText(rep, long = false) {
