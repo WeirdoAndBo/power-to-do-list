@@ -58,10 +58,13 @@ async function toggleDone(id, mirrorEl = null) {
   return;
  }
  const els = [...new Set([document.querySelector(`#acc .titem:not(.mirror)[data-id="${id}"], #acc .card[data-id="${id}"]`), mirrorEl])].filter(Boolean);
+ // Ein wiederholtes To-Do, das noch wiederkommt, bleibt in den Spalten abgehakt stehen (doneUntilNext):
+ // dort nur das Häkchen zeigen, nicht ausblenden. Im Tagesplan wandert es wie alles nach „Heute geschafft“.
+ const stays = isRepeating(task) && !!nextDueAfter(task.rep, todayKey()) && state.view !== 'heute';
  if (els.length && state.anim) {
   els.forEach(el => {
    el.querySelector('.check')?.setAttribute('aria-checked', 'true');
-   el.classList.add('leaving');
+   if (!stays) el.classList.add('leaving');
   });
   await new Promise(resolve => setTimeout(resolve, 320));
  }
