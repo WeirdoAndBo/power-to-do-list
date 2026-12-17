@@ -578,12 +578,19 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
+ // Handy: Unten in jeder aufgeklappten Themenkarte eine „+“-Linie für ein neues To-Do am Ende der Karte
+ // (auch in einer leeren Karte). Am Desktop ausgeblendet (CSS).
+ const last = all.at(-1);
+ const addLine = theme && !closed && !card.done
+  ? `<button type="button" class="ins tadd" data-act="tins" data-card="${card.id}" data-after="${last ? last.id : ''}" style="--c:${color}"`
+   + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}">${insertLabelHtml('To-Do')}</button>`
+  : '';
  return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
   // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
-  + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div></article>`;
+  + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div>${addLine}</article>`;
 }
 // Was im Kasten „Erledigt“ einer Spalte steht: erledigte To-Dos ihrer Karten und erledigte Karten, neueste zuerst.
-// Wiederholtes, das noch einmal wiederkommt, bleibt abgehakt an seiner Stelle (doneUntilNext) und fehlt hier,
+// Wiederholtes, das noch einmal wiederkommt, steht in der Übersicht offen an seiner Stelle (looksOpen) und fehlt hier,
 // damit es auch „Erledigt leeren“ nicht löscht.
 function doneItemsIn(bereichId, kategorieId) {
  const here = card => isIn(card, bereichId, kategorieId);

@@ -611,6 +611,9 @@ function openTodoInsert(cardId, kind, refId) {
  const ref = getTask(refId);
  if (kind === 'before' && itemOf(refId)) itemOf(refId).before(box);
  else if (itemOf(refId)) itemOf(refId).after(box);
+ // Ohne Bezug (leere Karte, Feld fürs erste To-Do) oben; ist der Bezug gerade nicht zu sehen (z. B. die „+“-Linie
+ // unten in der Karte zeigt auf ein erledigtes oder eingeklapptes To-Do), unten in der Karte
+ else if (refId && kind === 'at') cardEl.querySelector('.tlist')?.append(box);
  else cardEl.querySelector('.tlist')?.prepend(box);
  if (!box.isConnected) cardEl.querySelector('.tlist').append(box);
  const input = box.querySelector('input');
