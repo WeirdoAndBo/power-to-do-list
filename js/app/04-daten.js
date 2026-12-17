@@ -527,7 +527,9 @@ function adoptLoose() {
 // sie merken sich in todayBy, wer sie mitgenommen hat. Beim Ausschalten gehen nur die
 // mit raus, die mitgenommen wurden – selbst markierte bleiben. Gibt die Anzahl der
 // mitgenommenen bzw. mit entfernten Vorher-To-Dos zurück.
-const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0)) + 1;
+// Auch Plätze kommender Wiederholungen (repOrder) zählen mit, damit Neues unter ihnen landet
+const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0),
+ ...Object.values(state.tasks).flatMap(t => Object.values(t.repOrder || {}).filter(Number.isFinite))) + 1;
 // day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
 // geplant, wechselt es (mit allem, was es mitgenommen hat) auf den neuen Tag.
 function setToday(id, on, day = planDefaultDay()) {
