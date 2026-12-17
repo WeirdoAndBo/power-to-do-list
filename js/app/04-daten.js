@@ -269,7 +269,9 @@ function placeTodo(id, cardId, refId, side, chain) {
 // Gibt 'out', 'in' oder null (nichts geändert) zurück.
 function placeInSection(card, sec) {
  if (!card) return null;
- const list = [card, ...todosOf(card)].filter(t => !t.done && (isRepeating(t) || hasDue(t)));
+ // Abgehaktes Wiederholtes, das noch wiederkommt (doneUntilNext), steht sichtbar an seiner Stelle und zählt mit:
+ // Wer seine Karte herauszieht, findet sie nach dem Abhaken und am nächsten fälligen Tag dort wieder.
+ const list = [card, ...todosOf(card)].filter(t => (!t.done || doneUntilNext(t)) && (isRepeating(t) || hasDue(t)));
  if (!list.length) return null;
  if (sec) {
   if (!list.some(t => t.frei)) return null;
