@@ -2483,3 +2483,12 @@ span.check.due.rmark:hover{background:transparent}
 .vheute .today:not([aria-checked=true]) i{background:color-mix(in srgb,var(--mute) 22%,var(--card))}
 .vheute .today:not([aria-checked=true]) i::after{background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--mute) 30%,transparent)}
 .vheute .today.hasday span{color:var(--mute);font-weight:500}
+
+/* Handy: „+“-Linie unten in jeder aufgeklappten Themenkarte (neues To-Do am Ende der Karte). Am Desktop aus;
+   ausgeblendet, solange in der Karte schon ein Eingabefeld offen ist oder gezogen wird. */
+.tc>.tadd{display:none}
+@media(hover:none){
+ .tc>.tadd{display:block;height:30px;margin:0 0 -2px;opacity:.55}
+ .tc>.tadd::before{left:14px;right:14px}
+ .tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
+}
