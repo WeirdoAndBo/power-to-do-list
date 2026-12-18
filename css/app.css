@@ -2502,3 +2502,8 @@ span.check.due.rmark:hover{background:transparent}
 .litem.lhead .lt{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:16px;padding:7px 0 3px;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .litem.lhead .ldel{margin-top:0}
 .ov:not([data-kind=list]) .acc[data-sec=lmode]{display:none}
+/* An- bzw. Abgehaktes gesammelt ganz oben bzw. unten: feine Linie zum Rest. Im Overlay passen sich die Texte von
+   „Angehaktes steht“ / „Abgehaktes steht“ der gewählten Listenart an. */
+.litem.lsep{border-bottom:1px solid color-mix(in srgb,var(--c) 35%,transparent);padding-bottom:4px;margin-bottom:4px}
+.litem.lsepb{border-top:1px solid color-mix(in srgb,var(--c) 35%,transparent);padding-top:4px;margin-top:4px}
+.lmodeset:has(input[name=lmode][value=pick]:checked) .lck,.lmodeset:not(:has(input[name=lmode][value=pick]:checked)) .lpk{display:none}
