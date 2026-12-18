@@ -4632,6 +4632,46 @@ test('1.26.0: Abhakliste: Abgehaktes unten im Abschnitt oder gesammelt ganz unte
  expect(shown() === 'h1,a,h2,e,b,c', 'Wieder geöffnet nicht zurück in seinem Abschnitt: ' + shown());
  expect(saved().tasks.g8.list.map(i => i.id).join(',') === 'h1,a,b,h2,c,e', 'Gespeicherte Reihenfolge verändert: ' + saved().tasks.g8.list.map(i => i.id).join(','));
 });
+// 1.25.1: Die „+“-Linie unten in einer aufgeklappten Themenkarte gibt es auch am Desktop, auch in einer leeren Karte
+test('1.25.1 Desktop: „+“-Linie unten in der Themenkarte, auch in einer leeren Karte', async () => {
+ frame.style.width = '1100px';
+ await sleep(200);
+ try {
+  const d = gapData();
+  d.tasks.CE = { ...d.tasks.CQ, id: 'CE', t: 'Leer', prio: 10 };
+  localStorage.setItem(KEY, JSON.stringify(d));
+  await loadApp();
+  const line = id => $(`.tc[data-id="${id}"]>.tadd`);
+  const shownLine = id => line(id) && win.getComputedStyle(line(id)).display !== 'none' && line(id).getBoundingClientRect().height > 0;
+  expect(shownLine('CE') && shownLine('CQ'), '„+“-Linie fehlt am Desktop in der leeren oder der vollen Themenkarte');
+  expect(!line('CP'), 'Karte ohne Themenkopf hat eine „+“-Linie');
+  await click(line('CE'));
+  let input = $('.tc[data-id="CE"] .tinsrow .tinput');
+  expect(input && !shownLine('CE'), 'Feld in der leeren Karte geht nicht auf oder die Linie bleibt stehen');
+  input.value = 'Erstes';
+  await pressKey(input, 'Enter');
+  input = $('.tc[data-id="CE"] .tinsrow .tinput');
+  expect(input, 'Nach Enter geht kein neues Feld auf');
+  input.value = 'Zweites';
+  await pressKey(input, 'Enter');
+  await pressKey($('.tc[data-id="CE"] .tinsrow .tinput'), 'Escape');
+  const inCard = id => todos().filter(t => t.in === id).sort((a, b) => a.ord - b.ord).map(t => t.t).join();
+  expect(inCard('CE') === 'Erstes,Zweites', 'To-Dos in der leeren Karte falsch: ' + inCard('CE'));
+  expect(todos().filter(t => t.in === 'CE').every(t => !t.needs.length), 'Neue To-Dos hängen in einer Kette');
+  await click(line('CQ'));
+  input = $('.tc[data-id="CQ"] .tinsrow .tinput');
+  input.value = 'Q drei';
+  await pressKey(input, 'Enter');
+  await pressKey($('.tc[data-id="CQ"] .tinsrow .tinput'), 'Escape');
+  expect(inCard('CQ') === 'Q eins,Q zwei,Q drei', 'Neues To-Do steht nicht am Ende der Karte: ' + inCard('CQ'));
+  await click($('.tc[data-id="CQ"] .chd .cfold'));
+  expect(!line('CQ'), 'Zugeklappte Karte hat noch eine „+“-Linie');
+ } finally {
+  frame.style.width = '';
+  await sleep(200);
+  await freshApp();
+ }
+});
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';

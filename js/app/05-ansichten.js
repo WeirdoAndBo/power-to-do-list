@@ -593,8 +593,8 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
- // Handy: Unten in jeder aufgeklappten Themenkarte eine „+“-Linie für ein neues To-Do am Ende der Karte
- // (auch in einer leeren Karte). Am Desktop ausgeblendet (CSS).
+ // Unten in jeder aufgeklappten Themenkarte eine „+“-Linie für ein neues To-Do am Ende der Karte
+ // (auch in einer leeren Karte). Am Handy ab 1.23.0, am Desktop ab 1.25.1.
  const last = all.at(-1);
  const addLine = theme && !closed && !card.done
   ? `<button type="button" class="ins tadd" data-act="tins" data-card="${card.id}" data-after="${last ? last.id : ''}" style="--c:${color}"`

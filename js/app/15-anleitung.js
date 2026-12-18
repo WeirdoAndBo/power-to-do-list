@@ -369,7 +369,8 @@ function anleitungHtml() {
   + '<p>Später weitere To-Dos dazu: unten in der aufgeklappten Karte auf die „+“-Linie tippen.</p>',
   anlWay('Gleich als Themenkarte', 'Auf das „+“ vorne im Eingabefeld klicken und „Themenkarte“ wählen.', 'Das Thema eintippen, Enter.')
   + anlWay('Kurzer Weg', 'Text eintippen und Umschalt + Enter drücken.', '„Als Themenkarte erstellen“ wählen.')
-  + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Dann wird es von selbst eine Themenkarte.'))),
+  + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Dann wird es von selbst eine Themenkarte.')
+  + '<p>Später weitere To-Dos dazu: unten in der aufgeklappten Karte auf die „+“-Linie klicken.</p>')),
 
  anlQ('Wie gebe ich einer Karte eine Überschrift oder ändere sie?', anlFor(
   anlSteps('Steht oben „Kartenthema“: einmal antippen. Gibt es schon eine Überschrift: doppelt antippen.', 'Eintippen oder ändern.', 'Daneben tippen. Das speichert.'),
