@@ -2490,3 +2490,14 @@ span.check.due.rmark:hover{background:transparent}
  .tc>.tadd::before{left:14px;right:14px}
  .tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
 }
+
+/* Listenart und Zwischenüberschriften. Anhakliste (data-mode="pick"): angehakte Punkte etwas fetter, nicht
+   durchgestrichen, oben im Abschnitt. Zwischenüberschrift („---Klamotten“): ohne Kästchen, in Großbuchstaben, in
+   der Farbe des Bereichs (zur Schrift hin abgedunkelt, damit auch blasse Farben lesbar bleiben). */
+.litem.lon .lt{font-weight:650;color:var(--ink)}
+.llist[data-mode=pick] .litem:not(.lon):not(.lhead) .lt{color:color-mix(in srgb,var(--ink) 78%,var(--mute))}
+.litem.lhead{min-height:26px}
+.litem.lhead:not(:first-child){margin-top:8px}
+.litem.lhead .lt{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:16px;padding:7px 0 3px;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
+.litem.lhead .ldel{margin-top:0}
+.ov:not([data-kind=list]) .acc[data-sec=lmode]{display:none}

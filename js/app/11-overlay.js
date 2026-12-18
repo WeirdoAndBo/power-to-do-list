@@ -397,6 +397,18 @@ function unlockHandlers(id) {
  };
 }
 
+/* Listenart (nur bei Listen sichtbar, siehe .ov[data-kind]): Abhakliste (Standard) oder Anhakliste (task.listMode) */
+const LIST_MODES = [
+ ['check', 'Abhakliste', 'Abgehaktes wird durchgestrichen und rutscht nach unten.'],
+ ['pick', 'Anhakliste', 'Eine Sammlung zum Auswählen: Angehaktes steht fett oben, ohne Haken wieder an seinem Platz.']
+];
+const listModeName = mode => LIST_MODES.find(m => m[0] === mode)[1];
+const listModeBodyHtml = task => `<div class="hset lmodeset"><div class="sgrp">${LIST_MODES.map(([value, label, sub]) =>
+ `<label class="srow"><input type="radio" name="lmode" value="${value}"${(isPickList(task) ? 'pick' : 'check') === value ? ' checked' : ''}>`
+ + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div>`
+ + `<p class="snote">Zwischenüberschrift: drei Bindestriche vor den Punkt, z. B. „---Klamotten“.</p></div>`;
+const ICON_LIST_MODE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5l2 2 3.5-4M12 7.5h8.5M12 16.5h8.5M4 14h4.5v4.5H4z"/></svg>';
+
 /* ---- Overlay eines To-Dos oder einer Themenkarte ----
    openSec = Akkordeon-Punkt, der gleich offen ist ('mark', 'rep', 'dep', 'del'; vom Rechtsklick-Menü). */
 async function itemOverlay(id, openSec = '') {
@@ -433,6 +445,7 @@ async function itemOverlay(id, openSec = '') {
   + ovAccHtml('rep', 'Wiederkehren einstellen', repBodyHtml(item), { value: repValueText(rep), open: openSec === 'rep', icon: ICON_REPEAT_SMALL })
   + ovAccHtml('due', 'Getimt', dueBodyHtml(item), { value: dueValueText(hasDue(item) ? item.due : null), open: openSec === 'due', icon: ICON_CLOCK_SMALL })
   + (asCard || item.done ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep', icon: ICON_LINK_SMALL }))
+  + (asCard || item.done ? '' : ovAccHtml('lmode', 'Listenart', listModeBodyHtml(item), { value: listModeName(isPickList(item) ? 'pick' : 'check'), open: openSec === 'lmode', icon: ICON_LIST_MODE }))
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
    asCard ? `Die Themenkarte${openTodos.length ? ` mit ${todosOf(item).length} To-Do${pluralS(todosOf(item).length)}` : ''} löschen?` : 'Dieses To-Do löschen?',
@@ -509,7 +522,7 @@ async function itemOverlay(id, openSec = '') {
    const t = getTask(item.id);
    if (!t || !isList(t)) return;
    const text = listAsText(t);
-   const count = (t.list || []).length;
+   const count = listPoints(t).length;
    if (await copyText(text)) { toast(`Liste kopiert (${count} ${count === 1 ? 'Punkt' : 'Punkte'}).`, false, true); return; }
    // Notlösung: Text markiert zeigen, dann geht „Kopieren“ über das Menü des Handys
    if (!box.querySelector('.copyarea')) {
@@ -544,6 +557,7 @@ async function itemOverlay(id, openSec = '') {
    }
    box.querySelector('[data-sec=due] .accv').textContent = dueValueText(dueFromVals(readModalValues(box)));
   }
+  if (name === 'lmode') box.querySelector('[data-sec=lmode] .accv').textContent = listModeName(readModalValues(box).lmode);
   if (event.target.closest('.tags')) box.querySelector('[data-sec=mark] .accv').textContent = markValueText(markChecked(box));
  };
  const r = await ovRun(html, handlers, onChange, box => {
@@ -573,6 +587,9 @@ async function itemOverlay(id, openSec = '') {
  if (v.kind && v.kind !== kindNow && !item.done) {
   const result = changeKind(item.id, v.kind);
   if (result) item = result;
+ }
+ if (v.lmode && isList(item) && !isCard(item)) {
+  if (v.lmode === 'pick') item.listMode = 'pick'; else delete item.listMode;
  }
  // Ort, Zeitnah/Backlog, Erledigt
  await applyPlace(item, { b: v.ob || '', k: getBereich(v.ob) && getBereich(v.ob).subs.length ? v.ok : '', c: isCard(item) ? '' : v.oc || '', s: v.os || 'now' }, ownC);

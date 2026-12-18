@@ -272,7 +272,7 @@ function anleitungHtml() {
   + ANL_FIGS.bearbeiten()),
 
  anlQ('Wie öffne ich die Einstellungen eines To-Dos?', anlFor(anlSteps(ANL_SET_HANDY), anlSteps(ANL_SET_DESK))
-  + `<p>In den Einstellungen findest du: oben die Art (Einzel-To-Do, Liste, Themenkarte), darunter <b>wo</b> es liegt (Bereich, Kategorie, Karte, Zeitnah, Backlog oder Erledigt), den Namen und Notizen. Darunter zum Aufklappen: Markierung, Wiederkehren, Getimt und Freischaltung. Ganz unten: Löschen.</p>
+  + `<p>In den Einstellungen findest du: oben die Art (Einzel-To-Do, Liste, Themenkarte), darunter <b>wo</b> es liegt (Bereich, Kategorie, Karte, Zeitnah, Backlog oder Erledigt), den Namen und Notizen. Darunter zum Aufklappen: Markierung, Wiederkehren, Getimt, Freischaltung und bei Listen die Listenart. Ganz unten: Löschen.</p>
   <p>Erst <b>Fertig</b> übernimmt die Änderungen. <b>Abbrechen</b> oder das X verwerfen sie.</p>`),
 
  anlQ('Wie schreibe ich eine Notiz zu einem To-Do?', anlFor(
@@ -354,7 +354,12 @@ function anleitungHtml() {
    <li><b>Neuer Punkt:</b> „+ Punkt“ unter den Punkten.</li>
    <li><b>Text ändern:</b> den Punkt doppelt antippen (Desktop: doppelt klicken).</li>
    <li><b>Abhaken:</b> das Kästchen vor dem Punkt. Ein Tipp auf den Ring vor dem Namen hakt die ganze Liste ab.</li>
+   <li><b>Zwischenüberschrift:</b> drei Bindestriche vor den Punkt schreiben, zum Beispiel „---Klamotten“. Sie hat kein Kästchen und lässt sich ziehen wie jeder Punkt.</li>
   </ul>`),
+
+ anlQ('Was ist eine Anhakliste?', `<p>Eine Liste zum Auswählen, zum Beispiel eine Packliste, die du jedes Mal wieder brauchst. Die Punkte sind deine Sammlung. Was du anhakst, steht fett oben (in seinem Abschnitt) und wird nicht durchgestrichen. Nimmst du den Haken wieder weg, rutscht der Punkt an seinen alten Platz zurück.</p>`
+  + anlFor(anlSteps(ANL_SET_HANDY, '„Listenart“ aufklappen und „Anhakliste“ wählen.', '„Fertig“.'), anlSteps(ANL_SET_DESK, '„Listenart“ aufklappen und „Anhakliste“ wählen.', '„Fertig“.'))
+  + '<p>Die normale Liste heißt „Abhakliste“: Abgehaktes wird durchgestrichen und rutscht nach unten.</p>'),
 
  anlQ('Wie lege ich eine Themenkarte an?', anlFor(
   anlWay('Gleich als Themenkarte', 'Auf das „+“ vorne in der Eingabezeile tippen und „Themenkarte“ wählen.', 'Das Thema eintippen, Haken. Dann die To-Dos darunter eintragen.')
