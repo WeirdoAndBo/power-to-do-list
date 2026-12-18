@@ -12,8 +12,9 @@
                   wer es an dem Tag wieder herausnimmt, bekommt es erst am nächsten fälligen Tag wieder.
    Beides erledigt applyRepeats() beim Öffnen, beim Zurückkehren zur App und nach dem Einstellen.
    Abhaken (toggleDone) nimmt ein wiederholtes To-Do nicht aus seiner Kette: Am nächsten fälligen Tag wartet, was
-   danach kommt, wieder darauf. Bis dahin steht es abgehakt an seiner Stelle, nicht in „Erledigt“ (doneUntilNext);
-   nur am letzten fälligen Tag einer begrenzten Wiederholung kommt es beim Abhaken nach „Erledigt“. Nach dem letzten Tag ist es ein ganz normales To-Do (bleibt so, wie es ist). */
+   danach kommt, wieder darauf. Bis dahin ist es nur im Tagesplan abgehakt („Heute geschafft“). In der Übersicht steht
+   es weiter offen an seiner Stelle, nicht in „Erledigt“ (doneUntilNext, looksOpen); nur am letzten fälligen Tag einer
+   begrenzten Wiederholung ist es beim Abhaken überall abgehakt und kommt nach „Erledigt“. Nach dem letzten Tag ist es ein ganz normales To-Do (bleibt so, wie es ist). */
 const WEEKDAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 function addDaysToKey(key, days) {
@@ -125,10 +126,15 @@ function applyRepeats() {
   if (isDueOn(task.rep, today) && !task.done && task.repAuto !== today) {
    task.repAuto = today;
    if ((task.repSkip || []).includes(today)) { changed = true; return; }
+   // Wiederkommendes landet im Tagesplan an seinem alten Platz (todayOrder bleibt nach dem Leeren des Tages
+   // gespeichert), nicht unten. Was neu dazukam, steht danach weiter unten.
+   const place = task.today ? null : task.todayOrder;
    if (isCard(task)) setToday(task.id, true, today);
    else if (!task.today) setToday(task.id, true, today);
    else task.todayDay = today;
+   // Von Hand in der Mehrtagesplanung gezogener Platz geht vor, sonst der alte Platz im Tagesplan
    if (Number.isFinite(placed)) placeInDay(task, placed);
+   else if (place != null) placeInDay(task, place);
    changed = true;
   }
  });

@@ -48,6 +48,9 @@ function toggleFold(id) {
 async function toggleDone(id, mirrorEl = null) {
  const task = getTask(id);
  if (!task) return;
+ // Wiederholtes, das für heute schon abgehakt ist, sieht in der Übersicht offen aus (looksOpen). Ein Tipp dort
+ // ändert nichts, sagt nur, wann es wieder dran ist. Wieder öffnen geht im Tagesplan („Heute geschafft“).
+ if (looksOpen(task)) { toast(`Heute schon erledigt. ${againText(task)}`, false, true); return; }
  undoSnapshot = snapshot();
  if (task.done) {
   task.done = false;
@@ -58,13 +61,13 @@ async function toggleDone(id, mirrorEl = null) {
   return;
  }
  const els = [...new Set([document.querySelector(`#acc .titem:not(.mirror)[data-id="${id}"], #acc .card[data-id="${id}"]`), mirrorEl])].filter(Boolean);
- // Ein wiederholtes To-Do, das noch wiederkommt, bleibt in den Spalten abgehakt stehen (doneUntilNext):
- // dort nur das Häkchen zeigen, nicht ausblenden. Im Tagesplan wandert es wie alles nach „Heute geschafft“.
+ // Ein wiederholtes To-Do, das noch wiederkommt, bleibt in den Spalten offen stehen (looksOpen) und gilt nur im
+ // Tagesplan als erledigt. Dort wandert es wie alles nach „Heute geschafft“.
  const stays = isRepeating(task) && !!nextDueAfter(task.rep, todayKey()) && state.view !== 'heute';
- if (els.length && state.anim) {
+ if (els.length && state.anim && !stays) {
   els.forEach(el => {
    el.querySelector('.check')?.setAttribute('aria-checked', 'true');
-   if (!stays) el.classList.add('leaving');
+   el.classList.add('leaving');
   });
   await new Promise(resolve => setTimeout(resolve, 320));
  }
@@ -81,6 +84,14 @@ async function toggleDone(id, mirrorEl = null) {
  save();
  if (applyRepeats()) save();
  render();
+ if (stays) toast(`Für heute erledigt. ${againText(task)}`, true, true);
+}
+// „Wieder morgen.“ / „Wieder Mo 21.12.“ (nächster fälliger Tag eines wiederholten To-Dos)
+function againText(task) {
+ const next = nextDueAfter(task.rep, todayKey());
+ if (!next) return '';
+ const text = dueText(next);
+ return `Wieder ${text === 'Morgen' ? 'morgen' : text}.`;
 }
 // Positionszahl im Tagesplan gehört der ganzen Kette. Wird ein geplantes To-Do abgehakt, übernimmt das
 // nächste Glied seiner Kette (am selben Tag geplant, wartet direkt darauf) seinen Platz (todayOrder). So rückt in

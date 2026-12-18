@@ -390,20 +390,21 @@ const foldOpen = new Set();
 // o.depth = Einrückung (Zweig einer Zusammenführung), o.rails = Linien weiter links, die durch die Zeile laufen:
 // [Spalte, 'full' (senkrecht durch), 'tee' (durch, mit kurzer Linie zum eigenen Häkchen), 'corner' (oberster Zweig:
 // vom Häkchen nach links und dann nach unten)]
-// Abgehakt, kommt aber wieder (doneUntilNext): klein darunter, wann es wieder offen ist („Wieder morgen“)
-function againLabelHtml(task) {
- if (!doneUntilNext(task)) return '';
- const text = dueText(nextDueAfter(task.rep, todayKey()));
- return `<small class="ragain">Wieder ${text === 'Morgen' ? 'morgen' : text}</small>`;
-}
+// Wiederholtes, das für heute abgehakt ist, aber wiederkommt (doneUntilNext): In der Übersicht (Spalten) sieht es
+// offen aus, wie ein ganz normales regelmäßiges To-Do. Abgehakt sieht man es nur im Tagesplan („Heute geschafft“).
+// Gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt. Erst am letzten fälligen Tag
+// abgehakt, ist es überall abgehakt und steht in „Erledigt“.
+const looksOpen = task => state.view !== 'heute' && doneUntilNext(task);
+const asShown = task => looksOpen(task) ? { ...task, done: false, doneAt: null } : task;
 function todoItemHtml(task, color, o = {}) {
+ task = asShown(task);
  const rails = o.rails || [];
  const cls = `${isWaiting(task) ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}${o.depth ? ' ind' : ''}${rails.length ? ' rails' : ''}`;
  const railHtml = rails.map(([col, kind]) => `<i class="rl r${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('');
  // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
  const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${againLabelHtml(task)}${o.headLabel || ''}</div>`
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${list}</div>`;
 }
 /* ---------- Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
@@ -542,8 +543,9 @@ function headLabelHtml(task, above) {
  return `<small class="hlabel">${esc(card.t)}</small>`;
 }
 function todoCardHtml(card, color, { collapse = false } = {}) {
+ card = asShown(card);
  const all = todosOf(card);
- const open = all.filter(t => !t.done);
+ const open = all.filter(t => !t.done || looksOpen(t));
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
  const theme = isTheme(card);
@@ -570,7 +572,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const head = theme
   ? `<div class="chd">${headCheck}<h3 class="ht">${title}${dueLabelHtml(card)}</h3>${card.done ? '' : todaySwitchHtml(card)}${fold}</div>`
   : '';
- // Abgehakte wiederholte To-Dos, die noch wiederkommen, bleiben abgehakt auf der Karte stehen (doneUntilNext)
+ // Abgehakte wiederholte To-Dos, die noch wiederkommen, bleiben (offen gezeichnet) auf der Karte stehen (looksOpen)
  const { shown, followers } = closed ? { shown: [], followers: new Map() } : visibleTodos(all.filter(t => !t.done || doneUntilNext(t)), collapse);
  // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
@@ -583,12 +585,12 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   ? `<button type="button" class="ins tadd" data-act="tins" data-card="${card.id}" data-after="${last ? last.id : ''}" style="--c:${color}"`
    + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}">${insertLabelHtml('To-Do')}</button>`
   : '';
- return `<article class="card tc${card.done ? ' cdone' : ''}${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
+ return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
   // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
   + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div>${addLine}</article>`;
 }
 // Was im Kasten „Erledigt“ einer Spalte steht: erledigte To-Dos ihrer Karten und erledigte Karten, neueste zuerst.
-// Wiederholtes, das noch einmal wiederkommt, bleibt abgehakt an seiner Stelle (doneUntilNext) und fehlt hier,
+// Wiederholtes, das noch einmal wiederkommt, steht in der Übersicht offen an seiner Stelle (looksOpen) und fehlt hier,
 // damit es auch „Erledigt leeren“ nicht löscht.
 function doneItemsIn(bereichId, kategorieId) {
  const here = card => isIn(card, bereichId, kategorieId);
