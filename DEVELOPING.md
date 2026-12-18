@@ -22,7 +22,10 @@ sw.js                  Service Worker: legt die Dateien für den Offline-Betrieb
 manifest.webmanifest   Name, Farben und Icons für die Installation als App
 icons/                 App-Icons
 tests/test.html        Selbsttest: klickt die App automatisch durch (siehe „Testen“)
+tests/faelle/          weitere Tests, eine Datei pro Thema, lädt tests/test.html mit
 tests/sync-zwei-geraete.js  Test der Synchronisation mit zwei simulierten Geräten (Node.js + Playwright)
+aenderungen/           Notizen offener Pull Requests für die Änderungsliste in README.md
+.github/               Ablauf nach dem Mergen: Versionsnummer, Änderungsliste, andere PRs aktualisieren
 archiv/                ältere Prototypen, nur zum Nachschauen, werden von der App nicht geladen
 ```
 
@@ -197,7 +200,7 @@ Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ 
 
 **Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Planungsschalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Modi Übersicht/Startklares/Heute, Schalter „Planen“, Löschen (in Startklares, in Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
 
-Einen neuen Test ergänzen: in `tests/test.html` einen Block `test('Name', async () => { … })` hinzufügen. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
+Einen neuen Test ergänzen: in einer eigenen Datei in `tests/faelle/` einen Block `test('Name', async () => { … })` schreiben (siehe `tests/faelle/README.md`); `tests/test.html` lädt sie mit. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
 
 **Synchronisation mit zwei Geräten (optional, braucht Node.js und Playwright):** `node tests/sync-zwei-geraete.js .` im Projektordner. Spielt zwei getrennte Browser mit einem nachgebauten GitHub durch: Verbinden, falsches Passwort, Übernehmen, gleichzeitige Änderungen, Löschen, neue Felder, Konflikt beim Schreiben, abgelaufener Schlüssel, offline, Sicherung laden, Trennen, öffentliches Repo. Echte Zugangsdaten braucht er nicht.
 
@@ -216,15 +219,24 @@ Einen neuen Test ergänzen: in `tests/test.html` einen Block `test('Name', async
 
 Kommentare im Code beschreiben, wie es **jetzt** ist und warum. Versionsnummern („1.4.1:“) und Geschichte („vorher war es …“) gehören nicht hinein, die stehen in den Commits und Pull Requests auf GitHub. Wer etwas ändert, passt den Kommentar daneben an, statt einen neuen dazuzuschreiben.
 
-## Nach jeder Änderung: Versionsnummer erhöhen
+## Versionsnummer und Änderungsliste: macht das Mergen
 
-Installierte Apps holen sich neue Dateien erst, wenn sich der Service Worker ändert. Deshalb bei jeder Änderung an App-Dateien:
+Installierte Apps holen sich neue Dateien erst, wenn sich der Service Worker ändert. Deshalb bekommt jede Änderung an App-Dateien eine neue `VERSION` in `sw.js` (und dieselbe `APP_VERSION` in `js/app/01-grundlagen.js`).
 
-1. `VERSION` in `sw.js` erhöhen (z. B. `1.0.0` → `1.0.1`).
-2. `APP_VERSION` in `js/app/01-grundlagen.js` auf denselben Wert setzen (steht in den Einstellungen der App).
-3. Neue Dateien zusätzlich in die Liste `FILES` in `sw.js` eintragen.
+**Das macht niemand mehr von Hand.** Nach jedem Merge in `version-d` erhöht `.github/workflows/nach-dem-mergen.yml` die Version in beiden Dateien, trägt die Notiz des Pull Requests oben in die Liste in `README.md` ein und hängt die neue Version an den Titel des Pull Requests. So ändern offene Pull Requests weder die Versionszeilen noch denselben Anfang der Liste und stoßen dort nicht mehr zusammen.
 
-Reine Änderungen an Kommentaren oder an Dokumentation brauchen keine neue Version.
+In einem Pull Request also:
+
+1. `VERSION`, `APP_VERSION` und die Liste in `README.md` **nicht** anfassen, auch nicht im Titel des Pull Requests.
+2. Stattdessen eine eigene Datei in `aenderungen/` anlegen (Aufbau siehe `aenderungen/README.md`): erste Zeile `stufe: neu` (neue Funktion) oder `stufe: fix` (Korrektur, Feinschliff), danach der Eintrag mit `{version}` als Platzhalter.
+3. Neue Tests als eigene Datei in `tests/faelle/` statt ans Ende von `tests/test.html` (siehe `tests/faelle/README.md`).
+4. Neue Dateien unter `js/app/` weiterhin in die Liste `FILES` in `sw.js` eintragen.
+
+Reine Änderungen an Kommentaren, Dokumentation oder Tests bekommen keine neue Version.
+
+**Nach dem Mergen** bringt derselbe Ablauf alle anderen offenen Pull Requests auf `version-d` automatisch auf den neuen Stand (Knopf „Update branch“). Klappt das nicht ohne Konflikt, bekommt der Pull Request das Label **Konflikt**; dann den Konflikt im Branch lösen (`git fetch origin version-d && git merge origin/version-d`). Wer gerade an so einem Branch arbeitet, holt vor dem nächsten Push die neuen Commits (`git pull`).
+
+Pull Requests am besten einzeln nacheinander mergen und kurz warten, bis der Lauf „Nach dem Mergen“ unter „Actions“ fertig ist (etwa eine halbe Minute).
 
 ## Arbeitsweise mit GitHub
 

@@ -4676,7 +4676,30 @@ test('1.25.2 Desktop: „+“-Linie nur in einer leeren Themenkarte', async () =
   await freshApp();
  }
 });
+// Weitere Tests stehen als eigene Dateien in tests/faelle/ (eine Datei pro Pull Request oder Thema),
+// damit zwei Pull Requests nicht gleichzeitig ans Ende dieser Datei schreiben. Die Liste der Dateien
+// kommt aus der Ordneransicht des lokalen Servers (python3 -m http.server), alphabetisch.
+const faelleGeladen = (async () => {
+ try {
+  const res = await fetch('faelle/');
+  if (!res.ok) return;
+  const html = await res.text();
+  const namen = [...new Set([...html.matchAll(/href="([^"?#/]+\.js)"/g)].map(m => decodeURIComponent(m[1])))].sort();
+  for (const name of namen) {
+   await new Promise((ok, fehler) => {
+    const s = document.createElement('script');
+    s.src = 'faelle/' + encodeURIComponent(name);
+    s.onload = ok;
+    s.onerror = () => fehler(new Error('Testdatei lädt nicht: ' + name));
+    document.body.append(s);
+   });
+  }
+ } catch (e) {
+  test('Testdateien in tests/faelle/ laden', async () => { throw e; });
+ }
+})();
 document.getElementById('run').onclick = async () => {
+ await faelleGeladen;
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  results.innerHTML = '';
  let failed = 0;
