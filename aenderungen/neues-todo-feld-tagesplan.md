@@ -1,2 +1,0 @@
-stufe: fix
-- **Feld „Neues To-Do“ im Tagesplan wie in der Übersicht, ab {version}**: Fährt man am Computer mit der Maus über das Feld „Neues To-Do“ unter einer Tagesspalte, bleibt es jetzt so wie in der Übersicht: Der gestrichelte Rahmen bleibt stehen, das „+“ rutscht nicht mehr an den Rand, und das Feld wird nur leicht getönt. Auch beim Tippen bleibt das Feld weiß, wenn die Maus darüber ist. Beide Felder benutzen jetzt dieselbe Gestaltung, nur die Farbe passt sich an (hell und dunkel).
