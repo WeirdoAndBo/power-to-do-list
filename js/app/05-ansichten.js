@@ -588,12 +588,12 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
  const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
- // Unten in jeder aufgeklappten Themenkarte eine „+“-Linie für ein neues To-Do am Ende der Karte
- // (auch in einer leeren Karte). Am Handy ab 1.23.0, am Desktop ab 1.25.1.
- const last = all.at(-1);
- const addLine = theme && !closed && !card.done
-  ? `<button type="button" class="ins tadd" data-act="tins" data-card="${card.id}" data-after="${last ? last.id : ''}" style="--c:${color}"`
-   + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}">${insertLabelHtml('To-Do')}</button>`
+ // Leere Themenkarte (noch kein To-Do): eine „+“-Linie für das erste To-Do, am Handy und am Desktop (ab 1.25.2).
+ // Karten mit To-Dos bekommen neue To-Dos wie gewohnt über den Bearbeitungsmodus („+ davor/danach/parallel“).
+ const addLine = theme && !closed && !card.done && !all.length
+  // Aussehen wie die schwebende „+“-Linie am Desktop (.rowins): gestrichelt, Pille „+ To-Do“
+  ? `<button type="button" class="tadd" data-act="tins" data-card="${card.id}" data-after="" style="--c:${color}"`
+   + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}"><i><span aria-hidden="true">+</span><b>To-Do</b></i></button>`
   : '';
  return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
   // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos

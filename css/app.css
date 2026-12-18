@@ -1357,17 +1357,19 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  body:not(.vheute) .fab{display:block}
  .cat.open .cols>.col{padding-bottom:84px}
 }
+/* „+“-Linie mit Pille: gestrichelt ohne Hintergrund, Pille mit Plus und Wort mittig darauf. Gilt für die schwebende
+   Linie am Desktop (.rowins) und die feste Linie in leeren Themenkarten (.tadd, auch am Handy). */
+.rowins::before,.tc>.tadd::before{content:'';position:absolute;left:0;right:0;top:50%;margin-top:-1px;border-top:2px dashed var(--lc)}
+.rowins i,.tc>.tadd i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;
+ font-style:normal;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;color:var(--on,#fff);background:var(--lc);box-shadow:0 0 0 3px var(--ring)}
+.rowins span,.tc>.tadd span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
+.rowins b,.tc>.tadd b{font-weight:600}
+.rowins:hover i,.rowins:focus-visible i,.tc>.tadd:hover i,.tc>.tadd:focus-visible i{background:color-mix(in srgb,var(--c) 60%,var(--ink))}
 @media(min-width:601px) and (hover:hover){
  /* Schwebende „+“-Linie: gestrichelt ohne Hintergrund, Pille mit Plus und Wort mittig darauf */
  .rowins{display:block;position:absolute;z-index:8;height:24px;margin:-12px 0 0;padding:0;border-radius:0;background:none;cursor:pointer;
   --lc:color-mix(in srgb,var(--c) 75%,var(--ink));--ring:var(--card)}
  .rowins[hidden]{display:none}
- .rowins::before{content:'';position:absolute;left:0;right:0;top:50%;margin-top:-1px;border-top:2px dashed var(--lc)}
- .rowins i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;
-  font-style:normal;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;color:var(--on,#fff);background:var(--lc);box-shadow:0 0 0 3px var(--ring)}
- .rowins span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
- .rowins b{font-weight:600}
- .rowins:hover i,.rowins:focus-visible i{background:color-mix(in srgb,var(--c) 60%,var(--ink))}
  /* Zwischen zwei Karten liegt die Linie auf der Spaltenfarbe: hell */
  .rowins.onbg{--lc:var(--on,#fff);--ring:var(--c)}
  .rowins.onbg i{color:var(--c)}
@@ -2482,20 +2484,12 @@ span.check.due.rmark:hover{background:transparent}
 .vheute .today:not([aria-checked=true]) i::after{background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--mute) 30%,transparent)}
 .vheute .today.hasday span{color:var(--mute);font-weight:500}
 
-/* „+“-Linie unten in jeder aufgeklappten Themenkarte (neues To-Do am Ende der Karte, auch in einer leeren Karte).
-   Handy ab 1.23.0, Desktop ab 1.25.1: dort immer leicht sichtbar (wie die letzte „+“-Linie einer Spalte), mit der Maus
-   darüber kräftig und mit Pille „+ To-Do“. Ausgeblendet, solange in der Karte schon ein Eingabefeld offen ist oder
-   gezogen wird. */
-.tc>.tadd{height:22px;margin:-2px 0 0;opacity:.45}
-.tc>.tadd::before{left:14px;right:14px;opacity:.6}
-.tc>.tadd em{opacity:0;transition:opacity .12s}
-.tc>.tadd:hover,.tc>.tadd:focus-visible{opacity:1}
-.tc>.tadd:hover::before,.tc>.tadd:focus-visible::before{opacity:1}
-.tc>.tadd:hover em,.tc>.tadd:focus-visible em{opacity:1}
-@media(hover:none){
- .tc>.tadd{display:block;height:30px;margin:0 0 -2px;opacity:.55}
- .tc>.tadd::before{opacity:1}
-}
+/* „+“-Linie in einer leeren Themenkarte (erstes To-Do), ab 1.25.2 nur dort und dauerhaft. Sie sieht aus wie die
+   schwebende „+“-Linie, die am Desktop beim Drüberfahren zwischen To-Dos erscheint (.rowins: gestrichelt, Pille mittig),
+   und teilt sich mit ihr die Gestaltung (siehe dort). Ausgeblendet, solange in der Karte ein Eingabefeld offen ist
+   oder gezogen wird. */
+.tc>.tadd{display:block;position:relative;width:calc(100% - 28px);height:28px;margin:4px 14px 8px;padding:0;border:0;border-radius:0;background:none;cursor:pointer;
+ --lc:color-mix(in srgb,var(--c) 75%,var(--ink));--ring:var(--card)}
 .tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
 
 /* Listenart und Zwischenüberschriften. Anhakliste (data-mode="pick"): angehakte Punkte etwas fetter, nicht
