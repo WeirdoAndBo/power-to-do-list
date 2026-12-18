@@ -850,7 +850,10 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
    deutlichere Linie von den To-Dos getrennt.
    ============================================================================ */
 .cat .col{background:color-mix(in srgb,var(--c) 22%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
-.cat .col.colsammlung{background:color-mix(in srgb,var(--c) 30%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 38%,transparent)}
+/* Sammlung kräftiger getönt als früher (30 %), damit sich die Köpfe der Themenkarten (40 % auf --card) davon abheben.
+   Bleibt blasser als die anderen Kategorien, die am Handy ganz in der Bereichsfarbe stehen. Im dunklen Modus
+   kräftiger (80 %), sonst läge die Spalte fast genau auf der Helligkeit der Kartenköpfe. */
+.cat .col.colsammlung{background:light-dark(color-mix(in srgb,var(--c) 60%,var(--bg)),color-mix(in srgb,var(--c) 80%,var(--bg)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 68%,transparent)}
 .cat .col .empty{background:color-mix(in srgb,var(--card) 60%,transparent)}
 .cat .col.coladd{background:transparent;box-shadow:none}
 .tc .chd{background:color-mix(in srgb,var(--c) 19%,var(--card));border-bottom:1.5px solid color-mix(in srgb,var(--c) 30%,transparent)}
@@ -1110,7 +1113,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 
  /* Spalten ganz in der Bereichsfarbe, Name oben klein in Großbuchstaben, bleibt beim Scrollen stehen */
  .cat .col{background:var(--c);box-shadow:none;padding-top:0}
- .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 70%,var(--bg))}
+ .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 80%,var(--bg))} /* etwas blasser als die anderen Spalten, aber kräftig genug für die Kartenköpfe */
  .cat .col>.colhead{position:sticky;top:0;z-index:4;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
  .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:var(--on,#fff);cursor:default}
  .cat .col>.colhead h2 .kico{width:15px;height:15px;vertical-align:-2px;stroke:var(--on,#fff)}
