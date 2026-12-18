@@ -35,7 +35,7 @@
    ============================================================================ */
 /* ---------- Einstellungen ---------- */
 // Wo und wie die Liste gespeichert wird, steht nur in js/store.js (PowerStore), der Abgleich zwischen Geräten in js/sync.js.
-// APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js).
+// APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js, setzt der Ablauf nach dem Mergen).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
 const APP_VERSION = '1.26.0-d';
