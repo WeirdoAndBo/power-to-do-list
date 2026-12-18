@@ -1844,7 +1844,8 @@ test('1.15.0: To-Do-Overlay: Art oben, „In“, Text, Notiz, Akkordeon, Abbrech
  expect($('#modal .ovkbtn') && $('#modal .ovkbtn').textContent.includes('Einzel-To-Do'), 'Art „Einzel-To-Do“ steht nicht oben');
  expect($('#modal [name=ob]') && $('#modal [name=ok]') && $('#modal [name=oc]') && $('#modal [name=os]'), 'Zeile „In“ mit Bereich, Kategorie, Themenkarte und Zeitnah/Backlog/Erledigt fehlt');
  expect($('#modal [name=text]') && $('#modal textarea[name=note]'), 'Text oder Notizen fehlen');
- const secs = $$('#modal .ovacc > .acc, #modal .ovacc > .accact').map(x => x.dataset.sec || x.dataset.ov);
+ // Die Listenart (lmode) ist nur bei Listen sichtbar
+ const secs = $$('#modal .ovacc > .acc, #modal .ovacc > .accact').filter(x => x.offsetParent !== null).map(x => x.dataset.sec || x.dataset.ov);
  expect(secs.join() === 'mark,rep,due,dep,del', 'Akkordeon ist nicht Markierung, Wiederkehren, Getimt, Freischaltung, Löschen: ' + secs.join());
  expect($('#modal .ovbtns [data-v=""]') && $('#modal .ovbtns [data-v="ok"]') && $('#modal .mclose'), '„Abbrechen“, „Fertig“ oder X fehlen');
  // Text und Notiz gelten erst mit „Fertig“, „Abbrechen“ verwirft
@@ -4466,6 +4467,98 @@ test('1.19.0: Pastell-Farbreihe: wählbar, ohne Farbnamen, satter als blass, Sch
  if (theme) doc.documentElement.dataset.theme = theme; else delete doc.documentElement.dataset.theme;
  probe.parentNode.removeChild(probe);
  await undoLast();
+});
+test('1.25.0: Listenart Anhakliste: Angehaktes fett oben, ohne Haken zurück an seinen Platz', async () => {
+ await freshApp();
+ const d = saved(); d.tasks.g8.t = 'Liste: Packen';
+ d.tasks.g8.list = ['Zahnbürste', 'Socken', 'Buch', 'Ladekabel'].map((t, i) => ({ id: 'p' + i, t, done: false }));
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const shown = () => $$('.titem[data-id="g8"] .llist .litem').map(el => el.dataset.i).join(',');
+ // Standard: Abhakliste, die Listenart steht im Overlay (nur bei Listen)
+ await todoActionsOf('g8');
+ expect($('#modal [data-sec="lmode"]') && $('#modal [data-sec="lmode"] .accv').textContent === 'Abhakliste', 'Listenart fehlt im Overlay oder ist nicht „Abhakliste“');
+ await ovSec('lmode');
+ $('#modal input[name=lmode][value=pick]').click();
+ await sleep(30);
+ expect($('#modal [data-sec="lmode"] .accv').textContent === 'Anhakliste', 'Anzeige der Listenart ändert sich nicht');
+ await ovOk();
+ expect(saved().tasks.g8.listMode === 'pick' && saved().tasks.g8.t === 'Liste: Packen', 'Anhakliste wurde nicht gespeichert');
+ expect($('.titem[data-id="g8"] .llist[data-mode="pick"]'), 'Liste zeigt sich nicht als Anhakliste');
+ // Ladekabel und Buch anhaken: oben, in der Reihenfolge der Sammlung, fett, nicht durchgestrichen
+ await click('.titem[data-id="g8"] .lcheck[data-i="p3"]');
+ await click('.titem[data-id="g8"] .lcheck[data-i="p2"]');
+ expect(shown() === 'p2,p3,p0,p1', 'Angehakte stehen nicht oben: ' + shown());
+ const lt = $('.titem[data-id="g8"] .litem[data-i="p3"] .lt');
+ expect($('.titem[data-id="g8"] .litem[data-i="p3"]').classList.contains('lon') && +win.getComputedStyle(lt).fontWeight > 500 && !win.getComputedStyle(lt).textDecorationLine.includes('line-through'), 'Angehakter Punkt ist nicht fett oder durchgestrichen');
+ expect(saved().tasks.g8.list.map(i => i.id).join(',') === 'p0,p1,p2,p3', 'Die Sammlung hat ihre Reihenfolge verloren');
+ // Haken weg: zurück an den alten Platz
+ await click('.titem[data-id="g8"] .lcheck[data-i="p2"]');
+ expect(shown() === 'p3,p0,p1,p2', 'Ohne Haken nicht zurück an seinem Platz: ' + shown());
+ // Zurück auf Abhakliste: Erledigtes wieder unten
+ await todoActionsOf('g8');
+ await ovSec('lmode');
+ $('#modal input[name=lmode][value=check]').click();
+ await ovOk();
+ expect(!('listMode' in saved().tasks.g8) && shown() === 'p0,p1,p2,p3' && $('.titem[data-id="g8"] .litem[data-i="p3"].ldone'), 'Abhakliste zeigt Erledigtes nicht unten: ' + shown());
+ // Bei einer Liste ist die Listenart sichtbar, bei einem Einzel-To-Do nicht
+ await todoActionsOf('g8');
+ expect($('#modal [data-sec="lmode"]').offsetParent !== null, 'Listenart bei einer Liste unsichtbar');
+ await click('#modal [data-ov="kindmenu"]');
+ await click('#modal [data-ov="kindpick"][data-kind="single"]');
+ expect($('#modal [data-sec="lmode"]').offsetParent === null, 'Listenart bei einem Einzel-To-Do sichtbar');
+ await ovCancel();
+});
+test('1.25.0: Zwischenüberschriften mit „---“: ohne Kästchen, Großbuchstaben, Abschnitte, ziehen', async () => {
+ await freshApp();
+ const d = saved(); d.tasks.g8.t = 'Liste: Packen'; d.tasks.g8.listMode = 'pick';
+ d.tasks.g8.list = [{ id: 'h1', t: '---Klamotten', done: false }, { id: 'a', t: 'Socken', done: false }, { id: 'b', t: 'Pulli', done: false },
+  { id: 'h2', t: '---Bad', done: false }, { id: 'c', t: 'Zahnbürste', done: false }, { id: 'e', t: 'Duschgel', done: false }];
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const shown = () => $$('.titem[data-id="g8"] .llist .litem').map(el => el.dataset.i).join(',');
+ const row = id => $(`.titem[data-id="g8"] .litem[data-i="${id}"]`);
+ const head = row('h1');
+ expect(head && head.classList.contains('lhead') && !head.querySelector('.lcheck') && head.querySelector('.lt').textContent === 'Klamotten', 'Überschrift hat ein Kästchen oder zeigt „---“');
+ expect(win.getComputedStyle(head.querySelector('.lt')).textTransform === 'uppercase', 'Überschrift nicht in Großbuchstaben');
+ // Fortschrittsring zählt nur die Punkte
+ expect($$('.titem[data-id="g8"] .ringsvg .rtrack').length === 4, 'Ring zählt Überschriften mit');
+ // Angehaktes rückt nur innerhalb seines Abschnitts nach oben
+ await click('.titem[data-id="g8"] .lcheck[data-i="e"]');
+ await click('.titem[data-id="g8"] .lcheck[data-i="b"]');
+ expect(shown() === 'h1,b,a,h2,e,c', 'Angehaktes nicht oben im Abschnitt: ' + shown());
+ // Neuer Punkt mit „---“ wird eine Überschrift
+ const field = $('.titem[data-id="g8"] .linput');
+ field.value = '---Technik';
+ await pressKey(field, 'Enter');
+ await pressKey($('.titem[data-id="g8"] .linput'), 'Escape');
+ const added = saved().tasks.g8.list.at(-1);
+ expect(added.t === '---Technik' && $(`.titem[data-id="g8"] .litem.lhead[data-i="${added.id}"]`), 'Eingetippte Überschrift fehlt');
+ // Kopieren: Überschriften in Großbuchstaben mit Leerzeile davor
+ const text = win.eval('listAsText(getTask("g8"))');
+ expect(text === 'Packen\n\nKLAMOTTEN\n✓ Pulli\n- Socken\n\nBAD\n✓ Duschgel\n- Zahnbürste\n\nTECHNIK', 'Kopierter Text stimmt nicht: ' + JSON.stringify(text));
+ // Überschrift „Bad“ ganz nach oben ziehen: alles darunter gehört jetzt zu „Bad“, Angehaktes behält seinen Platz in der Sammlung
+ const from = row('h2').querySelector('.lt').getBoundingClientRect();
+ const to = row('h1').getBoundingClientRect();
+ const pointer = (type, target, y) => target.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, clientX: from.left + 10, clientY: y }));
+ pointer('pointerdown', row('h2').querySelector('.lt'), from.top + 5);
+ pointer('pointermove', win, from.top - 2);
+ pointer('pointermove', win, to.top + 2);
+ pointer('pointerup', win, to.top + 2);
+ await sleep(100);
+ const order = saved().tasks.g8.list.map(i => i.id).slice(0, 6).join(',');
+ expect(order === 'h2,h1,a,b,c,e', 'Reihenfolge nach dem Ziehen der Überschrift: ' + order);
+ // Haken weg: Pulli wieder hinter Socken (kurz warten, gleich nach dem Ziehen zählt kein Klick)
+ await sleep(400);
+ await click('.titem[data-id="g8"] .lcheck[data-i="b"]');
+ expect(shown().startsWith('h2,h1,e,a,b,c'), 'Nach dem Ziehen nicht zurück an seinem Platz: ' + shown());
+ // Doppeltippen zeigt den Text mit „---“, ohne „---“ wird die Überschrift ein normaler Punkt
+ await dblclick(row('h1').querySelector('.lt'));
+ const input = row('h1').querySelector('.tinput');
+ expect(input && input.value === '---Klamotten', 'Bearbeiten zeigt nicht „---Klamotten“');
+ input.value = 'Klamotten';
+ await pressKey(input, 'Enter');
+ expect(row('h1').querySelector('.lcheck') && !row('h1').classList.contains('lhead'), 'Ohne „---“ ist es noch eine Überschrift');
 });
 document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern

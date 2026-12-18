@@ -46,7 +46,7 @@ function checkButtonHtml(task, color) {
  // Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
  // Wiederholte Listen: Kontur wie beim wiederholten To-Do (zwei Pfeile), innen das Listensymbol
  const repList = isList(task) && !isCard(task) && isRepeating(task);
- if (isList(task) && !isCard(task) && !task.done && !repList) return listRingHtml(task, color, (task.list || []).length, (task.list || []).filter(item => item.done).length);
+ if (isList(task) && !isCard(task) && !task.done && !repList) return listRingHtml(task, color, listPoints(task).length, listPoints(task).filter(item => item.done).length);
  const imp = task.important && !task.done;
  // Wiederholte To-Dos: Statt der Kreislinie zwei halbrunde Pfeile (Symbol für Wiederholung)
  const rep = isRepeating(task);
@@ -138,7 +138,7 @@ function titleHtml(task, noFold = false) {
  // „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
  // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt. Einmal auf den Titel tippen klappt weiter auch.
  // Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
- const listItems = task.list || [];
+ const listItems = listPoints(task);
  const count = `<small class="lcount">${listItems.filter(item => item.done).length}/${listItems.length}</small>`;
  const chip = isList(task) && !noFold
   ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
@@ -182,25 +182,35 @@ function toggleListAndChain(id) {
  save();
  render();
 }
-// Abhak-Liste unter einem Listen-To-Do: offene Punkte oben, erledigte blass darunter, ganz unten ein Feld für
-// den nächsten Punkt (Enter = hinzufügen und gleich weiter). Punkt doppelt antippen = Text bearbeiten (leer = löschen).
-// Einmal auf den Titel einer Liste tippen klappt die Punkte ein oder aus (toggleListFold). Optionales Feld
-// task.listClosed (fehlt = offen); es wird wie alle Felder auf andere Geräte mitgenommen.
+// Liste unter einem Listen-To-Do, Punkte in der Reihenfolge von listShownOrder: Abhakliste = offene oben, erledigte
+// blass und durchgestrichen darunter; Anhakliste (isPickList) = angehakte fett oben, die übrige Sammlung darunter.
+// Zwischenüberschriften („---Klamotten“) ohne Kästchen, in Großbuchstaben und in der Farbe des Bereichs.
+// Ganz unten ein Feld für den nächsten Punkt (Enter = hinzufügen und gleich weiter). Punkt doppelt antippen = Text
+// bearbeiten (leer = löschen). Einmal auf den Titel einer Liste tippen klappt die Punkte ein oder aus
+// (toggleListFold). Optionales Feld task.listClosed (fehlt = offen); es wird wie alle Felder auf andere Geräte mitgenommen.
 function listHtml(task, color) {
  if (!isList(task) || task.listClosed) return '';
- const items = [...(task.list || [])].sort((a, b) => a.done - b.done);
- const itemsHtml = items.map(item => `<div class="litem${item.done ? ' ldone' : ''}" data-i="${item.id}">`
-  + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? 'wieder öffnen' : 'abhaken'}">${ICON_TICK}</button>`
-  + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>`
-  + `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`).join('');
- const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}" autocomplete="off"></textarea>`;
- return `<div class="llist" data-act="none" data-list="${task.id}" style="--c:${color}">${itemsHtml}${add}</div>`;
+ const pick = isPickList(task);
+ const del = item => `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`;
+ const itemsHtml = listShownOrder(task).map(item => isListHeading(item)
+  ? `<div class="litem lhead" data-i="${item.id}">`
+   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Zwischenüberschrift ${esc(headingText(item))} – Text bearbeiten (doppelt tippen)">${esc(headingText(item))}</span>` + del(item)
+  : `<div class="litem${item.done ? (pick ? ' lon' : ' ldone') : ''}" data-i="${item.id}">`
+   + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? (pick ? 'nicht mehr anhaken' : 'wieder öffnen') : (pick ? 'anhaken' : 'abhaken')}">${ICON_TICK}</button>`
+   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>` + del(item)).join('');
+ const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}. Mit --- davor wird er eine Zwischenüberschrift" autocomplete="off"></textarea>`;
+ return `<div class="llist" data-act="none" data-list="${task.id}"${pick ? ' data-mode="pick"' : ''} style="--c:${color}">${itemsHtml}${add}</div>`;
 }
-// Liste als Text, z. B. „Baumarkt“ und darunter „- Schrauben“. Erledigte Punkte stehen mit „✓“ unten,
-// in derselben Reihenfolge wie auf der Karte.
+// Liste als Text, z. B. „Baumarkt“ und darunter „- Schrauben“, in derselben Reihenfolge wie auf der Karte.
+// Erledigte (Abhakliste) bzw. angehakte (Anhakliste) Punkte mit „✓“. Zwischenüberschriften in Großbuchstaben
+// mit einer Leerzeile davor.
 function listAsText(task) {
- const items = [...(task.list || [])].sort((a, b) => a.done - b.done);
- return [shownTitle(task), ...items.map(item => (item.done ? '✓ ' : '- ') + item.t)].join('\n');
+ const lines = [shownTitle(task)];
+ listShownOrder(task).forEach(item => {
+  if (isListHeading(item)) lines.push('', headingText(item).toUpperCase());
+  else lines.push((item.done ? '✓ ' : '- ') + item.t);
+ });
+ return lines.join('\n');
 }
 // In die Zwischenablage. Am Handy robuster. Erst navigator.clipboard (gibt es nur bei https), sonst ein
 // unsichtbares Textfeld mit execCommand (so wie es auch iPhones annehmen). Klappt beides nicht, zeigt
@@ -237,7 +247,7 @@ async function copyText(text) {
 async function copyList(taskId) {
  const task = getTask(taskId);
  if (!isList(task)) return;
- const count = (task.list || []).length;
+ const count = listPoints(task).length;
  const text = listAsText(task);
  if (await copyText(text)) {
   toast(`Liste kopiert (${count} ${count === 1 ? 'Punkt' : 'Punkte'}).`, false, true);
@@ -263,7 +273,7 @@ function addListItem(task, text) {
 }
 function toggleListItem(taskId, itemId) {
  const item = listItem(getTask(taskId), itemId);
- if (!item) return;
+ if (!item || isListHeading(item)) return;
  undoSnapshot = snapshot();
  item.done = !item.done;
  save();

@@ -95,6 +95,64 @@ function ensureList(task) {
  if (isList(task) && !Array.isArray(task.list)) task.list = [];
  return task;
 }
+/* Listenart (task.listMode, im Overlay unter „Listenart“). Fehlt das Feld, ist es eine Abhakliste: Abgehaktes wird
+   durchgestrichen und rutscht ans Ende (des Abschnitts). 'pick' = Anhakliste: Die Punkte sind eine Sammlung, aus der man
+   welche anhakt (item.done = angehakt). Angehakte stehen fett oben (im Abschnitt); hakt man sie wieder ab, stehen sie
+   wieder an ihrem Platz in der Sammlung. Die Reihenfolge in task.list ist immer die der Sammlung, angezeigt wird
+   sie mit listShownOrder.
+   Zwischenüberschrift: Punkt, dessen Text mit „---“ beginnt. Ohne Kästchen, zählt nicht mit (Fortschrittsring,
+   Kopieren), teilt die Liste in Abschnitte und lässt sich ziehen wie jeder Punkt. */
+const isPickList = task => !!task && task.listMode === 'pick';
+const HEADING_PATTERN = /^\s*-{3,}\s*/;
+const isListHeading = item => !!item && HEADING_PATTERN.test(item.t || '');
+const headingText = item => (item.t || '').replace(HEADING_PATTERN, '');
+// Punkte ohne Zwischenüberschriften
+const listPoints = task => (task && task.list || []).filter(item => !isListHeading(item));
+// Teilt Punkte in Abschnitte: [[Punkte vor der ersten Überschrift], Überschrift, [Punkte], Überschrift, …]
+function listSections(items, onSection, onHeading) {
+ let section = [];
+ items.forEach(item => {
+  if (isListHeading(item)) { onSection(section); section = []; onHeading(item); } else section.push(item);
+ });
+ onSection(section);
+}
+// Reihenfolge der Anzeige: in jedem Abschnitt Abhakliste offene oben, Anhakliste angehakte oben, sonst wie gespeichert
+function listShownOrder(task) {
+ const pick = isPickList(task);
+ const shown = [];
+ listSections(task.list || [], section => {
+  const top = section.filter(item => pick ? item.done : !item.done);
+  shown.push(...top, ...section.filter(item => !top.includes(item)));
+ }, heading => shown.push(heading));
+ return shown;
+}
+/* Neue gespeicherte Reihenfolge aus der angezeigten (ids, z. B. nach dem Ziehen). Abhakliste: genau so.
+   Anhakliste: Die nicht angehakten Punkte und die Überschriften nehmen die neue Reihenfolge an. Angehakte
+   bleiben in dem Abschnitt, in dem sie angezeigt werden, und dort an ihrem alten Platz in der Sammlung
+   (hinter demselben nicht angehakten Punkt wie vorher), damit sie beim Abhaken dorthin zurückrutschen. */
+function listOrderFromShown(task, ids) {
+ const old = task.list || [];
+ const byId = new Map(old.map(item => [item.id, item]));
+ const shown = ids.map(id => byId.get(id)).filter(Boolean);
+ const all = [...shown, ...old.filter(item => !shown.includes(item))];
+ if (!isPickList(task)) return all;
+ const result = [];
+ listSections(all, section => {
+  const merged = section.filter(item => !item.done);
+  section.filter(item => item.done).forEach(item => {
+   let at = 0;
+   for (let k = old.indexOf(item) - 1; k >= 0; k--) {
+    const before = old[k];
+    if (isListHeading(before)) break;
+    if (!before.done && merged.includes(before)) { at = merged.indexOf(before) + 1; break; }
+   }
+   while (at < merged.length && merged[at].done) at++;
+   merged.splice(at, 0, item);
+  });
+  result.push(...merged);
+ }, heading => result.push(heading));
+ return result;
+}
 // Sortierung: höhere prio zuerst, sonst das ältere zuerst
 const byPrio = (a, b) => b.prio - a.prio || a.created - b.created;
 // Hat eine Karte ein wichtiges offenes To-Do? oder ist die ganze Karte wichtig (card.important)?

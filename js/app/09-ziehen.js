@@ -419,10 +419,10 @@ function dayCardGripKeys(event) {
  (document.querySelector(`.dcards[data-day="${day}"] .cgrip[data-id="${cardEl.dataset.id}"]`) || document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`))?.focus();
 }
 
-// 2b) Punkte einer Abhak-Liste ziehen: hoch/runter = Reihenfolge. Offene Punkte bleiben bei den offenen,
-//     erledigte bei den erledigten (die Liste zeigt offene immer oben).
-/* Punkt einer Abhak-Liste ziehen: innerhalb der Liste (Reihenfolge) oder in eine andere sichtbare Liste
-   (eines nicht erledigten To-Dos). Offene Punkte bleiben bei den offenen, erledigte bei den erledigten. */
+// 2b) Punkte einer Liste ziehen: hoch/runter = Reihenfolge. Zwischenüberschriften lassen sich genauso ziehen.
+/* Punkt einer Liste ziehen: innerhalb der Liste (Reihenfolge) oder in eine andere sichtbare Liste (eines nicht
+   erledigten To-Dos). Abhakliste: Offene Punkte (und Überschriften) bleiben bei den offenen, erledigte bei den
+   erledigten. Anhakliste: frei; was angehakt ist, bleibt beim Ablegen oben in seinem Abschnitt (listOrderFromShown). */
 // Die sichtbare Liste unter dem Zeiger (etwas Spielraum oben und unten), sonst null
 function listDropAt(x, y, row) {
  const pad = 10;
@@ -436,10 +436,10 @@ function listDropAt(x, y, row) {
  return lists.find(el => el === row.parentElement) || lists[0] || null;
 }
 function dragListItem(event, row) {
- const task = getTask(row.querySelector('.lcheck')?.dataset.id);
+ const task = getTask(row.closest('.llist')?.dataset.list);
  if (!task) return;
  const done = row.classList.contains('ldone');
- const sameKind = list => [...list.querySelectorAll(':scope > .litem')].filter(el => el.classList.contains('ldone') === done);
+ const sameKind = list => [...list.querySelectorAll(':scope > .litem')].filter(el => list.dataset.mode === 'pick' || el.classList.contains('ldone') === done);
  startDrag(event, {
   source: row,
   mode: 'lift',
@@ -472,12 +472,9 @@ function dragListItem(event, row) {
   cancel: () => render()
  });
 }
-// Übernimmt die neue Reihenfolge (Liste von Punkt-IDs) in task.list
+// Übernimmt die neue angezeigte Reihenfolge (Liste von Punkt-IDs) in task.list
 function moveListItems(task, order) {
- const byId = new Map((task.list || []).map(item => [item.id, item]));
- const sorted = order.map(id => byId.get(id)).filter(Boolean);
- const rest = (task.list || []).filter(item => !sorted.includes(item));
- const next = [...sorted, ...rest];
+ const next = listOrderFromShown(task, order);
  if (next.every((item, i) => item === task.list[i])) { render(); return; }
  undoSnapshot = snapshot();
  task.list = next;
@@ -494,10 +491,12 @@ function moveListItemTo(task, itemId, target, order, at) {
  const old = target.list || [];
  // Gleiche Punkt-ID gibt es dort schon (z. B. kopierte Liste): neue ID, damit nichts verwechselt wird
  const moved = old.some(x => x.id === item.id) ? { ...item, id: uid() } : item;
- const byId = new Map(old.map(x => [x.id, x]));
- const sorted = order.map(id => byId.get(id)).filter(Boolean);
- sorted.splice(Math.max(0, Math.min(at, sorted.length)), 0, moved);
- target.list = [...sorted, ...old.filter(x => !sorted.includes(x))];
+ // Zwischen Abhak- und Anhakliste heißt der Haken etwas anderes (erledigt bzw. angehakt): dort erst einmal ohne
+ if (isPickList(task) !== isPickList(target)) moved.done = false;
+ const ids = order.filter(id => old.some(x => x.id === id));
+ ids.splice(Math.max(0, Math.min(at, ids.length)), 0, moved.id);
+ target.list = [...old, moved];
+ target.list = listOrderFromShown(target, ids);
  save();
  render();
  toast(`Verschoben nach „${shownTitle(target)}“.`, true);
