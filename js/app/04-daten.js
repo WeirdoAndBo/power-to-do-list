@@ -99,10 +99,12 @@ function ensureList(task) {
    durchgestrichen und rutscht ans Ende (des Abschnitts). 'pick' = Anhakliste: Die Punkte sind eine Sammlung, aus der man
    welche anhakt (item.done = angehakt). Angehakte stehen fett oben (im Abschnitt); hakt man sie wieder ab, stehen sie
    wieder an ihrem Platz in der Sammlung. Die Reihenfolge in task.list ist immer die der Sammlung, angezeigt wird
-   sie mit listShownOrder.
+   sie mit listShownOrder. task.listTop = 'all' (beide Listenarten): Angehaktes steht gesammelt ganz oben in der Liste
+   bzw. Abgehaktes gesammelt ganz unten, statt oben bzw. unten im eigenen Abschnitt (Standard, Feld fehlt).
    Zwischenüberschrift: Punkt, dessen Text mit „---“ beginnt. Ohne Kästchen, zählt nicht mit (Fortschrittsring,
    Kopieren), teilt die Liste in Abschnitte und lässt sich ziehen wie jeder Punkt. */
 const isPickList = task => !!task && task.listMode === 'pick';
+const listGathered = task => !!task && task.listTop === 'all';
 const HEADING_PATTERN = /^\s*-{3,}\s*/;
 const isListHeading = item => !!item && HEADING_PATTERN.test(item.t || '');
 const headingText = item => (item.t || '').replace(HEADING_PATTERN, '');
@@ -119,6 +121,11 @@ function listSections(items, onSection, onHeading) {
 // Reihenfolge der Anzeige: in jedem Abschnitt Abhakliste offene oben, Anhakliste angehakte oben, sonst wie gespeichert
 function listShownOrder(task) {
  const pick = isPickList(task);
+ if (listGathered(task)) {
+  const checked = (task.list || []).filter(item => item.done && !isListHeading(item));
+  const rest = (task.list || []).filter(item => !checked.includes(item));
+  return pick ? [...checked, ...rest] : [...rest, ...checked];
+ }
  const shown = [];
  listSections(task.list || [], section => {
   const top = section.filter(item => pick ? item.done : !item.done);
@@ -126,15 +133,31 @@ function listShownOrder(task) {
  }, heading => shown.push(heading));
  return shown;
 }
-/* Neue gespeicherte Reihenfolge aus der angezeigten (ids, z. B. nach dem Ziehen). Abhakliste: genau so.
+/* Neue gespeicherte Reihenfolge aus der angezeigten (ids, z. B. nach dem Ziehen). Abhakliste: genau so
+   (außer mit Abgehaktem gesammelt ganz unten, siehe unten).
    Anhakliste: Die nicht angehakten Punkte und die Überschriften nehmen die neue Reihenfolge an. Angehakte
    bleiben in dem Abschnitt, in dem sie angezeigt werden, und dort an ihrem alten Platz in der Sammlung
-   (hinter demselben nicht angehakten Punkt wie vorher), damit sie beim Abhaken dorthin zurückrutschen. */
+   (hinter demselben nicht angehakten Punkt wie vorher), damit sie beim Abhaken dorthin zurückrutschen.
+   Steht An- bzw. Abgehaktes gesammelt ganz oben bzw. unten (listGathered, beide Listenarten), gehört es zu keinem
+   Abschnitt: Es bleibt hinter demselben offenen Punkt bzw. derselben Überschrift wie vorher. */
 function listOrderFromShown(task, ids) {
  const old = task.list || [];
  const byId = new Map(old.map(item => [item.id, item]));
  const shown = ids.map(id => byId.get(id)).filter(Boolean);
  const all = [...shown, ...old.filter(item => !shown.includes(item))];
+ const isPicked = item => item.done && !isListHeading(item);
+ if (listGathered(task)) {
+  const merged = all.filter(item => !isPicked(item));
+  all.filter(isPicked).forEach(item => {
+   let at = 0;
+   for (let k = old.indexOf(item) - 1; k >= 0; k--) {
+    if (!isPicked(old[k]) && merged.includes(old[k])) { at = merged.indexOf(old[k]) + 1; break; }
+   }
+   while (at < merged.length && isPicked(merged[at])) at++;
+   merged.splice(at, 0, item);
+  });
+  return merged;
+ }
  if (!isPickList(task)) return all;
  const result = [];
  listSections(all, section => {
