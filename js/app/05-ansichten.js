@@ -191,11 +191,16 @@ function toggleListAndChain(id) {
 function listHtml(task, color) {
  if (!isList(task) || task.listClosed) return '';
  const pick = isPickList(task);
+ // An- bzw. Abgehaktes gesammelt: feine Linie unter dem letzten angehakten bzw. über dem ersten abgehakten Punkt
+ const shownItems = listShownOrder(task);
+ const checked = listGathered(task) ? shownItems.filter(item => item.done && !isListHeading(item)) : [];
+ const sepAfter = pick ? (checked.length < shownItems.length ? checked.at(-1) : null) : null;
+ const sepBefore = !pick && checked.length < shownItems.length ? checked[0] : null;
  const del = item => `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`;
- const itemsHtml = listShownOrder(task).map(item => isListHeading(item)
+ const itemsHtml = shownItems.map(item => isListHeading(item)
   ? `<div class="litem lhead" data-i="${item.id}">`
    + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Zwischenüberschrift ${esc(headingText(item))} – Text bearbeiten (doppelt tippen)">${esc(headingText(item))}</span>` + del(item)
-  : `<div class="litem${item.done ? (pick ? ' lon' : ' ldone') : ''}" data-i="${item.id}">`
+  : `<div class="litem${item.done ? (pick ? ' lon' : ' ldone') : ''}${item === sepAfter ? ' lsep' : ''}${item === sepBefore ? ' lsepb' : ''}" data-i="${item.id}">`
    + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? (pick ? 'nicht mehr anhaken' : 'wieder öffnen') : (pick ? 'anhaken' : 'abhaken')}">${ICON_TICK}</button>`
    + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>` + del(item)).join('');
  const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}. Mit --- davor wird er eine Zwischenüberschrift" autocomplete="off"></textarea>`;

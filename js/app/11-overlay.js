@@ -403,9 +403,19 @@ const LIST_MODES = [
  ['pick', 'Anhakliste', 'Eine Sammlung zum Auswählen: Angehaktes steht fett oben, ohne Haken wieder an seinem Platz.']
 ];
 const listModeName = mode => LIST_MODES.find(m => m[0] === mode)[1];
+// Darunter: Wo steht An- bzw. Abgehaktes? (task.listTop) Die Texte passen sich der gewählten Listenart an
+// (.lpk = Anhakliste, .lck = Abhakliste; per CSS umgeschaltet).
+const LIST_TOPS = [
+ ['section', ['Oben im Abschnitt', 'Unter seiner Zwischenüberschrift.'], ['Unten im Abschnitt', 'Am Ende seines Abschnitts.']],
+ ['all', ['Gesammelt ganz oben', 'Alles Angehakte zusammen am Anfang der Liste.'], ['Gesammelt ganz unten', 'Alles Abgehakte zusammen am Ende der Liste.']]
+];
+const bothTexts = (pick, check) => `<span class="lpk">${pick}</span><span class="lck">${check}</span>`;
 const listModeBodyHtml = task => `<div class="hset lmodeset"><div class="sgrp">${LIST_MODES.map(([value, label, sub]) =>
  `<label class="srow"><input type="radio" name="lmode" value="${value}"${(isPickList(task) ? 'pick' : 'check') === value ? ' checked' : ''}>`
  + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div>`
+ + `<div class="ltopset"><h3 class="shd">${bothTexts('Angehaktes steht', 'Abgehaktes steht')}</h3><div class="sgrp">${LIST_TOPS.map(([value, pick, check]) =>
+  `<label class="srow"><input type="radio" name="ltop" value="${value}"${(task.listTop === 'all' ? 'all' : 'section') === value ? ' checked' : ''}>`
+  + `<span class="tx">${bothTexts(pick[0], check[0])}<small>${bothTexts(pick[1], check[1])}</small></span><i aria-hidden="true"></i></label>`).join('')}</div></div>`
  + `<p class="snote">Zwischenüberschrift: drei Bindestriche vor den Punkt, z. B. „---Klamotten“.</p></div>`;
 const ICON_LIST_MODE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5l2 2 3.5-4M12 7.5h8.5M12 16.5h8.5M4 14h4.5v4.5H4z"/></svg>';
 
@@ -590,6 +600,7 @@ async function itemOverlay(id, openSec = '') {
  }
  if (v.lmode && isList(item) && !isCard(item)) {
   if (v.lmode === 'pick') item.listMode = 'pick'; else delete item.listMode;
+  if (v.ltop === 'all') item.listTop = 'all'; else delete item.listTop;
  }
  // Ort, Zeitnah/Backlog, Erledigt
  await applyPlace(item, { b: v.ob || '', k: getBereich(v.ob) && getBereich(v.ob).subs.length ? v.ok : '', c: isCard(item) ? '' : v.oc || '', s: v.os || 'now' }, ownC);

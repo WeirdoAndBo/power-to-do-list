@@ -359,7 +359,8 @@ function anleitungHtml() {
 
  anlQ('Was ist eine Anhakliste?', `<p>Eine Liste zum Auswählen, zum Beispiel eine Packliste, die du jedes Mal wieder brauchst. Die Punkte sind deine Sammlung. Was du anhakst, steht fett oben (in seinem Abschnitt) und wird nicht durchgestrichen. Nimmst du den Haken wieder weg, rutscht der Punkt an seinen alten Platz zurück.</p>`
   + anlFor(anlSteps(ANL_SET_HANDY, '„Listenart“ aufklappen und „Anhakliste“ wählen.', '„Fertig“.'), anlSteps(ANL_SET_DESK, '„Listenart“ aufklappen und „Anhakliste“ wählen.', '„Fertig“.'))
-  + '<p>Die normale Liste heißt „Abhakliste“: Abgehaktes wird durchgestrichen und rutscht nach unten.</p>'),
+  + '<p>Darunter wählst du, wo Angehaktes steht: oben in seinem Abschnitt (unter seiner Zwischenüberschrift) oder gesammelt ganz oben in der Liste.</p>'
+  + '<p>Die normale Liste heißt „Abhakliste“: Abgehaktes wird durchgestrichen und rutscht nach unten, wahlweise ans Ende seines Abschnitts oder gesammelt ans Ende der ganzen Liste.</p>'),
 
  anlQ('Wie lege ich eine Themenkarte an?', anlFor(
   anlWay('Gleich als Themenkarte', 'Auf das „+“ vorne in der Eingabezeile tippen und „Themenkarte“ wählen.', 'Das Thema eintippen, Haken. Dann die To-Dos darunter eintragen.')
