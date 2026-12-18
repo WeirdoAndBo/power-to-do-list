@@ -2513,3 +2513,22 @@ span.check.due.rmark:hover{background:transparent}
 .litem.lsep{border-bottom:1px solid color-mix(in srgb,var(--c) 35%,transparent);padding-bottom:4px;margin-bottom:4px}
 .litem.lsepb{border-top:1px solid color-mix(in srgb,var(--c) 35%,transparent);padding-top:4px;margin-top:4px}
 .lmodeset:has(input[name=lmode][value=pick]:checked) .lck,.lmodeset:not(:has(input[name=lmode][value=pick]:checked)) .lpk{display:none}
+
+/* Eingabefelder unten (Schnelleingabe .qfield, am Desktop die Eingabezeilen hinter dem runden „+“
+   .fabfield) im hellen Modus hell statt schwarz. Vom Inhalt darunter abgehoben durch eine feine Umrandung und einen
+   weichen Schatten. Im dunklen Modus bleibt alles wie vorher: light-dark(hell, dunkel), der dunkle Wert ist der
+   bisherige (--fsd = bisheriger Schatten je Feld). */
+.qfield{--fsd:rgb(0 0 0/.16)}
+@media(min-width:601px){.qfield{--fsd:rgb(0 0 0/.18)}}
+.fabfield{--fsd:rgb(0 0 0/.22)}
+.qfield,.fabfield{background:light-dark(var(--card),var(--acc));color:light-dark(var(--ink),var(--accInk));
+ --fshadow:0 0 0 1px light-dark(rgb(20 25 30/.14),transparent),0 1px 3px light-dark(rgb(20 25 30/.08),transparent),0 6px 18px light-dark(rgb(20 25 30/.12),var(--fsd));
+ box-shadow:var(--fshadow)}
+.qfield:focus-within,.fabfield:focus-within{box-shadow:var(--fshadow),0 0 0 3px color-mix(in srgb,var(--c) 60%,transparent)}
+.qin::placeholder,.fabin::placeholder{color:light-dark(var(--mute),color-mix(in srgb,var(--accInk) 45%,transparent))}
+.fabin::placeholder{color:light-dark(var(--mute),color-mix(in srgb,var(--accInk) 50%,transparent))}
+/* Bild in der Anleitung: dieselbe Eingabezeile, ebenfalls hell im hellen Modus */
+.ad-qin:not(.light){background:light-dark(var(--card),#1e2125);color:light-dark(var(--mute),#8d939a);box-shadow:inset 0 0 0 1px light-dark(var(--line),transparent)}
+.ad-eingabe .ad-q{background:light-dark(var(--card),#1e2125);box-shadow:0 0 0 1px light-dark(rgb(20 25 30/.14),transparent)}
+.ad-eingabe .ad-qin{background:none;box-shadow:none}
+.ad-eingabe .h2{color:light-dark(var(--ink),#fff)}
