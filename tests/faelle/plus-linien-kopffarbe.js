@@ -1,0 +1,41 @@
+// „+“-Linien im Bearbeitungsmodus (.eline) und die schwebende Linie am Desktop (.rowins) haben die Farbe des
+// Kartenkopfs; Schrift und Plus sind schwarz oder weiß. Im hellen und im dunklen Modus.
+test('„+“-Linien beim Bearbeiten und beim Drüberfahren in der Farbe des Kartenkopfs', async () => {
+ const own = localStorage.getItem('powerliste-theme');
+ frame.style.width = '1100px';
+ await sleep(200);
+ const bw = ['oklch(0 0 0)', 'oklch(1 0 0)', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'];
+ try {
+  for (const theme of ['light', 'dark']) {
+   localStorage.setItem('powerliste-theme', theme);
+   localStorage.setItem(KEY, JSON.stringify(gapData()));
+   await loadApp();
+   const head = win.getComputedStyle($('.tc[data-id="CQ"] .chd')).backgroundColor;
+   await dblclick(titleOf('q1'));
+   const pills = $$('.tc[data-id="CQ"] .eline em');
+   expect(pills.length >= 2, `Modus ${theme}: Bearbeitungsmodus zeigt keine „+“-Linien`);
+   pills.forEach(em => {
+    const cs = win.getComputedStyle(em);
+    expect(cs.backgroundColor === head, `Modus ${theme}: Pille ${cs.backgroundColor} statt Kopffarbe ${head}`);
+    expect(bw.includes(cs.color), `Modus ${theme}: Schrift der Pille nicht schwarz oder weiß: ${cs.color}`);
+   });
+   const dash = win.getComputedStyle($('.tc[data-id="CQ"] .eline'), '::before').borderTopColor;
+   expect(dash === head, `Modus ${theme}: Linie ${dash} statt Kopffarbe ${head}`);
+   // Schwebende Linie am Desktop: gleiche Gestaltung (die App legt sie beim Drüberfahren in die Spalte)
+   const col = $('.tc[data-id="CQ"]').closest('.col');
+   const line = win.document.createElement('button');
+   line.className = 'rowins';
+   line.innerHTML = '<i><span>+</span><b>danach</b></i>';
+   col.append(line);
+   const ri = win.getComputedStyle(line.querySelector('i'));
+   expect(ri.backgroundColor === head, `Modus ${theme}: schwebende Linie ${ri.backgroundColor} statt Kopffarbe ${head}`);
+   expect(bw.includes(ri.color), `Modus ${theme}: Schrift der schwebenden Linie nicht schwarz oder weiß: ${ri.color}`);
+   line.remove();
+  }
+ } finally {
+  if (own === null) localStorage.removeItem('powerliste-theme'); else localStorage.setItem('powerliste-theme', own);
+  frame.style.width = '';
+  await sleep(200);
+  await freshApp();
+ }
+});

@@ -1358,17 +1358,20 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
  .cat.open .cols>.col{padding-bottom:84px}
 }
 /* „+“-Linie mit Pille: gestrichelt ohne Hintergrund, Pille mit Plus und Wort mittig darauf. Gilt für die schwebende
-   Linie am Desktop (.rowins) und die feste Linie in leeren Themenkarten (.tadd, auch am Handy). */
+   Linie am Desktop (.rowins), die feste Linie in leeren Themenkarten (.tadd) und, in der Farbe, für die Linien im
+   Bearbeitungsmodus (.eline). Linie und Pille haben die Farbe des Kartenkopfs (--lc, wie .tc .chd), im hellen und im
+   dunklen Modus. Schrift und Plus sind schwarz oder weiß, je nachdem, was auf --lc mehr Kontrast hat (Grenze bei
+   Helligkeit L ≈ 0,565 in OKLCH, dort haben beide gleich viel Kontrast; ohne Unterstützung dafür weiß). */
 .rowins::before,.tc>.tadd::before{content:'';position:absolute;left:0;right:0;top:50%;margin-top:-1px;border-top:2px dashed var(--lc)}
 .rowins i,.tc>.tadd i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;
- font-style:normal;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;color:var(--on,#fff);background:var(--lc);box-shadow:0 0 0 3px var(--ring)}
-.rowins span,.tc>.tadd span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
+ font-style:normal;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;color:#fff;color:oklch(from var(--lc) clamp(0,(.565 - l) * 1000,1) 0 0 / 1);background:var(--lc);box-shadow:0 0 0 3px var(--ring)}
+.rowins span,.tc>.tadd span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;background:color-mix(in srgb,currentColor 16%,transparent)}
 .rowins b{font-weight:600}
-.rowins:hover i,.rowins:focus-visible i{background:color-mix(in srgb,var(--c) 60%,var(--ink))}
+.rowins:hover i,.rowins:focus-visible i,.tc>.tadd:hover i,.tc>.tadd:focus-visible i{box-shadow:0 0 0 3px var(--ring),0 0 0 5px var(--lc)}
 @media(min-width:601px) and (hover:hover){
  /* Schwebende „+“-Linie: gestrichelt ohne Hintergrund, Pille mit Plus und Wort mittig darauf */
  .rowins{display:block;position:absolute;z-index:8;height:24px;margin:-12px 0 0;padding:0;border-radius:0;background:none;cursor:pointer;
-  --lc:color-mix(in srgb,var(--c) 75%,var(--ink));--ring:var(--card)}
+  --lc:color-mix(in srgb,var(--c) 40%,var(--card));--ring:var(--card)}
  .rowins[hidden]{display:none}
  /* Zwischen zwei Karten liegt die Linie auf der Spaltenfarbe: hell */
  .rowins.onbg{--lc:var(--on,#fff);--ring:var(--c)}
@@ -1601,12 +1604,15 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .thmenu>button{gap:10px;font-weight:600}
 .thmenu>button svg{flex:none;color:color-mix(in srgb,var(--c,var(--ink)) 80%,var(--ink))}
 /* 1.7.2: Bearbeitungsmodus eines To-Dos: „+ davor / danach / parallel“ als gestrichelte Linie statt Kasten */
-.eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0}
-.eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed color-mix(in srgb,var(--c) 55%,transparent)}
-.eline em{position:relative;display:inline-flex;align-items:center;gap:6px;padding:0 8px 0 0;font-style:normal;background:var(--card)}
-.eline span{width:18px;height:18px;font-size:14px}
+.eline{position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0;
+ --lc:color-mix(in srgb,var(--c) 40%,var(--card))}
+/* Linie und Pille in der Farbe des Kartenkopfs, Schrift schwarz oder weiß (wie .rowins) */
+.eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed var(--lc)}
+.eline em{position:relative;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;font-style:normal;
+ color:#fff;color:oklch(from var(--lc) clamp(0,(.565 - l) * 1000,1) 0 0 / 1);background:var(--lc);box-shadow:0 0 0 3px var(--card)}
+.eline span{width:16px;height:16px;font-size:14px;color:inherit;background:color-mix(in srgb,currentColor 16%,transparent)}
 .eline:hover,.eline:focus-visible{background:none}
-.eline:hover::before,.eline:focus-visible::before{border-top-color:var(--c)}
+.eline:hover em,.eline:focus-visible em{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--lc)}
 .mirror{position:relative;display:flex;align-items:center;gap:8px;min-height:34px;padding:3px 0;transition:opacity .25s}
 .mirror>.check{width:20px;height:20px}
 .mirror>.check svg{width:11px;height:11px}
@@ -2491,11 +2497,9 @@ span.check.due.rmark:hover{background:transparent}
 .tc>.tadd{display:block;position:relative;width:calc(100% - 28px);height:28px;margin:4px 14px 8px;padding:0;border:0;border-radius:0;background:none;cursor:pointer;
  /* Linie und Kreis in der Farbe des Kartenkopfs (.tc .chd), im hellen und im dunklen Modus (--card wechselt mit) */
  --lc:color-mix(in srgb,var(--c) 40%,var(--card));--ring:var(--card)}
-/* Nur „+“ im Kreis, ohne Wort. Das Plus ist schwarz oder weiß, je nachdem, was auf der Kopffarbe mehr Kontrast hat
-   (Grenze bei Helligkeit L ≈ 0,565 in OKLCH, dort haben Schwarz und Weiß gleich viel Kontrast). */
-.tc>.tadd i{width:24px;height:24px;padding:0;justify-content:center;color:#fff;color:oklch(from var(--lc) clamp(0,(.565 - l) * 1000,1) 0 0 / 1)}
+/* Nur „+“ im Kreis, ohne Wort (Farben siehe .rowins) */
+.tc>.tadd i{width:24px;height:24px;padding:0;justify-content:center}
 .tc>.tadd span{width:auto;height:auto;background:none;font-size:18px;font-weight:600}
-.tc>.tadd:hover i,.tc>.tadd:focus-visible i{box-shadow:0 0 0 3px var(--ring),0 0 0 5px var(--lc)}
 .tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
 
 /* Listenart und Zwischenüberschriften. Anhakliste (data-mode="pick"): angehakte Punkte etwas fetter, nicht
