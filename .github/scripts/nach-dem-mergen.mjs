@@ -1,13 +1,16 @@
 // Läuft nach jedem Merge in version-d (siehe .github/workflows/nach-dem-mergen.yml).
 //
-// 1. Erhöht die Versionsnummer in sw.js und js/app/01-grundlagen.js, wenn der Pull Request
-//    App-Dateien geändert hat. Pull Requests selbst ändern die Versionsnummer nie, deshalb
+// 1. Erhöht die Versionsnummer in sw.js und js/app/01-grundlagen.js, wenn seit der letzten
+//    Versionsnummer App-Dateien geändert wurden. Pull Requests selbst ändern die Versionsnummer nie, deshalb
 //    stoßen zwei offene Pull Requests dort nicht mehr zusammen.
 // 2. Übernimmt die Notizen aus aenderungen/*.md oben in die Liste in README.md, setzt dabei
 //    die neue Version für {version} ein und löscht die Notizdateien.
 //
-// Aufruf: node .github/scripts/nach-dem-mergen.mjs <geänderte Dateien, eine pro Zeile, in einer Datei>
+// Aufruf: node .github/scripts/nach-dem-mergen.mjs <Datei mit den seit der letzten Version geänderten Dateien>
 // Schreibt die neue Version (oder nichts) nach stdout. Ohne Werkzeuge außer Node.
+// Mehrfach hintereinander aufgerufen ändert es nichts mehr: Alle Notizen sind dann verbraucht und
+// seit der neuen Version hat sich nichts geändert. Deshalb geht auch nichts verloren, wenn mehrere
+// Merges kurz hintereinander kommen: Der nächste Lauf nimmt alles mit, was noch offen ist.
 
 import { readFileSync, writeFileSync, readdirSync, unlinkSync, existsSync } from 'node:fs';
 
@@ -26,12 +29,8 @@ const geaendert = readFileSync(process.argv[2], 'utf8').split('\n').map(s => s.t
 
 // Notizen lesen. Erste Zeile darf „stufe: neu“ (neue Funktion, 1.26.0 → 1.27.0) oder
 // „stufe: fix“ (Korrektur oder Feinschliff, 1.26.0 → 1.26.1) sein; ohne Angabe gilt „fix“.
-// Nur die Notizen dieses Pull Requests: Wurde gleich danach schon der nächste gemergt,
-// gehören dessen Notizen zu dessen Version.
 const notizen = existsSync(NOTIZEN)
-  ? readdirSync(NOTIZEN)
-    .filter(f => f.endsWith('.md') && f.toLowerCase() !== 'readme.md' && geaendert.includes(`${NOTIZEN}/${f}`))
-    .sort()
+  ? readdirSync(NOTIZEN).filter(f => f.endsWith('.md') && f.toLowerCase() !== 'readme.md').sort()
   : [];
 let stufe = 'fix';
 const eintraege = [];
