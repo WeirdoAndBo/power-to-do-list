@@ -2568,7 +2568,7 @@ test('1.4.0, Desktop: Bereich füllt die Höhe, Filter mittig im Kopf, kein Einr
  await zeige(false);
  const open = $('.cat.open');
  const head = $('.wrap>header').getBoundingClientRect().bottom;
- expect(Math.abs(open.getBoundingClientRect().top - head) < 2, 'Bereich schließt oben nicht bündig an die Kopfleiste an');
+ expect(Math.abs(open.getBoundingClientRect().top - head - 8) < 2, 'Bereich hat oben nicht 8px Abstand zur Kopfleiste');
  expect(open.getBoundingClientRect().bottom > win.innerHeight - 70, 'Offener Bereich füllt die Höhe nicht');
  const nextBar = $('#acc > .catbar:not(.new)');
  // 1.15.1 (Bo): Der offene Bereich füllt die ganze Höhe, der nächste beginnt erst unter dem Fensterrand
@@ -3318,7 +3318,7 @@ test('1.8.2: „Erst freischalten nach …“ auf ein To-Do weiter oben macht ke
 });
 
 // 1.7.6: Desktop, alle Bereiche zu: oben so viel Abstand zur Kopfzeile wie links und rechts zum Rand
-test('Desktop: Alle Bereiche zu = Abstand oben wie links und rechts, offener Bereich unverändert', async () => {
+test('Desktop: Alle Bereiche zu = Abstand oben wie links und rechts, offener Bereich 8px', async () => {
  await freshApp();
  for (let n = 0; n < 6 && $('.cat.open>.cathead .cdot'); n++) { await click('.cat.open>.cathead .cdot'); await sleep(300); }
  expect(!$('.cat.open'), 'Bereiche lassen sich nicht alle zuklappen');
@@ -3328,7 +3328,7 @@ test('Desktop: Alle Bereiche zu = Abstand oben wie links und rechts, offener Ber
  await click('#acc>.catbar .cball');
  await sleep(300);
  const head = $('.cat.open>.cathead').getBoundingClientRect();
- expect(Math.abs(head.top - $('.wrap>header').getBoundingClientRect().bottom) < 1, 'Offener Bereich hat jetzt oben einen Abstand');
+ expect(Math.abs(head.top - $('.wrap>header').getBoundingClientRect().bottom - 8) < 1, 'Offener Bereich hat oben nicht 8px Abstand');
 });
 
 test('1.8.0: Menü ⋯ → Darstellung: Hell, Dunkel, Automatisch, gilt sofort und nur auf diesem Gerät', async () => {
