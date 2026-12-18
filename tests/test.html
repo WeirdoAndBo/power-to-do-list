@@ -4169,9 +4169,10 @@ test('1.17.0: Getimt über das „+“ anlegen: Abschnitt „Getimt“, Uhr, am 
  expect(sec && sec.querySelector(`.titem[data-id="${task.id}"]`), 'To-Do steht nicht im Abschnitt „Getimt“');
  expect(sec.querySelector(`.titem[data-id="${task.id}"] .check.due .duesvg`), 'Abhak-Knopf ist keine Uhr');
  expect(sec.querySelector(`.titem[data-id="${task.id}"] .duelbl`), 'Datum steht nicht unter dem Titel');
- // Reihenfolge der Abschnitte: Regelmäßig, Getimt, Backlog, Erledigt; alle einklappbar
+ // Reihenfolge der Abschnitte: (Regelmäßig,) Getimt, Backlog, Erledigt; alle einklappbar.
+ // „Regelmäßig“ fehlt hier, weil in Finanzen nichts wiederkehrt.
  const order = $$('.col[aria-label="Finanzen"] .zsecs > details').map(d => d.classList.contains('regsec') ? 'R' : d.classList.contains('zeitsec') ? 'G' : d.classList.contains('zdone') ? 'E' : d.dataset.bl === '1' ? 'B' : '?').join('');
- expect(order === 'RGBE', 'Reihenfolge der Abschnitte: ' + order);
+ expect(order === 'GBE', 'Reihenfolge der Abschnitte: ' + order);
  // Am Tag steht es im Tagesplan: Planungszeitraum 7 Tage
  let d = saved(); d.planDays = '7'; win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
