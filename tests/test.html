@@ -4560,8 +4560,8 @@ test('1.25.0: Zwischenüberschriften mit „---“: ohne Kästchen, Großbuchsta
  await pressKey(input, 'Enter');
  expect(row('h1').querySelector('.lcheck') && !row('h1').classList.contains('lhead'), 'Ohne „---“ ist es noch eine Überschrift');
 });
-// 1.25.1: Die „+“-Linie unten in einer aufgeklappten Themenkarte gibt es auch am Desktop, auch in einer leeren Karte
-test('1.25.1 Desktop: „+“-Linie unten in der Themenkarte, auch in einer leeren Karte', async () => {
+// 1.25.1: Die „+“-Linie unten in einer Themenkarte gibt es auch am Desktop. 1.25.2: nur noch in leeren Karten
+test('1.25.2 Desktop: „+“-Linie nur in einer leeren Themenkarte', async () => {
  frame.style.width = '1100px';
  await sleep(200);
  try {
@@ -4571,7 +4571,8 @@ test('1.25.1 Desktop: „+“-Linie unten in der Themenkarte, auch in einer leer
   await loadApp();
   const line = id => $(`.tc[data-id="${id}"]>.tadd`);
   const shownLine = id => line(id) && win.getComputedStyle(line(id)).display !== 'none' && line(id).getBoundingClientRect().height > 0;
-  expect(shownLine('CE') && shownLine('CQ'), '„+“-Linie fehlt am Desktop in der leeren oder der vollen Themenkarte');
+  expect(shownLine('CE'), '„+“-Linie fehlt am Desktop in der leeren Themenkarte');
+  expect(!line('CQ'), 'Themenkarte mit To-Dos hat eine dauerhafte „+“-Linie');
   expect(!line('CP'), 'Karte ohne Themenkopf hat eine „+“-Linie');
   await click(line('CE'));
   let input = $('.tc[data-id="CE"] .tinsrow .tinput');
@@ -4586,14 +4587,12 @@ test('1.25.1 Desktop: „+“-Linie unten in der Themenkarte, auch in einer leer
   const inCard = id => todos().filter(t => t.in === id).sort((a, b) => a.ord - b.ord).map(t => t.t).join();
   expect(inCard('CE') === 'Erstes,Zweites', 'To-Dos in der leeren Karte falsch: ' + inCard('CE'));
   expect(todos().filter(t => t.in === 'CE').every(t => !t.needs.length), 'Neue To-Dos hängen in einer Kette');
-  await click(line('CQ'));
-  input = $('.tc[data-id="CQ"] .tinsrow .tinput');
-  input.value = 'Q drei';
-  await pressKey(input, 'Enter');
-  await pressKey($('.tc[data-id="CQ"] .tinsrow .tinput'), 'Escape');
-  expect(inCard('CQ') === 'Q eins,Q zwei,Q drei', 'Neues To-Do steht nicht am Ende der Karte: ' + inCard('CQ'));
-  await click($('.tc[data-id="CQ"] .chd .cfold'));
-  expect(!line('CQ'), 'Zugeklappte Karte hat noch eine „+“-Linie');
+  expect(!line('CE'), 'Gefüllte Karte hat noch die „+“-Linie');
+  // Zugeklappt hat auch eine leere Karte keine Linie
+  d.tasks.CE.closed = true;
+  localStorage.setItem(KEY, JSON.stringify(d));
+  await loadApp();
+  expect(!line('CE'), 'Zugeklappte leere Karte hat eine „+“-Linie');
  } finally {
   frame.style.width = '';
   await sleep(200);
