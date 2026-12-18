@@ -4645,7 +4645,7 @@ test('1.25.2 Desktop: „+“-Linie nur in einer leeren Themenkarte', async () =
   const shownLine = id => line(id) && win.getComputedStyle(line(id)).display !== 'none' && line(id).getBoundingClientRect().height > 0;
   expect(shownLine('CE'), '„+“-Linie fehlt am Desktop in der leeren Themenkarte');
   expect(!line('CQ'), 'Themenkarte mit To-Dos hat eine dauerhafte „+“-Linie');
-  // 1.25.3: Kreis in der Farbe des Kartenkopfs, nur „+“, schwarz oder weiß
+  // Kreis in der Farbe des Kartenkopfs, nur „+“, schwarz oder weiß
   const pill = line('CE').querySelector('i');
   expect(win.getComputedStyle(pill).backgroundColor === win.getComputedStyle($('.tc[data-id="CE"] .chd')).backgroundColor, 'Kreis hat nicht die Farbe des Kartenkopfs');
   expect(pill.textContent.trim() === '+', 'Im Kreis steht mehr als „+“: ' + pill.textContent);
