@@ -1,2 +1,0 @@
-stufe: fix
-- **Gelöschtes kommt nicht mehr unter „Ohne Bereich“ zurück, ab {version}**: Wer mit zwei Geräten abgleicht und auf dem einen ein To-Do oder eine Liste löscht, während es auf dem anderen noch geändert wurde (z. B. ein Punkt abgehakt), bekam es nach dem Abgleich zurück, aber ohne seinen Platz: Es stand dann unter „Ohne Bereich“. Jetzt bleibt es gelöscht, wenn seine Karte mitgelöscht wurde. Mit „Rückgängig“ Wiederhergestelltes bleibt wie bisher da.
