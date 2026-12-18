@@ -1363,8 +1363,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .rowins i,.tc>.tadd i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;
  font-style:normal;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;color:var(--on,#fff);background:var(--lc);box-shadow:0 0 0 3px var(--ring)}
 .rowins span,.tc>.tadd span{flex:none;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
-.rowins b,.tc>.tadd b{font-weight:600}
-.rowins:hover i,.rowins:focus-visible i,.tc>.tadd:hover i,.tc>.tadd:focus-visible i{background:color-mix(in srgb,var(--c) 60%,var(--ink))}
+.rowins b{font-weight:600}
+.rowins:hover i,.rowins:focus-visible i{background:color-mix(in srgb,var(--c) 60%,var(--ink))}
 @media(min-width:601px) and (hover:hover){
  /* Schwebende „+“-Linie: gestrichelt ohne Hintergrund, Pille mit Plus und Wort mittig darauf */
  .rowins{display:block;position:absolute;z-index:8;height:24px;margin:-12px 0 0;padding:0;border-radius:0;background:none;cursor:pointer;
@@ -2489,7 +2489,13 @@ span.check.due.rmark:hover{background:transparent}
    und teilt sich mit ihr die Gestaltung (siehe dort). Ausgeblendet, solange in der Karte ein Eingabefeld offen ist
    oder gezogen wird. */
 .tc>.tadd{display:block;position:relative;width:calc(100% - 28px);height:28px;margin:4px 14px 8px;padding:0;border:0;border-radius:0;background:none;cursor:pointer;
- --lc:color-mix(in srgb,var(--c) 75%,var(--ink));--ring:var(--card)}
+ /* Linie und Kreis in der Farbe des Kartenkopfs (.tc .chd), im hellen und im dunklen Modus (--card wechselt mit) */
+ --lc:color-mix(in srgb,var(--c) 40%,var(--card));--ring:var(--card)}
+/* Nur „+“ im Kreis, ohne Wort. Das Plus ist schwarz oder weiß, je nachdem, was auf der Kopffarbe mehr Kontrast hat
+   (Grenze bei Helligkeit L ≈ 0,565 in OKLCH, dort haben Schwarz und Weiß gleich viel Kontrast). */
+.tc>.tadd i{width:24px;height:24px;padding:0;justify-content:center;color:#fff;color:oklch(from var(--lc) clamp(0,(.565 - l) * 1000,1) 0 0 / 1)}
+.tc>.tadd span{width:auto;height:auto;background:none;font-size:18px;font-weight:600}
+.tc>.tadd:hover i,.tc>.tadd:focus-visible i{box-shadow:0 0 0 3px var(--ring),0 0 0 5px var(--lc)}
 .tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
 
 /* Listenart und Zwischenüberschriften. Anhakliste (data-mode="pick"): angehakte Punkte etwas fetter, nicht
