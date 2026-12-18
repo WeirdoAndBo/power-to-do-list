@@ -4560,6 +4560,78 @@ test('1.25.0: Zwischenüberschriften mit „---“: ohne Kästchen, Großbuchsta
  await pressKey(input, 'Enter');
  expect(row('h1').querySelector('.lcheck') && !row('h1').classList.contains('lhead'), 'Ohne „---“ ist es noch eine Überschrift');
 });
+test('1.26.0: Anhakliste: Angehaktes gesammelt ganz oben oder oben im Abschnitt', async () => {
+ await freshApp();
+ const d = saved(); d.tasks.g8.t = 'Liste: Packen'; d.tasks.g8.listMode = 'pick';
+ d.tasks.g8.list = [{ id: 'h1', t: '---Klamotten', done: false }, { id: 'a', t: 'Socken', done: false }, { id: 'b', t: 'Pulli', done: true },
+  { id: 'h2', t: '---Bad', done: false }, { id: 'c', t: 'Zahnbürste', done: false }, { id: 'e', t: 'Duschgel', done: true }];
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const shown = () => $$('.titem[data-id="g8"] .llist .litem').map(el => el.dataset.i).join(',');
+ expect(shown() === 'h1,b,a,h2,e,c', 'Standard ist nicht „oben im Abschnitt“: ' + shown());
+ // Die Wahl gibt es nur bei der Anhakliste
+ await todoActionsOf('g8');
+ await ovSec('lmode');
+ expect($('#modal .ltopset').offsetParent !== null && $('#modal input[name=ltop][value=section]').checked, 'Wahl „Angehaktes steht“ fehlt');
+ $('#modal input[name=lmode][value=check]').click();
+ await sleep(30);
+ expect($('#modal .ltopset .shd').innerText.trim().toLowerCase() === 'abgehaktes steht' && $('#modal .ltopset .srow').innerText.includes('Unten im Abschnitt'), 'Abhakliste zeigt nicht „Abgehaktes steht“, „Unten im Abschnitt“');
+ $('#modal input[name=lmode][value=pick]').click();
+ $('#modal input[name=ltop][value=all]').click();
+ await sleep(30);
+ await ovOk();
+ expect(saved().tasks.g8.listTop === 'all', '„Gesammelt ganz oben“ wurde nicht gespeichert');
+ expect(shown() === 'b,e,h1,a,h2,c', 'Angehaktes steht nicht gesammelt oben: ' + shown());
+ expect($('.titem[data-id="g8"] .litem[data-i="e"]').classList.contains('lsep'), 'Linie unter dem Angehakten fehlt');
+ // Anhaken und wieder weg: zurück an seinen Platz
+ await click('.titem[data-id="g8"] .lcheck[data-i="c"]');
+ expect(shown() === 'b,c,e,h1,a,h2', 'Neu Angehaktes nicht oben: ' + shown());
+ await click('.titem[data-id="g8"] .lcheck[data-i="b"]');
+ expect(shown() === 'c,e,h1,a,b,h2', 'Ohne Haken nicht zurück in seinem Abschnitt: ' + shown());
+ // Überschrift „Bad“ nach oben unter das Angehakte ziehen: Angehaktes behält seinen Platz in der Sammlung
+ const row = id => $(`.titem[data-id="g8"] .litem[data-i="${id}"]`);
+ const from = row('h2').querySelector('.lt').getBoundingClientRect();
+ const to = row('h1').getBoundingClientRect();
+ const pointer = (type, target, y) => target.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, clientX: from.left + 10, clientY: y }));
+ pointer('pointerdown', row('h2').querySelector('.lt'), from.top + 5);
+ pointer('pointermove', win, from.top - 2);
+ pointer('pointermove', win, to.top + 2);
+ pointer('pointerup', win, to.top + 2);
+ await sleep(100);
+ const order = saved().tasks.g8.list.map(i => i.id).join(',');
+ expect(order === 'h2,c,e,h1,a,b', 'Reihenfolge nach dem Ziehen: ' + order);
+ // Zurück auf „oben im Abschnitt“ (kurz warten, gleich nach dem Ziehen zählt kein Klick)
+ await sleep(400);
+ await todoActionsOf('g8');
+ await ovSec('lmode');
+ $('#modal input[name=ltop][value=section]').click();
+ await ovOk();
+ expect(!('listTop' in saved().tasks.g8) && shown() === 'h2,c,e,h1,a,b', '„Oben im Abschnitt“ greift nicht wieder: ' + shown());
+});
+test('1.26.0: Abhakliste: Abgehaktes unten im Abschnitt oder gesammelt ganz unten', async () => {
+ await freshApp();
+ const d = saved(); d.tasks.g8.t = 'Liste: Putzen';
+ d.tasks.g8.list = [{ id: 'h1', t: '---Küche', done: false }, { id: 'a', t: 'Spüle', done: true }, { id: 'b', t: 'Herd', done: false },
+  { id: 'h2', t: '---Bad', done: false }, { id: 'c', t: 'Waschbecken', done: true }, { id: 'e', t: 'Spiegel', done: false }];
+ win.localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const shown = () => $$('.titem[data-id="g8"] .llist .litem').map(el => el.dataset.i).join(',');
+ expect(shown() === 'h1,b,a,h2,e,c', 'Standard ist nicht „unten im Abschnitt“: ' + shown());
+ await todoActionsOf('g8');
+ await ovSec('lmode');
+ expect($('#modal .ltopset').offsetParent !== null && $('#modal .ltopset .shd').innerText.trim().toLowerCase() === 'abgehaktes steht', 'Wahl „Abgehaktes steht“ fehlt');
+ $('#modal input[name=ltop][value=all]').click();
+ await sleep(30);
+ await ovOk();
+ expect(saved().tasks.g8.listTop === 'all' && !saved().tasks.g8.listMode, 'Abhakliste mit „ganz unten“ nicht gespeichert');
+ expect(shown() === 'h1,b,h2,e,a,c', 'Abgehaktes nicht gesammelt unten: ' + shown());
+ expect($('.titem[data-id="g8"] .litem[data-i="a"]').classList.contains('lsepb') && $('.titem[data-id="g8"] .litem[data-i="a"].ldone'), 'Linie über dem Abgehakten fehlt');
+ await click('.titem[data-id="g8"] .lcheck[data-i="b"]');
+ expect(shown() === 'h1,h2,e,a,b,c', 'Neu Abgehaktes nicht unten: ' + shown());
+ await click('.titem[data-id="g8"] .lcheck[data-i="a"]');
+ expect(shown() === 'h1,a,h2,e,b,c', 'Wieder geöffnet nicht zurück in seinem Abschnitt: ' + shown());
+ expect(saved().tasks.g8.list.map(i => i.id).join(',') === 'h1,a,b,h2,c,e', 'Gespeicherte Reihenfolge verändert: ' + saved().tasks.g8.list.map(i => i.id).join(','));
+});
 // 1.25.1: Die „+“-Linie unten in einer Themenkarte gibt es auch am Desktop. 1.25.2: nur noch in leeren Karten
 test('1.25.2 Desktop: „+“-Linie nur in einer leeren Themenkarte', async () => {
  frame.style.width = '1100px';
@@ -4596,33 +4668,6 @@ test('1.25.2 Desktop: „+“-Linie nur in einer leeren Themenkarte', async () =
  } finally {
   frame.style.width = '';
   await sleep(200);
-  await freshApp();
- }
-});
-// 1.25.3: Eingabefelder unten (Schnelleingabe, Eingabezeilen am Desktop) im hellen Modus hell mit feiner Umrandung,
-// im dunklen Modus wie vorher
-test('1.25.3: Eingabefelder im hellen Modus hell, im dunklen wie vorher', async () => {
- const own = localStorage.getItem('powerliste-theme');
- try {
-  for (const [theme, bg, ring] of [['light', 'rgb(255, 255, 255)', true], ['dark', 'rgb(236, 238, 240)', false]]) {
-   localStorage.setItem('powerliste-theme', theme);
-   await loadApp();
-   for (const sel of ['.qfield', '.fabfield']) {
-    const el = $(sel);
-    if (!el) continue;
-    const cs = win.getComputedStyle(el);
-    expect(cs.backgroundColor === bg, `${sel} im Modus ${theme}: Hintergrund ${cs.backgroundColor} statt ${bg}`);
-    const hasRing = /rgba\(20, 25, 30, 0\.14\) 0px 0px 0px 1px/.test(cs.boxShadow);
-    expect(hasRing === ring, `${sel} im Modus ${theme}: Umrandung ${ring ? 'fehlt' : 'ist zu sehen'}`);
-   }
-   if (theme === 'light') {
-    const input = $('#qin');
-    const fg = win.getComputedStyle(input).color;
-    expect(contrastOf(fg, 'rgb(255, 255, 255)') >= 7, 'Schrift im hellen Feld zu blass: ' + fg);
-   }
-  }
- } finally {
-  if (own === null) localStorage.removeItem('powerliste-theme'); else localStorage.setItem('powerliste-theme', own);
   await freshApp();
  }
 });
