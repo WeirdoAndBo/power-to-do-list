@@ -1963,8 +1963,7 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 }
 
 @media(min-width:601px){
- .colnew.colnew,.colnew.colnew:hover,.colnew.colnew:focus-within,.colnew.colnew.daynew,.colnew.colnew.daynew:hover,
- .colnew.colnew.daynew:focus-within,.colnew.colnew:focus-within:has(.cnplus:focus){
+ .colnew.colnew,.colnew.colnew:hover,.colnew.colnew:focus-within,.colnew.colnew:focus-within:has(.cnplus:focus){
   padding:0;min-height:42px;border:0;background:none;box-shadow:none;gap:8px}
  .colnew.colnew{color:var(--on,#fff)}
  .colnew.colnew.daynew{color:var(--mute)}
@@ -2170,16 +2169,19 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
    - Ecken so rund wie die To-Do-Karten (16px).
    - Beim Tippen: weißes Feld mit durchgezogenem Rand in der Bereichsfarbe, das „+“ weicht dem Haken rechts im Feld.
    - Text steht drin, Feld nicht angeklickt: Rand durchgezogen, sonst wie im Ruhezustand.
+   - Übersicht und Tagesplan benutzen dieselben Regeln (auch beim Drüberfahren), nur mit anderer Farbe (--nf).
    Die Selektoren sind absichtlich so lang, damit sie die älteren Regeln (1.14.2 und das „+“ mit Fokus) sicher schlagen.
    ===================================================================== */
 @media(min-width:601px){
  .colnew.colnew.colnew,.colnew.colnew.colnew:focus-within:has(.cnplus:focus){
-  padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--on,#fff) 70%,transparent);
-  background:transparent;box-shadow:none;color:var(--on,#fff);cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
- .colnew.colnew.colnew:hover{background:color-mix(in srgb,var(--on,#fff) 8%,transparent)}
- .colnew.colnew.colnew.daynew,.colnew.colnew.colnew.daynew:focus-within:has(.cnplus:focus){
-  border-color:color-mix(in srgb,var(--mute) 45%,transparent);color:var(--mute)}
- .colnew.colnew.colnew.daynew:hover{background:color-mix(in srgb,var(--mute) 8%,transparent)}
+  padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--nf) var(--nfb),transparent);
+  background:transparent;box-shadow:none;color:var(--nf);cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
+ .colnew.colnew.colnew:hover{background:color-mix(in srgb,var(--nf) 8%,transparent)}
+ /* Beide Felder teilen sich alle Regeln, nur die Farbe ist eine andere: --nf = Schrift, Rand und Tönung beim
+    Drüberfahren, --nfb = wie kräftig der gestrichelte Rand ist. Übersicht: weiß auf der Bereichsfarbe, Tagesplan:
+    grau auf der grauen Tagesspalte. */
+ .colnew{--nf:var(--on,#fff);--nfb:70%}
+ .colnew.daynew{--nf:var(--mute);--nfb:45%}
  .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid}
  .colnew.colnew.colnew:has(input:focus){background:var(--card);color:var(--ink);border:1.5px solid var(--c);box-shadow:var(--shadow)}
  .colnew.colnew.colnew.daynew:has(input:focus){border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
