@@ -299,6 +299,8 @@ function dragPreRowGrip(event) {
 
 // 2) Tab „Heute“: Karten per Griff ziehen oder mit Pfeiltasten verschieben
 // Merkt sich die Reihenfolge der Karten in „Heute“
+// Kommende Wiederholungen (.rnext) merken sich ihren Platz pro Tag in task.repOrder = { 'JJJJ-MM-TT': Zahl },
+// in derselben Zählung wie todayOrder. Kommt der Tag, übernimmt applyRepeats den Platz als todayOrder.
 function saveDayOrder() {
  const list = $('#daylist');
  if (!list) return;
@@ -308,8 +310,13 @@ function saveDayOrder() {
   const day = cardEl.closest('.dcards').dataset.day;
   if (task && task.today && shownDayOf(task) !== day) moveToDay(task, day);
  });
- const tasks = [...list.querySelectorAll('.card')].map(cardEl => getTask(cardEl.dataset.id)).filter(Boolean);
- tasks.forEach((task, i) => { task.todayOrder = i + 1; });
+ const tasks = [];
+ [...list.querySelectorAll('.card, .rnext')].forEach((cardEl, i) => {
+  const task = getTask(cardEl.dataset.id);
+  if (!task) return;
+  if (cardEl.classList.contains('rnext')) task.repOrder = { ...task.repOrder, [cardEl.dataset.day]: i + 1 };
+  else { task.todayOrder = i + 1; tasks.push(task); }
+ });
  // Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
  // nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
  const byCard = new Map();
@@ -363,24 +370,27 @@ function dayColumnAt(x) {
 // Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
 // Die Karte hebt sich beim Aufnehmen an und folgt dem Zeiger, die anderen Karten rücken sanft zur Seite.
 // Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
+// Kommende Wiederholungen (.rnext) bleiben an ihrem Tag: Sie lassen sich nur innerhalb ihrer Spalte umsortieren.
+const DAY_CARDS = '.card, .rnext';
 function dragDayCard(event, grip) {
- const cardEl = grip.closest('.card');
+ const cardEl = grip.closest(DAY_CARDS);
+ const preview = cardEl.classList.contains('rnext');
  let list = cardEl.parentElement;
  const cols = $('#daylist.daycols');
  startDrag(event, {
   source: cardEl,
   mode: 'lift',
-  others: () => [...document.querySelectorAll('#daylist .card')],
+  others: () => [...document.querySelectorAll('#daylist .card, #daylist .rnext')],
   scrollX: () => cols,
   move(d) {
-   if (cols) {
+   if (cols && !preview) {
     const column = dayColumnAt(d.x);
     if (column && column !== list) { list = column; d.slide(() => list.prepend(cardEl)); }
    }
-   const target = itemBelow(list.querySelectorAll('.card'), cardEl, d.y);
+   const target = itemBelow(list.querySelectorAll(DAY_CARDS), cardEl, d.y);
    if (target) {
     if (target.previousElementSibling !== cardEl) d.slide(() => target.before(cardEl));
-   } else if (![...list.querySelectorAll('.card')].pop()?.isSameNode(cardEl)) {
+   } else if (![...list.querySelectorAll(DAY_CARDS)].pop()?.isSameNode(cardEl)) {
     const empty = list.querySelector('.dempty');
     d.slide(() => { if (empty) empty.before(cardEl); else list.append(cardEl); });
    }
@@ -396,16 +406,17 @@ function dayCardGripKeys(event) {
  const grip = event.target.closest && event.target.closest('#daylist .cgrip');
  if (!grip || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
  event.preventDefault();
- const cardEl = grip.closest('.card');
+ const cardEl = grip.closest(DAY_CARDS);
  if (event.key === 'ArrowUp' && cardEl.previousElementSibling) cardEl.previousElementSibling.before(cardEl);
- if (event.key === 'ArrowDown' && cardEl.nextElementSibling?.matches('.card')) cardEl.nextElementSibling.after(cardEl);
- // Pfeil links/rechts = in die Tagesspalte davor/danach
- const column = cardEl.closest('.dcol');
+ if (event.key === 'ArrowDown' && cardEl.nextElementSibling?.matches(DAY_CARDS)) cardEl.nextElementSibling.after(cardEl);
+ // Pfeil links/rechts = in die Tagesspalte davor/danach (nicht bei kommenden Wiederholungen)
+ const column = !cardEl.classList.contains('rnext') && cardEl.closest('.dcol');
  const next = column && (event.key === 'ArrowLeft' ? column.previousElementSibling : event.key === 'ArrowRight' ? column.nextElementSibling : null);
  if (next) next.querySelector('.dcards').prepend(cardEl);
+ const day = cardEl.closest('.dcards')?.dataset.day;
  saveDayOrder();
  render();
- document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`)?.focus();
+ (document.querySelector(`.dcards[data-day="${day}"] .cgrip[data-id="${cardEl.dataset.id}"]`) || document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`))?.focus();
 }
 
 // 2b) Punkte einer Abhak-Liste ziehen: hoch/runter = Reihenfolge. Offene Punkte bleiben bei den offenen,
@@ -1022,7 +1033,7 @@ function dragTargetAt(target) {
  // To-Do auf einer Karte (nicht in „Heute“, dort wird die ganze Karte gezogen)
  const todoItem = target.closest('.tc:not(.hc) .titem');
  if (todoItem && !todoItem.classList.contains('editing')) return [dragTodo, todoItem];
- const dayCard = target.closest('#daylist .card');
+ const dayCard = target.closest('#daylist .card, #daylist .rnext');
  if (dayCard) return [dragDayCard, dayCard];
  const card = target.closest('.card');
  if (card) return [dragCard, card];

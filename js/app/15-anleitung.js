@@ -510,7 +510,7 @@ function anleitungHtml() {
  anlQ('Wie plane ich für morgen oder mehrere Tage?', anlFor(
   anlSteps('Im Tagesplan auf ⋯ im Kopf tippen.', '„Planungszeitraum“ wählen: heute und morgen, mehrere Tage oder eine Woche.', 'Jetzt klappt der Planungsschalter beim Antippen zu einem Schalter pro Tag auf. Den Tag antippen.'),
   anlSteps('Im Tagesplan auf ⋯ im Kopf klicken.', '„Planungszeitraum“ wählen.', 'Jetzt klappt der Planungsschalter beim Anklicken zu einem Schalter pro Tag auf. Den Tag anklicken.'))
-  + '<p>Jeder Tag hat dann eine eigene Spalte im Tagesplan. Karten kannst du zwischen den Tagen ziehen.</p>'),
+  + '<p>Jeder Tag hat dann eine eigene Spalte im Tagesplan. Karten kannst du zwischen den Tagen ziehen. An jedem Tag kannst du die Reihenfolge ändern, auch mit den blassen Karten kommender Wiederholungen. Die bleiben dabei an ihrem Tag.</p>'),
 
  anlQ('Was passiert mit dem, was ich nicht geschafft habe?', '<p>Das stellst du ein: im Tagesplan ⋯ im Kopf → „Liste leeren“. Dort wählst du, wann der vergangene Tag aufgeräumt wird (zum Beispiel jeden Morgen um 4 Uhr) und ob nicht Erledigtes auf den nächsten Tag wandert. Gelöscht wird dabei nichts, die To-Dos bleiben in der Übersicht.</p>'))
 

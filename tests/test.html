@@ -3761,6 +3761,40 @@ test('1.12.0: Mehrtagesplanung: spätere Tage gestrichelt, Wiederholungen mit Sc
  await click(again.querySelector('[data-act="repskip"]'));
  expect(!saved().tasks.g8.repSkip, 'Wieder einschalten hat nicht gewirkt');
 });
+test('1.24.0: Mehrtagesplanung: Reihenfolge an jedem Tag, auch mit kommenden Wiederholungen', async () => {
+ const d = testData();
+ Object.assign(d, { planDays: '7', view: 'heute', heuteNumbers: true });
+ d.tasks.g8.rep = { days: [0, 1, 2, 3, 4, 5, 6], from: '2000-01-01', end: 'never' };
+ localStorage.setItem(KEY, JSON.stringify(d));
+ await loadApp();
+ const day = $$('#daylist .dcol')[1].dataset.day;
+ win.eval(`setToday('f1', true, ${JSON.stringify(day)}); save(); render();`);
+ await sleep(60);
+ const ids = () => $$(`#daylist .dcards[data-day="${day}"] > article`).map(a => a.dataset.id);
+ expect(ids()[0] === 'f1' && ids().at(-1) === 'g8', 'Ausgangslage stimmt nicht: ' + ids());
+ // Kommende Wiederholung mit den Pfeiltasten nach oben
+ const preview = () => $(`#daylist .dcards[data-day="${day}"] .rnext[data-id="g8"]`);
+ expect(preview().querySelector('.cgrip'), 'Kommende Wiederholung hat keinen Griff');
+ while (ids()[0] !== 'g8') {
+  const before = ids().join();
+  await pressKey(preview().querySelector('.cgrip'), 'ArrowUp');
+  if (ids().join() === before) throw new Error('Pfeil hoch bewegt die Wiederholung nicht');
+ }
+ const s = saved();
+ expect(s.tasks.g8.repOrder && s.tasks.g8.repOrder[day] < s.tasks.f1.todayOrder, 'Platz der Wiederholung wird nicht gespeichert');
+ const num = preview().querySelector('.hnum');
+ expect(num && num.textContent === '1', 'Wiederholung hat keine Positionszahl');
+ // Seitwärts bleibt sie an ihrem Tag
+ await pressKey(preview().querySelector('.cgrip'), 'ArrowRight');
+ expect(ids()[0] === 'g8', 'Wiederholung ist auf einen anderen Tag gewandert');
+ // Anfassen und Ziehen (Maus, Finger) geht auch
+ const found = win.eval('dragTargetAt')(preview().querySelector('.t'));
+ expect(found && found[0] === win.eval('dragDayCard'), 'Wiederholung lässt sich nicht anfassen');
+ // Kommt der Tag, steht das To-Do dort, wohin es gezogen wurde
+ win.eval(`state.tasks.g8.repOrder = { [todayKey()]: 0.5 }; state.tasks.g8.repAuto = null; setToday('g8', false); applyRepeats();`);
+ const g8 = win.eval('state.tasks.g8');
+ expect(g8.today && g8.todayOrder === 0.5 && !g8.repOrder, 'Platz wird beim Einplanen nicht übernommen: ' + g8.todayOrder);
+});
 test('1.13.0: Mehrtagesplanung: Eingabe landet im Tag der Spalte (Feld je Spalte, Handy: sichtbare Spalte)', async () => {
  const d = testData();
  Object.assign(d, { planDays: '3', view: 'heute' });
