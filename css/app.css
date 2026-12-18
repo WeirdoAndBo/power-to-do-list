@@ -1508,7 +1508,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .hset .srow .tx{flex:1}
 .hset .srow small{display:block;color:var(--mute);font-size:13px;margin-top:1px;font-weight:400}
 .hset .srow i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--card);transition:border-width .12s}
-.hset .srow:has(input:checked){background:var(--card);box-shadow:var(--shadow);font-weight:600}
+/* Gewählt zeigt nur der Kreis hinten an der Zeile, ohne Hinterlegung, damit die Liste ruhig bleibt */
 .hset .srow:has(input:checked) i{border:7px solid var(--acc)}
 .hset .srow:has(input:focus-visible){outline:3px solid #5b8def}
 .hset .wdays{display:flex;gap:4px;padding:2px 12px 10px}
@@ -1907,7 +1907,6 @@ span.check.rep.rmark:hover{background:transparent}
 .kindmenu{min-width:220px}
 .kindmenu .kmark{margin-left:auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
 .kindmenu [aria-checked=true]>.kmark{border:5px solid var(--c,var(--acc))}
-.kindmenu>button[role=menuitemradio][aria-checked=true]{background:color-mix(in srgb,var(--c,var(--acc)) 12%,var(--card))}
 .krepset{display:grid;gap:6px;padding:2px 8px 6px}
 .kmode{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--soft)}
 .kmode button{flex:1;min-width:0;min-height:30px;padding:0 4px;border-radius:8px;font-size:13px;white-space:nowrap;font-weight:600;color:var(--mute)}
@@ -1998,7 +1997,9 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .ovkmenu[hidden]{display:none}
 .ovkmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:10px;font-size:15px;text-align:left}
 .ovkmenu button:hover{background:var(--soft)}
-.ovkmenu button[aria-selected=true]{font-weight:600;background:var(--soft)}
+/* Gewählte Art: nur der Kreis hinten (.kmark wie im Menü am „+“), keine Hinterlegung */
+.ovkmenu .kmark{margin-left:auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
+.ovkmenu [aria-selected=true]>.kmark{border:5px solid var(--acc)}
 .ovin{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:16px 0 4px}
 .ovinl{font-size:13px;color:var(--mute);margin-right:2px}
 .ovin .ovinl:not(:first-child){margin-left:8px}
@@ -2053,7 +2054,6 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 .accb{padding:0 12px 14px}
 .accb[hidden]{display:none}
 .accb .hset .sgrp{background:var(--card)}
-.accb .hset .srow:has(input:checked){background:var(--bg)}
 .accb .hset .shd:first-child{margin-top:0}
 .accact{background:var(--bg)}
 .accact>svg:last-child{transform:none}

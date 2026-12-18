@@ -441,7 +441,7 @@ async function itemOverlay(id, openSec = '') {
   : `<button type="button" class="ovkbtn" data-ov="kindmenu" aria-haspopup="listbox" aria-expanded="false" aria-label="Art: ${KIND_NAMES[kindNow]}. Ändern">`
    + `<span class="ovkic">${KIND_ICONS[kindNow]}</span><span class="ovkname">${KIND_NAMES[kindNow]}</span>${ICON_CHEVRON}</button>`
    + `<div class="ovkmenu" role="listbox" aria-label="Art" hidden>${kinds.map(k => `<button type="button" role="option" data-ov="kindpick" data-kind="${k}" aria-selected="${k === kindNow}">`
-    + `${KIND_ICONS[k]}<span>${KIND_NAMES[k]}</span></button>`).join('')}</div><input type="hidden" name="kind" value="${kindNow}">`;
+    + `${KIND_ICONS[k]}<span>${KIND_NAMES[k]}</span><b class="kmark" aria-hidden="true"></b></button>`).join('')}</div><input type="hidden" name="kind" value="${kindNow}">`;
  const inHtml = `<span class="ovinl">In</span>${ovSelect('ob', 'Bereich', '')}${ovSelect('ok', 'Kategorie', '')}`
   + (asCard ? '' : ovSelect('oc', 'Themenkarte', ''))
   + ovSelect('os', 'Zeitnah, Backlog oder Erledigt', '', 'ovstat');
