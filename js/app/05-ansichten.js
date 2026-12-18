@@ -596,9 +596,9 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // Leere Themenkarte (noch kein To-Do): eine „+“-Linie für das erste To-Do, am Handy und am Desktop (ab 1.25.2).
  // Karten mit To-Dos bekommen neue To-Dos wie gewohnt über den Bearbeitungsmodus („+ davor/danach/parallel“).
  const addLine = theme && !closed && !card.done && !all.length
-  // Aussehen wie die schwebende „+“-Linie am Desktop (.rowins): gestrichelt, Pille „+ To-Do“
+  // Aussehen wie die schwebende „+“-Linie am Desktop (.rowins): gestrichelt, „+“ im Kreis, Farbe wie der Kartenkopf
   ? `<button type="button" class="tadd" data-act="tins" data-card="${card.id}" data-after="" style="--c:${color}"`
-   + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}"><i><span aria-hidden="true">+</span><b>To-Do</b></i></button>`
+   + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}"><i><span aria-hidden="true">+</span></i></button>`
   : '';
  return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
   // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos

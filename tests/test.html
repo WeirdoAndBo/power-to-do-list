@@ -4645,6 +4645,11 @@ test('1.25.2 Desktop: „+“-Linie nur in einer leeren Themenkarte', async () =
   const shownLine = id => line(id) && win.getComputedStyle(line(id)).display !== 'none' && line(id).getBoundingClientRect().height > 0;
   expect(shownLine('CE'), '„+“-Linie fehlt am Desktop in der leeren Themenkarte');
   expect(!line('CQ'), 'Themenkarte mit To-Dos hat eine dauerhafte „+“-Linie');
+  // Kreis in der Farbe des Kartenkopfs, nur „+“, schwarz oder weiß
+  const pill = line('CE').querySelector('i');
+  expect(win.getComputedStyle(pill).backgroundColor === win.getComputedStyle($('.tc[data-id="CE"] .chd')).backgroundColor, 'Kreis hat nicht die Farbe des Kartenkopfs');
+  expect(pill.textContent.trim() === '+', 'Im Kreis steht mehr als „+“: ' + pill.textContent);
+  expect(['oklch(0 0 0)', 'oklch(1 0 0)', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'].includes(win.getComputedStyle(pill).color), 'Plus ist nicht schwarz oder weiß: ' + win.getComputedStyle(pill).color);
   expect(!line('CP'), 'Karte ohne Themenkopf hat eine „+“-Linie');
   await click(line('CE'));
   let input = $('.tc[data-id="CE"] .tinsrow .tinput');
