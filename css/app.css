@@ -2482,14 +2482,21 @@ span.check.due.rmark:hover{background:transparent}
 .vheute .today:not([aria-checked=true]) i::after{background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--mute) 30%,transparent)}
 .vheute .today.hasday span{color:var(--mute);font-weight:500}
 
-/* Handy: „+“-Linie unten in jeder aufgeklappten Themenkarte (neues To-Do am Ende der Karte). Am Desktop aus;
-   ausgeblendet, solange in der Karte schon ein Eingabefeld offen ist oder gezogen wird. */
-.tc>.tadd{display:none}
+/* „+“-Linie unten in jeder aufgeklappten Themenkarte (neues To-Do am Ende der Karte, auch in einer leeren Karte).
+   Handy ab 1.23.0, Desktop ab 1.25.1: dort immer leicht sichtbar (wie die letzte „+“-Linie einer Spalte), mit der Maus
+   darüber kräftig und mit Pille „+ To-Do“. Ausgeblendet, solange in der Karte schon ein Eingabefeld offen ist oder
+   gezogen wird. */
+.tc>.tadd{height:22px;margin:-2px 0 0;opacity:.45}
+.tc>.tadd::before{left:14px;right:14px;opacity:.6}
+.tc>.tadd em{opacity:0;transition:opacity .12s}
+.tc>.tadd:hover,.tc>.tadd:focus-visible{opacity:1}
+.tc>.tadd:hover::before,.tc>.tadd:focus-visible::before{opacity:1}
+.tc>.tadd:hover em,.tc>.tadd:focus-visible em{opacity:1}
 @media(hover:none){
  .tc>.tadd{display:block;height:30px;margin:0 0 -2px;opacity:.55}
- .tc>.tadd::before{left:14px;right:14px}
- .tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
+ .tc>.tadd::before{opacity:1}
 }
+.tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
 
 /* Listenart und Zwischenüberschriften. Anhakliste (data-mode="pick"): angehakte Punkte etwas fetter, nicht
    durchgestrichen, oben im Abschnitt. Zwischenüberschrift („---Klamotten“): ohne Kästchen, in Großbuchstaben, in
