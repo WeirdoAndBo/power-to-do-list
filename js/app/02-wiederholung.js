@@ -92,6 +92,8 @@ function repText(rep, long = false) {
 // die heute fälligen schon wieder offen sind, wenn die Karte sie mitnimmt).
 // task.repSkip = Tage ('JJJJ-MM-TT'), an denen es nicht von selbst in den Tagesplan kommt (Schalter in der
 // Mehrtagesplanung ausgeschaltet). Vergangene Tage fallen wieder heraus.
+// task.repOrder = { 'JJJJ-MM-TT': Zahl }: Platz, an den die kommende Wiederholung in der Mehrtagesplanung gezogen
+// wurde (saveDayOrder). Kommt sie an dem Tag in den Tagesplan, steht sie dort (todayOrder). Vergangene Tage fallen heraus.
 function applyRepeats() {
  const today = todayKey();
  let changed = false;
@@ -108,6 +110,16 @@ function applyRepeats() {
    const keep = task.repSkip.filter(day => DAY_KEY_PATTERN.test(day) && day >= today);
    if (keep.length !== task.repSkip.length) { changed = true; if (keep.length) task.repSkip = keep; else delete task.repSkip; }
   }
+  // Platz für heute merken, bevor vergangene Tage (und heute) aus repOrder fallen
+  const placed = task.repOrder && typeof task.repOrder === 'object' ? task.repOrder[today] : undefined;
+  if (task.repOrder !== undefined) {
+   const keep = task.repOrder && typeof task.repOrder === 'object'
+    ? Object.entries(task.repOrder).filter(([day, n]) => DAY_KEY_PATTERN.test(day) && day > today && Number.isFinite(n)) : [];
+   if (keep.length !== Object.keys(task.repOrder || {}).length || !keep.length) {
+    changed = true;
+    if (keep.length) task.repOrder = Object.fromEntries(keep); else delete task.repOrder;
+   }
+  }
   // Wartet ein wiederholtes To-Do auf der Karte noch auf ein normales To-Do davor, bleibt es dort ausgegraut und
   // kommt nicht in den Tagesplan. Sobald alles davor erledigt ist, kommt es (noch am selben Tag) dazu.
   if (!isCard(task) && repWaitsOnNormal(task)) return;
@@ -120,15 +132,20 @@ function applyRepeats() {
    if (isCard(task)) setToday(task.id, true, today);
    else if (!task.today) setToday(task.id, true, today);
    else task.todayDay = today;
-   if (place != null) {
-    task.todayOrder = place;
-    if (isCard(task)) todosOf(task).filter(t => t.todayBy === task.id).forEach(t => { t.todayOrder = place; });
-   }
+   // Von Hand in der Mehrtagesplanung gezogener Platz geht vor, sonst der alte Platz im Tagesplan
+   if (Number.isFinite(placed)) placeInDay(task, placed);
+   else if (place != null) placeInDay(task, place);
    changed = true;
   }
  });
  if (applyTimed()) changed = true;
  return changed;
+}
+// Gibt einem eben eingeplanten wiederholten To-Do (oder einer Themenkarte samt den To-Dos, die sie mitgenommen hat)
+// den Platz, an den es vorher als kommende Wiederholung gezogen wurde.
+function placeInDay(task, order) {
+ task.todayOrder = order;
+ if (isCard(task)) todosOf(task).forEach(t => { if (t.today && t.todayBy === task.id) t.todayOrder = order; });
 }
 /* ---------- Getimte To-Dos ----------
    Optionales Feld task.due = 'JJJJ-MM-TT' (fehlt = nicht getimt), geht auch an Themenkarten (card.due).
@@ -160,7 +177,7 @@ function setDue(task, key) {
  if (!old || !next) delete task.frei;
  if (next) {
   task.due = next;
-  delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip;
+  delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repOrder;
  } else delete task.due;
  return true;
 }

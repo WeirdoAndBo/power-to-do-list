@@ -751,8 +751,9 @@ function heuteViewHtml() {
   return repeating.filter(t => isDueOn(t.rep, key) && !(t.today && !t.done && shownDayOf(t) === key) && !repWaitsOnNormal(t)
    && !(!isCard(t) && cardsDue.has(cardOf(t))));
  };
- const repeatCard = (task, key) => {
+ const repeatCard = (task, key, n) => {
   const color = colorOf(task);
+  const num = numbers && n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
   const skipped = (task.repSkip || []).includes(key);
   // Heute abgehakt gilt nur für heute. An einem späteren fälligen Tag steht die Wiederholung offen da
   // (gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt).
@@ -761,15 +762,18 @@ function heuteViewHtml() {
   previewDay = { key, id: task.id, on: !skipped };
   let html;
   try {
-   html = rows.map((t, i) => todoItemHtml(t, color, { headLabel: i === 0 && !isCard(task) ? headLabelHtml(t, null) : '' })).join('');
+   html = rows.map((t, i) => todoItemHtml(t, color, { headLabel: i === 0 && !isCard(task) ? headLabelHtml(t, null) : '', num: i === 0 && !isCard(task) ? num : '' })).join('');
    if (isCard(task)) {
     // Kopf der Karte als eigene Zeile (mit Pfeilen und Schalter für die ganze Karte), darunter ihre To-Dos
-    html = `<div class="titem rhead" data-id="${task.id}" style="--c:${color}"><div class="trow">${repeatMarkHtml(task, color)}`
+    html = `<div class="titem rhead" data-id="${task.id}" style="--c:${color}"><div class="trow">${num}${repeatMarkHtml(task, color)}`
      + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${task.id}" title="Doppelt tippen: Einstellungen">${esc(shownTitle(task) || cardLabel(task))}</span></h3>`
      + `<small class="hlabel">Themenkarte · ${esc(repText(task.rep))}</small></div>${todaySwitchHtml(task)}</div></div>` + html;
    }
   } finally { previewDay = null; }
-  return `<article class="tc hc rnext dlater${skipped ? ' rskip' : ''}" data-id="${task.id}" style="--c:${color}" aria-label="Wiederholt sich: ${esc(shownTitle(task) || cardLabel(task))}">`
+  // Griff wie bei den anderen Karten: Kommende Wiederholungen lassen sich innerhalb ihres Tages umsortieren
+  // (task.repOrder, siehe saveDayOrder), aber nicht auf einen anderen Tag ziehen.
+  return `<article class="tc hc rnext dlater${skipped ? ' rskip' : ''}${num ? ' hasnum' : ''}" data-id="${task.id}" data-day="${key}" style="--c:${color}" aria-label="Wiederholt sich: ${esc(shownTitle(task) || cardLabel(task))}">`
+   + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(shownTitle(task) || cardLabel(task))} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
    + `<div class="tlist">${html}</div></article>`;
  };
  // Bei mehreren Tagen steht „Heute geschafft“ ganz unten in der Heute-Spalte (scrollt mit ihr), damit
@@ -784,6 +788,16 @@ function heuteViewHtml() {
   const inDay = cards.filter(([t]) => shownDayOf(t) === key);
   const repeats = repeatsOn(key);
   const count = inDay.length + repeats.length;
+  // Kommende Wiederholungen stehen dort, wo man sie hingezogen hat (task.repOrder[Tag], dieselbe Zählung wie
+  // todayOrder), sonst unten. Die Reihenfolge der geplanten Karten untereinander bleibt dabei unverändert.
+  const repPos = t => (t.repOrder && t.repOrder[key]) ?? 1e12;
+  const waitingRepeats = repeats.map((t, i) => [t, i]).sort(([a, i], [b, j]) => repPos(a) - repPos(b) || i - j).map(([t]) => t);
+  const items = [];
+  inDay.forEach(entry => {
+   while (waitingRepeats.length && repPos(waitingRepeats[0]) < (entry[0].todayOrder ?? 1e12)) items.push(waitingRepeats.shift());
+   items.push(entry);
+  });
+  items.push(...waitingRepeats);
   const label = dayLabel(key);
   const long = date.toLocaleDateString('de-DE', { weekday: 'long' });
   const title = label === 'Heute' || label === 'Morgen' ? label : long;
@@ -791,7 +805,7 @@ function heuteViewHtml() {
   return `<section class="dcol${key === todayKey() ? ' dnow' : ''}${outside ? ' dout' : ''}" data-day="${key}" aria-label="${esc(title)}, ${date.getDate()}.${date.getMonth() + 1}.">`
    + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
    + `<span class="dcount" aria-label="${count} geplant">${count || ''}</span></h3>`
-   + `<div class="dcards" data-day="${key}">${inDay.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')}${repeats.map(t => repeatCard(t, key)).join('')}`
+   + `<div class="dcards" data-day="${key}">${items.map((item, i) => Array.isArray(item) ? dayCard(item[0], item[1], i + 1) : repeatCard(item, key, i + 1)).join('')}`
    + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p>${key === todayKey() ? doneHtml : ''}</div>${dayNewHtml(key, title)}</section>`;
  };
  const freeHtml = multi ? days.map(columnHtml).join('')
