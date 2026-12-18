@@ -181,7 +181,23 @@ window.PowerStore = (() => {
    if (rec && !(hasTomb && tomb >= rec.t)) out.recs[key] = rec;
    else if (tomb > oldest) out.tomb[key] = tomb;
   }
+  keepDeletedWithCard(a, b, out);
   return out;
+ }
+ /* Gelöschtes To-Do, dessen Karte auch gelöscht ist, bleibt gelöscht. Sonst gewinnt eine spätere Änderung auf einem
+    anderen Gerät (Punkt abgehakt, Tageswechsel, Uhr geht etwas vor) gegen das Löschen und holt das To-Do zurück, aber
+    ohne seine Karte. Dann wüsste niemand mehr, wo es stand, und es landete unter „Ohne Bereich“.
+    Gilt nur, wenn das To-Do selbst einen Löschvermerk hat und seine Karte (task.in) gelöscht ist. Wurde es dagegen
+    wiederhergestellt (Rückgängig), ist auch die Karte wieder da und beides bleibt. */
+ function keepDeletedWithCard(a, b, out) {
+  for (const [key, rec] of Object.entries(out.recs)) {
+   if (!key.startsWith('tasks:') || !(key in a.tomb || key in b.tomb)) continue;
+   const cardKey = rec.v && typeof rec.v.in === 'string' && rec.v.in ? 'tasks:' + rec.v.in : '';
+   if (!cardKey || cardKey in out.recs || !(cardKey in a.tomb || cardKey in b.tomb)) continue;
+   delete out.recs[key];
+   // Mindestens so neu wie die letzte Änderung, damit es auch beim nächsten Abgleich gelöscht bleibt
+   out.tomb[key] = Math.max(a.tomb[key] || 0, b.tomb[key] || 0, rec.t);
+  }
  }
  // Sind zwei Stände inhaltlich gleich? (Reihenfolge der Schlüssel egal)
  function sameDoc(a, b) {
