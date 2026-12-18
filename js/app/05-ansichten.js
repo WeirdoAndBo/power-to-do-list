@@ -643,9 +643,14 @@ function cardColumnHtml(bereich, kategorie) {
   : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
  const backlogHtml = `<div class="list">${backlog.length ? cardsHtml(backlog, true)
   : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
- // Unter Zeitnah: Regelmäßig, Getimt, Backlog, Erledigt (siehe sortRegular, sortTimed)
- const sections = zoneSectionHtml(bereich, kategorie, 'regel', 'Regelmäßig', 'regsec', regular, 'Nichts Wiederkehrendes.', collapse)
-  + zoneSectionHtml(bereich, kategorie, 'zeit', 'Getimt', 'zeitsec', timed, 'Nichts mit Datum.', collapse)
+ // Unter Zeitnah: Regelmäßig, Getimt, Backlog, Erledigt (siehe sortRegular, sortTimed).
+ // Regelmäßig und Getimt stehen nur da, wenn es in der Spalte etwas dafür gibt: Karten im Abschnitt oder
+ // Wiederholtes bzw. Getimtes, das von Hand herausgezogen wurde (frei). So kann man es wieder zurückziehen.
+ const pulledOut = test => allCards().some(c => here(c) && [c, ...todosOf(c)].some(t => t.frei && (!t.done || doneUntilNext(t)) && test(t)));
+ const showRegular = regular.length || pulledOut(isRepeating);
+ const showTimed = timed.length || pulledOut(t => hasDue(t) && !isRepeating(t));
+ const sections = (showRegular ? zoneSectionHtml(bereich, kategorie, 'regel', 'Regelmäßig', 'regsec', regular, 'Nichts Wiederkehrendes.', collapse) : '')
+  + (showTimed ? zoneSectionHtml(bereich, kategorie, 'zeit', 'Getimt', 'zeitsec', timed, 'Nichts mit Datum.', collapse) : '')
   + backlogSectionHtml(bereich, kategorie, backlog.length, backlogHtml)
   + doneBoxHtml(doneItems, bereich.color, `done:${bereich.id}|${kategorie.id}`, { cat: bereich.id, area: kategorie.id });
  return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${soonHtml}</div>${colNewHtml(bereich, kategorie)}

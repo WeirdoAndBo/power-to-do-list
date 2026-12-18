@@ -1,0 +1,2 @@
+stufe: fix
+- **„Regelmäßig“ und „Getimt“ nur bei Bedarf, ab {version}**: Die Abschnitte „Regelmäßig“ und „Getimt“ stehen in einer Spalte nur noch, wenn es dort tatsächlich etwas Wiederkehrendes bzw. Getimtes gibt. Spalten ohne solche To-Dos zeigen nur Backlog und Erledigt. Hat man ein wiederkehrendes oder getimtes To-Do von Hand aus seinem Abschnitt gezogen (z. B. nach Zeitnah), bleibt der Abschnitt trotzdem stehen, auch leer, damit man es jederzeit wieder zurückziehen kann. Gilt am Handy und am Desktop.
