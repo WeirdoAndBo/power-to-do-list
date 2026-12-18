@@ -47,24 +47,59 @@ function itemBelow(items, dragged, y) {
  }
  return null;
 }
-// Oben/unten am Rand: erst der Bereich unter dem Zeiger, der selbst scrollt (Spalte, Popup), dann die Seite.
-// Gibt true zurück, wenn sich etwas bewegt hat.
-function dragScrollY(x, y) {
- for (let el = document.elementFromPoint(x, y); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+// Seite: oben unter der Kopfzeile, unten über der Leiste mit dem runden Knopf etwas mehr Platz
+const PAGE_TOP = 60, PAGE_BOTTOM = 80;
+// Nächster Vorfahr (oder el selbst), der senkrecht selbst scrollt (Spalte, Popup, Tagesspalte), sonst null
+function scrollParentY(el) {
+ for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
   const overflow = getComputedStyle(el).overflowY;
-  if ((overflow !== 'auto' && overflow !== 'scroll') || el.scrollHeight <= el.clientHeight + 1) continue;
-  const box = el.getBoundingClientRect();
+  if ((overflow === 'auto' || overflow === 'scroll') && el.scrollHeight > el.clientHeight + 1) return el;
+ }
+ return null;
+}
+// Sichtbarer Teil eines scrollenden Bereichs: oben nicht unter der Kopfzeile, unten nicht unter der Leiste
+// (ein Popup liegt über beiden)
+function shownBoxY(el) {
+ const box = el.getBoundingClientRect();
+ if (el.closest('#modal')) return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+ const top = Math.max(box.top, PAGE_TOP), bottom = Math.min(box.bottom, innerHeight - PAGE_BOTTOM);
+ return { left: box.left, right: box.right, top, bottom: Math.max(top, bottom) };
+}
+// Wo ein Element innerhalb seines scrollenden Bereichs sichtbar sein kann: der sichtbare Teil des Bereichs,
+// enger, wenn eine Karte dazwischen abschneidet (overflow). null = liegt in keinem scrollenden Bereich.
+function clipBoxY(el) {
+ const own = scrollParentY(el.parentElement);
+ if (!own) return null;
+ const shown = shownBoxY(own);
+ for (let p = el.parentElement; p && p !== own; p = p.parentElement) {
+  if (getComputedStyle(p).overflowY === 'visible') continue;
+  const box = p.getBoundingClientRect();
+  shown.top = Math.max(shown.top, box.top);
+  shown.bottom = Math.max(shown.top, Math.min(shown.bottom, box.bottom));
+ }
+ return shown;
+}
+// Oben/unten am Rand: erst der Bereich unter dem Zeiger, der selbst scrollt (Spalte, Popup), dann die Seite.
+// Steht der Zeiger über oder unter dem Bereich, in dem das gezogene Element liegt (z. B. oben auf der Kopfzeile,
+// unten auf der Leiste), scrollt dieser Bereich weiter, und zwar am schnellsten. So erreicht man in einer langen
+// Liste jede Stelle, auch wenn sie viel höher ist als das Fenster.
+// Gibt true zurück, wenn sich etwas bewegt hat.
+function dragScrollY(x, y, source) {
+ let el = scrollParentY(document.elementFromPoint(x, y));
+ if (!el && source) {
+  const own = scrollParentY(source.parentElement);
+  if (own) { const box = own.getBoundingClientRect(); if (x >= box.left && x <= box.right) el = own; }
+ }
+ if (el) {
+  const box = shownBoxY(el);
   const before = el.scrollTop;
   if (y < box.top + DRAG_EDGE) el.scrollTop -= edgeStep(box.top + DRAG_EDGE - y);
   else if (y > box.bottom - DRAG_EDGE) el.scrollTop += edgeStep(y - box.bottom + DRAG_EDGE);
   if (el.scrollTop !== before) return true;
-  break;
  }
- // Seite: oben unter der Kopfzeile, unten über der Leiste mit dem runden Knopf etwas mehr Platz
- const top = 60, bottom = 80;
  const before = scrollY;
- if (y < top) scrollBy(0, -edgeStep(top - y));
- else if (y > innerHeight - bottom) scrollBy(0, edgeStep(y - innerHeight + bottom));
+ if (y < PAGE_TOP) scrollBy(0, -edgeStep(PAGE_TOP - y));
+ else if (y > innerHeight - PAGE_BOTTOM) scrollBy(0, edgeStep(y - innerHeight + PAGE_BOTTOM));
  return scrollY !== before;
 }
 // Eine Spalte weiter (Handy): Kategorie-Spalten über goToColumn, sonst um eine Spaltenbreite
@@ -98,7 +133,8 @@ function colsAt(y) {
     followX    bei 'lift': false = folgt nur senkrecht (Vorher-Liste: waagerecht wählt man dort die Ebene)
     bodyClass  Klasse am body während des Ziehens (für die Gestaltung der Ablageziele)
     scrollX    () => Element, das seitlich mitscrollt (oder null)
-    move(d)    nach jeder Bewegung und nach jedem Mitscrollen (d.x, d.y = Zeiger)
+    move(d)    nach jeder Bewegung und nach jedem Mitscrollen (d.x, d.y = Zeiger; d.ly = Höhe zum Einsortieren
+               bei 'lift', am Rand des scrollenden Bereichs festgehalten)
     drop(d)    beim Loslassen, wenn gezogen und nicht abgebrochen wurde
     end(d)     immer zum Schluss (eigenes Aufräumen; d.moved, d.cancelled)
     cancel(d)  bei Abbruch nach dem Ziehen (z. B. Reihenfolge zurücksetzen). Bei 'lift' kehrt das Element
@@ -106,7 +142,7 @@ function colsAt(y) {
 function startDrag(event, o) {
  const source = o.source;
  const d = {
-  x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
+  x: event.clientX, y: event.clientY, ly: event.clientY, startX: event.clientX, startY: event.clientY,
   touch: event.pointerType && event.pointerType !== 'mouse',
   moved: false, cancelled: false, running: true, paging: false, edgeSide: 0, edgeSince: 0,
   // Linie, die zeigt, wo etwas landet (farbig, optional mit Beschriftung)
@@ -155,6 +191,13 @@ function startDrag(event, o) {
    const cx = box.left + box.width / 2 - dx, cy = box.top + box.height / 2 - dy;
    dx = o.followX === false ? 0 : d.x - grabX - cx;
    dy = d.y - grabY - cy;
+   // Liegt es in einem scrollenden Bereich (Spalte), bleibt es an dessen Rand sichtbar, statt abgeschnitten zu
+   // werden, während der Bereich weiterscrollt
+   const shown = clipBoxY(source);
+   if (shown) {
+    const half = box.height / 2;
+    dy = Math.max(shown.top + half - cy, Math.min(shown.bottom - half - cy, dy));
+   }
    source.style.setProperty('--dx', dx + 'px');
    source.style.setProperty('--dy', dy + 'px');
   } else if (ghost && ghost.isConnected) {
@@ -166,6 +209,13 @@ function startDrag(event, o) {
     ghost.style.top = d.y - 64 + 'px';
    }
   }
+ };
+ // d.ly: Höhe zum Einsortieren. Steht der Zeiger über oder unter dem scrollenden Bereich, zählt dessen sichtbarer
+ // Rand, also die Stelle, an der das angehobene Element gerade zu sehen ist
+ const placeY = () => {
+  const shown = lift && clipBoxY(source);
+  if (!shown) { d.ly = d.y; return; }
+  d.ly = Math.max(shown.top + 1, Math.min(shown.bottom - 1, d.y));
  };
  // Anheben: 'lift' sofort beim Aufnehmen, am Finger (nach dem Halten) auch das Original bei 'ghost'
  if (lift) source.classList.add('dragging', 'dlift');
@@ -185,7 +235,7 @@ function startDrag(event, o) {
  };
  // Rand-Scrollen, läuft jedes Bild, solange gezogen wird
  const scrollEdges = now => {
-  let scrolled = dragScrollY(d.x, d.y);
+  let scrolled = dragScrollY(d.x, d.y, source);
   if (scroller) {
    const box = scroller.getBoundingClientRect();
    const side = d.x < box.left + DRAG_EDGE ? -1 : d.x > box.right - DRAG_EDGE ? 1 : 0;
@@ -208,7 +258,7 @@ function startDrag(event, o) {
  };
  const tick = now => {
   if (!d.running) return;
-  if (d.moved && !d.paging && scrollEdges(now)) o.move?.(d);
+  if (d.moved && !d.paging && scrollEdges(now)) { placeY(); o.move?.(d); }
   if (d.moved) follow();
   requestAnimationFrame(tick);
  };
@@ -220,6 +270,7 @@ function startDrag(event, o) {
    if (Math.hypot(d.x - d.startX, d.y - d.startY) < DRAG_START) return;
    begin();
   }
+  placeY();
   if (!d.paging) o.move?.(d);
   follow();
  };
@@ -285,7 +336,7 @@ function dragPreRowGrip(event) {
   followX: false,
   others: () => [...list.querySelectorAll('.prerow')],
   move(d) {
-   const target = itemBelow(list.querySelectorAll('.prerow'), row, d.y);
+   const target = itemBelow(list.querySelectorAll('.prerow'), row, d.ly);
    if (target) { if (target.previousElementSibling !== row) d.slide(() => target.before(row)); }
    else if (list.lastElementChild !== row) d.slide(() => list.append(row));
    // 26 px nach rechts = eine Ebene tiefer
@@ -387,7 +438,7 @@ function dragDayCard(event, grip) {
     const column = dayColumnAt(d.x);
     if (column && column !== list) { list = column; d.slide(() => list.prepend(cardEl)); }
    }
-   const target = itemBelow(list.querySelectorAll(DAY_CARDS), cardEl, d.y);
+   const target = itemBelow(list.querySelectorAll(DAY_CARDS), cardEl, d.ly);
    if (target) {
     if (target.previousElementSibling !== cardEl) d.slide(() => target.before(cardEl));
    } else if (![...list.querySelectorAll(DAY_CARDS)].pop()?.isSameNode(cardEl)) {
@@ -448,7 +499,7 @@ function dragListItem(event, row) {
   move(d) {
    const list = listDropAt(d.x, d.y, row) || row.parentElement;
    const items = sameKind(list);
-   const target = itemBelow(items, row, d.y);
+   const target = itemBelow(items, row, d.ly);
    if (target) {
     if (target.previousElementSibling !== row) d.slide(() => target.before(row));
    } else if (items.filter(el => el !== row).length) {
