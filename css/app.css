@@ -65,7 +65,10 @@ header{padding:28px 0 6px;display:flex;align-items:center;gap:12px;flex-wrap:wra
 .switch button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 
 /* ---------- Bereiche: zugeklappt als Leiste, aufgeklappt mit Kategorie-Spalten ---------- */
-#acc{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:130px}
+/* align-content:start: Bekommt #acc per JS eine Mindesthöhe (Scroll-Position merken, Bereich oben einrasten),
+   bleibt der zusätzliche Platz unten frei. Sonst verteilt das Grid ihn auf alle Zeilen, und die zugeklappten
+   Leisten werden dicker, je weiter unten der zuletzt offene Bereich lag. */
+#acc{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;padding-bottom:130px}
 .catbar{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 14px 0 22px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);text-align:left;position:relative;overflow:hidden;transition:background .15s}
 .catbar::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
 .catbar b{font-size:16px;font-weight:600}.catbar small{flex:1;color:var(--mute);font-size:14px}
@@ -979,6 +982,8 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .dayview{display:none}
 @media(max-width:600px){
  body.areaopen .cat.open>.cathead,body.areaopen .dayhd{min-height:52px;background:var(--c)}
+ /* Zugeklappte Leisten genauso hoch wie der Kopf des aufgeklappten Bereichs */
+ .catbar:not(.new){min-height:52px}
  body.areaopen .cat.open>.cathead .cname,body.areaopen .dayhd .cname{color:var(--on,#fff)}
  body.areaopen .cat.open>.cathead .cdot i svg{color:var(--on,#fff)}
  body.areaopen .cat.open>.cathead.pressing{background:color-mix(in srgb,var(--c) 85%,#000)}
