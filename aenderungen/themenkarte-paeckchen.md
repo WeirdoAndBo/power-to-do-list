@@ -1,2 +1,0 @@
-stufe: neu
-- **Ganze Themenkarte als Päckchen im Tagesplan, ab {version}**: Wer eine Themenkarte über den Schalter am Kopf einplant, sieht sie im Tagesplan jetzt als eine Karte: oben das Thema, darunter ihre To-Dos (was noch wartet, ist eingeklappt). Das Päckchen lässt sich am Griff als Ganzes verschieben, auch auf einen anderen Tag, und der Play-Knopf am Kopf nimmt die ganze Themenkarte in den Fokus. Auch der Fokus selbst kommt nach dem Abhaken oder mit dem Pfeil an der ganzen Karte an statt an einem einzelnen To-Do daraus.
