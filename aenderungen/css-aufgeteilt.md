@@ -1,2 +1,0 @@
-stufe: fix
-- **Gestaltung aufgeräumt, ab {version}**: Die Gestaltung der App steht jetzt in mehreren Dateien, je eine für einen Ort der App (Übersicht, Tagesplan, Popups …). Was an mehreren Orten gleich aussieht, wie der Planungsschalter, ist nur noch einmal beschrieben. Am Aussehen ändert sich nichts. Die Prüfung beim Zurückkehren in die App, ob es eine neue Version gibt, schaut jetzt auf alle diese Dateien.
