@@ -382,6 +382,8 @@ document.addEventListener('click', event => {
   case 'cfold': toggleCardFold(id); break;
   case 'filter': toggleFilterRow(); break;
   case 'daymenu': heuteSettingsDialog(); break;
+  case 'fokuslos': startFokus(null); break;
+  case 'fokus': startFokus(id); break;
   case 'gocol': {
    // Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs
    if (!isNarrow() && button.dataset.cat) { closeKatMenu(); deskGoColumn(button.dataset.cat, +button.dataset.i); break; }
@@ -405,7 +407,8 @@ document.addEventListener('click', event => {
   case 'qmore': setQuickOpen(!quickOpen); break;
   case 'qadd': quickAdd(); break;
   // Keine Zeile ist gleich aktiv, so zeigt jede ihr „+“ mit der Auswahl der Kartenart
-  case 'fab': setFabOpen(!fabOpen, false); break;
+  // Im Fokusmodus steht der Cursor gleich im Feld des Bereichs, aus dem das To-Do im Fokus stammt
+  case 'fab': setFabOpen(!fabOpen, fokusOpen()); break;
   case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
   case 'dnok': dayNewAdd(button.parentElement.querySelector('.daynewin')); break;
   case 'fabok': fabAdd(button.parentElement.querySelector('.fabin')); break;
@@ -516,7 +519,7 @@ function openContextMenu(html, label, anchor, at) {
 // Unter dem Bearbeiten die Punkte wie im Akkordeon des Overlays (öffnen es mit dem Punkt aufgeklappt)
 function todoContextMenuHtml(task, inHeute) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${task.id}">${label}</button>`;
- return item('tedit', 'Bearbeiten')
+ return (task.done ? '' : item('fokus', 'Fokus starten') + '<hr>') + item('tedit', 'Bearbeiten')
   + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
   + (task.done ? '' : '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute'))
   + '<hr>' + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …') + item('tdue', 'Getimt einstellen …')

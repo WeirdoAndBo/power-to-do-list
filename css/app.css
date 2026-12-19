@@ -2146,6 +2146,94 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  .ovin{gap:5px}
 }
 
+/* ---------- Fokusmodus (js/app/16-fokus.js) ----------
+   Ein einfarbiges Overlay in der Farbe des Bereichs (--c), Ton in Ton. Hell: die Bereichsfarbe selbst, Schrift schwarz
+   oder weiß nach Kontrast (--on, wie bei den Plus-Linien). Dunkel: dieselbe Farbe tief abgedunkelt, Schrift hell.
+   Flächen darin (Notiz, Feld, Kette) sind die Schriftfarbe mit wenig Deckkraft, so passt alles zu jeder Bereichsfarbe.
+   Rechts unten liegt der runde „+“-Knopf (#fab) darüber, auch am Handy. */
+#fokus{--fbg:light-dark(var(--c),color-mix(in srgb,var(--c) 38%,#0d0f11));--fink:light-dark(var(--on,#fff),#f1f2f4);
+ --fsoft:color-mix(in srgb,var(--fink) 13%,transparent);--fline:color-mix(in srgb,var(--fink) 30%,transparent);
+ position:fixed;inset:0;z-index:32;display:grid;grid-template-rows:auto 1fr auto;background:var(--fbg);color:var(--fink);
+ padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom) + var(--kb,0px));
+ animation:fkein .22s ease-out;transition:background-color .35s}
+body.noanim #fokus{animation:none;transition:none}
+@keyframes fkein{from{opacity:0;transform:scale(.985)}}
+body.fokus-on{overflow:hidden}
+.fkoben{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;max-width:680px;margin:0 auto}
+.fkname{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.fkknopf{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
+.fkknopf:hover:not(:disabled){background:var(--fsoft)}
+.fkknopf:disabled{opacity:.35;cursor:default}
+.fkknopf:focus-visible,#fokus button:focus-visible{outline:2px solid var(--fink);outline-offset:2px}
+.fkmitte{align-self:center;width:100%;max-width:640px;max-height:100%;margin:0 auto;padding:12px 4px 20px;overflow-y:auto;
+ display:flex;flex-direction:column;align-items:center;text-align:center}
+#fokus.wechsel .fkmitte{animation:fkwechsel .32s ease-out}
+@keyframes fkwechsel{from{opacity:0;transform:translateY(14px)}}
+.fkcheck{flex:none;width:76px;height:76px;margin:0 0 22px;display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;
+ border:3px solid color-mix(in srgb,var(--fink) 75%,transparent);background:none;color:var(--fink);transition:background-color .2s,transform .2s,color .2s}
+.fkcheck svg{opacity:0;transition:opacity .15s}
+.fkcheck:hover svg{opacity:.45}
+.fkcheck.an,.fkcheck.fertig{background:var(--fink);border-color:var(--fink);color:var(--fbg);transform:scale(1.06)}
+.fkcheck.an svg,.fkcheck.fertig svg{opacity:1}
+.fktitel{margin:0;font-size:clamp(26px,6.6vw,40px);line-height:1.18;font-weight:700;text-wrap:balance;overflow-wrap:anywhere}
+.fkthema{margin:8px 0 0;font-size:14px;font-weight:600;opacity:.75}
+.fkhinweis{margin:10px 0 0;font-size:14px;opacity:.75}
+.fkkette{margin:18px 0 0;display:flex;flex-direction:column;align-items:center;width:100%}
+.fkketteknopf{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px 0 14px;border:0;border-radius:17px;background:var(--fsoft);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.fkketteknopf svg{width:16px;height:16px;transition:transform .15s}
+.fkketteknopf[aria-expanded=true] svg{transform:rotate(90deg)}
+.fkglieder{margin:10px 0 0;padding:0;list-style:none;counter-reset:glied;text-align:left;display:grid;gap:2px;max-width:100%}
+.fkglieder li{counter-increment:glied;position:relative;padding:3px 0 3px 30px;font-size:15px;opacity:.75}
+.fkglieder li::before{content:counter(glied);position:absolute;left:0;top:4px;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;
+ font-size:11px;font-weight:700;box-shadow:inset 0 0 0 1.5px var(--fline)}
+.fkglieder li.jetzt{opacity:1;font-weight:700}
+.fkglieder li.jetzt::before{background:var(--fink);color:var(--fbg);box-shadow:none}
+.fkglieder li.wartet{opacity:.55}
+.fknotiz{display:block;width:100%;min-height:52px;margin:24px 0 0;padding:13px 16px;border:0;border-radius:16px;background:var(--fsoft);color:inherit;
+ font:inherit;font-size:15px;line-height:1.45;resize:none;text-align:left;outline:none}
+.fknotiz::placeholder,.fkdavorin::placeholder{color:inherit;opacity:.55}
+.fknotiz:focus{box-shadow:0 0 0 2px var(--fline)}
+.fkdavor{width:100%;max-width:640px;margin:0 auto}
+.fkdavor label{display:block;margin:0 0 8px 4px;font-size:14px;font-weight:600;line-height:1.35;opacity:.85}
+.fkfeld{display:flex;align-items:center;height:50px;border-radius:25px;background:var(--fsoft);box-shadow:inset 0 0 0 1px var(--fline)}
+.fkfeld:focus-within{box-shadow:inset 0 0 0 2px var(--fink)}
+.fkdavorin{flex:1;height:48px;padding:0 10px 0 18px;border:0;background:none;color:inherit;font:inherit;font-size:16px;outline:none}
+.fkdavorok{flex:none;width:38px;height:38px;margin-right:6px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fink);color:var(--fbg);cursor:pointer}
+.fkende .fkzurueck{margin-top:26px;min-height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--fink);color:var(--fbg);font:inherit;font-weight:700;cursor:pointer}
+/* „Los“ im Kopf des Tagesplans (startet mit dem ersten machbaren To-Do) */
+.daylos{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 12px 0 9px;border:0;border-radius:16px;
+ background:color-mix(in srgb,var(--on,#fff) 20%,transparent);color:var(--on,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.daylos svg{width:15px;height:15px}
+.daylos:hover{background:color-mix(in srgb,var(--on,#fff) 30%,transparent)}
+.dayhead .daylos{background:var(--soft);color:var(--ink)}
+.daylos+.daymenu,.dayhd .daylos+.daymenu,.dayhead .daylos+.daymenu{margin-left:0}
+/* „Fokus starten“ oben rechts im Overlay eines To-Dos */
+.ovfokus{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px 0 9px;border-radius:16px;
+ background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--card));color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}
+.ovfokus svg{width:15px;height:15px;color:var(--ct,var(--c))}
+.ovfokus:hover{background:color-mix(in srgb,var(--c,var(--ink)) 22%,var(--card))}
+/* Der runde „+“-Knopf liegt im Fokus über dem Overlay, auch am Handy (dort sonst nicht da). Wie am Desktop. */
+body.fokus-on #fab{display:block;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom) + var(--kb,0px));z-index:34}
+body.fokus-on #fab .fabbtn{display:grid;place-items:center;width:50px;height:50px;padding:0;border:0;border-radius:50%;background:var(--acc);color:var(--accInk);
+ box-shadow:0 8px 22px rgb(0 0 0/.28),0 2px 6px rgb(0 0 0/.18)}
+body.fokus-on #fab .fabbtn svg{display:block;transition:transform .22s ease}
+body.fokus-on #fab.open .fabbtn svg{transform:rotate(45deg)}
+body.fokus-on #fab .fabpanel{position:absolute;right:0;bottom:62px;width:min(420px,calc(100vw - 32px));display:grid;gap:10px;
+ opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .16s,transform .16s}
+body.fokus-on #fab.open .fabpanel{opacity:1;transform:none;pointer-events:auto}
+body.fokus-on #fab .fabfield{display:flex;align-items:center;height:46px;border-radius:23px}
+body.fokus-on #fab .fabplus,body.fokus-on #fab .fabok{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
+body.fokus-on #fab .fabplus{margin-left:5px}
+body.fokus-on #fab .fabok{display:none;margin-right:5px}
+body.fokus-on #fab .fabin{flex:1;min-width:0;height:44px;padding:0 16px 0 12px;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:600;outline:none}
+body.fokus-on #fab .fabfield.typing .fabplus{display:none}
+body.fokus-on #fab .fabfield.typing .fabok{display:flex}
+body.fokus-on #fab .fabfield.typing .fabin{padding:0 8px 0 20px}
+body.fokus-on .dock{display:none}
+/* Unten rechts Platz für den Knopf, solange das Feld bis an den Rand reicht */
+@media(max-width:840px){.fkdavor{padding-right:62px}}
+@media(min-width:601px){body.fokus-on #fab{right:24px;bottom:24px}body.fokus-on #fab .fabbtn{width:58px;height:58px}body.fokus-on #fab .fabpanel{bottom:72px}}
+
 /* ---------- 1.15.1 (Bo), Desktop: Tagesplan mit mehreren Tagen ----------
    Jede Tagesspalte hat ihr eigenes Feld „+ Neues To-Do“, die Leiste unten entfällt. Stattdessen steht wie in der
    Übersicht der runde „+“-Knopf rechts unten, für To-Dos in die Sammlungen der Bereiche. Nur heute: Leiste wie bisher. */

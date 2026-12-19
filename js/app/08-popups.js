@@ -89,6 +89,7 @@ addEventListener('popstate', () => {
 });
 // „Zurück“ gedrückt, ohne dass ein Popup offen ist
 function backAtHome() {
+ if (closeFokusOnBack()) return;
  if (closeQuickOptions()) return;
  const now = Date.now();
  if (now - lastHomeBack < EXIT_DOUBLE_MS) { lastHomeBack = 0; askLeave(); return; }

@@ -25,6 +25,7 @@ const FILES = [
   './js/app/11-overlay.js',
   './js/app/12-sicherung.js',
   './js/app/13-ereignisse.js',
+  './js/app/16-fokus.js',
   './js/app/14-start.js',
   './js/app/15-anleitung.js',
   './manifest.webmanifest',
