@@ -463,7 +463,7 @@ function setFabOpen(on, focus = true) {
   panel.innerHTML = fabRowsHtml();
   syncKindButtons();
   panel.inert = false;
-  if (focus) (panel.querySelector(`.fabin[data-cat="${CSS.escape(state.openCat || '')}"]`) || panel.querySelector('.fabin'))?.focus({ preventScroll: true });
+  if (focus) (panel.querySelector(`.fabin[data-cat="${CSS.escape(fabPreferredCat())}"]`) || panel.querySelector('.fabin'))?.focus({ preventScroll: true });
  } else {
   if (panel.contains(document.activeElement)) button.focus({ preventScroll: true });
   panel.inert = true;
@@ -484,7 +484,8 @@ function fabAdd(input, asTheme = false) {
  const task = enterEntry(input, { cat, area }, asTheme);
  if (!task) return;
  const theme = isCard(task) && task.theme;
- toast(`${theme ? 'Themenkarte ' : ''}„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true);
+ // Im Fokusmodus auch am Handy: kurze Bestätigung, dass der Einfall gespeichert ist
+ toast(`${theme ? 'Themenkarte ' : ''}„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true, fokusOpen());
  if (theme && openTodoInsertIfShown(task)) { syncFabTyping(); return; }
  input.focus({ preventScroll: true });
  syncFabTyping();

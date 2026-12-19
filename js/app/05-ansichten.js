@@ -837,7 +837,9 @@ function heuteViewHtml() {
    + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')).join('');
  // Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
  // Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
- const dayMenu = `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
+ // Fokus: „Los“ startet mit dem ersten machbaren To-Do des Tagesplans (js/app/16-fokus.js)
+ const los = fokusQueue().length ? `<button class="daylos" data-act="fokuslos" aria-label="Fokus starten mit dem ersten machbaren To-Do" title="Fokus starten">${ICON_PLAY}<span>Los</span></button>` : '';
+ const dayMenu = los + `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
  // Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop steht die Zeile .dayhead; am Handy steht dort nur noch „Jeden Tag leeren“.
  // Bei Mehrtagesplanung steht im Kopf der Zeitraum (heuteRangeHtml), sonst das heutige Datum
@@ -1033,11 +1035,14 @@ addEventListener('scroll', () => {
 // Baut die ganze Seite aus state neu auf. Nach jeder Änderung an state aufrufen (nach save()).
 function render() {
  closeKatMenu();
+ // Fokusmodus (js/app/16-fokus.js) liegt über allem und zeichnet sich bei jeder Änderung mit neu
+ if (fokusOpen()) renderFokus();
  document.body.classList.toggle('noanim', !state.anim);
  document.body.classList.toggle('vheute', state.view === 'heute');
  // Der runde „+“-Knopf steht auch im Tagesplan mit mehreren Tagen. Seine Zeilen schließen nur beim
  // Wechsel zwischen Übersicht und Tagesplan, und wenn der Knopf gerade nicht zu sehen ist (Tagesplan nur heute)
- if (fabOpen && (state.view !== fabView || (state.view === 'heute' && !isMultiDay()))) setFabOpen(false, false);
+ // Im Fokusmodus bleibt er offen (dort gibt es ihn in jeder Ansicht)
+ if (fabOpen && !fokusOpen() && (state.view !== fabView || (state.view === 'heute' && !isMultiDay()))) setFabOpen(false, false);
  fabView = state.view;
  hot = null;
  // Handy: Der Name der Liste steht nur oben, solange alle Bereiche zugeklappt sind. Sonst rückt der

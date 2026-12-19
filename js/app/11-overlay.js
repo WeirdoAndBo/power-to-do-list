@@ -442,6 +442,9 @@ async function itemOverlay(id, openSec = '') {
    + `<span class="ovkic">${KIND_ICONS[kindNow]}</span><span class="ovkname">${KIND_NAMES[kindNow]}</span>${ICON_CHEVRON}</button>`
    + `<div class="ovkmenu" role="listbox" aria-label="Art" hidden>${kinds.map(k => `<button type="button" role="option" data-ov="kindpick" data-kind="${k}" aria-selected="${k === kindNow}">`
     + `${KIND_ICONS[k]}<span>${KIND_NAMES[k]}</span><b class="kmark" aria-hidden="true"></b></button>`).join('')}</div><input type="hidden" name="kind" value="${kindNow}">`;
+ // Fokusmodus (js/app/16-fokus.js): rechts in der Kopfzeile, bei einer Themenkarte mit ihrem ersten offenen To-Do
+ const fokusHtml = item.done || (asCard && !openTodos.length) ? ''
+  : `<button type="button" class="ovfokus" data-ov="fokus" aria-label="Fokus starten">${ICON_PLAY}<span>Fokus starten</span></button>`;
  const inHtml = `<span class="ovinl">In</span>${ovSelect('ob', 'Bereich', '')}${ovSelect('ok', 'Kategorie', '')}`
   + (asCard ? '' : ovSelect('oc', 'Themenkarte', ''))
   + ovSelect('os', 'Zeitnah, Backlog oder Erledigt', '', 'ovstat');
@@ -460,7 +463,7 @@ async function itemOverlay(id, openSec = '') {
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
    asCard ? `Die Themenkarte${openTodos.length ? ` mit ${todosOf(item).length} To-Do${pluralS(todosOf(item).length)}` : ''} löschen?` : 'Dieses To-Do löschen?',
    [['delok', 'Löschen', 'danger']], openSec === 'del');
- const html = ovShellHtml({ kind: kindNow, kindHtml, inHtml, mainHtml, accHtml });
+ const html = ovShellHtml({ kind: kindNow, kindHtml: kindHtml + fokusHtml, inHtml, mainHtml, accHtml });
 
  // „In“: Bereich → Kategorie → Themenkarte → Zeitnah/Backlog/Erledigt
  const fillIn = (box, keep = {}) => {
@@ -506,6 +509,7 @@ async function itemOverlay(id, openSec = '') {
   hint.hidden = !textHint;
  };
  const handlers = {
+  fokus: () => ovClose('fokus'),
   ...markHandlers,
   ...(asCard ? {} : unlockHandlers(item.id)),
   kindmenu: (button, box) => {
@@ -578,6 +582,9 @@ async function itemOverlay(id, openSec = '') {
   deleteWithUndo(item.id);
   return;
  }
+ // „Fokus starten“: Änderungen übernehmen wie mit „Fertig“, danach den Fokus öffnen
+ const fokusAfter = r.v === 'fokus';
+ if (fokusAfter) r.v = 'ok';
  if (r.v !== 'ok' || !getTask(item.id)) { ovDiscard(before); return; }
  const v = r.vals;
  item = getTask(item.id);
@@ -607,6 +614,7 @@ async function itemOverlay(id, openSec = '') {
  applyRepeats();
  save();
  render();
+ if (fokusAfter) { if (snapshot() !== before) undoSnapshot = before; startFokus(item.id); return; }
  if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
 }
 // Ort eines To-Dos bzw. einer Themenkarte nach dem Overlay einstellen (d = { b, k, c, s })
