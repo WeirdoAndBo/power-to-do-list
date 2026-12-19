@@ -2220,9 +2220,10 @@ body.fokus-on{overflow:hidden}
 .ovfokus svg{width:15px;height:15px;color:var(--ct,var(--c))}
 .ovfokus:hover{background:color-mix(in srgb,var(--c,var(--ink)) 22%,var(--card))}
 /* Play-Knopf rechts an jedem offenen To-Do im Tagesplan (startet den Fokus mit genau diesem To-Do) */
-.fkplay{flex:none;align-self:center;width:34px;height:34px;margin:0 -4px 0 2px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
+/* Abstand rechts zum Kartenrand = Abstand oben und unten (6px: die 6px rechts aus .trow, kein Ausgleich nach außen) */
+.fkplay{flex:none;align-self:center;width:34px;height:34px;margin:0 0 0 2px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
  background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--ct,var(--c));cursor:pointer}
-.fkplay svg{width:15px;height:15px;margin-left:2px}
+.fkplay svg{width:20px;height:20px;margin-left:2px}
 .fkplay:hover{background:color-mix(in srgb,var(--c) 24%,var(--card))}
 .titem.wait .fkplay{opacity:.6}
 /* Pfeil „nächstes To-Do“ rechts in der Mitte des Fokus */
