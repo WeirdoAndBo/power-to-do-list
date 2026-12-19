@@ -115,14 +115,15 @@ function listRingHtml(task, color, total, done, asButton = true) {
 let previewDay = null;
 function todaySwitchHtml(task, mini) {
  if (previewDay) {
+  if (!state.planen) return '';
   if (task.id !== previewDay.id) return '';  // To-Dos einer wiederholten Themenkarte: Schalter nur am Kopf
   const { key, on } = previewDay;
   return `<button class="today hasday" role="switch" aria-checked="${on}" data-act="repskip" data-id="${previewDay.id}" data-day="${key}"`
    + ` aria-label="${esc(task.t)}: ${on ? `kommt ${dayLabel(key)} von selbst` : `${dayLabel(key)} ausgelassen`}" title="${on ? 'Diesmal auslassen' : 'Doch einplanen'}">`
    + `<span>${esc(dayLabel(key, true))}</span><i></i></button>`;
  }
- // In „Heute“ stehen die Schalter immer da (dort gibt es kein „Planen“)
- if (!state.planen && state.view !== 'heute') return '';
+ // Nur mit „Planungsmodus“ an, in der Übersicht und im Tagesplan gleich (Hauptschalter im Kopf)
+ if (!state.planen) return '';
  const day = task.today ? shownDayOf(task) : '';
  const showDay = task.today && (planWindow().length > 1 || day !== todayKey());
  const what = task.today ? dayLabel(day) : '';
@@ -420,7 +421,11 @@ function todoItemHtml(task, color, o = {}) {
  const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
-  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}</div>${list}</div>`;
+  + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}${fokusPlayFor(task, o)}</div>${list}</div>`;
+}
+// Play-Knopf für den Fokusmodus rechts an jedem offenen To-Do im Tagesplan (nicht an kommenden Wiederholungen)
+function fokusPlayFor(task, o) {
+ return state.view === 'heute' && !task.done && !previewDay && !o.mirror ? fokusPlayHtml(task) : '';
 }
 /* ---------- Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
    Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen To-Do X (auf einer anderen Karte), steht X direkt
@@ -837,9 +842,9 @@ function heuteViewHtml() {
    + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')).join('');
  // Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
  // Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
- // Fokus: „Los“ startet mit dem ersten machbaren To-Do des Tagesplans (js/app/16-fokus.js)
- const los = fokusQueue().length ? `<button class="daylos" data-act="fokuslos" aria-label="Fokus starten mit dem ersten machbaren To-Do" title="Fokus starten">${ICON_PLAY}<span>Los</span></button>` : '';
- const dayMenu = los + `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
+ // Davor der Hauptschalter „Planungsmodus“ wie im Bereichskopf der Übersicht: Nur wenn er an ist, stehen die
+ // Planungsschalter an den To-Dos (sonst ist dort Platz für den Play-Knopf des Fokusmodus)
+ const dayMenu = planenSwitchHtml(GRAY) + `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
  // Handy: Oben ein grauer Kopf wie der Bereichskopf mit Tag und Datum und „Planen“, darunter die Modi.
  // Am Desktop steht die Zeile .dayhead; am Handy steht dort nur noch „Jeden Tag leeren“.
  // Bei Mehrtagesplanung steht im Kopf der Zeitraum (heuteRangeHtml), sonst das heutige Datum
