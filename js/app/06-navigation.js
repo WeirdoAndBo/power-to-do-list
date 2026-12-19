@@ -296,14 +296,18 @@ function fitDayColumns() {
  const list = $('#daylist.daycols');
  if (!list) return;
  const dock = document.querySelector('.dock');
- let dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
- // Mit mehreren Tagen steht am Desktop statt der Leiste der runde „+“-Knopf; die Spalten enden über ihm
- const fab = $('#fab');
- if (fab && getComputedStyle(fab).display !== 'none') dockHeight = Math.max(dockHeight, window.innerHeight - fab.getBoundingClientRect().top);
+ const dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
+ // Am Desktop steht statt der Leiste nur der runde „+“-Knopf rechts unten. Die Spalten reichen wie in der
+ // Übersicht bis knapp an den unteren Rand (der Knopf liegt darüber) und lassen keinen leeren Streifen frei.
  const top = list.getBoundingClientRect().top + window.scrollY;
  const pad = 16;  // Innenabstand von #daylist unten (Schatten der Spalten)
  const room = window.innerHeight - dockHeight - top - pad + (isNarrow() ? DOCK_OVERLAP : 0);
- root.setProperty('--daymax', Math.max(240, Math.round(room)) + 'px');
+ const height = Math.max(240, Math.round(room));
+ root.setProperty('--daymax', height + 'px');
+ // Nur die letzte Spalte lässt unten Platz für den runden Knopf, damit ihr Feld „Neues To-Do“ nicht darunter liegt
+ const fab = $('#fab');
+ const fabTop = fab && getComputedStyle(fab).display !== 'none' ? fab.getBoundingClientRect().top + window.scrollY : 0;
+ root.setProperty('--dayfab', (fabTop ? Math.max(8, Math.round(top + height - fabTop + 8)) : 8) + 'px');
 }
 // Tastatur. Der Viewport-Tag (interactive-widget=resizes-visual) sorgt dafür, dass die Tastatur
 // die Seite nicht neu anordnet (Spalten bleiben, wie sie sind), aber der sichtbare Teil (visualViewport) kleiner
