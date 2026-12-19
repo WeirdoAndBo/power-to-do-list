@@ -1,0 +1,2 @@
+stufe: neu
+- **Listen im Fokusmodus einklappbar, ab {version}**: Im Fokusmodus steht hinter dem Titel einer Liste derselbe kleine Pfeil-Chip wie sonst in der App, mit der Zahl der erledigten Punkte (zum Beispiel 1/4). Antippen klappt die Punkte zu und wieder auf, beim To-Do im Fokus genauso wie bei Listen auf einer Themenkarte. Beim Start des Fokus stehen Listen wie bisher ganz da. Das Einklappen gilt nur im Fokus und ändert nichts daran, wie die Liste in der App auf- oder zugeklappt ist.
