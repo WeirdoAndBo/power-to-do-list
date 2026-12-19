@@ -810,6 +810,11 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 .tc.hc>.cgrip{position:absolute;left:4px;top:4px;z-index:2;opacity:0;pointer-events:none}
 .tc.hc>.cgrip:focus-visible{opacity:1;pointer-events:auto}
 .tc.hc.hwait .trow{opacity:.6}
+/* Päckchen: eine ganze Themenkarte als eine Karte im Tagesplan. Oben der Kopf mit Thema (wie der Kopf einer Karte,
+   zart in der Bereichsfarbe hinterlegt), darunter ihre To-Dos. */
+.tc.hc.pack .pkhead{background:color-mix(in srgb,var(--c) 10%,var(--card));border-bottom:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
+.tc.hc.pack .pkhead h3{font-weight:700}
+.pkicon{flex:none;align-self:center;width:24px;height:24px;display:grid;place-items:center;color:color-mix(in srgb,var(--c) 85%,var(--ink))}
 .ahint{align-self:center;margin-left:8px;font-size:12px;color:var(--mute)}
 /* ---------- Synchronisation (js/sync.js) ----------
    Wolken-Symbol oben neben dem Menü, nur sichtbar, wenn die Synchronisation eingerichtet ist.
@@ -2238,6 +2243,15 @@ body.fokus-on{overflow:hidden}
 .fkrest{margin:16px 0 0;width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center}
 .fkrest .fkzeilen{margin-top:8px}
 /* Listen im Fokus: alle Punkte, ganz */
+.fklchip{display:inline-flex;align-items:center;gap:1px;vertical-align:middle;height:26px;margin-left:8px;padding:0 5px 0 10px;border:0;border-radius:13px;
+ background:var(--fsoft);color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1;cursor:pointer;position:relative;
+ touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.fklchip::after{content:'';position:absolute;inset:-9px -6px}
+.fklchip small{font-size:inherit;font-variant-numeric:tabular-nums}
+.fklchip svg{width:16px;height:16px;transition:transform .2s}
+.fklchip.offen svg{transform:rotate(90deg)}
+.fktitel .fklchip{height:30px;font-size:14px;vertical-align:.25em}
+.fkzeile .fklchip{flex:none;height:24px;margin-left:-6px;font-size:12px}
 .fkliste{list-style:none;margin:14px auto 0;padding:0;width:100%;max-width:440px;text-align:left;display:grid;gap:2px}
 .fkzeile .fkliste{margin:8px 0 0 44px;width:auto}
 .fkliste li.fklkopf{margin:8px 0 2px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}

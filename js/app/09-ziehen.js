@@ -367,6 +367,8 @@ function saveDayOrder() {
   if (!task) return;
   if (cardEl.classList.contains('rnext')) task.repOrder = { ...task.repOrder, [cardEl.dataset.day]: i + 1 };
   else { task.todayOrder = i + 1; tasks.push(task); }
+  // Päckchen (ganze Themenkarte): ihre To-Dos dieses Tages ziehen mit auf den neuen Platz
+  if (isCard(task) && task.today) openTodosOf(task).forEach(t => { if (t.today && shownDayOf(t) === shownDayOf(task)) t.todayOrder = i + 1; });
  });
  // Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
  // nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
@@ -402,13 +404,13 @@ function reorderCardByAnchors(card, anchors) {
  renumber(result.flat());
 }
 // Verschiebt ein To-Do im Tagesplan auf einen anderen Tag, mit allem, was es mitgenommen hat (todayBy)
-// und was am selben Tag in seiner Kette wartet
+// und was am selben Tag in seiner Kette wartet. Ein Päckchen (Themenkarte) nimmt alle seine To-Dos dieses Tages mit.
 function moveToDay(task, day) {
  const from = shownDayOf(task);
  task.todayDay = day;
  allTasks().forEach(other => {
   if (other === task || !other.today || other.done || shownDayOf(other) !== from) return;
-  if (other.todayBy === task.id || [...taskAndAllBefore(other.id)].includes(task.id)) other.todayDay = day;
+  if (other.todayBy === task.id || (isCard(task) && other.in === task.id) || [...taskAndAllBefore(other.id)].includes(task.id)) other.todayDay = day;
  });
 }
 // Tagesspalte unter dem Zeiger (nur bei Mehrtagesplanung), sonst null
