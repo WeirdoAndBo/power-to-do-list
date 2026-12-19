@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Meine Power-Liste",
+  "name": "PWRRR To Do Liste",
   "short_name": "Power-Liste",
-  "description": "Ruhige To-Do-Liste für neurodivergente Menschen. Alles bleibt auf diesem Gerät.",
+  "description": "PWRRR To Do Liste: Sieh sofort, welche To-dos du jetzt anfangen kannst und welche noch warten. Sammeln, sortieren, Tage planen und den Fokus setzen.",
   "lang": "de",
   "dir": "ltr",
   "start_url": "./",

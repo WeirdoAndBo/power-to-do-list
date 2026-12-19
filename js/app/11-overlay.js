@@ -1266,10 +1266,44 @@ function heuteSummaryText() {
  if (plan === 'today') return `${carry} Erledigtes fliegt dabei heraus. Nicht Erledigtes bleibt, bis du es erledigst oder herausnimmst.`;
  return `${carry} Der Zeitraum rollt jeden Tag mit und hat kein Ende, darum wird nichts automatisch geleert. Es bleibt, bis du es erledigst oder herausnimmst.`;
 }
+/* Über diese App (Menü ⋯). Für kurze Aufmerksamkeit gebaut: zwei Gruppen mit Überschrift, je Punkt ein Symbol,
+   eine fette Kernaussage und eine kurze Zeile. Kein Fließtext. Die Kurzbeschreibung oben steht genauso
+   in index.html (description, og:/twitter-Tags) und im manifest.webmanifest. */
+const ABOUT_ICONS = {
+ jetzt:   '<path d="M8 5.5v13l10.5-6.5z"/>',
+ schritte:'<path d="M4 19h5v-5h5V9h6"/>',
+ kette:   '<circle cx="12" cy="5.5" r="2.5"/><circle cx="12" cy="18.5" r="2.5"/><path d="M12 8v8"/>',
+ ruhe:    '<path d="M5 12h12M13 7l5 5-5 5"/>',
+ sammeln: '<path d="M4 13l2.5-7h11L20 13v5H4z"/><path d="M4 13h4.5l1 2h5l1-2H20"/>',
+ tage:    '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+ fokus:   '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+ geraet:  '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+ offline: '<path d="M3 9.5a13 13 0 0 1 18 0M6.5 13a8 8 0 0 1 11 0M10 16.5a3 3 0 0 1 4 0"/><circle cx="12" cy="19.5" r=".6" fill="currentColor"/>',
+ sichern: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
+ sync:    '<path d="M19 9a7 7 0 0 0-12.5-2.5L5 8M5 4v4h4M5 15a7 7 0 0 0 12.5 2.5L19 16M19 20v-4h-4"/>'
+};
+function aboutItem(icon, title, line) {
+ return `<li><span class="about-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ABOUT_ICONS[icon]}</svg></span>`
+  + `<span class="about-tx"><b>${title}</b><span>${line}</span></span></li>`;
+}
 function aboutDialog() {
  modal(`<h2>Über diese App</h2>
-  <p><b>Alles bleibt auf diesem Gerät.</b> Kein Konto, kein Tracking, keine Werbung. Deine Liste liegt im Speicher dieses Browsers und wird nirgendwohin geschickt.</p>
-  <p><b>Synchronisation (freiwillig):</b> Wenn du sie einrichtest (Menü ⋯ → Synchronisation), wird deine Liste auf dem Gerät mit deinem Passwort verschlüsselt und in einem privaten GitHub-Repository abgelegt, damit deine anderen Geräte sie abgleichen können. Lesen kann sie nur, wer das Passwort kennt.</p>
-  <p><b>Datensicherung:</b> Weil nichts in einer Cloud liegt, speichere ab und zu eine Sicherung als Datei (Menü ⋯ → Datensicherung). Damit holst du deine Liste auch auf ein anderes Gerät. Löschst du die Website-Daten des Browsers, ist die Liste sonst weg.</p>
-  <p><b>Funktioniert offline:</b> Einmal geöffnet, läuft die App auch ohne Internet.</p>`);
+  <p class="about-lead"><b>PWRRR To Do Liste</b><span>Sieh sofort, welche To-dos du jetzt anfangen kannst und welche noch warten.</span></p>
+  <h3 class="about-grp">So hilft dir die App</h3>
+  <ul class="about-list">`
+  + aboutItem('jetzt', 'Sofort anfangen', 'Du siehst nur, was jetzt machbar ist.')
+  + aboutItem('schritte', 'Kleine Schritte', 'Große Aufgaben werden greifbar.')
+  + aboutItem('kette', 'Kopf frei', 'Was noch wartet, steht sicher in der Kette.')
+  + aboutItem('ruhe', 'Weniger Überforderung', 'Du siehst nur den nächsten Schritt.')
+  + aboutItem('sammeln', 'Sammeln ohne Druck', 'Ideen gehen nicht verloren.')
+  + aboutItem('tage', 'Struktur für deine Tage', 'Mehrere Tage planen hilft gegen Zeitblindheit.')
+  + aboutItem('fokus', 'Fokus setzen', 'Im Tagesplan steht nur, was du dir heute vornimmst.')
+  + `</ul>
+  <h3 class="about-grp">Deine Daten</h3>
+  <ul class="about-list">`
+  + aboutItem('geraet', 'Bleibt auf diesem Gerät', 'Kein Konto, kein Tracking, keine Werbung.')
+  + aboutItem('offline', 'Läuft offline', 'Einmal geöffnet, geht es ohne Internet.')
+  + aboutItem('sichern', 'Ab und zu sichern', 'Über Menü ⋯ → Datensicherung, falls Browserdaten verloren gehen.')
+  + aboutItem('sync', 'Synchronisation, freiwillig', 'Mit deinem Passwort verschlüsselt, in deinem privaten GitHub-Repository.')
+  + `</ul>`);
 }

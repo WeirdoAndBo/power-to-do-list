@@ -1,0 +1,2 @@
+stufe: fix
+- **„Über diese App“ in kurzen Punkten und neue Link-Vorschau, ab {version}**: Im Menü ⋯ → Über diese App steht jetzt oben kurz, was die PWRRR To Do Liste ist, darunter zwei Gruppen: „So hilft dir die App“ mit sieben Punkten und „Deine Daten“. Jeder Punkt hat ein kleines Symbol, eine fette Kernaussage und eine kurze Zeile, ohne Fließtext. Wer den Link teilt, sieht als Vorschau den Titel „PWRRR To Do Liste“ und die Kurzbeschreibung. Installiert heißt die App jetzt ebenfalls so, der Name unter dem Symbol bleibt „Power-Liste“.
