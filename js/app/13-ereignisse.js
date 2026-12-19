@@ -137,6 +137,10 @@ function toggleToday(id, button, day) {
  if (day !== undefined && canPlanRepeatExtra(task, day)) { toggleRepeatExtra(task, day); return; }
  const wasInBacklog = !!(cardOf(task) || task).backlog;
  const on = day === undefined ? !task.today : !(task.today && shownDayOf(task) === day);
+ // Abgehakt und wartet auf den nächsten Tag: für heute eingeplant ist es heute zusätzlich dran (wieder offen),
+ // wieder herausgenommen wartet es wieder abgehakt
+ const forToday = (on ? day || planDefaultDay() : shownDayOf(task)) <= todayKey();
+ if (forToday && (on ? canReopenRepeatToday(task) : wasReopenedToday(task))) setRepeatOpenToday(task, on);
  const count = setToday(id, on, day);
  if (count > 0 && task.today) {
   toast(`Mit ${count} To-Do${pluralS(count)} davor im Tagesplan.` + (wasInBacklog ? ` Aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.` : ''));

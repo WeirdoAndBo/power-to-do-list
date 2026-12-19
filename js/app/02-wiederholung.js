@@ -95,6 +95,24 @@ function setRepeatExtra(task, day, on) {
  if (on) days.add(day); else days.delete(day);
  if (days.size) task.repExtra = [...days].sort(); else delete task.repExtra;
 }
+// Letzter Tag bis key, an dem es dran war (laut Wiederholung oder zusätzlich eingeplant); null = keiner
+function lastRepDayOnOrBefore(task, key) {
+ const extra = repExtraOf(task).filter(day => day <= key).at(-1) || null;
+ const rule = lastDueOnOrBefore(task.rep, key);
+ return !rule ? extra : !extra || extra < rule ? rule : extra;
+}
+// Für heute von Hand eingeplant, obwohl es heute nicht dran ist und seit seinem letzten Tag abgehakt auf den nächsten
+// wartet: Heute ist es dann zusätzlich dran, also wieder offen (wie an einem fälligen Tag). Wer es wieder aus dem
+// Tagesplan nimmt, ohne es abgehakt zu haben, findet es wieder abgehakt (wartet auf den nächsten Tag).
+const canReopenRepeatToday = task => isRepeating(task) && task.done && (task.repDone || '') < todayKey();
+const wasReopenedToday = task => isRepeating(task) && !task.done && !isRepDay(task, todayKey())
+ && DAY_KEY_PATTERN.test(task.repDone || '') && task.repDone < todayKey()
+ && task.repDone >= (lastRepDayOnOrBefore(task, todayKey()) || '');
+function setRepeatOpenToday(task, open) {
+ task.done = !open;
+ // Wieder abgehakt: zählt für den Tag, an dem es zuletzt abgehakt wurde (nicht für „Heute geschafft“)
+ task.doneAt = open ? null : dateOfKey(task.repDone).getTime();
+}
 const canPlanRepeatExtra = (task, day) => isRepeating(task) && DAY_KEY_PATTERN.test(day || '') && day > todayKey()
  && !isDueOn(task.rep, day) && !(task.today && !task.done && shownDayOf(task) === day);
 // Abgehakt, kommt aber noch einmal wieder: bleibt abgehakt an seiner Stelle (meist „Regelmäßig“) stehen und kommt
@@ -128,10 +146,7 @@ function applyRepeats() {
  [...allTasks(), ...allCards()].forEach(task => {
   if (task.rep === undefined) return;
   if (!validRep(task.rep)) { delete task.rep; changed = true; return; }
-  // Letzter Tag bis heute, an dem es dran war (laut Wiederholung oder zusätzlich eingeplant)
-  const extraDue = repExtraOf(task).filter(day => day <= today).at(-1) || null;
-  const ruleDue = lastDueOnOrBefore(task.rep, today);
-  const due = !ruleDue ? extraDue : !extraDue || extraDue < ruleDue ? ruleDue : extraDue;
+  const due = lastRepDayOnOrBefore(task, today);
   if (task.done && due && (task.repDone || '') < due) {
    task.done = false;
    task.doneAt = null;
