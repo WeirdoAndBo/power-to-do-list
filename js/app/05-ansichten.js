@@ -648,7 +648,7 @@ function cardColumnHtml(bereich, kategorie) {
  const soon = shownCards.filter(c => !c.backlog && !c.regel && !c.zeit);
  const backlog = shownCards.filter(c => c.backlog && !c.regel && !c.zeit);
  const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}"`;
- const emptyText = backlog.length || regular.length || timed.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts in ${esc(kategorie.name || bereich.name)}.`;
+ const emptyText = backlog.length || regular.length || timed.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts drin in ${esc(kategorie.name || bereich.name)}.`;
  const soonHtml = soon.length ? cardsHtml(soon, false)
   : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
  const backlogHtml = `<div class="list">${backlog.length ? cardsHtml(backlog, true)
