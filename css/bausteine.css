@@ -1,0 +1,259 @@
+/* ============================================================================
+   Gestaltung, Teil 2: Bausteine
+   Alles, was an mehreren Orten der App gleich aussieht: Knöpfe, Eingabefelder, der runde Abhak-Knopf,
+   der Fortschrittsring, die Planungsschalter, die Symbole der Kategorien und das kleine Menü.
+   Ein Baustein steht hier mit allen Varianten zusammen, auch wenn eine Variante nur an einem Ort
+   vorkommt (z. B. der Hauptschalter „Planungsmodus“ im Bereichskopf und im Kopf des Tagesplans).
+   ============================================================================ */
+
+/* ---------- Knöpfe ---------- */
+.iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
+.iconbtn:hover{background:var(--soft)}
+/* Kleine runde Knöpfe (+, Papierkorb, Pfeile) */
+.mini{width:32px;height:32px;border-radius:50%;color:var(--mute);display:grid;place-items:center;font-size:18px;flex:none}
+.mini:hover{background:var(--soft);color:var(--ink)}
+.mini.del svg{width:16px;height:16px}
+.mini.del{opacity:.55}
+.mini.del:hover{opacity:1}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 20px;border-radius:14px;font-weight:600;background:var(--soft)}
+.btn.pri{background:var(--acc);color:var(--accInk)}
+.btn.ghost{background:none;color:var(--mute);font-weight:500}
+.link{color:var(--mute);font-size:15px;min-height:40px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+/* + und Mülleimer hinter dem Titel einer Karte */
+.mini.add{font-weight:500;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
+/* Roter Knopf in der Sicherheitsfrage „… löschen?“ */
+.btn.pri.danger{background:#c8463b;color:#fff}
+.linkbtn{flex:none;width:30px;height:30px;border-radius:8px;font-size:15px;display:grid;place-items:center;background:var(--soft)}
+.linkbtn:hover{background:color-mix(in srgb,var(--c,var(--acc)) 18%,var(--card))}
+.btn.ghost.danger{color:#b8392e}
+.ctxmenu .danger{color:#b8392e}
+
+/* ---------- Eingabefelder und Auswahl ---------- */
+.field{width:100%;min-height:52px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);font-size:17px}
+.field:focus{outline:none;border-color:var(--ink)}
+.lbl{display:block;margin:16px 0 6px;font-size:14px;color:var(--mute)}
+/* Umschalter mit zwei Möglichkeiten (z. B. „Geht sonst nicht“ / „Würde nur helfen“) */
+.seg{display:flex;gap:6px;background:var(--soft);border-radius:14px;padding:4px;margin-top:14px}
+.seg label{flex:1;text-align:center;min-height:42px;display:grid;place-items:center;border-radius:10px;font-size:15px;cursor:pointer;color:var(--mute);padding:4px 6px;line-height:1.2}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.seg label:has(input:focus-visible){outline:3px solid #5b8def}
+/* Farbauswahl im Bereich-Popup */
+.swatches{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.swatches label{width:40px;height:40px;border-radius:50%;background:var(--c);cursor:pointer;display:grid;place-items:center}
+.swatches input{position:absolute;opacity:0}
+.swatches label:has(input:checked){box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--c)}
+.opt{display:flex;gap:12px;align-items:center;min-height:48px;font-size:16px}
+.opt input{width:20px;height:20px}
+.tinput{font:inherit;color:var(--ink);width:100%;min-width:8em;border:0;border-radius:6px;padding:2px 4px;margin:-2px -4px;background:var(--card);box-shadow:inset 0 0 0 2px var(--c,var(--ink));outline:none}
+/* Symbolauswahl für Kategorien */
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;margin-top:8px}
+.icons label{position:relative;height:38px;display:grid;place-items:center;font-size:20px;border-radius:10px;cursor:pointer;background:var(--soft)}
+.icons .noicon{font-size:16px;color:var(--mute)}
+.icons input{position:absolute;opacity:0;pointer-events:none}
+.icons label:has(input:checked){box-shadow:inset 0 0 0 2px var(--acc);background:var(--card)}
+.icons label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+/* Popup zum Selbst-Kopieren einer Liste */
+.copyarea{width:100%;resize:vertical;font:inherit;line-height:1.45;white-space:pre;-webkit-user-select:text;user-select:text}
+/* Bearbeitungsfelder (Titel, Listenpunkte) sind so viele Zeilen hoch wie der Text (textarea) */
+textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;min-height:0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ---------- Runder Abhak-Knopf ----------
+   .check = runder Abhak-Knopf. Varianten: .imp = wichtig (signalrot), .rep = wiederholtes To-Do (zwei halbrunde
+   Pfeile statt Kreislinie, abgehakt füllt sich der Kreis innen), .due = getimt (Kreis mit Uhrzeigern),
+   .replsvg = Listensymbol einer wiederholten Liste, .rmark = Pfeile am Kopf einer wiederholten Themenkarte. */
+.check{flex:none;border-radius:50%;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 70%,var(--mute));display:grid;place-items:center;margin-top:0;transition:background .2s;width:22px;height:22px}
+.check svg{opacity:0;color:var(--on,#fff);width:12px;height:12px}
+.check:hover{background:color-mix(in srgb,var(--c) 15%,transparent)}
+.check[aria-checked=true]{background:var(--c);box-shadow:none}
+.check[aria-checked=true] svg{opacity:1}
+.trow>.check{flex:none}
+.titem.wait>.trow>.check,.titem.wait>.trow>.ttext{opacity:.42;transition:opacity .15s}
+.titem.wait:hover>.trow>.check,.titem.wait:hover>.trow>.ttext{opacity:.7}
+.check.imp{box-shadow:inset 0 0 0 2px #e5261c;background:rgb(229 38 28/.14)}
+.check.imp:hover{background:rgb(229 38 28/.24)}
+.mirror>.check{width:20px;height:20px}
+.mirror>.check svg{width:11px;height:11px}
+.mirror.wait>.check{opacity:.42}
+/* Wiederholtes To-Do: zwei halbkreisförmige Pfeile (.rarrows) statt Kreislinie; abgehakt füllt sich der Kreis
+   innen (.rfill), die Pfeile bleiben sichtbar. Wichtig = rote Pfeile. */
+.check.ring,.check.rep{box-shadow:none;background:transparent;position:relative}
+.check.ring:hover,.check.rep:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.check.ring>svg:not(.ringsvg){position:relative}
+span.check.ring{display:grid;place-items:center;cursor:default}
+span.check.ring:hover{background:transparent}
+.check.ring.imp,.check.rep.imp{box-shadow:none;background:rgb(229 38 28/.12)}
+.check.rep .repsvg{position:absolute;inset:0;width:100%;height:100%;opacity:1;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.repsvg .rarrows{stroke:color-mix(in srgb,var(--c) 70%,var(--mute));stroke-width:2}
+.repsvg .rfill{fill:var(--c);opacity:0;transition:opacity .2s}
+.check.rep>svg:not(.repsvg){position:relative}
+.check.rep[aria-checked=true]{background:transparent}
+.check.rep[aria-checked=true] .rfill{opacity:1}
+.check.rep[aria-checked=true] .rarrows{stroke:var(--c)}
+.check.rep.imp .rarrows{stroke:#e5261c}
+/* Wiederholte Liste: Listensymbol im Abhak-Knopf (.replsvg), Kontur = Pfeile wie bei .check.rep */
+.check.rep>svg.replsvg{position:absolute;inset:0;width:100%;height:100%;opacity:1;fill:none;stroke-linecap:round;transition:opacity .2s}
+.check.rep[aria-checked=true] .replsvg{opacity:0}
+span.check.rep.rmark,span.check.due.rmark{display:grid;place-items:center;cursor:default;flex:none}
+span.check.rep.rmark:hover{background:transparent}
+.rnext .check{pointer-events:none}
+.tagchip.imp{--tg:#e5261c}
+.tagchip.imp i{border-radius:50%}
+.tagchip.imp i::before{display:none}
+.tagchip.imp:has(input:checked){color:#c7221a}
+.check.due{position:relative}
+.check.due>svg:not(.duesvg){position:relative}
+span.check.due.rmark:hover{background:transparent}
+
+/* ---------- Fortschrittsring einer Liste ----------
+   .check.ring = Fortschrittsring einer Liste statt Abhak-Kreis: gestrichelte Kreislinie, ein Strich pro Punkt,
+   abgehakte Striche in der Bereichsfarbe. Innen leicht durchsichtig ein Listensymbol (.ricon). */
+.check.ring .ringsvg{position:absolute;inset:0;width:100%;height:100%;opacity:1;color:inherit;fill:none;stroke-linecap:round}
+.ringsvg .rtrack{stroke-width:2;opacity:.5;stroke:light-dark(color-mix(in srgb,var(--c) 40%,var(--mute)),color-mix(in srgb,var(--c) 30%,var(--mute)))}
+/* Fortschrittsring: auf dunklen Karten ist die volle Bereichsfarbe zu dunkel, offene Striche zu blass */
+.ringsvg .rdone{stroke-width:2.6;stroke:light-dark(var(--c),color-mix(in srgb,var(--c) 70%,#fff))}
+.ringsvg .ricon{stroke:color-mix(in srgb,var(--c) 60%,var(--ink));stroke-width:1.5;opacity:.45}
+.check.ring[aria-checked=true] .ringsvg{opacity:0}
+.check.ring.imp .rtrack{stroke:#e5261c;opacity:.6}
+.check.ring.imp .rdone{stroke:#e5261c}
+.check.ring.imp .ricon{stroke:#e5261c}
+.mirror>.check.ring .ringsvg{width:100%;height:100%}
+.replsvg .ricon{stroke:color-mix(in srgb,var(--c) 60%,var(--ink));stroke-width:1.5;opacity:.55}
+
+/* ---------- Planungsschalter an To-Dos und Karten ----------
+   Der kleine Schiebeschalter (i = Bahn, i::after = Knopf), mit dem ein To-Do oder eine ganze Karte in den
+   Tagesplan kommt. Nur zu sehen, wenn der Planungsmodus an ist. .tmini = klein, .hasday = mit Tag („Mo“) bei mehreren
+   Planungstagen, .daypick = Tagesschalter, der aus dem Planungsschalter aufklappt. */
+.today{display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px;min-height:30px;margin-top:8px;padding:0 10px 0 6px;border-radius:15px;background:var(--soft);font-size:13px;color:var(--mute)}
+.today i{width:30px;height:18px;border-radius:9px;background:color-mix(in srgb,var(--mute) 45%,transparent);position:relative;display:block;transition:background .2s}
+.today i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .2s}
+.today[aria-checked=true]{background:color-mix(in srgb,var(--c) 14%,var(--soft));color:var(--ink)}
+.today[aria-checked=true] i{background:var(--c)}
+.today[aria-checked=true] i::after{transform:translateX(12px)}
+.today.tmini{min-height:28px;padding:0 7px;flex:none;opacity:.55;background:transparent}
+.today.tmini span{display:none}
+.today.tmini i{width:26px;height:16px}
+.today.tmini i::after{width:12px;height:12px}
+.today.tmini[aria-checked=true] i::after{transform:translateX(10px)}
+.today.tmini[aria-checked=true]{opacity:1}
+.titem.wait>.trow>.today{opacity:.55}
+/* Planungsschalter auf der Karte: das Wort immer über dem Schalter, egal wie lang der Text ist */
+.trow>.today,.chd>.today{flex:none;flex-direction:column-reverse;flex-wrap:nowrap;justify-content:center;gap:2px;margin:0;padding:2px 4px;min-height:0;background:transparent;font-size:11px;line-height:1}
+.trow>.today[aria-checked=true],.chd>.today[aria-checked=true]{background:transparent}
+.trow>.today i,.chd>.today i{width:28px;height:17px}
+.trow>.today i::after,.chd>.today i::after{width:13px;height:13px}
+.trow>.today[aria-checked=true] i::after,.chd>.today[aria-checked=true] i::after{transform:translateX(11px)}
+.titem.editing>.trow>.today,.titem.editing>.trow>.fold{display:none}
+/* Planungsschalter immer ganz rechts, das Menü ⋯ einer Karte steht davor */
+@media(max-width:600px){
+ .trow>.today,.chd>.today{order:2}
+ .trow>.today span{display:none}
+ .trow>.today{padding:6px 4px}
+}
+/* Planungsschalter mit Tag („Mo“) bei mehreren Planungstagen */
+.today.hasday span,.trow>.today.hasday span,.today.tmini.hasday span{display:inline;font-size:10px;font-weight:600;color:var(--ink);line-height:1;white-space:nowrap}
+.trow>.today.hasday{gap:3px}
+.ctxmenu.daypick>.dpick{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;width:46px;min-width:0;min-height:0;padding:6px 0 7px;border-radius:13px;font-size:12px;color:var(--ink);background:transparent;justify-content:center}
+.daypick .dpick b{font-weight:600;line-height:1}
+.daypick .dpick small{margin:0;padding:0;font-size:10px;color:var(--mute);line-height:1}
+.daypick .dpick i{width:26px;height:16px;border-radius:8px;background:color-mix(in srgb,var(--mute) 45%,transparent);position:relative;margin-top:2px}
+.daypick .dpick i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+.daypick .dpick[aria-checked=true]{background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent)}
+.daypick .dpick[aria-checked=true] i{background:var(--c,var(--acc))}
+.daypick .dpick[aria-checked=true] i::after{transform:translateX(10px)}
+/* Tagesplan: Der Planungsschalter tritt hinter den Abhakkreis zurück. Eingeschaltet ist er Ton in Ton mit der
+   Karte (helle Spur in der Bereichsfarbe, Knopf etwas kräftiger), damit der Kreis das Auffälligste in der Zeile bleibt. */
+.vheute .today[aria-checked=true] i{background:color-mix(in srgb,var(--c) 18%,var(--card))}
+.vheute .today[aria-checked=true] i::after{background:color-mix(in srgb,var(--c) 45%,var(--card));box-shadow:none}
+.vheute .today:not([aria-checked=true]) i{background:color-mix(in srgb,var(--mute) 22%,var(--card))}
+.vheute .today:not([aria-checked=true]) i::after{background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--mute) 30%,transparent)}
+.vheute .today.hasday span{color:var(--mute);font-weight:500}
+
+/* ---------- Hauptschalter „Planungsmodus“ (Bereichskopf und Kopf des Tagesplans) ----------
+   „Planen“ schaltet die Planungsschalter an allen To-Dos ein und aus (.mswitch.planen). Er steht im Kopf eines offenen
+   Bereichs (.cathead) und im Kopf des Tagesplans (.dayhd) und sieht an beiden Orten gleich aus: am Handy das Wort
+   klein über dem Schalter, ohne Hintergrund; am Desktop als Pille. */
+/* Grundform: Pille mit Schiebeschalter (i = Bahn, i::after = Knopf) */
+.mswitch{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);font-size:14px;font-weight:600;color:var(--mute)}
+.mswitch i{width:34px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--mute) 45%,transparent);position:relative;display:block;transition:background .2s}
+.mswitch i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .2s}
+.mswitch[aria-checked=true]{background:color-mix(in srgb,var(--c) 16%,var(--card));color:var(--ink)}
+.mswitch[aria-checked=true] i{background:var(--c)}
+.mswitch[aria-checked=true] i::after{transform:translateX(14px)}
+@media(max-width:600px){
+ .mswitch{padding:0 6px 0 10px;gap:6px}
+}
+.dayhead .mswitch{font-size:13px;min-height:32px}
+.mswitch span{white-space:nowrap}
+@media(max-width:520px){
+ .cathead .mswitch{order:10;margin:0 0 6px 6px}
+}
+@media(max-width:600px){
+ .cathead .mswitch{order:0;margin:0;background:color-mix(in srgb,var(--card) 70%,transparent);box-shadow:none;padding:0 6px 0 10px;min-height:32px}
+ .cathead .mswitch[aria-checked=true]{background:var(--card)}
+}
+@media(max-width:380px){
+ .cathead .mswitch{order:0;margin:0}
+}
+@media(max-width:600px){
+ body.areaopen .cat.open>.cathead .mswitch,body.areaopen .dayhd .mswitch{background:color-mix(in srgb,var(--on,#fff) 22%,transparent);color:var(--on,#fff)}
+ body.areaopen .cat.open>.cathead .mswitch[aria-checked=true],body.areaopen .dayhd .mswitch[aria-checked=true]{background:var(--on,#fff);color:var(--ink)}
+ body.areaopen .cat.open>.cathead .mswitch i,body.areaopen .dayhd .mswitch i{background:color-mix(in srgb,var(--on,#fff) 45%,transparent)}
+ body.areaopen .cat.open>.cathead .mswitch[aria-checked=true] i,body.areaopen .dayhd .mswitch[aria-checked=true] i{background:var(--c)}
+ body.areaopen .cat.open>.cathead .mswitch[aria-checked=true]{color:var(--c)}
+}
+@media(min-width:601px){
+ .cat.open>.cathead .mswitch{background:color-mix(in srgb,var(--on,#fff) 22%,transparent);color:var(--on,#fff);box-shadow:none}
+ .cat.open>.cathead .mswitch i{background:color-mix(in srgb,var(--on,#fff) 45%,transparent)}
+ .cat.open>.cathead .mswitch[aria-checked=true]{background:var(--on,#fff);color:var(--c)}
+ .cat.open>.cathead .mswitch[aria-checked=true] i{background:var(--c)}
+}
+@media(max-width:600px){
+ .cathead .mswitch.planen,.dayhd .mswitch.planen,
+ body.areaopen .cat.open>.cathead .mswitch.planen,body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true]{flex-direction:column;justify-content:center;gap:3px;min-height:40px;padding:3px 4px 4px;font-size:10.5px;line-height:1;letter-spacing:.02em;background:none;box-shadow:none}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true]{color:var(--on,#fff)}
+ .cathead .mswitch.planen i,.dayhd .mswitch.planen i{width:30px;height:17px}
+ .cathead .mswitch.planen i::after,.dayhd .mswitch.planen i::after{width:13px;height:13px}
+ .cathead .mswitch.planen[aria-checked=true] i::after,.dayhd .mswitch.planen[aria-checked=true] i::after{transform:translateX(13px)}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i,body.areaopen .dayhd .mswitch.planen[aria-checked=true] i{background:var(--on,#fff)}
+ body.areaopen .cat.open>.cathead .mswitch.planen[aria-checked=true] i::after,body.areaopen .dayhd .mswitch.planen[aria-checked=true] i::after{background:var(--c);box-shadow:none}
+ /* Handy, Kopf des Tagesplans: wie im Bereichskopf auf der Bereichsfarbe */
+ body.areaopen .dayhd .mswitch.planen,body.areaopen .dayhd .mswitch.planen[aria-checked=true]{background:none;box-shadow:none;color:var(--on,#fff)}
+}
+
+/* ---------- Symbole der Kategorien ---------- */
+/* Linien-Symbole der Kategorien in der Farbe des Bereichs */
+.kico{width:16px;height:16px;flex:none;fill:none;stroke:var(--c,currentColor);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
+.colhead h2 .kico{width:18px;height:18px;vertical-align:-3px}
+.icons label .kico{width:20px;height:20px;margin:0}
+@media(max-width:600px){
+ .cat .col>.colhead h2 .kico{width:15px;height:15px;vertical-align:-2px;stroke:var(--on,#fff)}
+}
+@media(min-width:601px){
+ .cat .col>.colhead h2 .kico{width:15px;height:15px;vertical-align:-2px;stroke:var(--on,#fff)}
+}
+.ovsym .kico{width:24px;height:24px;margin:0;stroke:color-mix(in srgb,var(--c) 80%,var(--ink))}
+
+/* ---------- Kleines Menü neben einem Knopf ---------- */
+/* Kleines Menü neben einem Knopf: alle Kategorien (Pfeil lange drücken) oder Farben (Punkt antippen) */
+.ctxmenu{position:fixed;z-index:35;min-width:190px;max-width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:6px;border-radius:16px;background:var(--card);box-shadow:0 12px 36px rgb(0 0 0/.2),0 0 0 1px var(--line);display:grid;gap:2px;animation:menuin .12s ease-out;transform-origin:top right}
+@keyframes menuin{from{opacity:0;transform:scale(.96)}}
+.ctxmenu>button{display:flex;align-items:center;gap:4px;min-height:42px;padding:6px 12px;border-radius:10px;text-align:left;font-size:15px}
+.ctxmenu>button:hover,.ctxmenu>button:focus-visible{background:var(--soft);outline:none}
+.ctxmenu>button[aria-current=true]{font-weight:700;background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.ctxmenu>button small{margin-left:auto;padding-left:10px;font-size:12.5px;color:var(--mute)}
+.ctxmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:10px 0 18px;font-size:14px}
+.keys dt{font-weight:700;white-space:nowrap}
+.keys dd{margin:0;color:var(--mute)}
+/* ⋯-Menü: die Punkte rechts oben (bzw. unten, wenn es nach oben aufgeht) gehören zum Menü */
+.ctxmenu.fromdots{padding-top:calc(var(--dh,36px) + 4px)}
+.ctxmenu.fromdots.up{padding-top:6px;padding-bottom:calc(var(--dh,36px) + 4px);transform-origin:bottom right}
+.ctxmenu .ctxdots{position:absolute;display:grid;place-items:center;padding:0;border-radius:10px;color:var(--ink);min-height:0}
+.ctxmenu .ctxdots:hover{background:var(--soft)}
+/* Tagesschalter: klappt aus dem Planungsschalter nach links auf (openDayPicker) */
+.ctxmenu.daypick{display:flex;gap:3px;min-width:0;max-width:calc(100vw - 16px);overflow-x:auto;padding:5px;border-radius:18px;animation:dayin .16s ease-out}
+@media (prefers-reduced-motion:reduce){
+ .ctxmenu.daypick{animation:none}
+}

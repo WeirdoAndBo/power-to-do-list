@@ -86,7 +86,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
  // „wach“ und lädt beim Öffnen nichts neu. Deshalb fragt sie beim Zurückkommen nur kurz (HEAD, ohne Inhalt) nach dem
  // Stand ihrer Dateien auf dem Server (ETag bzw. Datum). Hat sich eine Datei geändert, lädt sie sich einmal neu,
  // auch wenn jemand vergessen hat, VERSION zu erhöhen.
- const APP_FILES = ['./', 'css/app.css', ...[...document.querySelectorAll('script[src]')].map(el => el.getAttribute('src'))];
+ const APP_FILES = ['./', ...[...document.querySelectorAll('link[rel=stylesheet][href], script[src]')].map(el => el.getAttribute('href') || el.getAttribute('src'))];
  const readFingerprint = () => Promise.all(APP_FILES.map(file =>
   fetch(file, { method: 'HEAD', cache: 'no-store' })
    .then(response => response.ok ? (response.headers.get('etag') || response.headers.get('last-modified') || '') : null)

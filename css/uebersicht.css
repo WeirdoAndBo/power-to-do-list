@@ -1,0 +1,420 @@
+/* ============================================================================
+   Gestaltung, Teil 6: Übersicht
+   Bereiche (zugeklappt als Leiste, aufgeklappt mit farbigem Kopf), der Filter „Alles / Nur Startklares“,
+   die Kategorie-Spalten und die Abschnitte darin (Zeitnah, Regelmäßig, Getimt, Backlog, Erledigt).
+   ============================================================================ */
+
+/* ---------- Bereiche ----------
+   #acc enthält alle Bereiche. Zugeklappt eine Leiste (.catbar) mit Pfeil in der Bereichsfarbe, aufgeklappt
+   .cat.open mit Kopf und Spalten. body.compact = ein Bereich ist offen, body.areaopen = am Handy ist er oben angeheftet. */
+/* align-content:start: Bekommt #acc per JS eine Mindesthöhe (Scroll-Position merken, Bereich oben einrasten),
+   bleibt der zusätzliche Platz unten frei. Sonst verteilt das Grid ihn auf alle Zeilen, und die zugeklappten
+   Leisten werden dicker, je weiter unten der zuletzt offene Bereich lag. */
+#acc{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;padding-bottom:130px}
+.catbar{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 14px 0 22px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);text-align:left;position:relative;overflow:hidden;transition:background .15s}
+.catbar::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
+.catbar b{font-size:16px;font-weight:600}
+.catbar small{flex:1;color:var(--mute);font-size:14px}
+.catbar svg{color:var(--mute)}
+.catbar:hover{background:color-mix(in srgb,var(--c) 7%,var(--card))}
+/* Knopf „+ Bereich“ */
+.catbar.new{min-height:48px;padding-left:18px}
+.catbar.new::before{display:none}
+.cat.open{border-radius:22px;background:color-mix(in srgb,var(--c) 3%,var(--bg));padding:4px 12px 14px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 30%,transparent)}
+.ctxmenu>button.new{color:var(--mute)}
+/* Bereiche in voller Breite, ohne Umrandung: nur der Kopf hat die Farbe des Bereichs als Hintergrund.
+    Die Seitenränder (.wrap) werden dafür mit negativem Rand überbrückt. */
+@media(max-width:600px){
+ .cat.open,.catbar:not(.new){margin:0 calc(-1 * max(4vw,16px))}
+ /* Spalten: immer bis an die Leiste unten (auch leer), unten etwas Luft unter den runden Ecken der Leiste */
+ .cat.open{border-radius:0;background:transparent;box-shadow:none;padding:0 0 14px;padding-bottom:0}
+ .cathead,.catbar:not(.new){background:color-mix(in srgb,var(--c) 13%,var(--bg))}
+ .catbar:not(.new)::before{position:static;width:12px;height:12px;border-radius:50%;flex:none;display:none}
+ .catbar:not(.new) b{flex:1;font-size:17px;color:var(--on,#fff)}
+ #acc{gap:8px}
+}
+/* Handy: Der farbige Kreis links trägt den Pfeil (antippen = zu- bzw. aufklappen) */
+.cball{display:none}
+@media(max-width:600px){
+ .catbar:not(.new) .cball{display:grid;flex:none;margin-left:-2px}
+ .catbar:not(.new)>svg{display:none}
+ .cathead.pressing,.catbar.pressing{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
+ .cdot i svg,.catbar:not(.new) .cball svg{width:22px;height:22px;color:var(--ct,var(--c));stroke-width:3}
+ /* „+ Bereich“ wie die Bereichsköpfe: eckig, volle Breite */
+ .catbar.new{margin:0 calc(-1 * max(4vw,16px));text-align:center;padding:0 14px;min-height:50px;justify-content:center}
+ body.compact #acc>.catbar{display:none}
+ body.compact #acc{padding-bottom:0}
+}
+/* Offener Bereich */
+/* Offener Bereich: Kopf, darunter die Spalten bis unten */
+@media(min-width:601px){
+ .cat.open{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;background:color-mix(in srgb,var(--c) 12%,var(--bg));box-shadow:none;display:flex;flex-direction:column;align-items:stretch;position:relative;height:calc(100dvh - var(--topbar) - 8px - var(--teaser));min-height:340px;padding:0 8px 8px;border-radius:18px}
+ /* Zugeklappte Bereiche: getönte Leiste mit farbigem Pfeil, ohne Zahlen (wie am Handy) */
+ .catbar:not(.new){min-height:50px;padding:0 16px 0 8px;gap:6px;box-shadow:none;background:var(--c)}
+ .catbar:not(.new)::before,.catbar:not(.new)>svg,.catbar:not(.new) small{display:none}
+ .catbar:not(.new) .cball{display:grid;place-items:center;flex:none;width:40px;height:40px}
+ .catbar:not(.new) .cball svg{width:22px;height:22px;stroke-width:3;color:var(--on,#fff)}
+ .catbar:not(.new) b{flex:1;font-size:17px;font-weight:700;color:var(--on,#fff)}
+}
+.catbar.new,body .catbar.new{border:2px dashed var(--placeholderLine);background:var(--placeholder);box-shadow:none;color:var(--mute);font-weight:600;border-radius:16px}
+.catbar.new:hover{background:color-mix(in srgb,var(--mute) 14%,transparent)}
+/* Bereiche: runde Ecken, schmaler Rand links und rechts */
+@media(max-width:600px){
+ .cat.open,.catbar:not(.new),.catbar.new{margin-left:calc(-1 * max(4vw,16px) + 8px);margin-right:calc(-1 * max(4vw,16px) + 8px);width:auto}
+ /* Zugeklappte Leisten genauso hoch wie der Kopf des aufgeklappten Bereichs */
+ .catbar:not(.new){box-shadow:none;padding:0 14px 0 max(4vw,16px);gap:12px;min-height:52px;border-radius:16px;background:var(--c)}
+ .catbar:not(.new) .cball svg{color:var(--on,#fff)}
+ .catbar:not(.new):hover,.catbar.pressing{background:color-mix(in srgb,var(--c) 88%,#000)}
+}
+/* Abstand zwischen den Bereichen */
+/* Fingerbreiter Rand links und rechts */
+@media(min-width:601px){
+ #acc{gap:8px;padding-bottom:96px;padding-left:calc(var(--rim) - 8px);padding-right:calc(var(--rim) - 8px)}
+}
+.catbar b:has(.renin),.cathead .cname:has(.renin){flex:1;min-width:0}
+@media(min-width:601px){
+ .catbar:not(.new):hover{background:color-mix(in srgb,var(--c) 88%,#000)}
+}
+@media(max-width:600px){
+ body.areaopen .cat.open{margin-top:0}
+}
+
+/* ---------- Kopf eines offenen Bereichs ----------
+   Kopf eines offenen Bereichs: Pfeil/Punkt (.cdot), Name (.cname), Planungsmodus, Filtersymbol (.mfbtn, Handy) und
+   Menü ⋯ (.ctm). Am Handy ganz in der Bereichsfarbe, Schrift darauf --on. */
+.cathead{display:flex;align-items:center;gap:6px;min-height:56px}
+.cathead .ct{flex:1;display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;text-align:left;min-height:48px;padding-left:6px}
+.cathead .ct i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.cathead .ct small{color:var(--mute);font-size:14px;font-weight:500}
+.cathead .ct svg{transform:rotate(90deg);color:var(--mute);margin-left:auto}
+/* Handy: neben dem Schalter ist wenig Platz, deshalb steht „9 zeitnah · 2 im Backlog“ unter dem Namen */
+@media(max-width:600px){
+ .cathead .ct{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;row-gap:0;min-width:0;flex:1 1 auto;font-size:18px}
+ .cathead .ct small{grid-column:2/4;grid-row:2;font-size:13px;line-height:1.3}
+ .cathead .ct svg{grid-column:3;grid-row:1}
+}
+/* Pfeil des Bereichs ganz rechts */
+.cathead .cattog svg{transform:rotate(90deg);color:var(--mute)}
+@media(max-width:520px){
+ .cathead{flex-wrap:wrap;row-gap:4px}
+ .cathead .ct{min-width:0}
+}
+/* Handy: Kopf des Bereichs kompakter, keine Anzahl „zeitnah“ */
+@media(max-width:600px){
+ .cathead .ct small,.catbar small{display:none}
+ /* Handy: Name, kurzer Schalter, Stift und Pfeil passen meist in eine Zeile */
+ /* Bereichskopf flacher */
+ .cathead{flex-wrap:nowrap;padding:0 4px 0 max(4vw,16px);gap:4px;padding-right:10px;min-height:44px;margin-bottom:0}
+ .cathead .iconbtn{width:38px}
+}
+/* Handy: Punkt (Farbe) und Name statt Zuklapp-Knopf und Stift */
+.ctm{display:none}
+/* Kopf: Punkt = Farbe, Name = bearbeiten. Kein Stift, kein Zuklapp-Knopf auf dem Namen. */
+@media(max-width:600px){
+ .cathead .ct:not(.keep),.cathead .iconbtn[data-act=editcat]{display:none}
+ .ctm{display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:2px}
+ /* Handy: statt farbigem Kreis ein etwas dickerer Pfeil in der Farbe des Bereichs; Name, Pfeil und Schalter
+   stehen auf einer Höhe */
+ .cdot{flex:none;display:grid;place-items:center;border-radius:50%;width:40px;margin-left:-10px}
+ .cdot i,.ctm>i{width:12px;height:12px;border-radius:50%;background:var(--c);display:block}
+ .ctm>i{flex:none;margin:0 10px 0 0}
+ /* Bereichsname darf zweizeilig werden */
+ .cname{min-width:0;max-width:100%;margin-left:-2px;border-radius:10px;font-weight:700;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;font-size:17px;overflow-wrap:anywhere;padding:0 4px;pointer-events:none;display:flex;align-items:center}
+ .cdot:active,.cname:active{background:color-mix(in srgb,var(--c) 18%,transparent)}
+ /* Name bearbeiten: Feld, dann abgesetzt „Bereich löschen“ (betrifft den ganzen Bereich, nicht nur den Text) */
+ .cathead.editing{padding-right:10px}
+}
+@media(max-width:380px){
+ .cathead{flex-wrap:nowrap}
+}
+@media(max-width:600px){
+ .cathead .cattog{display:none}
+ .cdot i,.catbar .cball{border-radius:50%;color:var(--on,#fff);display:grid;place-items:center;background:none;width:24px;height:24px}
+ .cdot i svg{transform:rotate(90deg)}
+ .cathead,.catbar{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ .cathead .cname{min-height:0;align-self:center}
+ .cdot,.cname{min-height:40px;height:40px}
+ body.areaopen .cat.open>.cathead{top:0;z-index:3;padding-top:env(safe-area-inset-top);margin-left:-8px;margin-right:-8px;border-radius:0}
+ body.areaopen .cat.open>.cathead,body.areaopen .dayhd{min-height:52px;background:var(--c);position:static}
+ body.areaopen .cat.open>.cathead .cname,body.areaopen .dayhd .cname{color:var(--on,#fff)}
+ body.areaopen .cat.open>.cathead .cdot i svg{color:var(--on,#fff)}
+ body.areaopen .cat.open>.cathead.pressing{background:color-mix(in srgb,var(--c) 85%,#000)}
+}
+@media(min-width:601px){
+ .cat.open>.cathead{grid-column:1/-1;padding:0 10px 0 8px;gap:8px;border-radius:18px 18px 0 0;background:var(--c);user-select:none;flex:none;margin:0 -8px 8px;min-height:50px}
+ .cathead .ct:not(.keep),.cathead .iconbtn[data-act=editcat],.cathead .cattog{display:none}
+ .cathead .ct.keep{color:var(--on,#fff)}
+ .cathead .ct.keep small{color:color-mix(in srgb,var(--on,#fff) 80%,transparent)}
+ .ctm{display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:2px;cursor:pointer}
+ .cdot{flex:none;width:40px;height:44px;display:grid;place-items:center;border-radius:12px}
+ .cdot i{display:grid;place-items:center}
+ .cdot i svg{width:22px;height:22px;transform:rotate(90deg);color:var(--on,#fff);stroke-width:3}
+ .cdot:hover{background:color-mix(in srgb,var(--on,#fff) 16%,transparent)}
+ .cname{min-width:0;padding:4px 8px;border-radius:8px;font-size:19px;font-weight:700;color:var(--on,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+ .cname:hover{background:color-mix(in srgb,var(--on,#fff) 12%,transparent)}
+ .cat.open>.cathead:has(.renaming) .ctm{flex:1 1 auto}
+}
+.cname.renaming,.cname.renaming *{pointer-events:auto}
+.cname.renaming{overflow:visible}
+/* Handy: Filtersymbol (.mfbtn) rechts neben „Planen“, ohne Kreis. Es blendet die Zeile „Alles / Nur Startklares“
+   ein und aus (body.filterrow). Gedrückt = Trichter gefüllt. .filtered = „Nur Startklares“ ist an (kleiner Punkt). */
+.mfbtn{display:none}
+@media(max-width:600px){
+ .cathead .mfbtn{display:grid;position:relative;flex:none;width:36px;height:40px;margin-left:2px;border-radius:10px;color:var(--ink);background:none}
+ .cathead .mfbtn[aria-pressed=true] svg{fill:currentColor}
+ .cathead .mfbtn.filtered::after{content:'';position:absolute;top:7px;right:5px;width:7px;height:7px;border-radius:50%;background:currentColor}
+ body.areaopen .cat.open>.cathead .mfbtn{color:var(--on,#fff);background:none}
+}
+
+/* ---------- Filter „Alles / Nur Startklares“ ----------
+   Zeile „Alles / Nur Startklares“ unter dem Bereichskopf (.mfilter). Am Handy blendet das Filtersymbol sie ein
+   (body.filterrow). */
+.mfilter{display:flex;gap:8px;justify-content:center;margin:10px 0 12px}
+/* Filter am Handy: nicht gewählter Knopf mit genug Kontrast */
+.mfilter button{min-height:32px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--ink) 7%,transparent);color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+.mfilter button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* „Alles / Nur Startklares“: flach, mittig im Kopf */
+@media(min-width:601px){
+ .cat.open>.mfilter{grid-column:2;grid-row:2;position:absolute;top:25px;left:50%;transform:translate(-50%,-50%);z-index:3;margin:0;gap:2px;padding:3px;border-radius:999px;background:rgb(0 0 0/.14)}
+ .cat.open>.mfilter button{min-height:26px;padding:0 13px;font-size:13px;line-height:1;background:none;color:color-mix(in srgb,var(--on,#fff) 85%,transparent)}
+ .cat.open>.mfilter button:hover{background:color-mix(in srgb,var(--on,#fff) 14%,transparent)}
+ .cat.open>.mfilter button[aria-pressed=true]{background:var(--on,#fff);color:color-mix(in srgb,var(--c) 85%,#000)}
+ /* Desktop: Bereichsname bearbeiten (Doppelklick auf den Kopf): das Eingabefeld liegt über der ganzen Kopfzeile.
+   Filter, Planungsmodus, Trichter und Pfeil treten so lange zurück. */
+ .cat.open:has(>.cathead .renaming)>.mfilter,
+ .cat.open>.cathead:has(.renaming)>:not(.ctm){display:none}
+}
+@media(max-width:600px){
+ body:not(.filterrow) .cat.open>.mfilter{display:none}
+}
+
+/* ---------- Kategorie-Navigation ---------- */
+/* Kategorie-Navigation: kleine Knöpfe über den Spalten, immer alle sichtbar (brechen in mehrere Zeilen um).
+   Klick springt zur Spalte, die kurz aufleuchtet (Klasse .jump, setzt app.js). */
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 12px}
+.tab{flex:none;display:flex;align-items:center;gap:6px;min-height:32px;max-width:100%;padding:4px 12px;line-height:1.2;text-align:left;border-radius:20px;background:var(--card);box-shadow:var(--shadow);font-size:14px;color:var(--mute)}
+/* Rahmen zeigt die aktive Spalte */
+.tab[aria-current=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 2px var(--c)}
+.tab.new{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+@media(min-width:700px){
+ .subtabs{padding-bottom:8px}
+}
+/* Sammlung: Auge im Kategorie-Knopf zum Ein- und Ausblenden */
+.tab .eye{display:inline-grid;place-items:center;width:24px;height:24px;margin:-4px -6px -4px 0;border-radius:50%;color:var(--mute);cursor:pointer}
+.tab .eye:hover{background:var(--soft);color:var(--ink)}
+.tab.off{opacity:.55;box-shadow:inset 0 0 0 1.5px var(--line);background:transparent}
+/* Handy: Kategorie-Knöpfe aus, stattdessen Pfeile neben den Spalten */
+@media(max-width:600px){
+ .subtabs{display:none}
+}
+.ctxmenu>button.off{color:var(--mute)}
+@media(max-width:600px){
+ .qarrow.off{box-shadow:none;background:none;color:var(--mute);opacity:.3}
+ .qarrow:not(.off):active{background:color-mix(in srgb,var(--c) 16%,transparent);transform:none}
+}
+@media(min-width:601px){
+ .cat.open>.subtabs{grid-column:1;grid-row:2;padding:0 0 12px;display:none}
+}
+
+/* ---------- Kategorie-Spalten ----------
+   Eine Spalte pro Kategorie (.cat .col), ganz in der Bereichsfarbe, Name oben klein in Großbuchstaben (bleibt beim
+   Scrollen stehen). Am Handy eine Spalte pro Bildschirm zum Wischen, am Desktop nebeneinander mit Randpfeilen.
+   Die Sammlung (.colsammlung) ist etwas blasser. Am Ende ein Platzhalter „+ Neue Kategorie“ (.addcol). */
+/* Spalten: auf dem Handy eine pro Bildschirm zum Wischen, am Desktop nebeneinander */
+.cols{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px;align-items:stretch;transition:mask-position .2s}
+.cols::-webkit-scrollbar{display:none}
+.cat .col{position:relative;flex:0 0 100%;scroll-snap-align:start;border-radius:20px;padding:10px 10px 14px}
+.colhead{display:flex;align-items:center;gap:10px;margin:2px 4px 8px;cursor:grab}
+.colhead h2{margin:0;font-size:17px;display:flex;align-items:center;gap:10px}
+.colhead button{margin-left:auto}
+/* Griff zum Umsortieren der Kategorie-Spalten (im Spaltenkopf) */
+.colhead .colgrip{flex:none;display:grid;place-items:center;color:var(--mute);cursor:grab;touch-action:none;border-radius:8px}
+.colgrip svg{width:8px;height:14px}
+.col:hover .colgrip{opacity:.7}
+.colgrip:hover,.colgrip:focus-visible{opacity:1;background:color-mix(in srgb,var(--c) 14%,transparent)}
+@media(hover:none){
+ .colgrip::before{content:'';position:absolute;inset:-4px -8px}
+}
+/* Desktop: Spalten nebeneinander mit sinnvoller Mindestbreite. Passen nicht alle hin, wird seitlich gewischt/gescrollt. */
+@media(min-width:700px){
+ .cols{scroll-snap-type:x proximity;flex-wrap:nowrap}
+ .cat .col{flex:1 0 300px;max-width:440px}
+ .cat .col:only-child{max-width:600px}
+}
+/* Spalte leuchtet kurz auf, nachdem man über die Kategorie-Navigation hingesprungen ist */
+.cat .col.jump{animation:coljump 1s ease-out}
+@keyframes coljump{0%,35%{box-shadow:inset 0 0 0 3px var(--c)}100%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}}
+/* Weiche Kante rechts/links, wenn es dort noch mehr Spalten gibt (Klassen ovf-r/ovf-l). Nur Desktop. */
+@media(min-width:700px){
+ .cat.ovf-r .cols{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent)}
+ .cat.ovf-l .cols{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent)}
+ .cat.ovf-l.ovf-r .cols{-webkit-mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent)}
+}
+/* Knopf „+ Neues To-Do“ unter den Karten einer Spalte */
+.coladd{align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:10px;border-radius:16px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 30%,var(--line));color:var(--mute);font-size:14px;font-weight:600}
+.coladd span{font-size:20px;font-weight:400;line-height:1}
+.coladd:hover{background:color-mix(in srgb,var(--card) 60%,transparent);color:var(--ink)}
+/* Randpfeile neben den Spalten (Grundform) */
+.next{text-align:center;padding:6px 0 0}
+.next h2{margin:0 0 22px;font-size:clamp(26px,7vw,34px);line-height:1.15;text-wrap:balance;color:color-mix(in srgb,var(--c) 78%,var(--ink))}
+.sammlung{min-height:60px}
+.colarrow{display:none}
+.colwrap{position:relative}
+/* Spalten mit dezenten Pfeilen links und rechts */
+@media(max-width:600px){
+ .colwrap:not(.noarrows){grid-template-columns:30px minmax(0,1fr) 30px;align-items:start;display:block;padding:0 max(4vw,16px)}
+ .colwrap.noarrows{padding:0 max(4vw,16px)}
+ /* Handy: keine Pfeile neben den Spalten, die Spalten haben die volle Breite */
+ .colarrow{place-items:center;position:sticky;top:8px;height:48px;margin-top:2px;color:color-mix(in srgb,var(--c) 70%,var(--mute));opacity:.75;border-radius:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:none}
+ .colarrow.prev svg{transform:rotate(180deg)}
+ .colarrow:active{background:color-mix(in srgb,var(--c) 15%,transparent);opacity:1}
+}
+.coladd{display:none}
+@media(max-width:600px){
+ .addcol{display:grid;justify-items:center;gap:8px;font-size:15px;font-weight:600;color:color-mix(in srgb,var(--c) 70%,var(--ink));width:100%;padding:20px 0;padding-top:calc(50cqw - 26px)}
+ .addcol span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:30px;line-height:1;font-weight:400;color:var(--on,#fff);background:var(--c)}
+}
+/* Eine Kategorie-Spalte ist höchstens so hoch wie der Bildschirm (ohne Leiste unten) und scrollt in sich.
+   render() merkt sich die senkrechte Position jeder Spalte, edgeScroll() scrollt sie beim Ziehen am Rand. */
+.cat .col{max-height:var(--colmax,calc(100dvh - var(--dockh,96px) - 16px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+.cat .col.coladd{max-height:none;overflow:visible}
+/* Spalten kräftig hinterlegt (aber blasser als die Bereichsfarbe), damit sich die weißen Karten klar abheben */
+.cat .col{background:color-mix(in srgb,var(--c) 22%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+/* Sammlung getönt (30 %), damit sich die Köpfe der Themenkarten (40 % auf --card) davon abheben. Bleibt blasser
+   als die anderen Kategorien, die am Handy ganz in der Bereichsfarbe stehen. Im dunklen Modus kräftiger. */
+.cat .col.colsammlung{background:light-dark(color-mix(in srgb,var(--c) 55%,var(--bg)),color-mix(in srgb,var(--c) 75%,var(--bg)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 68%,transparent)}
+@media(max-width:600px){
+ .cat .col,.cat .col.coladd{height:var(--colmax);max-height:none;padding-bottom:calc(12px + 22px)}
+ /* Leere Spalte am Ende: „+ Neue Kategorie“ */
+ /* Handy: „+ Neue Kategorie“ oben in der leeren Spalte. Der runde Plus-Knopf hat oben denselben Abstand zum
+   Spaltenrand wie links und rechts (50cqw = halbe Innenbreite der Spalte, minus halber Knopf). */
+ .cat .col.coladd{place-items:center;min-height:180px;display:block;container-type:inline-size;overflow:visible}
+ .cat .col:not(.coladd){padding-top:0}
+ .cat .col>.colhead{position:sticky;top:0;margin:0 -10px 8px;padding:9px 10px 7px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--c) 45%,transparent);padding-top:13px;padding-bottom:11px;border-bottom-color:color-mix(in srgb,var(--on,#fff) 35%,transparent)}
+ .cat .col>.colhead h2{font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;font-size:12.5px;color:var(--on,#fff)}
+ .cat .col>.colhead .iconbtn{position:absolute;right:4px;top:50%;width:32px;height:32px;margin:-16px 0 0;opacity:.55}
+ .cat .col>.colhead .iconbtn svg{width:15px;height:15px}
+}
+.colhead [data-act="editsub"],.cat .col>.colhead [data-act="editsub"]{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;margin:0}
+.colhead [data-act="editsub"]:focus-visible,.cat .col>.colhead [data-act="editsub"]:focus-visible{position:static;width:32px;height:32px;opacity:1;overflow:visible;pointer-events:auto}
+@media(max-width:600px){
+ .cat .col{background:var(--c);box-shadow:none}
+}
+@media(min-width:601px){
+ .cat.open>.colwrap{grid-column:1/-1;flex:1 1 auto;min-height:0;position:relative}
+ /* Spalten ganz in der Bereichsfarbe, Name oben klein in Großbuchstaben, bleibt beim Scrollen stehen */
+ .cat .col{background:var(--c);box-shadow:none;padding-top:0}
+ .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 75%,var(--bg))}
+ /* etwas blasser als die anderen Spalten, aber kräftig genug für die Kartenköpfe */
+ .cat .col>.colhead{position:sticky;top:0;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
+ .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:var(--on,#fff);cursor:default}
+ .cat .col>.colhead .colgrip{position:absolute;left:6px;top:50%;margin:-18px 0 0;color:var(--on,#fff)}
+ .cat .col.jump{animation:none}
+}
+.cat .col.coladd,body .cat .col.coladd{background:var(--placeholder);border:2px dashed var(--placeholderLine);box-shadow:none}
+.cat .col.coladd .addcol,body .cat .col.coladd .addcol{color:var(--mute)}
+.cat .col.coladd .addcol span{background:color-mix(in srgb,var(--mute) 55%,transparent);color:#fff}
+/* Handy: Der Bereich hat 8 px Rand; die Spalten gleichen ihn aus */
+@media(max-width:600px){
+ .cat.open .colwrap.noarrows,.cat.open .colwrap:not(.noarrows){padding-left:calc(max(4vw,16px) - 8px);padding-right:calc(max(4vw,16px) - 8px)}
+}
+@media(min-width:601px){
+ .cat.open .cols{height:100%;gap:16px;padding-bottom:0}
+ .cat.open .cols>.col{height:100%;max-height:none;padding-bottom:84px}
+ .cat.ovf-r .cols,.cat.ovf-l .cols,.cat.ovf-l.ovf-r .cols{-webkit-mask-image:none;mask-image:none}
+ /* Randpfeile in einer schmalen, leichten Abdunklung */
+ .colwrap>.colarrow{display:grid;place-items:center;position:absolute;top:0;bottom:0;width:52px;height:auto;margin:0;z-index:6;padding:0;color:var(--on,#fff);opacity:0;pointer-events:none;transition:opacity .18s;border-radius:0}
+ .colwrap>.colarrow.prev{left:0;background:linear-gradient(to right,rgb(10 15 25/.26),transparent);border-radius:16px 0 0 16px}
+ .colwrap>.colarrow.next{right:0;background:linear-gradient(to left,rgb(10 15 25/.26),transparent);border-radius:0 16px 16px 0}
+ .colwrap>.colarrow svg{width:30px;height:30px;stroke-width:3;filter:drop-shadow(0 1px 3px rgb(0 0 0/.4))}
+ .colwrap>.colarrow.prev svg{transform:rotate(180deg)}
+ .cat.ovf-l .colwrap.near-l>.colarrow.prev,.cat.ovf-r .colwrap.near-r>.colarrow.next,.colwrap>.colarrow:focus-visible{opacity:1;pointer-events:auto}
+ .colwrap>.colarrow.prev:hover{background:linear-gradient(to right,rgb(10 15 25/.38),transparent)}
+ .colwrap>.colarrow.next:hover{background:linear-gradient(to left,rgb(10 15 25/.38),transparent)}
+ /* Neue Kategorie: gestrichelte Platzhalter-Spalte am Ende, senkrechte Linie mit „+“ zwischen den Spalten */
+ .cat.open .cols>.col.coladd{display:grid;place-items:center;flex:0 0 240px;max-width:240px;margin:0;padding:0;background:color-mix(in srgb,var(--ink) 5%,transparent);box-shadow:none;border:2px dashed color-mix(in srgb,var(--ink) 22%,transparent)}
+ .cat.open .col.coladd .addcol{display:grid;justify-items:center;gap:10px;width:100%;height:100%;align-content:center;padding:20px;font-size:15px;font-weight:600;color:var(--mute)}
+ .cat.open .col.coladd .addcol span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:26px;line-height:1;font-weight:400;color:#fff;background:color-mix(in srgb,var(--ink) 30%,transparent)}
+ .cat.open .col.coladd:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+ .cat.open .col.coladd:hover .addcol{color:var(--ink)}
+ .colins{display:block;position:absolute;z-index:7;width:26px;margin-left:-13px;padding:0;background:none;cursor:pointer;border-radius:0}
+ .colins[hidden]{display:none}
+ .colins::before{content:'';position:absolute;left:50%;top:4px;bottom:4px;margin-left:-1px;border-left:2px dashed color-mix(in srgb,var(--c) 75%,var(--ink))}
+ .colins span{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:600;line-height:1;color:var(--on,#fff);background:color-mix(in srgb,var(--c) 75%,var(--ink));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 12%,var(--bg))}
+ .cat .col.qtarget{box-shadow:0 0 0 3px color-mix(in srgb,var(--on,#fff) 85%,var(--c))}
+}
+.cat .col>.colhead{z-index:12}
+.colhead h2:has(.renin){flex:1;min-width:0}
+/* Platzhalter „+ Neue Kategorie“ mit genug Kontrast */
+body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink))}
+@media(max-width:600px){
+ body:not(.filterrow) .cat.open>.colwrap{margin-top:12px}
+}
+
+/* ---------- Abschnitte in einer Spalte ----------
+   .zsecs = die einklappbaren Abschnitte unter Zeitnah: Regelmäßig, Getimt, Backlog, Erledigt. Zugeklappt stehen sie
+   dicht untereinander. .zdone = „Erledigt“, dieselbe Überschrift, nur ausgegraut. */
+/* Überschriften und Listen einer Spalte */
+.zlabel{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 60%,var(--mute));margin:2px 6px 8px}
+.list{display:grid;gap:10px}
+/* Einzelne Karten so hoch wie ihr Inhalt (die Ablagefläche einer Spalte streckt sie nicht) */
+.zone.list{min-height:64px;border-radius:18px;transition:background .15s;align-content:start}
+.empty{padding:28px 18px;text-align:center;color:var(--mute);border-radius:18px;background:color-mix(in srgb,var(--c) 6%,transparent);font-size:15px}
+/* Aufklappbare Kästen: „Erledigt“ (details.done) und „Backlog“ (details.bl) */
+details.done{margin-top:18px}
+details.bl{margin-top:14px;border-radius:16px;background:color-mix(in srgb,var(--card) 55%,transparent);box-shadow:inset 0 0 0 1.5px var(--line)}
+details.done summary,details.bl summary{list-style:none;cursor:pointer;color:var(--mute);font-size:15px;display:flex;align-items:center}
+details.done summary{padding:8px 4px;gap:6px}
+details.bl summary{font-weight:600;padding:0 14px;min-height:48px;gap:8px}
+details.done summary::-webkit-details-marker,details.bl summary::-webkit-details-marker{display:none}
+details.done summary::before,details.bl summary::before{content:'›';display:inline-block;transition:transform .2s;font-size:20px;line-height:1}
+details.done[open] summary::before,details.bl[open] summary::before{transform:rotate(90deg)}
+/* Backlog-Abschnitt: Überschrift wie „Zeitnah“, einklappbar; Karten wie in Zeitnah */
+details.blsec{margin-top:18px;border-radius:18px}
+details.blsec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:32px;margin:0 6px 4px}
+details.blsec>summary::-webkit-details-marker{display:none}
+details.blsec>summary::after{content:'›';font-size:16px;line-height:1;letter-spacing:0;transition:transform .2s;display:inline-block}
+details.blsec[open]>summary::after{transform:rotate(90deg)}
+/* Keine Überschrift „zeitnah“ über der Liste */
+@media(max-width:600px){
+ .zlabel.zsoon{display:none}
+ .cat .col .empty{color:var(--on,#fff)}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:var(--on,#fff)}
+}
+@media(min-width:601px){
+ .cat .col .empty{color:var(--on,#fff)}
+ .cat .col details.done>summary,.cat .col .blsec>summary,.cat .col .zlabel,.cat .col .dclear{color:var(--on,#fff)}
+ .zlabel.zsoon{display:none}
+ /* Gleiche Abstände: die (unsichtbaren) Stellen für neue Karten nehmen keinen Platz weg */
+ #acc .cat.open .col>.list.zone{display:flex;flex-direction:column;gap:var(--colgap);padding:10px 0}
+}
+/* „Noch nichts in …“ in farbigen Spalten: weiße Schrift auf leicht abgedunkelter Fläche (Kontrast über 5:1) */
+.cat .col .empty{background:rgb(0 0 0/.12)}
+/* Abschnitt „Regelmäßig“ über dem Backlog */
+.zlabel.zreg{margin-top:16px}
+.zsecs{display:grid;gap:0;margin-top:14px}
+.zsecs>details.blsec{margin-top:0}
+.zsecs>details.blsec>summary{min-height:30px;margin-bottom:0}
+.zsecs>details[open]{margin-bottom:12px}
+.zsecs>details[open]>summary{margin-bottom:4px}
+.zsec .empty{padding:14px 16px;font-size:14px}
+.zsecs>details.zdone{margin:0}
+.zsecs>details.zdone>summary{padding:0;font-size:12px;opacity:.5}
+.zsecs>details.zdone>summary::before{content:none}
+.zsecs>details.zdone[open]>summary{opacity:.7}
+/* „Erledigt leeren“: kleiner, blasser Textknopf ganz unten im aufgeklappten Kasten „Erledigt“ */
+.dclear{display:block;margin:2px auto 4px;padding:8px 12px;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;opacity:.6;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.dclear:hover,.dclear:focus-visible{opacity:1}
+.zsec>.list.zone{min-height:0}
+
+/* ---------- Bereiche und Kategorien umbenennen ----------
+   Doppeltipp auf einen Namen: Eingabefeld an Ort und Stelle (.renin), daneben ⋯ und Mülleimer. */
+/* Umbenennen an Ort und Stelle */
+.renin{font:inherit;color:inherit;background:color-mix(in srgb,var(--on,#fff) 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,var(--on,#fff) 60%,transparent);letter-spacing:inherit;text-transform:none}
+.renaming{display:flex;align-items:center;gap:2px}
+.colhead h2.renaming{flex:1;min-width:0}
+.renaming>.mini{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:none;color:var(--on,#fff);opacity:.95;margin:0}
+.renaming>.mini svg{width:18px;height:18px}
+.catbar .renaming>.mini{color:var(--ink)}
+.cat .col>.colhead h2.renaming{flex:1;width:100%;min-width:0;font-size:14px;letter-spacing:0;text-transform:none}
+.renaming>.renin{flex:1;width:auto}

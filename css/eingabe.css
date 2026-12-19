@@ -1,0 +1,253 @@
+/* ============================================================================
+   Gestaltung, Teil 5: Eingabe neuer To-Dos
+   Handy: Schnelleingabe in der Leiste unten (.dock/.qbar). Desktop: runder „+“-Knopf rechts unten (#fab)
+   mit einer Eingabezeile pro Bereich und das Feld „Neues To-Do“ am Ende jeder Spalte (.colnew).
+   Alle haben links ein „+“ mit dem Menü für Art und Wiederholung (.kplus/.kindmenu).
+   ============================================================================ */
+
+/* ---------- Schnelleingabe unten (Handy) ----------
+   Leiste unten am Handy: rundes Feld, links das „+“ (Symbol und Knopf zugleich), beim Tippen weicht es dem Haken rechts
+   (.qtyping). Ausgefahren wächst der Block nach oben und zeigt die Einsortier-Optionen. Mit Tastatur rutscht die Leiste
+   per transform darüber (js/app/06-navigation.js). */
+/* Leiste unten (Grundform; am Desktop mit Knopf „+ Neues To-Do“, der nicht mehr gezeigt wird) */
+.dock{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:14px 0 calc(18px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(transparent,var(--bg) 60%)}
+.plus{pointer-events:auto;height:56px;padding:0 24px 0 18px;border-radius:28px;background:var(--acc);color:var(--accInk);display:flex;gap:8px;align-items:center;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgb(0 0 0/.18)}
+.plus span{font-size:26px;line-height:1;font-weight:400}
+/* „+ Neues To-Do“ unten: etwa so hoch wie der Umschalter Übersicht/Heute */
+@media(max-width:600px){
+ .plus{height:44px;padding:0 18px 0 14px;border-radius:22px;font-size:15px;gap:6px;box-shadow:0 6px 18px rgb(0 0 0/.16)}
+ .plus span{font-size:22px}
+}
+/* Schnelleingabe und leere Spalte „+ Neue Kategorie“ gibt es nur am Handy */
+.qbar{display:none}
+/* Handy: runde Pfeile links/rechts, rundes Feld in der Mitte, kleiner Pfeil darunter */
+@media(max-width:600px){
+ .dock .plus{display:none}
+ .qbar{display:grid;pointer-events:auto;justify-items:center;width:100%;max-width:none;padding:8px 6px calc(2px + env(safe-area-inset-bottom));background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgb(0 0 0/.10),0 -1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
+ /* Leiste liegt als eigene Ebene über allem; mit Tastatur rutscht sie per transform darüber */
+ /* 5. Schnelleingabe als feste Einheit */
+ .dock{z-index:20;will-change:transform;padding:0;background:none}
+ .qrow{display:flex;align-items:center;width:100%;gap:2px;max-width:520px}
+ .qarrow{flex:none;padding:0;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:opacity .15s,background .15s;width:40px;height:44px;border-radius:12px;background:none;color:var(--ct,var(--c));box-shadow:none}
+ .qarrow svg{display:block;flex:none;width:28px;height:28px;stroke-width:3}
+ /* Rundes Feld mit Haken rechts drin. Der Hinweistext sagt, wohin es geht. */
+ .qfield{flex:1;min-width:0;height:44px;display:flex;align-items:center;border-radius:22px;padding:0}
+ .qin{flex:1;min-width:0;height:44px;border:0;border-radius:22px;background:transparent;color:inherit;font-size:16px;font-weight:600;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:0 16px 0 10px}
+ .qin::placeholder{font-size:15px;text-overflow:ellipsis;font-weight:500}
+ .qin:focus{outline:none}
+ /* „+“ links im Feld ist Symbol und Knopf zugleich */
+ .qadd{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff);touch-action:manipulation;margin:0 0 0 4px}
+ .qadd svg{display:block}
+ .qadd:active{transform:scale(.92)}
+ .qmore{width:56px;height:20px;display:grid;place-items:center;color:var(--mute);border-radius:10px;margin-top:2px}
+ .qmore svg{transition:transform .25s}
+ .qbar.open .qmore svg{transform:rotate(180deg)}
+ /* Ausfahren: der Block wächst nach oben, darunter erscheinen die Einsortier-Optionen */
+ .qopts{width:100%;max-height:0;overflow:hidden;opacity:0;transition:max-height .28s ease,opacity .2s,padding .28s;padding:0 14px;max-width:520px;background:none;box-shadow:none;border-radius:0}
+ .qbar.open .qopts{max-height:330px;opacity:1;margin-top:0;padding:2px 8px 6px;border-top:1px solid var(--line)}
+ .qopts .lbl{margin-top:6px}
+ .qopts .field{min-height:42px;padding:8px 12px;font-size:16px}
+ .qline{display:flex;align-items:center;gap:12px;margin-top:8px}
+ .qline .seg{flex:1;margin:0}
+ .qline .seg label{min-height:36px}
+ .qline .opt{min-height:40px;gap:8px;font-size:15px}
+ .qfull{display:block;margin:6px auto 0;font-size:14px}
+ /* Leiste unten ausblenden, solange die Tastatur für ein anderes Feld offen ist */
+ .dock.kbhide{visibility:hidden}
+}
+/* Bereich wählen beim Eintragen in „Heute“ */
+.qhmenu .qhq{margin:4px 12px 6px;font-size:13px;color:var(--mute)}
+.qhmenu [data-act=qheute]{display:flex;align-items:center;gap:10px}
+.qhmenu [data-act=qheute] i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
+/* „Heute“: keine Pfeile, Feld so breit wie die ganze Zeile */
+@media(max-width:600px){
+ .qbar.qheute .qarrow{display:none}
+ .qbar.open{background:var(--card)}
+}
+/* Beim Tippen weicht das „+“ links einem Haken rechts (.qtyping, solange das Feld aktiv ist oder Text darin steht) */
+.qok{display:none}
+@media(max-width:600px){
+ .qok{flex:none;width:36px;height:36px;margin-right:4px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff);touch-action:manipulation}
+ .qok svg{display:block}
+ .qok:active{transform:scale(.92)}
+ .qbar.qtyping .qadd{display:none}
+ .qbar.qtyping .qok{display:flex}
+ .qbar.qtyping .qin{padding:0 8px 0 16px}
+}
+/* Desktop: Schnelleingabe unten; Kategorie wechseln über die Knöpfe, deshalb ohne runde Pfeile */
+@media(min-width:601px){
+ .dock{z-index:20;padding:8px 0 16px;background:linear-gradient(transparent,var(--bg) 45%)}
+ .dock .plus{display:none}
+ .qbar{display:grid;pointer-events:auto;width:min(100% - 32px,600px);justify-items:center}
+ .qrow{display:flex;align-items:center;gap:8px;width:100%}
+ .qarrow{display:none}
+ .qfield{flex:1;min-width:0;height:46px;display:flex;align-items:center;border-radius:23px;padding:0}
+ .qin{flex:1;min-width:0;height:46px;padding:0 16px 0 12px;border:0;border-radius:23px;background:transparent;color:inherit;font-size:16px;font-weight:600}
+ .qin::placeholder{font-weight:500}
+ .qin:focus{outline:none}
+ .qadd{flex:none;width:36px;height:36px;margin-left:5px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
+ .qadd svg{display:block}
+ .qmore{width:56px;height:20px;display:grid;place-items:center;color:var(--mute);border-radius:10px}
+ .qmore svg{transition:transform .25s}
+ .qbar.open .qmore svg{transform:rotate(180deg)}
+ .qopts{width:100%;max-height:0;overflow:hidden;opacity:0;transition:max-height .28s ease,opacity .2s,padding .28s;border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:0 14px}
+ .qbar.open .qopts{max-height:330px;opacity:1;padding:4px 14px 12px;margin-top:2px}
+ .qopts .lbl{margin-top:6px}
+ .qline{display:flex;align-items:center;gap:12px;margin-top:8px}
+ .qline .seg{flex:1;margin:0}
+ .qfull{display:block;margin:6px auto 0;font-size:14px}
+}
+/* Alle Bereiche zu: Eingabefeld ohne Pfeile, so breit wie in „Heute“ */
+@media(max-width:600px){
+ .qbar.qwide .qarrow{display:none}
+}
+@media(min-width:601px){
+ .qok{flex:none;width:36px;height:36px;margin-right:5px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
+ .qok svg{display:block}
+ .qbar.qtyping .qadd{display:none}
+ .qbar.qtyping .qok{display:flex}
+ .qbar.qtyping .qin{padding:0 8px 0 20px}
+}
+.qok,.fabok,.cnok{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+
+/* ---------- Runder „+“-Knopf mit den Eingabezeilen (Desktop) ----------
+   Runder Knopf rechts unten, darüber beim Öffnen eine Eingabezeile pro Bereich (wie die Schnelleingabe am Handy).
+   Im hellen Modus sind die Eingabefelder unten hell (auch .qfield am Handy). */
+/* Runder Knopf rechts unten, mit Schatten über allem; darüber die Eingabezeilen aller Bereiche */
+@media(min-width:601px){
+ .fab{position:fixed;right:24px;bottom:24px;z-index:30}
+ .fabbtn{display:grid;place-items:center;width:58px;height:58px;padding:0;border-radius:50%;background:var(--acc);color:var(--accInk);
+  box-shadow:0 8px 22px rgb(0 0 0/.28),0 2px 6px rgb(0 0 0/.18);transition:transform .15s,box-shadow .15s}
+ .fabbtn:hover{box-shadow:0 10px 26px rgb(0 0 0/.34),0 2px 6px rgb(0 0 0/.2)}
+ .fabbtn svg{display:block;transition:transform .22s ease}
+ .fab.open .fabbtn svg{transform:rotate(45deg)}
+ body.noanim .fabbtn svg{transition:none}
+ .fabpanel{position:absolute;right:0;bottom:72px;width:min(420px,calc(100vw - 48px));display:grid;gap:10px;
+  opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .16s,transform .16s}
+ .fab.open .fabpanel{opacity:1;transform:none;pointer-events:auto}
+ body.noanim .fabpanel{transition:none}
+ /* Eine Zeile wie die Schnelleingabe am Handy: dunkle Pille, links das „+“ in der Bereichsfarbe,
+    beim Tippen weicht es dem Haken rechts (der macht dasselbe wie Enter) */
+ .fabfield{display:flex;align-items:center;height:46px;border-radius:23px}
+ .fabplus,.fabok{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
+ .fabplus{margin-left:5px}
+ .fabok{display:none;margin-right:5px}
+ .fabplus svg,.fabok svg{display:block}
+ .fabin{flex:1;min-width:0;height:44px;padding:0 16px 0 12px;border:0;background:transparent;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
+ .fabin::placeholder{font-weight:500}
+ .fabfield.typing .fabplus{display:none}
+ .fabfield.typing .fabok{display:flex}
+ .fabfield.typing .fabin{padding:0 8px 0 20px}
+}
+/* Eingabefelder unten (Schnelleingabe .qfield, am Desktop die Eingabezeilen hinter dem runden „+“ .fabfield)
+   sind im hellen Modus hell. Vom Inhalt darunter abgehoben durch eine feine Umrandung und einen weichen Schatten. */
+.qfield{--fsd:rgb(0 0 0/.16)}
+@media(min-width:601px){
+ .qfield{--fsd:rgb(0 0 0/.18)}
+}
+.fabfield{--fsd:rgb(0 0 0/.22)}
+.qfield,.fabfield{background:light-dark(var(--card),var(--acc));color:light-dark(var(--ink),var(--accInk));
+ --fshadow:0 0 0 1px light-dark(rgb(20 25 30/.14),transparent),0 1px 3px light-dark(rgb(20 25 30/.08),transparent),0 6px 18px light-dark(rgb(20 25 30/.12),var(--fsd));
+ box-shadow:var(--fshadow)}
+.qfield:focus-within,.fabfield:focus-within{box-shadow:var(--fshadow),0 0 0 3px color-mix(in srgb,var(--c) 60%,transparent)}
+.qin::placeholder,.fabin::placeholder{color:light-dark(var(--mute),color-mix(in srgb,var(--accInk) 45%,transparent))}
+.fabin::placeholder{color:light-dark(var(--mute),color-mix(in srgb,var(--accInk) 50%,transparent))}
+
+/* ---------- Menü am „+“ einer Eingabe ----------
+   .kplus = das „+“ links in einer Eingabe (Handy .qadd, Desktop .cnplus am Spaltenende, .fabplus im runden Knopf).
+   .kchosen = eine Art ist gewählt, statt „+“ steht ihr Symbol; .krep = kleine Pfeile, wenn sie sich wiederholt.
+   .kindmenu = das Menü daran: Arten mit Häkchen (.kmark), Schalter „Wiederholen“, darunter Täglich/2. Tag/3. Tag/
+   Wochentage (.kmode) und die sieben Tage (.kdays). */
+.kplus{position:relative;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.kplus svg{display:block}
+.kplus .krep{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:0 0 0 1.5px var(--c)}
+.kplus .krep svg{width:11px;height:11px}
+.fabplus.kplus{cursor:pointer}
+.kindmenu{min-width:220px}
+/* Gewählte Art: nur der Kreis hinten (.kmark wie im Menü am „+“), keine Hinterlegung */
+.kindmenu .kmark,.ovkmenu .kmark{margin-left:auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
+.kindmenu [aria-checked=true]>.kmark{border:5px solid var(--c,var(--acc))}
+.krepset{display:grid;gap:6px;padding:2px 8px 6px}
+.kmode{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--soft)}
+.kmode button{flex:1;min-width:0;min-height:30px;padding:0 4px;border-radius:8px;font-size:13px;white-space:nowrap;font-weight:600;color:var(--mute)}
+.kmode button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.kdays{display:flex;gap:3px}
+.kdays button{flex:1;min-width:0;height:30px;padding:0;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--mute);background:var(--soft)}
+.kdays button[aria-pressed=true]{background:var(--c,var(--acc));color:var(--on,#fff)}
+.ovkmenu [aria-selected=true]>.kmark{border:5px solid var(--acc)}
+
+/* ---------- Feld „Neues To-Do“ am Ende einer Spalte (Übersicht und Tagesplan) ----------
+   Desktop: Feld am Ende jeder Spalte der Übersicht (.colnew) und unter jeder Tagesspalte (.colnew.daynew).
+   Ein gestricheltes Feld, so breit wie die To-Dos, links das „+“ im Feld. Beim Tippen weiß mit Rand in der
+   Bereichsfarbe, das „+“ weicht dem Haken rechts. Beide Felder teilen sich die Regeln, nur die Farbe ist anders:
+   --nf = Schrift, Rand und Tönung beim Drüberfahren, --nfb = wie kräftig der gestrichelte Rand ist. */
+.colnew,.colins{display:none}
+/* Feld „+ Neues To-Do“ am Ende jeder Spalte */
+/* Beide Felder teilen sich alle Regeln, nur die Farbe ist eine andere: --nf = Schrift, Rand und Tönung beim
+    Drüberfahren, --nfb = wie kräftig der gestrichelte Rand ist. Übersicht: weiß auf der Bereichsfarbe, Tagesplan:
+    grau auf der grauen Tagesspalte. */
+@media(min-width:601px){
+ .colnew{display:flex;align-items:center;gap:8px;margin:2px 0 12px;padding:0 12px;min-height:46px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--on,#fff) 50%,transparent);background:color-mix(in srgb,var(--on,#fff) 12%,transparent);color:var(--on,#fff);cursor:text;--nf:var(--on,#fff);--nfb:70%}
+ .colnew:hover{background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
+ .colnew:focus-within{background:var(--card);color:var(--ink);border:1.5px solid transparent;box-shadow:var(--shadow)}
+ .cnplus{flex:none;width:22px;text-align:center;font-size:22px;line-height:1;font-weight:400}
+ .colnew:focus-within .cnplus{color:var(--ct,var(--c))}
+ .colnewin{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
+ .colnewin::placeholder{color:color-mix(in srgb,var(--on,#fff) 90%,transparent);font-weight:600}
+ .colnew:focus-within .colnewin::placeholder{color:var(--mute);font-weight:500}
+ /* Dasselbe Feld unter jeder Tagesspalte des Tagesplans (grauer Grund statt Bereichsfarbe) */
+ .colnew.daynew{margin:10px 0 0;border-color:color-mix(in srgb,var(--mute) 45%,transparent);background:color-mix(in srgb,var(--card) 45%,transparent);color:var(--mute);--nf:var(--mute);--nfb:45%}
+ .colnew.daynew:hover{background:color-mix(in srgb,var(--card) 75%,transparent)}
+ .colnew.daynew:focus-within{background:var(--card);color:var(--ink);border-color:transparent}
+ .daynewin{flex:1;min-width:0;height:42px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
+ .daynewin::placeholder{color:var(--mute);font-weight:600}
+ .colnew.daynew:focus-within .cnplus{color:var(--ink)}
+ /* Die Liste reicht 10px unter die letzte Karte (dort kann man noch etwas ablegen), der Rest ist Abstand zum Feld */
+ #acc .cat.open .col>.colnew{margin:calc(var(--colgap) - 10px) 0 12px}
+ /* Feld am Spaltenende: Klick auch aufs „+“ setzt den Cursor (label); beim Tippen Haken rechts statt „+“ links */
+ .colnew .cnok{display:none;flex:none;width:32px;height:32px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--on,#fff);color:var(--c);margin-right:-2px}
+ .colnew .cnok svg{display:block}
+ .colnew:focus-within .cnplus,.colnew:has(.colnewin:not(:placeholder-shown)) .cnplus{display:none}
+ .colnew:focus-within .cnok,.colnew:has(.colnewin:not(:placeholder-shown)) .cnok,.colnew:has(.daynewin:not(:placeholder-shown)) .cnok{display:flex}
+ /* Desktop: das „+“ am Spaltenende ist ein dezenter Knopf, gestrichelt wie das Feld */
+ .colnew .cnplus{flex:none;width:30px;height:30px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px dashed currentColor;background:transparent;color:inherit;opacity:.85;cursor:pointer;margin-left:0}
+ .colnew .cnplus svg{width:16px;height:16px}
+ .colnew .cnplus:hover{opacity:1;background:color-mix(in srgb,var(--on,#fff) 18%,transparent)}
+ .colnew.daynew .cnplus:hover,.colnew.daynew .cnplus.kchosen{background:color-mix(in srgb,var(--mute) 15%,transparent)}
+ .colnew .cnplus.kchosen{border-style:solid;opacity:1;background:color-mix(in srgb,var(--on,#fff) 22%,transparent)}
+ /* Fokus im Feld (nicht auf dem „+“ selbst) lässt das „+“ dem Haken weichen */
+ .colnew:has(.cnplus:focus) .cnplus{display:flex;color:inherit}
+ .colnew:focus-within:has(.cnplus:focus){background:color-mix(in srgb,var(--on,#fff) 20%,transparent);color:var(--on,#fff);border:1.5px dashed color-mix(in srgb,var(--on,#fff) 50%,transparent);box-shadow:none}
+ .colnew:focus-within:has(.cnplus:focus) .cnok{display:none}
+}
+body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
+@media(min-width:601px){
+ .colnew.colnew,.colnew.colnew:hover,.colnew.colnew:focus-within,.colnew.colnew:focus-within:has(.cnplus:focus){
+  padding:0;min-height:42px;border:0;background:none;box-shadow:none;gap:8px}
+ .colnew.colnew{color:var(--on,#fff)}
+ .colnew.colnew.daynew{color:var(--mute)}
+ .colnew .colnewin,.colnew .daynewin,.colnew:focus-within .colnewin{height:40px;padding:0 12px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--on,#fff) 60%,transparent);
+  background:color-mix(in srgb,var(--on,#fff) 14%,transparent);color:var(--on,#fff);font-weight:500;cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
+ .colnew .colnewin::placeholder{color:color-mix(in srgb,var(--on,#fff) 85%,transparent);font-weight:500}
+ .colnew .colnewin:hover{border-color:color-mix(in srgb,var(--on,#fff) 90%,transparent);background:color-mix(in srgb,var(--on,#fff) 20%,transparent)}
+ .colnew .daynewin{border-color:color-mix(in srgb,var(--mute) 45%,transparent);background:var(--card);color:var(--ink)}
+ .colnew .daynewin::placeholder{color:var(--mute);font-weight:500}
+ .colnew .daynewin:hover{border-color:color-mix(in srgb,var(--mute) 75%,transparent)}
+ /* Beim Tippen: weißes Feld mit Rand in der Bereichsfarbe, Haken rechts daneben */
+ .colnew .colnewin:focus,.colnew .daynewin:focus{background:var(--card);color:var(--ink);border-color:var(--c);box-shadow:var(--shadow)}
+ .colnew .colnewin:focus::placeholder,.colnew .daynewin:focus::placeholder{color:var(--mute)}
+ .colnew .daynewin:focus{border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+ .colnew.daynew .cnok,.colnew.colnew.daynew:has(input:focus) .cnok{background:var(--ink);color:var(--card)}
+ /* Die Selektoren sind absichtlich so lang, damit sie die Grundregeln oben sicher schlagen */
+ .colnew.colnew.colnew,.colnew.colnew.colnew:focus-within:has(.cnplus:focus){
+  padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--nf) var(--nfb),transparent);
+  background:transparent;box-shadow:none;color:var(--nf);cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
+ .colnew.colnew.colnew:hover{background:color-mix(in srgb,var(--nf) 8%,transparent)}
+ .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid}
+ .colnew.colnew.colnew:has(input:focus){background:var(--card);color:var(--ink);border:1.5px solid var(--c);box-shadow:var(--shadow)}
+ .colnew.colnew.colnew.daynew:has(input:focus){border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+ .colnew .colnewin.colnewin,.colnew .daynewin.daynewin{height:40px;padding:0 4px;border:0;border-radius:0;
+  background:none;color:inherit;box-shadow:none;cursor:text}
+ .colnew .colnewin.colnewin:focus::placeholder,.colnew .daynewin.daynewin:focus::placeholder{color:var(--mute)}
+ .colnew.colnew:has(input:focus) .cnok{background:var(--c);color:var(--on,#fff)}
+}

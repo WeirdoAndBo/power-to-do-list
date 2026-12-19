@@ -1,7 +1,7 @@
 // Offline-Cache der Power-Liste. Er kümmert sich nur um die eigenen Dateien der App.
 // Aufrufe an andere Adressen (die Synchronisation mit api.github.com) lässt er unberührt durch.
 // VERSION erhöht .github/workflows/nach-dem-mergen.yml nach jedem Merge (und APP_VERSION in js/app/01-grundlagen.js gleich). Nicht von Hand ändern.
-// Neue Dateien unter js/app/ auch hier in FILES eintragen (gleiche Reihenfolge wie in index.html).
+// Neue Dateien unter js/app/ und css/ auch hier in FILES eintragen (gleiche Reihenfolge wie in index.html).
 // Die neue VERSION sorgt dafür, dass der Browser den neuen Service Worker installiert und die App
 // sich einmal neu lädt. Die Dateien selbst holt der Service Worker immer zuerst aus dem Netz.
 const VERSION = '1.30.3-d';
@@ -9,7 +9,17 @@ const CACHE = 'powerliste-' + VERSION;
 const FILES = [
   './',
   './index.html',
-  './css/app.css',
+  './css/grundlagen.css',
+  './css/bausteine.css',
+  './css/karten.css',
+  './css/seitenrahmen.css',
+  './css/eingabe.css',
+  './css/uebersicht.css',
+  './css/tagesplan.css',
+  './css/fokus.css',
+  './css/popups.css',
+  './css/ziehen.css',
+  './css/anleitung.css',
   './js/store.js',
   './js/sync.js',
   './js/app/01-grundlagen.js',

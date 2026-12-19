@@ -1,0 +1,284 @@
+/* ============================================================================
+   Gestaltung, Teil 9: Popups und Overlays
+   Alles mit Einstellungen ist ein Overlay (#modal .box): fast ganzer Bildschirm, kleiner Rand rundum, runde Ecken,
+   X rechts oben (Desktop: höchstens 640 px breit, mittig). Ja/Nein-Fragen (#modal.ask) sind ein kleines Kästchen
+   in der Mitte, ohne X.
+   ============================================================================ */
+
+/* ---------- Popup ---------- */
+#modal{position:fixed;inset:0;z-index:40;background:rgb(15 18 22/.32);display:flex}
+#modal[hidden]{display:none}
+/* X rechts oben im Popup: nur am Handy (dort sind alle Popups gleich gebaut) */
+.box{background:var(--card);border-radius:24px;padding:24px;width:min(480px,100%);max-width:100%;overflow-x:hidden;overflow-wrap:anywhere;max-height:90vh;overflow:auto;box-shadow:0 24px 60px rgb(0 0 0/.22);position:relative}
+@media(max-width:600px){
+ .box{border-radius:24px 24px 0 0;width:100%;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+.box h2{margin:0 0 14px;font-size:20px}
+.box p{margin:6px 0;color:var(--mute);font-size:15px}
+.box .prehint{font-size:13px;margin:2px 0 0}
+.pkat[hidden]{display:none}
+#modal select[size]{height:auto;padding:4px}
+/* Überschrift im Popup nicht markierbar */
+#modal h2{user-select:none;-webkit-user-select:none}
+.box .syncerr{color:#b8392e;font-weight:600}
+@media(max-width:600px){
+ #modal .box{-webkit-overflow-scrolling:touch}
+}
+#modal,#modal[style]{align-items:stretch;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
+#modal .box{width:min(640px,100%);height:100%;max-height:none;border-radius:22px;padding:22px 20px 24px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#modal .box:focus{outline:none}
+#modal .box h2{padding-right:4px}
+.mclose{display:grid;place-items:center;position:sticky;top:-10px;float:right;width:40px;height:40px;margin:-10px -8px 0 8px;border-radius:50%;background:var(--soft);color:var(--ink);z-index:2;cursor:pointer}
+.mclose svg{width:20px;height:20px}
+@media(min-width:601px){
+ #modal,#modal[style]{padding:24px}
+ #modal .box{padding:26px 28px 28px}
+ .mclose:hover{background:color-mix(in srgb,var(--ink) 12%,var(--soft))}
+}
+#modal.ask,#modal.ask[style]{align-items:center;justify-content:center;padding:16px 16px calc(16px + var(--kb,0px))}
+#modal.ask .box{width:min(400px,100%);height:auto;max-height:90vh;border-radius:22px;padding:22px 20px 18px}
+#modal.ask .btns{flex-wrap:wrap}
+
+/* ---------- Overlay hinter ⋯ ----------
+   Ein Overlay für alles (.ov): oben klein die Art, darunter „In“ bzw. „Position“, Name, Notiz bzw. Beschreibung,
+   „Einstellungen“ als Akkordeon (.acc), unten „Abbrechen“ und „Fertig“ (bleiben unten sichtbar). Am Handy steht die
+   aktuelle Einstellung unter dem Titel eines Akkordeons. */
+.ov{display:block}
+.ovkind{position:relative;margin:2px 44px 10px 0;min-height:28px;display:flex;align-items:center}
+.ovklbl,.ovkbtn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.ovklbl svg,.ovkbtn svg{width:16px;height:16px;flex:none}
+.ovkbtn{min-height:32px;padding:0 8px 0 6px;margin-left:-6px;border-radius:10px}
+.ovkbtn:hover,.ovkbtn[aria-expanded=true]{background:var(--soft);color:var(--ink)}
+.ovkbtn>svg:last-child{width:14px;height:14px;transform:rotate(90deg);transition:transform .15s}
+.ovkbtn[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
+.ovkic{display:inline-grid}
+.ovkmenu{position:absolute;left:-6px;top:34px;z-index:3;min-width:210px;background:var(--card);border-radius:14px;padding:5px;box-shadow:0 10px 30px rgb(0 0 0/.18),0 0 0 1px var(--line)}
+.ovkmenu[hidden]{display:none}
+.ovkmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:10px;font-size:15px;text-align:left}
+.ovkmenu button:hover{background:var(--soft)}
+.ovin{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:16px 0 4px}
+.ovinl{font-size:13px;color:var(--mute);margin-right:2px}
+.ovin .ovinl:not(:first-child){margin-left:8px}
+.ovsel{min-height:36px;max-width:100%;padding:0 28px 0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7178' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;font-size:14px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.ovsel[hidden]{display:none}
+.ovsel:disabled{opacity:.6}
+.ovposbtn{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 8px 0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:14px}
+.ovposbtn svg{width:12px;height:12px;transform:rotate(90deg)}
+.ovposbtn[aria-expanded=true] svg{transform:rotate(-90deg)}
+.ovpos{list-style:none;margin:6px 0 4px;padding:4px;border-radius:14px;background:var(--bg);display:grid;gap:2px}
+.ovpos[hidden]{display:none}
+.ovpos li{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 6px 0 10px;border-radius:10px;font-size:14px;color:var(--mute)}
+.ovpnum{flex:none;width:22px;font-size:12px;font-weight:700;color:var(--mute);text-align:right}
+.ovpname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovpos li.cur .ovpnum{color:var(--ink)}
+.ovpgrip{display:grid;color:var(--mute)}
+.ovpos .mini{width:30px;height:30px;font-size:15px}
+.ovhint{font-size:13px!important;margin:8px 0 0!important;padding:8px 12px;border-radius:12px;background:var(--soft)}
+.ovhint[hidden]{display:none}
+.ov .lbl{margin-top:14px}
+/* Name und Beschreibung direkt unter der Art, deshalb kein großer Abstand vor dem ersten Feld */
+.ovmain>.lbl:first-child,.ovmain>.ovhint[hidden]:first-child+.lbl{margin-top:2px}
+.ovnamerow{display:flex;align-items:center;gap:8px}
+.ovnamerow .field{flex:1}
+.ovsym,.ovcol{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--mute)) 14%,var(--bg));border:1.5px solid var(--line)}
+.ovsym .nosym{font-size:18px;color:var(--mute)}
+.ovcol{background:var(--c);border:0;box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--on,#fff) 35%,transparent)}
+.ovsym[aria-expanded=true],.ovcol[aria-expanded=true]{outline:2.5px solid var(--acc);outline-offset:2px}
+.ovsyms[hidden],.ovcols[hidden]{display:none}
+.ovsub{font-size:12px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 0!important}
+.ovsub small{font-weight:400;letter-spacing:0;text-transform:none}
+.ovnote{min-height:72px;resize:vertical;font:inherit;font-size:16px;line-height:1.4}
+.ovsec{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:22px 0 8px}
+.ovacc{display:grid;gap:6px}
+.acc{border-radius:16px;background:var(--bg)}
+.acch{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:16px;text-align:left;font-size:16px;font-weight:600}
+.acch>svg{flex:none;color:var(--mute)}
+.acct{flex:1;min-width:0}
+.accv{flex:0 1 auto;max-width:45%;color:var(--mute);font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctw{display:contents}
+.accv:empty{display:none}
+/* Handy: die aktuelle Einstellung steht unter dem Titel (klein, grau), nicht dahinter */
+@media(max-width:600px){
+ .acctw{display:flex;flex-direction:column;flex:1;min-width:0;padding:8px 0}
+ .acctw .accv{max-width:100%;margin-top:1px}
+}
+.acch>svg:last-child{width:16px;height:16px;transform:rotate(90deg);transition:transform .15s}
+.acch[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
+.accb{padding:0 12px 14px}
+.accb[hidden]{display:none}
+.accact{background:var(--bg)}
+.accact>svg:last-child{transform:none}
+.acc.danger .acch{color:#b8392e}
+.acc.danger .acch>svg:first-child{color:#b8392e}
+.ovq{margin:0 2px 10px!important;color:var(--ink)!important;font-size:15px!important}
+.ovqbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.ovqbtns .btn{min-height:44px;padding:0 16px;background:var(--card)}
+.ov .btn.danger{background:#c8463b;color:#fff}
+.ovbtns{position:sticky;bottom:-24px;margin:24px -20px -24px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:2}
+@media(min-width:601px){
+ .ovbtns{margin:24px -28px -28px;padding:14px 28px 18px;bottom:-28px}
+}
+.ovsum{margin:14px 4px 0!important}
+.ulink .ovsel{width:100%}
+.accb>.link[hidden]{display:none}
+@media(max-width:600px){
+ .ovin{gap:5px}
+}
+.ov:not([data-kind=list]) .acc[data-sec=lmode]{display:none}
+
+/* ---------- Auswahlzeilen und Einstellungen ----------
+   Auswahlzeilen mit rundem Kreis hinten (.hset .srow): Einstellungen des Tagesplans, Wiederholen, Getimt.
+   Gewählt zeigt nur der Kreis, ohne Hinterlegung. */
+/* Popup „Heute: Einstellungen“ (heuteSettingsDialog): Gruppen mit runden Auswahlzeilen */
+.hset .shd{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:18px 6px 8px;font-weight:600}
+.hset .shd:first-child{margin-top:4px}
+.hset .sgrp{background:var(--bg);border-radius:16px;padding:4px;display:grid;gap:2px}
+.hset .srow{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 12px;border-radius:12px;font-size:16px;cursor:pointer}
+.hset .srow input,.hset .wdays input,.hset .wdays input[type=checkbox]{position:absolute;opacity:0;pointer-events:none}
+.hset .srow .tx{flex:1}
+.hset .srow small{display:block;color:var(--mute);font-size:13px;margin-top:1px;font-weight:400}
+.hset .srow i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--card);transition:border-width .12s}
+/* Gewählt zeigt nur der Kreis hinten an der Zeile, ohne Hinterlegung, damit die Liste ruhig bleibt */
+.hset .srow:has(input:checked) i{border:7px solid var(--acc)}
+.hset .srow:has(input:focus-visible){outline:3px solid #5b8def}
+.hset .wdays{display:flex;gap:4px;padding:2px 12px 10px}
+.hset .sgrp:not(:has(input[value=weekly]:checked)) .wdays{display:none}
+.hset .wdays label{flex:1;cursor:pointer}
+.hset .wdays b{height:34px;border-radius:10px;display:grid;place-items:center;font-size:13px;background:var(--card);color:var(--mute);font-weight:500;box-shadow:0 0 0 1px var(--line) inset}
+.hset .wdays label:has(input:checked) b{background:var(--acc);color:var(--accInk);box-shadow:none;font-weight:600}
+.hset .wdays label:has(input:focus-visible) b{outline:3px solid #5b8def}
+.hset .snote{font-size:13px;margin:12px 6px 0}
+/* Einstellungen: Kasten „So wirkt es“ */
+.hset .hsum{background:var(--bg);border-radius:14px;padding:12px 14px;margin:14px 0 0;font-size:14px;line-height:1.45}
+.hset .repn{display:flex;align-items:center;gap:8px;padding:2px 12px 10px 12px}
+.hset .repn .field{margin:0;flex:1;min-width:0}
+.hset .repn input[type=number]{max-width:110px;flex:none}
+.accb .hset .sgrp{background:var(--card)}
+.accb .hset .shd:first-child{margin-top:0}
+.ov .carryopt{margin:8px 4px 0;align-items:flex-start;font-size:15px;min-height:0}
+.ov .carryopt input{margin-top:2px;flex:none}
+.ov .carryopt small{display:block;color:var(--mute);font-size:13px}
+.ov .hcarrynote[hidden]{display:none}
+.accb .snote{font-size:13px;margin:10px 2px 0}
+
+/* ---------- Popup „Neues To-Do“ ----------
+   Ältere Formen des Popups „Neues To-Do“ (mehrere Karten, Vorher-Liste). */
+/* „Neues Ziel“ / „Unter-To-Do“: zeigt nur die passenden Teile des Popups */
+.box:has(#w-goal:checked) .only-sub{display:none}
+.box:has(#w-sub:checked) .only-goal{display:none}
+.lrow{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:12px;background:var(--bg);margin-bottom:6px;font-size:15px}
+.lrow span{flex:1}
+/* Vorher-Liste (eingerückt = kommt davor) */
+.prelist{display:grid;gap:6px}
+.prerow{display:flex;gap:2px;align-items:center;padding-left:calc(var(--l,0)*26px);position:relative}
+.prerow:not([data-l="0"])::before{content:'';position:absolute;left:calc(var(--l)*26px - 16px);top:4px;height:20px;width:10px;border-left:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);border-bottom-left-radius:6px;opacity:.5}
+.prerow .field{min-height:46px;padding:10px 12px;font-size:16px;margin-right:4px}
+.preadd{margin-top:6px}
+.grip{flex:none;width:28px;height:46px;display:grid;place-items:center;color:var(--mute);cursor:grab;touch-action:none;opacity:.7}
+/* Popup „Neues To-Do“ als Karte */
+.ncard{margin:14px 0 6px;padding:10px 12px 12px;border-radius:16px;background:var(--card);box-shadow:var(--shadow),inset 4px 0 0 var(--c)}
+.nhead{display:flex;align-items:center;gap:10px}
+.nhead .field{flex:1;font-size:17px;font-weight:600;border:0;box-shadow:none;padding:8px 4px;min-height:44px;background:transparent}
+.ncheck{flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 60%,var(--mute))}
+.nlist{display:block}
+.nrow{display:flex;align-items:center;gap:8px;padding-left:calc(var(--l,0) * 20px);position:relative}
+.nrow:not([data-l="0"])::before{content:"";position:absolute;left:calc(var(--l) * 20px - 10px);top:0;bottom:0;height:auto;width:2px;border:0;border-radius:0;opacity:1;background:color-mix(in srgb,var(--c) 30%,transparent)}
+.nrow::after{display:none}
+.nrow .field{flex:1;min-height:40px;padding:8px 6px;font-size:15px;border:0;box-shadow:none;background:transparent;border-bottom:1px solid var(--line);border-radius:0}
+.nrow .field:focus{border-bottom-color:var(--c)}
+.nins{width:calc(100% - var(--l,0) * 20px);margin-left:calc(var(--l,0) * 20px)}
+/* Popup „Neues To-Do“ am Handy: mehrere Karten, Leiste „+ davor / + danach“ unter der aktuellen Zeile */
+.mcards{display:grid;gap:10px;margin:14px 0 6px}
+.mcard{margin:0;display:grid;gap:0}
+.mrow{display:flex;align-items:center;gap:8px;padding-left:calc(var(--l,0) * 22px);position:relative}
+.mrow:not([data-l="0"])::before{content:"";position:absolute;left:calc(var(--l) * 22px - 11px);top:0;bottom:0;width:2px;background:color-mix(in srgb,var(--c) 30%,transparent)}
+.mrow .field{flex:1;min-height:42px;padding:8px 6px;font-size:15px;border:0;box-shadow:none;background:transparent;border-bottom:1px solid var(--line);border-radius:0}
+.mrow[data-l="0"] .field{font-size:17px;font-weight:600;border-bottom-color:transparent}
+.mrow .field:focus{outline:none;border-bottom-color:var(--c)}
+.mrow .mini.del{opacity:0;pointer-events:none}
+.mrow.cur .mini.del{opacity:.6;pointer-events:auto}
+.nbar{margin-right:0;margin-top:4px;margin-bottom:4px}
+.ovpos li.cur{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow);cursor:grab;touch-action:none}
+.ovpos li.cur.drag{cursor:grabbing;box-shadow:0 0 0 2px var(--acc),var(--shadow)}
+
+/* ---------- Markierungen setzen ----------
+   Markierungen anlegen, wählen und löschen (Abschnitt „Markierung“ im Overlay). */
+/* Markierung setzen */
+.tags{display:grid;gap:4px}
+.tagrow{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px 0 2px;border-radius:12px;background:var(--card)}
+.tagchip{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;cursor:pointer;font-size:15px}
+.tagchip input{position:absolute;opacity:0;pointer-events:none}
+.tagchip i{flex:none;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px var(--tg);display:grid;place-items:center;position:relative}
+.tagchip i::before{content:'';position:absolute;left:-7px;top:-3px;bottom:-3px;width:4px;border-radius:2px;background:var(--tg)}
+.tagchip:has(input:checked) i{background:var(--tg)}
+.tagchip:has(input:checked) i::after{content:'';width:9px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.tagchip:has(input:checked){font-weight:600}
+.tagchip:has(input:focus-visible){outline:3px solid #5b8def;border-radius:10px}
+.tagdel{width:36px;height:36px}
+.tagdel svg{width:16px;height:16px}
+.tagask{flex:1;padding:0 10px;font-size:14px}
+.tagrow .btn{min-height:36px;padding:0 12px}
+.tagadd{display:block;margin:6px 0 0;text-decoration:none;color:var(--ink);font-weight:600}
+.tagadd[hidden]{display:none}
+.tagnew{margin-top:8px;padding:10px;border-radius:14px;background:var(--card);display:grid;gap:10px}
+.tagnew[hidden]{display:none}
+.tagnew .field{min-height:44px;font-size:16px}
+.tagcols{display:flex;flex-wrap:wrap;gap:8px}
+.tagcols label{width:34px;height:34px;border-radius:50%;background:var(--tg);cursor:pointer}
+.tagcols input{position:absolute;opacity:0}
+.tagcols label:has(input:checked){box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--tg)}
+.tagcols label:has(input:focus-visible){outline:3px solid #5b8def;outline-offset:4px}
+
+/* ---------- Freischaltung und Abhängigkeit ----------
+   „Freischalten nach …“ und Abhängigkeiten im Overlay: Kette der Vorher-To-Dos (.uchain). */
+/* Freischaltung und Abhängigkeit */
+.ulbl{font-size:12px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:4px 2px 4px!important}
+.uchain{list-style:none;margin:0 0 6px;padding:4px;border-radius:14px;background:var(--card);display:grid;gap:0}
+.uchain li{position:relative;display:flex;align-items:center;gap:8px;min-height:46px;padding:2px 4px 2px 30px;font-size:15px}
+.uchain .udot{position:absolute;left:10px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink)}
+.uchain li.uwait{color:var(--mute)}
+.uchain li.uwait .udot{box-shadow:inset 0 0 0 2px var(--mute)}
+.uchain li.udone .udot{background:var(--mute);box-shadow:none}
+.uchain li.udone .utx{text-decoration:line-through;color:var(--mute)}
+.uchain li:not(:last-child)::after{content:'';position:absolute;left:15.25px;top:calc(50% + 7px);bottom:calc(-50% + 7px);width:1.5px;background:var(--line)}
+.uchain.uself{background:var(--card);box-shadow:inset 0 0 0 2px var(--acc)}
+.uchain li.self{font-weight:600}
+.utx{flex:1;min-width:0}
+.utx small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.eyedone{font-size:12px;color:var(--mute)}
+.eyesw{flex:none;width:52px;height:30px;border-radius:15px;background:color-mix(in srgb,var(--mute) 40%,var(--soft));position:relative;transition:background .15s}
+.eyesw i{position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--mute) 30%,var(--card));color:var(--mute);display:grid;place-items:center;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+.eyesw i svg{width:15px;height:15px}
+.eyesw[aria-checked=true]{background:var(--acc)}
+.eyesw[aria-checked=true] i{transform:translateX(22px);background:#fff;color:#1c1f23}
+.eyeauto{flex:none;font-size:12px;color:var(--mute);padding:4px 6px;border-radius:8px;white-space:nowrap}
+.eyeauto:hover{background:var(--soft);color:var(--ink)}
+.ulink{display:grid;gap:8px;margin-top:6px;padding:10px;border-radius:14px;background:var(--card)}
+.ulink[hidden]{display:none}
+.accb>.link{display:block;margin-top:4px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+
+/* ---------- Weitere Popups ----------
+   Kurzbefehle (je Bereich eine Zeile mit Farbpunkt und „Link kopieren“), Über diese App, Hilfe zur Synchronisation. */
+.box .synchint{font-size:13px;margin-top:6px}
+.synchelp{padding-left:20px;margin:10px 0;color:var(--mute);font-size:15px}
+.synchelp li{margin:0 0 10px}
+.synchelp a,.box a{color:inherit;text-decoration:underline}
+.synchelp code{font-size:14px;background:var(--soft);padding:1px 5px;border-radius:6px}
+.sclist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.scrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.scrow>i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.scrow>span{flex:1;min-width:0}
+.scrow small{color:var(--mute)}
+.scrow .field{flex-basis:100%;min-height:40px;font-size:14px}
+/* Über diese App (aboutDialog): zwei Gruppen mit Überschrift, je Punkt ein Symbol, eine fette Kernaussage und
+   eine kurze Zeile darunter. Viel Luft zwischen den Punkten, kein Fließtext. */
+.about-lead{display:flex;flex-direction:column;gap:2px;margin:0 0 6px;font-size:15.5px;line-height:1.4}
+.about-lead b{font-size:17px;font-weight:700;color:var(--ink)}
+.about-lead span{color:var(--mute)}
+.about-grp{margin:22px 6px 10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.about-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.about-list li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--soft)}
+.about-ico{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink)}
+.about-tx{display:flex;flex-direction:column;gap:1px}
+.about-tx b{font-size:16px;font-weight:650;line-height:1.3}
+.about-tx span{font-size:14.5px;line-height:1.4;color:var(--mute)}
