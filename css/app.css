@@ -2235,6 +2235,20 @@ span.check.due.rmark:hover{background:transparent}
 .dueset .sgrp:not(:has(input[name=timed][value=on]:checked)) .rdue{display:none}
 .zsec>.list.zone{min-height:0}
 
+/* ---------- Über diese App (Menü ⋯ → Über diese App, aboutDialog() in js/app/11-overlay.js) ----------
+   Für kurze Aufmerksamkeit: zwei Gruppen mit Überschrift, je Punkt ein Symbol, eine fette Kernaussage und eine
+   kurze Zeile darunter. Viel Luft zwischen den Punkten, kein Fließtext. */
+.about-lead{display:flex;flex-direction:column;gap:2px;margin:0 0 6px;font-size:15.5px;line-height:1.4}
+.about-lead b{font-size:17px;font-weight:700;color:var(--ink)}
+.about-lead span{color:var(--mute)}
+.about-grp{margin:22px 6px 10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.about-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.about-list li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--soft)}
+.about-ico{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink)}
+.about-tx{display:flex;flex-direction:column;gap:1px}
+.about-tx b{font-size:16px;font-weight:650;line-height:1.3}
+.about-tx span{font-size:14.5px;line-height:1.4;color:var(--mute)}
+
 /* ---------- Bedienungsanleitung (Menü ⋯ → Bedienungsanleitung, js/app/15-anleitung.js) ----------
    Abschnitte als <details> (.anl-sec), zugeklappt eine Übersicht. Die Beispielbilder (.anl-demo) sind kleine
    Nachbauten der App aus HTML und CSS (Klassen ad-…), keine Bilder: Sie folgen Hell und Dunkel und kosten kaum Platz.
