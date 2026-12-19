@@ -1,2 +1,0 @@
-stufe: fix
-- **Wiederkehrende To-Dos auch für heute zusätzlich planen, ab {version}**: Ein wiederkehrendes To-Do, das abgehakt auf seinen nächsten Tag wartet, kommt beim Einplanen für heute jetzt wieder offen in den heutigen Tagesplan (vorher blieb es abgehakt und tauchte heute nicht auf). Die Wiederholung bleibt, wie sie ist. Wer es wieder aus dem Tagesplan nimmt, ohne es abgehakt zu haben, findet es wieder abgehakt.
