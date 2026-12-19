@@ -5,25 +5,31 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Auf einen Blick
 
 - Keine Werkzeuge nötig: kein Build, kein npm, keine Bibliotheken. Datei ändern, Browser neu laden, fertig.
-- Die ganze Logik steht in **`js/app.js`**, die ganze Gestaltung in **`css/app.css`**.
+- Die Logik steht in **`js/app/`**, aufgeteilt in 15 nummerierte Teile (siehe „Welche Datei enthält was“), die ganze Gestaltung in **`css/app.css`**. Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
 - Der Zustand der App ist ein einziges Objekt `state`. Jede Änderung folgt demselben Muster:
   **`state` ändern → `save()` → `render()`**.
-- Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `cardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
+- Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `todoCardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
 
 ## Ordnerstruktur
 
 ```
-index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Machbar/Heute, leere Container
+index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
 css/app.css            Gestaltung (Farben ganz oben in :root)
-js/app.js              Logik, Ansichten, Dialoge, Speichern, Export/Import
+js/app/01-… bis 15-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung (Teile in Ladereihenfolge)
+js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
+js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
 sw.js                  Service Worker: legt die Dateien für den Offline-Betrieb ab
 manifest.webmanifest   Name, Farben und Icons für die Installation als App
 icons/                 App-Icons
 tests/test.html        Selbsttest: klickt die App automatisch durch (siehe „Testen“)
+tests/faelle/          weitere Tests, eine Datei pro Thema, lädt tests/test.html mit
+tests/sync-zwei-geraete.js  Test der Synchronisation mit zwei simulierten Geräten (Node.js + Playwright)
+aenderungen/           Notizen offener Pull Requests für die Änderungsliste in README.md
+.github/               Ablauf nach dem Mergen: Versionsnummer, Änderungsliste, andere PRs aktualisieren
 archiv/                ältere Prototypen, nur zum Nachschauen, werden von der App nicht geladen
 ```
 
-`index.html` enthält fast keinen Inhalt. Die Container `#acc` (Hauptbereich), `#focus` (Fokusmodus), `#modal` (Popups) und `#toast` (Hinweis unten) werden von `js/app.js` gefüllt.
+`index.html` enthält fast keinen Inhalt. Die Container `#acc` (Hauptbereich), `#modal` (Popups) und `#toast` (Hinweis unten) werden von `js/app/` gefüllt. Unten in `.dock` stehen der Knopf „+ Neues To-Do“ (Desktop) und die Schnelleingabe `#qbar` (Handy).
 
 ## Wörter im Code und in der App
 
@@ -33,88 +39,112 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 
 | In der App      | Gespeichertes Feld                          | Beispiel                 |
 |-----------------|---------------------------------------------|--------------------------|
-| Bereich         | `state.cats` (Liste), `task.cat` (ID)       | Arbeit, Privat, Hobby    |
-| Kategorie       | `bereich.subs` (Liste), `task.area` (ID)    | Akquise, Finanzen        |
+| Bereich         | `state.cats` (Liste), `karte.cat` (ID)      | Arbeit, Privat, Hobby    |
+| Kategorie       | `bereich.subs` (Liste), `karte.area` (ID)   | Akquise, Finanzen        |
+| Karte (Version D) | Eintrag in `state.tasks` mit `kind: 'card'` |                        |
+| Kopf einer Karte | `karte.t` (leer = kein Kopf)               | Newsletter starten       |
+| To-Do auf einer Karte | `task.in` (ID der Karte), `task.ord` (Platz, 0 = oben) |       |
 | Titel           | `task.t`                                    |                          |
-| Ziel            | To-Do mit `goal: true`                      | Newsletter starten       |
-| Vorher-To-Do „geht sonst nicht“ | `needs`                     | sperrt das To-Do         |
-| Vorher-To-Do „würde nur helfen“ | `soft`                      | sperrt nichts            |
-| Tab „Machbar“   | `state.view = 'jetzt'`                      |                          |
-| Tab „Übersicht“ | `state.view = 'baum'`                       |                          |
-| Tab „Heute“     | `state.view = 'heute'`                      |                          |
+| Kette / „Erst freischalten nach …“ | `needs`                  | sperrt das To-Do         |
+| Übersicht, Filter „Alles“ | `state.view = 'baum'`             |                          |
+| Übersicht, Filter „Nur Startklares“ | `state.view = 'jetzt'`  |                          |
+| Modus „Heute“   | `state.view = 'heute'`                      |                          |
+| Schalter „Planen“ (Planungsschalter sichtbar, nur auf diesem Gerät) | `state.planen` (true/false, optional) | |
+| Filter der Übersicht, gemerkt auch während „Heute“ (true = Nur Startklares) | `state.machbar` | |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
-| Zeitnah / Backlog | `backlog: false` / `backlog: true`        |                          |
+| Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
+| Markierungen (1.15.0) | `state.tags` (Liste `{id, name, color}`), am To-Do bzw. an der Themenkarte `task.tags` (IDs) | Anrufen, Fristen |
+| Notiz (1.15.0) | `task.note` | |
+| Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |
 | Später einsortieren | `state.inbox`                           |                          |
+| Getimt (1.17.0): Datum, eingeplant für | `task.due` / `card.due` ('JJJJ-MM-TT'), `task.dueAuto` | |
+| Von Hand aus „Regelmäßig“/„Getimt“ gezogen (1.17.1) | `task.frei` / `card.frei` (true, optional) | |
+| Abschnitt „Getimt“ der Spalte | `karte.zeit` (wie `karte.regel` für „Regelmäßig“) | |
 
 Achtung: `area` heißt auf Englisch zwar „Bereich“, steht hier aber für die **Kategorie**. Deshalb benutzt der Code für Bereich und Kategorie die deutschen Wörter.
 
 ## Datenmodell
 
-Alles wird als JSON unter dem Schlüssel `powerliste-b-v1` im `localStorage` des Browsers gespeichert. Die Beispieldaten in `seed()` (Anfang von `js/app.js`) zeigen das Modell am besten.
+Alles wird als JSON unter dem Schlüssel `powerliste-b-v1` im `localStorage` des Browsers gespeichert. Die Beispieldaten in `seed()` (in `js/app/03-speichern.js`) zeigen das Modell am besten.
 
 ```js
 state = {
   name: 'Meine Power-Liste',        // Titel oben
-  tasks: { <id>: To-Do, ... },      // alle To-Dos und Ziele, nach ID
+  tasks: { <id>: To-Do oder Karte, ... }, // alle To-Dos und Karten, nach ID
   cats: [                           // Bereiche, in Anzeigereihenfolge
     { id: 'arbeit', name: 'Arbeit', color: '#5b8def',
       subs: [ { id: 'akq', name: 'Akquise' }, ... ] }   // Kategorien, in Spaltenreihenfolge
   ],
   inbox: [ { id, t: 'Text', ctx: <To-Do-ID oder null> } ], // „Später einsortieren“
   openCat: 'arbeit',                // welcher Bereich aufgeklappt ist (null = keiner)
-  view: 'jetzt',                    // 'heute' | 'jetzt' | 'baum'
+  view: 'jetzt',                    // 'heute' | 'jetzt' (Übersicht, Machbar an) | 'baum' (Übersicht, Machbar aus)
+  machbar: true,                    // Schalter „Machbar“; fehlt er, gilt view === 'jetzt'
   anim: true,                       // sanfte Animationen an/aus
   day: <Zeitstempel>,               // Beginn des aktuellen Tages (4 Uhr morgens)
-  format: 1                         // Version des Datenformats
+  format: 2                         // Version des Datenformats (2 = Version D, Karten)
+}
+
+Karte = {
+  id, kind: 'card',
+  t: '',                            // Kopf der Karte ('' = kein Kopf)
+  cat: 'arbeit', area: 'akq',       // Bereich / Kategorie
+  backlog: false,                   // liegt im Backlog (gilt für alle To-Dos der Karte)
+  prio: 0, created: <Zeitstempel>,  // Reihenfolge in der Spalte: höhere prio zuerst, dann älteres zuerst
+  done: false, doneAt: null,        // nur mit Kopf: Kopf abgehakt (geht erst, wenn keine To-Dos mehr offen sind)
+  needs: [], soft: []               // immer leer
 }
 
 To-Do = {
   id, t: 'Titel',
-  needs: [ids], soft: [ids],        // Vorher-To-Dos (sperrend / nur hilfreich)
+  in: <ID der Karte>, ord: 0,       // auf welcher Karte, an welchem Platz (0 = ganz oben, wird zuerst gemacht)
+  needs: [ids],                     // Kette/Zusammenführung: To-Dos derselben Karte direkt darüber (Enden der Zweige); andere Karten werden gespiegelt
+  ready: 'yes' | 'no',              // optional, 1.8.5: Machbar von Hand (fehlt = automatisch), nur Anzeige
+  soft: [],                         // früher „würde nur helfen“, seit Version D immer leer
   done: false, doneAt: null,
-  goal: false,                      // true = Ziel
-  cat: null, area: null,            // eigener Bereich / eigene Kategorie; ohne: vom Ziel geerbt
-  prio: 0, created: <Zeitstempel>,  // Sortierung: höhere prio zuerst, dann älteres zuerst
   today: false,                     // steht in „Heute“
   todayBy: null,                    // wurde mit diesem To-Do nach „Heute“ mitgenommen
   todayOrder: 3,                    // Reihenfolge in „Heute“
-  backlog: false                    // liegt im Backlog
+  backlog: false,                   // Kopie von karte.backlog
+  cat: null, area: null, goal: false // alte Felder, bei To-Dos auf Karten immer leer
 }
 ```
 
-Die To-Dos bilden einen Graphen: Ein To-Do kann Vorher-To-Do von mehreren anderen sein. Ein To-Do ist **machbar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer).
+**Karten und Ketten (Version D):** Eine Karte ist ein Thema mit mehreren To-Dos, das erste oben. Hat ein To-Do das To-Do direkt darüber in `needs`, hängt es daran: senkrechte Linie zwischen den Häkchen, und es ist ausgegraut, bis das darüber erledigt ist („davor“/„danach“). Ohne diese Verbindung ist es **parallel**. Weitere `needs` (auch auf andere Karten) sind „Erst freischalten nach …“ aus dem Stift. Ein To-Do ist **startklar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer). Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
 
-**„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück. Nichts wird gelöscht.
+`normalizeCards()` läuft bei jedem `save()`: To-Dos ohne Karte (z. B. aus älteren Popups oder alten Daten) bekommen eine (`adoptLoose`, das bisherige Haupt-To-Do wird das letzte der Kette), leere Karten ohne Kopf verschwinden, Plätze werden durchgezählt.
 
-**Datenstruktur ändern:** `FORMAT` in `js/app.js` erhöhen und in `migrate()` ergänzen, wie alte Daten umgebaut werden. Sonst gehen bei bestehenden Nutzer*innen Daten kaputt. Auch `readBackup()` prüft neue Felder, falls sie IDs enthalten.
+**„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück, außer der Schalter „Jeden Tag leeren“ in „Heute“ ist aus (`state.dailyReset === false`). Nichts wird gelöscht.
 
-## Wo steht was in `js/app.js`
+**Neue Felder und die Synchronisation:** Neue Felder an To-Dos, Bereichen, Kategorien oder ganz oben in `state` werden automatisch auf andere Geräte mitgenommen, ohne dass man etwas tun muss. Nur wenn ein Feld pro Gerät bleiben soll (wie `view` oder `openCat`), gehört es in `LOCAL_ONLY` in `js/store.js`. Ist das neue Feld eine Sammlung von Dingen mit eigener `id` (wie `state.inbox`), sollte es in `COLLECTIONS` eingetragen werden, damit gleichzeitige Ergänzungen auf zwei Geräten zusammengeführt werden.
 
-Die Datei ist in Abschnitte gegliedert, erkennbar an Kommentaren mit `----------`. Am besten im Editor nach dem Funktionsnamen suchen.
+**Datenstruktur ändern:** `FORMAT` in `js/app/01-grundlagen.js` erhöhen und in `migrate()` ergänzen, wie alte Daten umgebaut werden. Sonst gehen bei bestehenden Nutzer*innen Daten kaputt. Auch `readBackup()` prüft neue Felder, falls sie IDs enthalten.
 
-| Was                                    | Funktion(en)                                   |
-|----------------------------------------|------------------------------------------------|
-| Laden, Speichern, Beispieldaten        | `load`, `save`, `seed`, `migrate`              |
-| Neuer Tag (4 Uhr)                      | `dayStart`, `startNewDayIfNeeded`              |
-| Wer gehört zu wem                      | `goalsOf`, `taskAndAllBefore`, `parentsOf`, `openNeeds`, `pathsToGoals` |
-| In welchem Bereich/welcher Kategorie   | `bereicheOf`, `kategorieIn`, `isIn`, `placeOf` |
-| Tab „Heute“                            | `heuteViewHtml`, `setToday`, `saveDayOrder`    |
-| Tab „Machbar“                          | `machbarColumnHtml`, `cardHtml`, `backlogRowHtml` |
-| Tab „Übersicht“                        | `uebersichtColumnHtml`, `treeNodeHtml`         |
-| Unter-To-Dos in der Übersicht umsortieren (auch in andere Karten der Spalte) | `moveInTree`, `treeDropTarget`, `applyTreeMove`, Ziehen am Griff (`.tgrip`, Abschnitt „Ziehen“ Nr. 5), Pfeiltasten |
-| Bereiche und Kategorien (Akkordeon)    | `bereichBarHtml`, `bereichOpenHtml`, `bereichDialog`, `kategorieDialog` |
-| Kategorie-Navigation (Knöpfe über den Spalten) | `subtabs` in `bereichOpenHtml`, `goToColumn` (Sprung + Aufleuchten), `markCurrentTab` |
-| Kategorie-Spalten umsortieren          | `moveKategorie`, Ziehen am Griff (`.colgrip`, Abschnitt „Ziehen“), Pfeiltasten, „Nach links/rechts“ in `kategorieDialog` |
-| Ganze Seite neu aufbauen               | `render`                                       |
-| Fokusmodus                             | `openFocus`, `renderFocus`, `closeFocus`       |
-| Popup und Hinweis unten                | `modal`, `buttonHtml`, `toast`                 |
-| Abhaken                                | `toggleDone`                                   |
-| Neues To-Do / Ziel                     | `addTask`, `quickNote`, `askBefore`, `createPreTasks`; „+ Neues To-Do“ in jeder Spalte = `data-act="addhere"` |
-| Bearbeiten, Löschen                    | `editTask`, `deleteTask`, `deleteWithUndo`; Papierkorb-Knöpfe: `data-act="del"`, kleine Variante `deleteMiniHtml` |
-| Verschieben, Backlog, Reihenfolge      | `moveTo`, `moveMenu`, `placeInOrder`; Ziehen am Griff (`.mgrip`, Abschnitt „Ziehen“ Nr. 3, gilt für Karten in „Machbar“ und Ziel-Karten in „Übersicht“). Umsortierbare Einträge haben `data-sort`, die Reihenfolge steckt in `prio` |
-| Einstellungen                          | `settingsDialog`                               |
-| Sicherung speichern/laden              | `exportData`, `readBackup`, `importFile`       |
-| Was ein Klick auslöst                  | großer `switch` im Abschnitt „Ereignisse“      |
+## Welche Datei enthält was
+
+Die Logik liegt in `js/app/`, in 15 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
+
+Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am schnellsten findet man etwas, indem man im Editor über alle Dateien nach dem Funktionsnamen oder einem sichtbaren Text sucht.
+
+| Datei | Inhalt | Wichtige Funktionen |
+|---|---|---|
+| `01-grundlagen.js` | Einstellungen (Version, Farben, Symbole), kleine Hilfen, `state`, wann ein Tag beginnt | `$`, `esc`, `uid`, `dayStart`, `planWindow`, `planDefaultDay`, `shownDayOf` |
+| `02-wiederholung.js` | Wiederholte und getimte To-Dos, neuer Tag, Leeren des Tagesplans | `isDueOn`, `repText`, `applyRepeats`, `isTimed`, `setDue`, `applyTimed`, `startNewDayIfNeeded`, `clearPastDays` |
+| `03-speichern.js` | Beispieldaten, alte Daten umstellen, Laden und Speichern | `seed`, `migrate`, `load`, `save` |
+| `04-daten.js` | Wer gehört zu wem, Karten und Ketten, Planungsschalter, Ort (Bereich und Kategorie) | `openNeeds`, `taskAndAllBefore`, `cardOf`, `chainPreds`, `chainNext`, `hookTodo`, `unhook`, `placeTodo`, `normalizeCards`, `treeifyCard`, `setToday`, `kategorieIn`, `isIn`, `columnsOf`, `eingangOf` |
+| `05-ansichten.js` | Alles, was HTML baut: To-Do-Zeile, Karte, Spiegel, Spalte, Tagesplan (eine eingeplante Themenkarte steht dort als ein Päckchen, `dayPackages`), Bereich, dazu `render()` | `todoItemHtml`, `todoRowsHtml`, `todoCardHtml`, `mirrorIds`, `cardColumnHtml`, `heuteViewHtml`, `dayPackages`, `packageCardHtml`, `bereichOpenHtml`, `render` |
+| `06-navigation.js` | Pfeile und Kategorie-Menü am Handy, Schnelleingabe unten, runder „+“-Knopf, Desktop-Bereiche mit „+“ beim Drüberfahren | `goToColumn`, `openPopMenu`, `openKatMenu`, `quickAdd`, `setFabOpen`, `fabAdd`, `deskHover` |
+| `07-eingabe.js` | Eintragen und Bearbeiten: gemeinsamer Kern aller Eingabefelder, Menü am „+“, neue To-Dos auf einer Karte, Text an Ort und Stelle bearbeiten | `enterEntry`, `entryPrio`, `askBereich`, `createEntry`, `openKindMenu`, `colNewAdd`, `dayNewAdd`, `openTodoInsert`, `editInPlace`, `startRename`, `startHeadEdit`, `renameInPlace` |
+| `08-popups.js` | Popup und Hinweis, Rückgängig, Zurück-Taste, Popup „Neues To-Do“ | `modal`, `toast`, `undoLast`, `newTaskDialog`, `newTasksDialogMobile` |
+| `09-ziehen.js` | Ziehen mit Maus oder Finger: Grundgerüst und alle Stellen, an denen gezogen wird | `startDrag`, `dragTodo`, `dragCard`, `dragDayCard`, `dragListItem`, `dragColumn`, `dragBereich`, `dragTargetAt`, `dropGap` |
+| `10-ablaeufe.js` | Abhaken, Ketten auf- und zuklappen, neues To-Do mit Vorher-To-Dos, Löschen, Art eines To-Dos | `toggleDone`, `toggleFold`, `addTask`, `unlockAfter`, `deleteWithUndo`, `changeKind` |
+| `11-overlay.js` | Das Overlay hinter ⋯ (To-Do, Karte, Bereich, Kategorie), Verschieben, Menü der App, Darstellung | `itemOverlay`, `bereichActions`, `kategorieActions`, `moveToPlace`, `dropCard`, `openAppMenu`, `applyTheme` |
+| `12-sicherung.js` | Kurzbefehle des App-Symbols, Einstellungen, Export und Import | `syncShortcuts`, `settingsDialog`, `exportData`, `readBackup`, `importFile` |
+| `13-ereignisse.js` | Verteilerstelle für Finger und Tasten, alle Klicks auf Knöpfe (`data-act`), Doppeltippen, Rechtsklick, Tastenkürzel | `VERTEILER`, der Klick-Empfänger mit dem großen `switch`, `toggleToday`, `toggleBereich`, `openContextMenu`, `todoKey` |
+| `14-start.js` | Start: Daten laden, neuen Tag prüfen, anzeigen, Updates erkennen, Synchronisation starten | `PowerSync.init(...)` |
+| `15-anleitung.js` | Bedienungsanleitung im Menü ⋯: oben „Zum Kennenlernen“ (Aufbau, Elemente und ihr Zweck), darunter Fragen nach Themen mit getrennten Antworten für Handy und Desktop (`anlFor`) und ein Suchfeld; Text in aufklappbaren Abschnitten und die animierten Beispielbilder (HTML/CSS-Nachbauten, Klassen `anl-…`/`ad-…` in `css/app.css`). Wird nach dem Start geladen, legt aber nur Funktionen an. Wer die Bedienung ändert, passt hier den Text an. | `anleitungDialog`, `anleitungHtml`, `ANL_FIGS`, `filterAnleitung` |
+| `16-fokus.js` | Fokusmodus: einfarbiges Overlay `#fokus` in der Bereichsfarbe mit einem To-Do oder einer ganzen Themenkarte (Startklares offen, Rest eingeklappt, Listen erst ganz und per Pfeil-Chip nur im Fokus einklappbar: `fokusListenZu`). Abhaken führt ohne Rückfrage erst zum nächsten Kettenglied, dann zum obersten machbaren To-Do des Tagesplans (`fokusQueue`), der Pfeil rechts springt weiter, „Muss erst etwas anderes …?“ kettet ein To-Do davor, Rückgängig nimmt alles zurück. Start: Play-Knopf `.fkplay` rechts an jedem To-Do im Tagesplan (mit Planungsmodus an steht der Planungsschalter davor), „Fokus starten“ im Overlay ⋯ und im Rechtsklick-Menü von To-Dos und Karten. Wird **vor** `14-start.js` geladen, weil schon der erste `render()` danach fragt. | `startFokus`, `renderFokus`, `fokusQueue`, `fokusAbhaken`, `fokusNachAbhaken`, `fokusWeiter`, `fokusDavor`, `closeFokus` |
+
+**Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
 **Wie ein Knopf funktioniert:** Knöpfe haben im HTML `data-act="…"` und meist `data-id="<To-Do-ID>"`. Ein einziger Klick-Listener im Abschnitt „Ereignisse“ liest das aus und ruft die passende Funktion auf. Für einen neuen Knopf: im HTML `data-act="meinknopf"` setzen und im `switch` ein `case 'meinknopf':` ergänzen.
 
@@ -128,20 +158,32 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 
 **Rückgängig:** Vor einer Änderung `undoSnapshot = snapshot()` setzen, danach `toast('Text', true)` aufrufen. Der Knopf „Rückgängig“ stellt dann den alten Stand her.
 
-**Löschen:** geht überall mit dem Papierkorb (`data-act="del"` → `deleteWithUndo`): auf Karten, im Backlog, in „Erledigt“, in „Heute geschafft“ und „Danach dran“, oben im Fokusmodus und in der Übersicht auf Ziel-Karten und an jedem Unter-To-Do. Vorher-To-Dos, die danach zu nichts mehr gehören, verschwinden mit (`deleteTask`).
+**Löschen:** geht überall mit dem Papierkorb (`data-act="del"` → `deleteWithUndo`): auf Karten, in „Erledigt“, in „Heute geschafft“ und „Danach dran“. In der Übersicht ist dafür in den Zeilen kein Platz; dort über Tippen auf den Titel → „Bearbeiten“ → „Löschen“. Vorher-To-Dos, die danach zu nichts mehr gehören, verschwinden mit (`deleteTask`).
 
 **Sicherheit:** Texte, die Nutzer*innen eingeben, immer mit `esc(...)` ins HTML einsetzen, nie direkt.
 
 ## Was ändere ich wo?
 
-- **Farben, Schrift, Schatten:** `css/app.css`, Variablen in `:root` ganz oben. `light-dark(hell, dunkel)` setzt die Farbe für hellen und dunklen Modus.
-- **Farbauswahl für Bereiche:** `COLORS` am Anfang von `js/app.js`.
+- **Farben, Schrift, Schatten:** `css/app.css`, Variablen in `:root` ganz oben. `light-dark(hell, dunkel)` setzt die Farbe für hellen und dunklen Modus. Welcher Modus gilt, wählt man im Menü ⋯ → Darstellung (Automatisch = wie das Gerät).
+- **Farbauswahl für Bereiche:** `COLORS` in `js/app/01-grundlagen.js`.
 - **Farbe der App beim Installieren:** `theme_color` und `background_color` in `manifest.webmanifest` sowie `theme-color` in `index.html`.
-- **Texte in der App:** stehen direkt im HTML-Text der jeweiligen Funktion in `js/app.js`. Am einfachsten im Editor nach dem sichtbaren Text suchen, z. B. „Cool, geschafft!“.
-- **Beispieldaten:** `seed()` in `js/app.js`. Wirkt nur bei neuem Browser oder über Einstellungen → „Beispiel wiederherstellen“.
-- **Wann ein Tag beginnt (4 Uhr):** `DAY_STARTS_AT_HOUR` am Anfang von `js/app.js`.
+- **Texte in der App:** stehen direkt im HTML-Text der jeweiligen Funktion in `js/app/`. Am einfachsten im Editor nach dem sichtbaren Text suchen, z. B. „Cool, geschafft!“.
+- **Beispieldaten:** `seed()` in `js/app/03-speichern.js`. Wirkt nur bei neuem Browser oder über Einstellungen → „Beispiel wiederherstellen“.
+- **Wann ein Tag beginnt (4 Uhr):** `DAY_STARTS_AT_HOUR` in `js/app/01-grundlagen.js`.
 
-**CSS:** `css/app.css` ist nach Teilen der App geordnet (Kopf, Bereiche, Listen, Karte, Heute-Schalter, Übersicht, Heute, Fokusmodus, Popup …). Jede Klasse ist an einer Stelle beschrieben. Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Untersuchen“: Dort sieht man, welche Regel gewinnt und in welcher Zeile sie steht.
+**CSS:** `css/app.css` ist nach Teilen der App geordnet (Kopf, Bereiche, Listen, Karte, Planungsschalter, Übersicht, Heute, Fokusmodus, Popup …). Jede Klasse ist an einer Stelle beschrieben. Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Untersuchen“: Dort sieht man, welche Regel gewinnt und in welcher Zeile sie steht.
+
+## Speichern und Synchronisation
+
+**Speichern (`js/store.js`, `PowerStore`):** `save()` in `js/app/03-speichern.js` ruft nur `PowerStore.write(state)` auf, `load()` nur `PowerStore.read()`. Sonst fasst niemand den `localStorage` mit der Liste an. Bei jedem Schreiben zerlegt der Speicher die Liste in Einträge (jedes To-Do, jeder Bereich mit seinen Kategorien, jeder Eintrag in `inbox`, die Reihenfolge der Bereiche, jedes andere Feld der obersten Ebene) und vergleicht Fingerabdrücke. Geänderte Einträge bekommen die aktuelle Zeit, verschwundene einen Löschvermerk (Schlüssel `powerliste-sync-stand`). Deshalb muss der Rest der App nie an Zeitstempel denken: einfach wie immer `state` ändern → `save()` → `render()`. Auch `state = …` (Rückgängig, Sicherung laden, Beispiel wiederherstellen) funktioniert, weil nur der Unterschied zählt.
+
+**Synchronisation (`js/sync.js`, `PowerSync`):** Ist sie eingerichtet (Menü ⋯ → Synchronisation), holt sie die Datei `power-liste.json` aus dem privaten Repo, entschlüsselt sie (AES-GCM 256, Schlüssel per PBKDF2-SHA256 mit 600.000 Durchläufen aus dem Passwort, Salz steht in der Datei), führt sie mit `PowerStore.merge` zusammen (pro Eintrag gewinnt die neuere Änderung, Löschvermerke gewinnen gegen ältere Änderungen) und schreibt sie verschlüsselt zurück, wenn sich etwas geändert hat. Schreiben zwei Geräte gleichzeitig, lehnt GitHub das zweite ab (`sha` passt nicht) und der Abgleich beginnt von vorn. Ist gerade ein Popup offen, wird gezogen oder getippt, wartet der Abgleich mit dem Anzeigen (`isBusy`). Ohne Einrichtung macht `js/sync.js` keinen einzigen Netzwerkaufruf.
+
+**Kurzbefehle:** `save()` ruft außerdem `syncShortcuts()` auf. Das legt die Bereiche (ID und Name) als `./kurzbefehle.json` in den Cache `kurzbefehle-powerliste`, aber nur, wenn sie sich geändert haben. `sw.js` baut daraus beim Ausliefern von `manifest.webmanifest` die `shortcuts` (die ersten vier Bereiche, je ein Link `./?neu=<ID>`). Ohne Service Worker gilt der feste Kurzbefehl „Neues To-Do“ aus der Datei. Beim Start liest `takeNeuLink()` den Parameter, nimmt ihn aus der Adresse, und `openNeuFromLink()` öffnet die Schnelleingabe (Handy) bzw. die Zeile am runden „+“ (Desktop) für die Sammlung des Bereichs.
+
+Im Selbsttest (App im Rahmen von `tests/test.html`) schreibt der Speicher nichts mit und die Synchronisation ist aus, auch wenn sie im selben Browser eingerichtet ist.
+
+Gespeichert auf dem Gerät (`localStorage`): `powerliste-sync` (Repo, Token, abgeleiteter Schlüssel, Salz, letzter Abgleich), `powerliste-sync-stand` (Änderungszeiten), ggf. `powerliste-vor-sync` (Liste von vor dem ersten „Übernehmen“).
 
 ## Lokal starten
 
@@ -151,37 +193,51 @@ python3 -m http.server 8000
 
 im Projektordner ausführen und <http://localhost:8000> öffnen. Nur `index.html` doppelklicken geht auch, dann laufen aber Service Worker und Installation nicht.
 
-Der Service Worker arbeitet „Netz zuerst“: Normales Neuladen zeigt immer die aktuellen Dateien. Der Offline-Cache wird nur benutzt, wenn kein Netz da ist oder das Netz länger als 4 Sekunden braucht.
+Tipp: Beim Entwickeln in den Entwicklertools des Browsers unter „Anwendung“ bzw. „Application“ → „Service Workers“ den Haken „Update on reload“ setzen. Sonst zeigt der Browser womöglich noch die alte Fassung aus dem Offline-Cache.
 
 Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ → „Local Storage“ → Eintrag `powerliste-b-v1` löschen, oder in der App Einstellungen → „Beispiel wiederherstellen“.
 
 ## Testen
 
-**Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Heute-Schalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Löschen (in Machbar, Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
+**Selbsttest (automatisch):** Die App lokal starten (siehe oben) und <http://localhost:8000/tests/test.html> öffnen, dann „Test starten“. Die Seite klickt die App in einem Rahmen durch: anlegen (auch mit „+“ in einer Spalte), abhaken, Rückgängig, Planungsschalter, Reihenfolge in Heute, Spalten umsortieren, Backlog, Modi Übersicht/Startklares/Heute, Schalter „Planen“, Löschen (in Startklares, in Heute, Fokusmodus und Übersicht), Fokusmodus, Sicherung speichern und laden (auch alte und kaputte Dateien). Grün = in Ordnung, rot = mit Grund, was nicht geklappt hat. Die eigene Liste wird vorher gesichert und danach wiederhergestellt. Den Tab während des Tests nicht schließen.
 
-Einen neuen Test ergänzen: in `tests/test.html` einen Block `test('Name', async () => { … })` hinzufügen. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
+Einen neuen Test ergänzen: in einer eigenen Datei in `tests/faelle/` einen Block `test('Name', async () => { … })` schreiben (siehe `tests/faelle/README.md`); `tests/test.html` lädt sie mit. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
+
+**Synchronisation mit zwei Geräten (optional, braucht Node.js und Playwright):** `node tests/sync-zwei-geraete.js .` im Projektordner. Spielt zwei getrennte Browser mit einem nachgebauten GitHub durch: Verbinden, falsches Passwort, Übernehmen, gleichzeitige Änderungen, Löschen, neue Felder, Konflikt beim Schreiben, abgelaufener Schlüssel, offline, Sicherung laden, Trennen, öffentliches Repo. Echte Zugangsdaten braucht er nicht.
 
 **Von Hand** (was der Selbsttest nicht kann):
 
-1. Alle drei Tabs ansehen: Übersicht, Machbar, Heute. Sieht alles aus wie vorher?
+1. Beide Tabs ansehen: Übersicht (Schalter „Machbar“ an und aus) und Heute. Sieht alles aus wie vorher?
 2. In „Heute“ eine Karte am Griff ziehen und die Reihenfolge ändern.
-3. In „Machbar“ und in der Übersicht eine Karte am Griff hoch/runter ziehen (Linie zeigt die Stelle), ins Backlog, auf einen Knopf der Kategorie-Navigation und auf einen anderen Bereich ziehen.
-4. In der Übersicht Äste auf- und zuklappen. Ein Unter-To-Do am Griff hoch/runter ziehen (Reihenfolge, auch in eine andere Karte) und nach rechts/links (Ebene). Die farbige Linie zeigt, wo es landet.
+3. Mit Schalter „Machbar“ an eine Karte am Griff ins Backlog, auf einen Knopf der Kategorie-Navigation und auf einen anderen Bereich ziehen.
+4. In der Übersicht Äste auf- und zuklappen. Ein Unter-To-Do am Griff hoch/runter ziehen (Reihenfolge) und nach rechts/links (Ebene). Die farbige Linie zeigt, wo es landet.
 5. Eine Kategorie-Spalte am Griff im Spaltenkopf ziehen (am Rand scrollt es seitlich mit). Nach dem Neuladen bleibt die Reihenfolge.
 6. Fenster schmal ziehen (Handy-Breite): nichts ragt seitlich heraus, Kategorien lassen sich wischen.
-7. Update: App offen lassen, `VERSION`/`APP_VERSION` erhöhen, zu einem anderen Tab wechseln und zurück. Die App lädt sich neu, zeigt „Neue Version … geladen“, und die Liste ist unverändert.
-8. Offline: Seite laden, dann in den Entwicklertools unter „Netzwerk“ auf „Offline“ stellen und neu laden. Die App muss erscheinen.
-9. Entwicklertools → „Konsole“: Es dürfen keine roten Fehler stehen.
+7. Offline: Seite laden, dann in den Entwicklertools unter „Netzwerk“ auf „Offline“ stellen und neu laden. Die App muss erscheinen.
+8. Entwicklertools → „Konsole“: Es dürfen keine roten Fehler stehen.
 
-## Nach jeder Änderung: Versionsnummer erhöhen
+## Kommentare
 
-Die Dateien kommen dank „Netz zuerst“ auch ohne neue Nummer an. Die neue Nummer in `sw.js` ist aber das Zeichen für eine offene App, sich selbst neu zu laden (Hinweis „Neue Version … geladen“), und sie erneuert den Offline-Cache. Deshalb bei jeder Änderung an App-Dateien:
+Kommentare im Code beschreiben, wie es **jetzt** ist und warum. Versionsnummern („1.4.1:“) und Geschichte („vorher war es …“) gehören nicht hinein, die stehen in den Commits und Pull Requests auf GitHub. Wer etwas ändert, passt den Kommentar daneben an, statt einen neuen dazuzuschreiben.
 
-1. `VERSION` in `sw.js` erhöhen (z. B. `1.0.0` → `1.0.1`).
-2. `APP_VERSION` in `js/app.js` auf denselben Wert setzen (steht in den Einstellungen der App).
-3. Neue Dateien zusätzlich in die Liste `FILES` in `sw.js` eintragen.
+## Versionsnummer und Änderungsliste: macht das Mergen
 
-Reine Änderungen an Kommentaren oder an Dokumentation brauchen keine neue Version.
+Installierte Apps holen sich neue Dateien erst, wenn sich der Service Worker ändert. Deshalb bekommt jede Änderung an App-Dateien eine neue `VERSION` in `sw.js` (und dieselbe `APP_VERSION` in `js/app/01-grundlagen.js`).
+
+**Das macht niemand mehr von Hand.** Nach jedem Merge in `main` erhöht `.github/workflows/nach-dem-mergen.yml` die Version in beiden Dateien, trägt die Notiz des Pull Requests oben in die Liste in `README.md` ein und hängt die neue Version an den Titel des Pull Requests. So ändern offene Pull Requests weder die Versionszeilen noch denselben Anfang der Liste und stoßen dort nicht mehr zusammen.
+
+In einem Pull Request also:
+
+1. `VERSION`, `APP_VERSION` und die Liste in `README.md` **nicht** anfassen, auch nicht im Titel des Pull Requests.
+2. Stattdessen eine eigene Datei in `aenderungen/` anlegen (Aufbau siehe `aenderungen/README.md`): erste Zeile `stufe: neu` (neue Funktion) oder `stufe: fix` (Korrektur, Feinschliff), danach der Eintrag mit `{version}` als Platzhalter.
+3. Neue Tests als eigene Datei in `tests/faelle/` statt ans Ende von `tests/test.html` (siehe `tests/faelle/README.md`).
+4. Neue Dateien unter `js/app/` weiterhin in die Liste `FILES` in `sw.js` eintragen.
+
+Reine Änderungen an Kommentaren, Dokumentation oder Tests bekommen keine neue Version.
+
+**Nach dem Mergen** bringt derselbe Ablauf alle anderen offenen Pull Requests auf `main` automatisch auf den neuen Stand (Knopf „Update branch“). Klappt das nicht ohne Konflikt, bekommt der Pull Request das Label **Konflikt**; dann den Konflikt im Branch lösen (`git fetch origin main && git merge origin/main`). Wer gerade an so einem Branch arbeitet, holt vor dem nächsten Push die neuen Commits (`git pull`).
+
+Pull Requests am besten einzeln nacheinander mergen und kurz warten, bis der Lauf „Nach dem Mergen“ unter „Actions“ fertig ist (etwa eine halbe Minute).
 
 ## Arbeitsweise mit GitHub
 

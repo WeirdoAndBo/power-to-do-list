@@ -1,0 +1,95 @@
+# Nach jedem Merge in main:
+# 1. Versionsnummer erhöhen und Notizen aus aenderungen/ in README.md übernehmen
+#    (.github/scripts/nach-dem-mergen.mjs), als eigener Commit auf main.
+# 2. Den Titel der dabei gemergten Pull Requests um die neue Version ergänzen.
+# 3. Alle anderen offenen Pull Requests auf main auf den neuen Stand bringen.
+#    Geht das nicht ohne Konflikt, bekommt der Pull Request das Label „Konflikt“.
+#
+# Keine E-Mails: GitHub schickt der Person, die gemergt hat, eine Mail, wenn ein Lauf abgebrochen wird. Deshalb
+# - gibt es hier keine concurrency-Gruppe (die bricht wartende Läufe ab). Laufen zwei Läufe
+#   gleichzeitig, übernimmt der erste alles Offene, der zweite findet nichts mehr zu tun;
+# - wartet der Versions-Commit, bis GitHub Pages den Merge fertig veröffentlicht hat. Sonst
+#   bricht der Pages-Lauf des Versions-Commits den Pages-Lauf des Merges ab.
+name: Nach dem Mergen
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Warten, bis GitHub Pages den Merge veröffentlicht hat
+        run: |
+          for i in $(seq 1 36); do
+            offen=$(gh api "repos/$REPO/actions/runs?branch=main&per_page=20" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length')
+            gesehen=$(gh api "repos/$REPO/actions/runs?head_sha=$GITHUB_SHA&per_page=20" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment")] | length')
+            if [ "$offen" = "0" ] && { [ "$gesehen" != "0" ] || [ "$i" -gt 6 ]; }; then exit 0; fi
+            sleep 10
+          done
+
+      - name: Version erhöhen, Notizen übernehmen
+        id: version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for versuch in 1 2 3 4; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            letzte=$(git log -1 --format=%H --author="github-actions" --grep="^Version ")
+            echo "letzte=$letzte" >> "$GITHUB_OUTPUT"
+            git diff --name-only "$letzte" HEAD > "$RUNNER_TEMP/dateien.txt"
+            neu=$(node .github/scripts/nach-dem-mergen.mjs "$RUNNER_TEMP/dateien.txt")
+            if [ -z "$neu" ]; then echo "Nichts zu tun."; exit 0; fi
+            git add -A
+            git commit -q -m "Version $neu"
+            if git push -q origin HEAD:main; then
+              echo "neu=$neu" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep $((versuch * 5))
+          done
+          exit 1
+
+      - name: Version in die Titel der gemergten Pull Requests
+        if: steps.version.outputs.neu != ''
+        env:
+          NEU: ${{ steps.version.outputs.neu }}
+          LETZTE: ${{ steps.version.outputs.letzte }}
+        run: |
+          for sha in $(git rev-list --first-parent "$LETZTE..HEAD~1"); do
+            gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.merged_at != null and .base.ref == "main") | "\(.number)\t\(.title)"'
+          done | sort -u | while IFS=$'\t' read -r n titel; do
+            case "$titel" in *"-d)") continue;; esac
+            gh api -X PATCH "repos/$REPO/pulls/$n" -f title="$titel ($NEU)" > /dev/null
+          done
+
+      - name: Andere offene Pull Requests aktualisieren
+        run: |
+          for n in $(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100" --jq '.[] | select(.draft | not) | .number'); do
+            if antwort=$(gh api -X PUT "repos/$REPO/pulls/$n/update-branch" 2>&1) || echo "$antwort" | grep -qi "no new commits"; then
+              echo "#$n aktuell"
+              gh api -X DELETE "repos/$REPO/issues/$n/labels/Konflikt" > /dev/null 2>&1 || true
+            else
+              echo "#$n hat einen Konflikt: $antwort"
+              gh api -X POST "repos/$REPO/issues/$n/labels" -f "labels[]=Konflikt" > /dev/null || true
+            fi
+          done
