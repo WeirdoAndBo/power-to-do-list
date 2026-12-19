@@ -382,7 +382,6 @@ document.addEventListener('click', event => {
   case 'cfold': toggleCardFold(id); break;
   case 'filter': toggleFilterRow(); break;
   case 'daymenu': heuteSettingsDialog(); break;
-  case 'fokuslos': startFokus(null); break;
   case 'fokus': startFokus(id); break;
   case 'gocol': {
    // Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs

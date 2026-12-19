@@ -364,9 +364,9 @@ test('1.1.4: Schalter „Planen“ blendet die Planungsschalter ein und aus, ohn
  expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Schalter steht noch „Heute“');
  await click(sw());
  expect(saved().planen === false && !$('.today'), 'Mit Planen aus stehen noch Planungsschalter da');
- // 1.1.7: In „Heute“ stehen die Schalter immer da, ohne „Planen“
+ // Fokusmodus: Auch im Tagesplan gilt der Hauptschalter im Kopf. Planen aus = keine Planungsschalter, dafür Play-Knöpfe
  await click('[data-view="heute"]');
- expect(!$('[data-act="planen"]') && $('#daylist .today'), 'In „Heute“ steht „Planen“ oder es fehlen die Schalter');
+ expect($$('[data-act="planen"]').some(b => b.offsetParent) && !$('#daylist .today') && $('#daylist .fkplay'), 'Im Tagesplan fehlt „Planen“, oder mit Planen aus stehen dort Schalter statt Play-Knöpfen');
  await zeige(true);
  expect(!$('.titem .today'), 'Planen aus, trotzdem Schalter in Startklares');
  await click('.cat.open .mswitch[data-act="planen"]');
