@@ -2312,16 +2312,12 @@ test('1.1.9: Schalter am Themenkopf nimmt alle To-Dos der Karte nach Heute, in K
  const open = todos().filter(t => t.in === cardId && !t.done);
  expect(open.every(t => saved().tasks[t.id].today), 'Nicht alle To-Dos der Karte sind in Heute');
  await click('[data-view="heute"]');
- const free = $$('#daylist .card').map(c => c.dataset.id);
- const onCard = todos().filter(t => t.in === cardId).sort((a, b) => a.ord - b.ord).map(t => t.id).filter(id => free.includes(id));
- expect(free.slice(0, onCard.length).join() === onCard.join(), 'In Heute nicht in Kartenreihenfolge: ' + free.join() + ' / ' + onCard.join());
- // In Heute die zweite Karte nach oben: auf der Karte auch
- const second = $(`#daylist .card[data-id="${onCard[1]}"] .cgrip`);
- second.focus();
- await pressKey(second, 'ArrowUp');
- await sleep(100);
- const s2 = saved();
- expect(s2.tasks[onCard[1]].ord < s2.tasks[onCard[0]].ord, 'Reihenfolge aus Heute gilt nicht auf der Karte');
+ // Im Tagesplan steht die Karte als ein Päckchen, ihre To-Dos darin in Kartenreihenfolge
+ const pack = $(`#daylist .card.pack[data-id="${cardId}"]`);
+ expect(pack, 'Die Karte steht nicht als ein Päckchen in Heute');
+ const rows = [...pack.querySelectorAll('.tlist > .titem')].map(r => r.dataset.id);
+ const onCard = todos().filter(t => t.in === cardId).sort((a, b) => a.ord - b.ord).map(t => t.id).filter(id => rows.includes(id));
+ expect(rows.length && rows.join() === onCard.join(), 'Im Päckchen nicht in Kartenreihenfolge: ' + rows.join() + ' / ' + onCard.join());
  // Ausschalten nimmt sie wieder raus
  await zeige(false);
  await click(`.tc[data-id="${cardId}"] .chd .today`);
@@ -2677,7 +2673,7 @@ test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
  await click('header [data-act="menu"]');
  expect(!$('.ctxmenu'), 'Menü oben geht beim zweiten Tippen nicht zu');
 });
-test('1.1.2: Kopf einer Karte hat einen Planungsschalter (erscheint nicht in „Heute“)', async () => {
+test('1.1.2: Kopf einer Karte hat einen Planungsschalter (in „Heute“ steht dann die ganze Karte als Päckchen)', async () => {
  await freshApp();
  await zeige(false);
  const cardId = cardIdOf('c');
@@ -2687,7 +2683,7 @@ test('1.1.2: Kopf einer Karte hat einen Planungsschalter (erscheint nicht in „
  await click(sw);
  expect(saved().tasks[cardId].today === true, 'Schalter im Kopf speichert nicht');
  await click('[data-view="heute"]');
- expect(!$(`#daylist .card[data-id="${cardId}"]`), 'Kopf steht in „Heute“');
+ expect($(`#daylist .card.pack[data-id="${cardId}"] .pkhead`), 'Die Karte steht nicht als Päckchen mit Kopf in „Heute“');
 });
 test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Spalte, keine Hinweise nach Änderungen', async () => {
  await freshApp();

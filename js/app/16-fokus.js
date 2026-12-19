@@ -32,11 +32,14 @@ let fokusNoteTimer = 0;
 let fokusBusy = false;       // während der Abhak-Animation keine zweite Aktion
 
 const fokusOpen = () => !!(fokusId || fokusFertig);
-// Machbare To-Dos des Tagesplans (heute und Übriggebliebenes von vorher), in der Reihenfolge des Tagesplans
+// Machbare To-Dos des Tagesplans (heute und Übriggebliebenes von vorher), in der Reihenfolge des Tagesplans.
+// Ein Päckchen (ganze Themenkarte im Tagesplan, dayPackages) kommt als Ganzes dran: statt seiner To-Dos die Karte.
 function fokusQueue() {
  const today = todayKey();
+ const packOf = new Map(dayPackages().flatMap(({ card, todos }) => todos.map(t => [t.id, card])));
  const list = allTasks().filter(t => t.today && !t.done && !isWaiting(t) && shownDayOf(t) <= today);
- return dayPlanOrder(list.map(t => [t, false])).map(([t]) => t);
+ const items = [...new Set(list.map(t => packOf.get(t.id) || t))];
+ return dayPlanOrder(items.map(t => [t, false])).map(([t]) => t);
 }
 // Die Kette, in der task steht (auf derselben Karte), von oben nach unten. Erledigte Glieder davor stehen abgehakt
 // mit drin, danach kommen nur offene.
@@ -238,9 +241,11 @@ function fokusNachAbhaken(next) {
 // Bei einer Themenkarte (oder einem To-Do außerhalb des Tagesplans) das oberste, das nicht im Fokus steht.
 function fokusWeiterZiel(task) {
  const all = fokusQueue();
- const others = all.filter(t => t !== task && !(fokusIsCard(task) && t.in === task.id));
+ // Das eigene Päckchen (To-Do im Fokus gehört zu einer Themenkarte im Tagesplan) zählt nicht als „nächstes“
+ const pack = !fokusIsCard(task) && all.find(t => isCard(t) && t.id === task.in);
+ const others = all.filter(t => t !== task && t !== pack && !(fokusIsCard(task) && t.in === task.id));
  if (!others.length) return null;
- const at = all.indexOf(task);
+ const at = all.indexOf(pack || task);
  return (at >= 0 && all.slice(at + 1).find(t => others.includes(t))) || others[0];
 }
 function fokusWeiter() {

@@ -698,7 +698,11 @@ function dayPlanOrder(entries) {
 // Tab „Heute“: To-Dos, mit denen man anfangen kann, als Karten (ziehbar). Was in derselben Kette danach wartet
 // (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Planungsschalter klappt es auf.
 function heuteViewHtml() {
- const today = allTasks().filter(t => t.today && !t.done);
+ // Päckchen: Eine ganze Themenkarte, die über den Schalter am Kopf eingeplant ist, steht als eine Karte im Tagesplan
+ // (Kopf mit Thema und Play-Knopf, darunter ihre To-Dos dieses Tages). Sie wird als Ganzes gezogen und fokussiert.
+ const packs = new Map(dayPackages().map(pack => [pack.card.id, pack]));
+ const inPack = new Set([...packs.values()].flatMap(pack => pack.todos.map(t => t.id)));
+ const today = allTasks().filter(t => t.today && !t.done && !inPack.has(t.id));
  // To-Dos derselben Karte stehen in der Reihenfolge der Karte (über dayPlanOrder, ohne Zwang,
  // direkt beieinander zu stehen)
  const multi = isMultiDay();
@@ -729,13 +733,15 @@ function heuteViewHtml() {
  const entries = today.filter(t => !heads.get(t.id));
  const followers = new Map(entries.map(t => [t.id, []]));
  today.forEach(t => { const head = heads.get(t.id); if (head) followers.get(head.id).push(t); });
- const free = entries.filter(t => !isWaiting(t));
- const orphans = entries.filter(isWaiting);
+ const packWaits = card => !packs.get(card.id).todos.some(t => !isWaiting(t));
+ const free = [...entries.filter(t => !isWaiting(t)), ...[...packs.values()].map(p => p.card).filter(c => !packWaits(c))];
+ const orphans = [...entries.filter(isWaiting), ...[...packs.values()].map(p => p.card).filter(packWaits)];
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
  // Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
  const numbers = state.heuteNumbers === true;
  const dayCard = (task, waiting, n) => {
+  if (packs.has(task.id)) return packageCardHtml(packs.get(task.id), waiting, numbers && n ? n : 0, multi && shownDayOf(task) > todayKey());
   const color = colorOf(task);
   const after = followers.get(task.id).sort(byOrd);
   const shown = [task, ...(foldOpen.has(task.id) ? after : [])];
@@ -853,6 +859,32 @@ function heuteViewHtml() {
  return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${headText}</p>${dayMenu}</div>
  <div class="list${multi ? ' daycols' : ''}" id="daylist">${freeHtml}</div>
  ${multi ? '' : doneHtml}</section>`;
+}
+// Päckchen im Tagesplan: offene Themenkarten, die selbst eingeplant sind (Schalter am Kopf), mit allen ihren offenen
+// To-Dos, die am selben Tag im Tagesplan stehen. Ohne solche To-Dos gibt es kein Päckchen.
+function dayPackages() {
+ return allCards().filter(card => card.today && !card.done && isTheme(card)).map(card => {
+  const day = shownDayOf(card);
+  const todos = openTodosOf(card).filter(t => t.today && shownDayOf(t) === day);
+  return { card, todos };
+ }).filter(pack => pack.todos.length);
+}
+// Das Päckchen einer Themenkarte im Tagesplan: oben der Kopf (Thema, „Themenkarte · N offen“, Planungsschalter,
+// Play-Knopf für die ganze Karte), darunter ihre To-Dos wie auf der Karte. Was noch wartet, hängt eingeklappt unter
+// dem Startklaren davor (Pfeil daneben klappt es auf). Gezogen wird das Päckchen nur als Ganzes (Griff am Kopf).
+function packageCardHtml({ card, todos }, waiting, n, later) {
+ const color = colorOf(card);
+ const num = n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
+ const { shown, followers } = visibleTodos(todos, true);
+ const title = shownTitle(card) || cardLabel(card);
+ const head = `<div class="titem pkhead" data-id="${card.id}" style="--c:${color}"><div class="trow">${num}`
+  + `<span class="pkicon" aria-hidden="true">${ICON_CARD_SMALL}</span>`
+  + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${card.id}" title="Doppelt tippen: Einstellungen">${esc(title)}</span></h3>`
+  + `<small class="hlabel">Themenkarte · ${todos.length} ${todos.length === 1 ? 'To-Do' : 'To-Dos'}</small></div>`
+  + `${todaySwitchHtml(card)}${state.view === 'heute' ? fokusPlayHtml(card) : ''}</div></div>`;
+ return `<article class="card tc hc pack${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${card.id}" style="--c:${color}" aria-label="Themenkarte ${esc(title)}">`
+  + `<button class="cgrip" data-act="grip" data-id="${card.id}" aria-label="${esc(title)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
+  + `${head}<div class="tlist">${todoRowsHtml(shown, followers, color, true)}</div></article>`;
 }
 // Desktop: Unter jeder Tagesspalte ein eigenes Eingabefeld, wie „+ Neues To-Do“ in den Spalten der
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
