@@ -1,4 +1,4 @@
-// Läuft nach jedem Merge in version-d (siehe .github/workflows/nach-dem-mergen.yml).
+// Läuft nach jedem Merge in main (siehe .github/workflows/nach-dem-mergen.yml).
 //
 // 1. Erhöht die Versionsnummer in sw.js und js/app/01-grundlagen.js, wenn seit der letzten
 //    Versionsnummer App-Dateien geändert wurden. Pull Requests selbst ändern die Versionsnummer nie, deshalb

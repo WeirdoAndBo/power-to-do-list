@@ -224,7 +224,7 @@ Kommentare im Code beschreiben, wie es **jetzt** ist und warum. Versionsnummern 
 
 Installierte Apps holen sich neue Dateien erst, wenn sich der Service Worker ändert. Deshalb bekommt jede Änderung an App-Dateien eine neue `VERSION` in `sw.js` (und dieselbe `APP_VERSION` in `js/app/01-grundlagen.js`).
 
-**Das macht niemand mehr von Hand.** Nach jedem Merge in `version-d` erhöht `.github/workflows/nach-dem-mergen.yml` die Version in beiden Dateien, trägt die Notiz des Pull Requests oben in die Liste in `README.md` ein und hängt die neue Version an den Titel des Pull Requests. So ändern offene Pull Requests weder die Versionszeilen noch denselben Anfang der Liste und stoßen dort nicht mehr zusammen.
+**Das macht niemand mehr von Hand.** Nach jedem Merge in `main` erhöht `.github/workflows/nach-dem-mergen.yml` die Version in beiden Dateien, trägt die Notiz des Pull Requests oben in die Liste in `README.md` ein und hängt die neue Version an den Titel des Pull Requests. So ändern offene Pull Requests weder die Versionszeilen noch denselben Anfang der Liste und stoßen dort nicht mehr zusammen.
 
 In einem Pull Request also:
 
@@ -235,7 +235,7 @@ In einem Pull Request also:
 
 Reine Änderungen an Kommentaren, Dokumentation oder Tests bekommen keine neue Version.
 
-**Nach dem Mergen** bringt derselbe Ablauf alle anderen offenen Pull Requests auf `version-d` automatisch auf den neuen Stand (Knopf „Update branch“). Klappt das nicht ohne Konflikt, bekommt der Pull Request das Label **Konflikt**; dann den Konflikt im Branch lösen (`git fetch origin version-d && git merge origin/version-d`). Wer gerade an so einem Branch arbeitet, holt vor dem nächsten Push die neuen Commits (`git pull`).
+**Nach dem Mergen** bringt derselbe Ablauf alle anderen offenen Pull Requests auf `main` automatisch auf den neuen Stand (Knopf „Update branch“). Klappt das nicht ohne Konflikt, bekommt der Pull Request das Label **Konflikt**; dann den Konflikt im Branch lösen (`git fetch origin main && git merge origin/main`). Wer gerade an so einem Branch arbeitet, holt vor dem nächsten Push die neuen Commits (`git pull`).
 
 Pull Requests am besten einzeln nacheinander mergen und kurz warten, bis der Lauf „Nach dem Mergen“ unter „Actions“ fertig ist (etwa eine halbe Minute).
 
