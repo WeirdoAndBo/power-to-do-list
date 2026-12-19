@@ -1,2 +1,0 @@
-stufe: fix
-- **Tagesspalten nutzen die volle Höhe, ab {version}**: Am Desktop reichen die Spalten des Tagesplans (mehrere Tage) jetzt wie die Spalten der Übersicht bis knapp an den unteren Rand, auch wenn nur wenig geplant ist. Vorher endeten alle Spalten über dem runden „+“-Knopf und waren nur so hoch wie ihr Inhalt, darunter blieb ein leerer Streifen. Nur die letzte Spalte hält unten Platz für den Knopf frei, damit ihr Feld „Neues To-Do“ nicht darunter liegt.
