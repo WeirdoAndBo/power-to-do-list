@@ -5,8 +5,10 @@
    - Farbe: der Bereich (--c), Ton in Ton. Schrift schwarz oder weiß nach Kontrast (--on, wie bei den Plus-Linien).
    - To-Do: Abhak-Kreis, Titel, darunter klein das Kartenthema (wie im Tagesplan), bei einer Liste alle Punkte zum
      Abhaken, die Kette (eingeklappt) und die Notiz.
+   - Listen stehen erst ganz da. Der Pfeil-Chip hinter dem Titel (mit „erledigt/alle“, wie .lchip in der App) klappt
+     die Punkte zu und wieder auf. Das gilt nur im Fokus (fokusListenZu) und ändert nichts an der Liste in der App.
    - Themenkarte: Thema als Titel, darunter alles Startklare der Karte als schlichte Zeilen zum Abhaken (ohne Kartenoptik),
-     das noch nicht Startklare eingeklappt. Listen immer ganz. Dann die Notiz der Karte.
+     das noch nicht Startklare eingeklappt. Listen erst ganz, einklappbar wie beim To-Do. Dann die Notiz der Karte.
    - Unten: „Muss erst etwas anderes gemacht werden, damit du das erledigen kannst?“ Bei einem To-Do kommt der Eintrag in der
      Kette direkt davor (wie „+ To-Do davor“) und steht sofort im Fokus. Bei einer Themenkarte kommt er oben auf die Karte.
    - Rechts unten der runde „+“-Knopf vom Desktop (#fab): Einfälle in die Sammlung eines Bereichs, ohne den Fokus zu
@@ -27,6 +29,7 @@ let fokusId = null;          // To-Do oder Themenkarte im Fokus (null = Fokus zu
 let fokusFertig = false;     // Abschluss: nichts mehr machbar
 let fokusKetteOffen = false; // Kette aufgeklappt (Standard: zu)
 let fokusRestOffen = false;  // Themenkarte: noch nicht Startklares aufgeklappt (Standard: zu)
+const fokusListenZu = new Set(); // Listen, deren Punkte im Fokus eingeklappt sind (Standard: offen, nur bis der Fokus zugeht)
 let fokusSchritte = [];      // für „Rückgängig“: [{ snap, id }] vor jedem Abhaken, „davor“ und Weiterspringen
 let fokusNoteTimer = 0;
 let fokusBusy = false;       // während der Abhak-Animation keine zweite Aktion
@@ -71,6 +74,7 @@ function startFokus(id) {
  fokusFertig = false;
  fokusKetteOffen = false;
  fokusRestOffen = false;
+ fokusListenZu.clear();
  fokusSchritte = [];
  renderFokus();
  $('#fokus .fkcheck, #fokus .fkzeile .fkrund')?.focus({ preventScroll: true });
@@ -96,9 +100,19 @@ function fabPreferredCat() {
  return (task && bereicheOf(task)[0]) || state.openCat || '';
 }
 
-// Punkte einer Liste, ganz, zum Abhaken
-function fokusListeHtml(task) {
+// Pfeil-Chip hinter dem Titel einer Liste: zeigt „erledigt/alle“ und klappt die Punkte im Fokus auf und zu
+function fokusListChipHtml(task) {
  if (!isList(task)) return '';
+ const points = listPoints(task);
+ if (!points.length) return '';
+ const zu = fokusListenZu.has(task.id);
+ return ` <button type="button" class="fklchip${zu ? '' : ' offen'}" data-fk="lfold" data-id="${task.id}" aria-expanded="${!zu}"`
+  + ` aria-label="${esc(shownTitle(task))}: Punkte ${zu ? 'aufklappen' : 'zuklappen'}" title="${zu ? 'Punkte zeigen' : 'Punkte zuklappen'}">`
+  + `<small>${points.filter(item => item.done).length}/${points.length}</small>${ICON_CHEVRON}</button>`;
+}
+// Punkte einer Liste zum Abhaken (außer eingeklappt)
+function fokusListeHtml(task) {
+ if (!isList(task) || fokusListenZu.has(task.id)) return '';
  const pick = isPickList(task);
  const items = listShownOrder(task);
  if (!items.length) return '';
@@ -111,7 +125,7 @@ function fokusListeHtml(task) {
 function fokusZeileHtml(task) {
  return `<li class="fkzeile${isWaiting(task) ? ' wartet' : ''}"><div class="fkzkopf">`
   + `<button type="button" class="fkrund" data-fk="tdone" data-id="${task.id}" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_TICK}</button>`
-  + `<span class="fkztext">${esc(shownTitle(task))}</span></div>${fokusListeHtml(task)}</li>`;
+  + `<span class="fkztext">${esc(shownTitle(task))}</span>${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
 }
 function fokusKarteHtml(card) {
  const offen = openTodosOf(card);
@@ -139,7 +153,7 @@ function fokusToDoHtml(task) {
  const waiting = isWaiting(task) ? '<p class="fkhinweis">Wartet noch auf etwas davor.</p>' : '';
  return `<div class="fkmitte">`
   + `<button type="button" class="fkcheck" data-fk="done" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_FOKUS_CHECK}</button>`
-  + `<h2 class="fktitel">${esc(shownTitle(task))}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
+  + `<h2 class="fktitel">${esc(shownTitle(task))}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
   + `<textarea class="fknotiz" data-id="${task.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu diesem To-Do">${esc(task.note || '')}</textarea>`
   + `</div>`;
 }
@@ -207,6 +221,12 @@ function fokusClick(event) {
  else if (act === 'tdone') fokusAbhaken(button.dataset.id);
  else if (act === 'weiter') fokusWeiter();
  else if (act === 'lcheck') { fokusSchritte.push({ snap: snapshot(), id: fokusId }); toggleListItem(button.dataset.id, button.dataset.i); }
+ else if (act === 'lfold') {
+  const id = button.dataset.id;
+  if (!fokusListenZu.delete(id)) fokusListenZu.add(id);
+  renderFokus();
+  $(`#fokus [data-fk="lfold"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+ }
  else if (act === 'kette' || act === 'rest') {
   if (act === 'kette') fokusKetteOffen = !fokusKetteOffen; else fokusRestOffen = !fokusRestOffen;
   renderFokus();

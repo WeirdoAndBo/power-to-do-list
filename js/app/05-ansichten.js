@@ -124,11 +124,14 @@ function todaySwitchHtml(task, mini) {
  }
  // Nur mit „Planungsmodus“ an, in der Übersicht und im Tagesplan gleich (Hauptschalter im Kopf)
  if (!state.planen) return '';
- const day = task.today ? shownDayOf(task) : '';
- const showDay = task.today && (planWindow().length > 1 || day !== todayKey());
- const what = task.today ? dayLabel(day) : '';
- return `<button class="today${mini ? ' tmini' : ''}${showDay ? ' hasday' : ''}" role="switch" aria-checked="${!!task.today}"`
-  + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: ${task.today ? `geplant für ${what}` : 'planen'}"`
+ // Ein wiederholtes To-Do, das nur zusätzlich an einem späteren Tag eingeplant ist (task.repExtra), zeigt diesen Tag
+ const extra = task.today ? '' : repExtraOf(task).find(key => key > todayKey() && planWindow().includes(key)) || '';
+ const planned = !!task.today || !!extra;
+ const day = task.today ? shownDayOf(task) : extra;
+ const showDay = planned && (planWindow().length > 1 || day !== todayKey());
+ const what = planned ? dayLabel(day) : '';
+ return `<button class="today${mini ? ' tmini' : ''}${showDay ? ' hasday' : ''}" role="switch" aria-checked="${planned}"`
+  + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: ${planned ? `geplant für ${what}` : 'planen'}"`
   + ` title="${planWindow().length > 1 ? 'Tag wählen' : 'Für heute'} – mit allen Vorher-To-Dos">`
   + `${showDay ? `<span>${esc(dayLabel(day, true))}</span>` : ''}<i></i></button>`;
 }
@@ -771,17 +774,17 @@ function heuteViewHtml() {
   return label === 'Heute' || label === 'Morgen' ? `${label} · ${weekday} ${date.getDate()}.${date.getMonth() + 1}.` : label;
  };
  // Wiederholte To-Dos stehen bei Mehrtagesplanung an jedem späteren Tag des Zeitraums, an dem sie dran
- // sind. In den Plan kommen sie erst an dem Tag selbst (applyRepeats). Wer es für diesen Tag schon von Hand
+ // sind (laut Wiederholung oder zusätzlich von Hand eingeplant, isRepDay). In den Plan kommen sie erst an dem Tag selbst (applyRepeats). Wer es für diesen Tag schon von Hand
  // eingeplant hat, sieht nur die echte Karte.
  // Sie sehen aus wie die anderen Karten späterer Tage (gestrichelt, .dlater), mit Tagesschalter. Ihn
  // ausschalten = an diesem Tag nicht von selbst einplanen (task.repSkip), die Karte bleibt blass stehen (.rskip),
  // einschalten = doch. Wiederholte Themenkarten stehen dort mit allen To-Dos, die an dem Tag mitkämen.
  const repeating = multi ? [...allTasks(), ...allCards()].filter(isRepeating) : [];
- const dueCards = key => repeating.filter(t => isCard(t) && isDueOn(t.rep, key));
+ const dueCards = key => repeating.filter(t => isCard(t) && isRepDay(t, key));
  const repeatsOn = key => {
   if (key <= todayKey() || !planWindow().includes(key)) return [];
   const cardsDue = new Set(dueCards(key));
-  return repeating.filter(t => isDueOn(t.rep, key) && !(t.today && !t.done && shownDayOf(t) === key) && !repWaitsOnNormal(t)
+  return repeating.filter(t => isRepDay(t, key) && !(t.today && !t.done && shownDayOf(t) === key) && !repWaitsOnNormal(t)
    && !(!isCard(t) && cardsDue.has(cardOf(t))));
  };
  const repeatCard = (task, key, n) => {
@@ -790,7 +793,7 @@ function heuteViewHtml() {
   const skipped = (task.repSkip || []).includes(key);
   // Heute abgehakt gilt nur für heute. An einem späteren fälligen Tag steht die Wiederholung offen da
   // (gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt).
-  const fresh = t => t.done && isRepeating(t) && isDueOn(t.rep, key) ? { ...t, done: false, doneAt: null } : t;
+  const fresh = t => t.done && isRepeating(t) && isRepDay(t, key) ? { ...t, done: false, doneAt: null } : t;
   const rows = (isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task]).map(fresh);
   previewDay = { key, id: task.id, on: !skipped };
   let html;

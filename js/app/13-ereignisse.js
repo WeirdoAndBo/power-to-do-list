@@ -105,9 +105,11 @@ document.addEventListener('toggle', event => {
 // Planungsschalter geklickt
 // Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
 // Kommende Wiederholung an einem Tag auslassen oder doch einplanen (Schalter im Mehrtagesplan)
+// Ist es dort nur zusätzlich von Hand eingeplant (task.repExtra), nimmt Ausschalten den Tag wieder heraus.
 function toggleRepeatSkip(id, day) {
  const task = getTask(id);
  if (!task || !DAY_KEY_PATTERN.test(day || '')) return;
+ if (repExtraOf(task).includes(day) && !isDueOn(task.rep, day)) { toggleRepeatExtra(task, day); return; }
  undoSnapshot = snapshot();
  const skip = new Set(task.repSkip || []);
  if (skip.has(day)) skip.delete(day); else skip.add(day);
@@ -116,10 +118,23 @@ function toggleRepeatSkip(id, day) {
  render();
  toast(skip.has(day) ? `${dayLabel(day)} ausgelassen.` : `${dayLabel(day)} wieder eingeplant.`, true);
 }
+// Wiederholtes To-Do zusätzlich an einem späteren Tag einplanen, an dem es sonst nicht dran ist (task.repExtra),
+// oder diesen Tag wieder herausnehmen. Die Wiederholung und ein Platz im heutigen Tagesplan bleiben.
+function toggleRepeatExtra(task, day) {
+ undoSnapshot = snapshot();
+ const on = !repExtraOf(task).includes(day);
+ setRepeatExtra(task, day, on);
+ if (on) task.backlog = false;
+ if (on && cardOf(task)) cardOf(task).backlog = false;
+ save();
+ render();
+ toast(on ? `Zusätzlich ${dayLabel(day)} eingeplant. Die Wiederholung bleibt.` : `${dayLabel(day)} wieder herausgenommen.`, true);
+}
 function toggleToday(id, button, day) {
  const task = getTask(id);
  if (!task) return;
  if (day === undefined && planWindow().length > 1 && button && button.isConnected) { openDayPicker(button, id); return; }
+ if (day !== undefined && canPlanRepeatExtra(task, day)) { toggleRepeatExtra(task, day); return; }
  const wasInBacklog = !!(cardOf(task) || task).backlog;
  const on = day === undefined ? !task.today : !(task.today && shownDayOf(task) === day);
  const count = setToday(id, on, day);
@@ -143,14 +158,17 @@ function toggleToday(id, button, day) {
 // Tagesschalter. Der Schalter faltet sich nach links zu einem Schalter pro Tag des Planungszeitraums auf.
 // Antippen eines Tages plant das To-Do dort ein (oder nimmt es, wenn es dort schon steht, wieder heraus) und faltet
 // alles wieder zu dem einen Schalter zusammen. Tippen daneben schließt, ohne etwas zu ändern.
+// Ein wiederholtes To-Do kann zusätzlich an weiteren Tagen eingeplant sein (task.repExtra), die sind mit angehakt.
 function openDayPicker(button, id) {
  const task = getTask(id);
  if (!task) return;
  const current = task.today ? shownDayOf(task) : '';
+ const extra = repExtraOf(task);
  const html = planWindow().map(key => {
   const date = dateOfKey(key);
-  return `<button role="menuitemradio" class="dpick" data-act="todayday" data-id="${id}" data-day="${key}" aria-checked="${key === current}"`
-   + ` aria-label="${esc(dayLabel(key))}${key === current ? ' (ausgewählt, nochmal tippen = herausnehmen)' : ''}">`
+  const on = key === current || extra.includes(key);
+  return `<button role="menuitemradio" class="dpick" data-act="todayday" data-id="${id}" data-day="${key}" aria-checked="${on}"`
+   + ` aria-label="${esc(dayLabel(key))}${on ? ' (ausgewählt, nochmal tippen = herausnehmen)' : ''}">`
    + `<b>${esc(dayLabel(key, true))}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small><i></i></button>`;
  }).join('');
  openPopMenu(button, html, `${task.t}: Tag wählen`);
