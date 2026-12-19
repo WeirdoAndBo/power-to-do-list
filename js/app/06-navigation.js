@@ -273,7 +273,7 @@ addEventListener('resize', () => { syncDockHeight(); fitColumns(); fitDayColumns
 /* Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
    ihrer Oberkante auf der Seite (nicht im Fenster). So sieht man das Ende der Spalte, ohne die Seite zu schieben.
    Steht der Bereich weit unten, ist die Spalte mindestens 300 px hoch; dann schiebt man die Seite ein Stück. */
-const DOCK_OVERLAP = 22; // = Rundung der Leiste unten (.qbar, border-radius in app.css)
+const DOCK_OVERLAP = 22; // = Rundung der Leiste unten (.qbar, border-radius in css/eingabe.css)
 function fitColumns() {
  const col = document.querySelector('#cols > .col');
  if (!col) return;
@@ -502,7 +502,7 @@ function fabInputKeys(event) {
  if (event.key === 'Escape') { event.preventDefault(); setFabOpen(false); }
 }
 // Beim Wischen durch die Spalten den passenden Knopf in der Kategorie-Navigation markieren
-// (14 = Abstand zwischen Spalten in px, siehe .cat .cols in app.css)
+// (14 = Abstand zwischen Spalten in px, siehe .cat .cols in css/uebersicht.css)
 document.addEventListener('scroll', event => {
  const cols = event.target;
  if (!cols || cols.id !== 'cols') return;

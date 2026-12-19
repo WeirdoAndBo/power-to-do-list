@@ -5,7 +5,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Auf einen Blick
 
 - Keine Werkzeuge nötig: kein Build, kein npm, keine Bibliotheken. Datei ändern, Browser neu laden, fertig.
-- Die Logik steht in **`js/app/`**, aufgeteilt in 15 nummerierte Teile (siehe „Welche Datei enthält was“), die ganze Gestaltung in **`css/app.css`**. Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
+- Die Logik steht in **`js/app/`**, aufgeteilt in 15 nummerierte Teile (siehe „Welche Datei enthält was“), die Gestaltung in **`css/`**, aufgeteilt nach Orten der App (siehe „Welche CSS-Datei enthält was“). Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
 - Der Zustand der App ist ein einziges Objekt `state`. Jede Änderung folgt demselben Muster:
   **`state` ändern → `save()` → `render()`**.
 - Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `todoCardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
@@ -14,7 +14,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 
 ```
 index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
-css/app.css            Gestaltung (Farben ganz oben in :root)
+css/                   Gestaltung, 11 Dateien nach Orten der App (Farben in css/grundlagen.css)
 js/app/01-… bis 15-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung (Teile in Ladereihenfolge)
 js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
 js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
@@ -141,7 +141,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `12-sicherung.js` | Kurzbefehle des App-Symbols, Einstellungen, Export und Import | `syncShortcuts`, `settingsDialog`, `exportData`, `readBackup`, `importFile` |
 | `13-ereignisse.js` | Verteilerstelle für Finger und Tasten, alle Klicks auf Knöpfe (`data-act`), Doppeltippen, Rechtsklick, Tastenkürzel | `VERTEILER`, der Klick-Empfänger mit dem großen `switch`, `toggleToday`, `toggleBereich`, `openContextMenu`, `todoKey` |
 | `14-start.js` | Start: Daten laden, neuen Tag prüfen, anzeigen, Updates erkennen, Synchronisation starten | `PowerSync.init(...)` |
-| `15-anleitung.js` | Bedienungsanleitung im Menü ⋯: oben „Zum Kennenlernen“ (Aufbau, Elemente und ihr Zweck), darunter Fragen nach Themen mit getrennten Antworten für Handy und Desktop (`anlFor`) und ein Suchfeld; Text in aufklappbaren Abschnitten und die animierten Beispielbilder (HTML/CSS-Nachbauten, Klassen `anl-…`/`ad-…` in `css/app.css`). Wird nach dem Start geladen, legt aber nur Funktionen an. Wer die Bedienung ändert, passt hier den Text an. | `anleitungDialog`, `anleitungHtml`, `ANL_FIGS`, `filterAnleitung` |
+| `15-anleitung.js` | Bedienungsanleitung im Menü ⋯: oben „Zum Kennenlernen“ (Aufbau, Elemente und ihr Zweck), darunter Fragen nach Themen mit getrennten Antworten für Handy und Desktop (`anlFor`) und ein Suchfeld; Text in aufklappbaren Abschnitten und die animierten Beispielbilder (HTML/CSS-Nachbauten, Klassen `anl-…`/`ad-…` in `css/anleitung.css`). Wird nach dem Start geladen, legt aber nur Funktionen an. Wer die Bedienung ändert, passt hier den Text an. | `anleitungDialog`, `anleitungHtml`, `ANL_FIGS`, `filterAnleitung` |
 | `16-fokus.js` | Fokusmodus: einfarbiges Overlay `#fokus` in der Bereichsfarbe mit einem To-Do oder einer ganzen Themenkarte (Startklares offen, Rest eingeklappt, Listen erst ganz und per Pfeil-Chip nur im Fokus einklappbar: `fokusListenZu`). Abhaken führt ohne Rückfrage erst zum nächsten Kettenglied, dann zum obersten machbaren To-Do des Tagesplans (`fokusQueue`), der Pfeil rechts springt weiter, „Muss erst etwas anderes …?“ kettet ein To-Do davor, Rückgängig nimmt alles zurück. Start: Play-Knopf `.fkplay` rechts an jedem To-Do im Tagesplan (mit Planungsmodus an steht der Planungsschalter davor), „Fokus starten“ im Overlay ⋯ und im Rechtsklick-Menü von To-Dos und Karten. Wird **vor** `14-start.js` geladen, weil schon der erste `render()` danach fragt. | `startFokus`, `renderFokus`, `fokusQueue`, `fokusAbhaken`, `fokusNachAbhaken`, `fokusWeiter`, `fokusDavor`, `closeFokus` |
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
@@ -164,14 +164,41 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 
 ## Was ändere ich wo?
 
-- **Farben, Schrift, Schatten:** `css/app.css`, Variablen in `:root` ganz oben. `light-dark(hell, dunkel)` setzt die Farbe für hellen und dunklen Modus. Welcher Modus gilt, wählt man im Menü ⋯ → Darstellung (Automatisch = wie das Gerät).
+- **Farben, Schrift, Schatten:** `css/grundlagen.css`, Variablen in `:root`. `light-dark(hell, dunkel)` setzt die Farbe für hellen und dunklen Modus. Welcher Modus gilt, wählt man im Menü ⋯ → Darstellung (Automatisch = wie das Gerät).
 - **Farbauswahl für Bereiche:** `COLORS` in `js/app/01-grundlagen.js`.
 - **Farbe der App beim Installieren:** `theme_color` und `background_color` in `manifest.webmanifest` sowie `theme-color` in `index.html`.
 - **Texte in der App:** stehen direkt im HTML-Text der jeweiligen Funktion in `js/app/`. Am einfachsten im Editor nach dem sichtbaren Text suchen, z. B. „Cool, geschafft!“.
 - **Beispieldaten:** `seed()` in `js/app/03-speichern.js`. Wirkt nur bei neuem Browser oder über Einstellungen → „Beispiel wiederherstellen“.
 - **Wann ein Tag beginnt (4 Uhr):** `DAY_STARTS_AT_HOUR` in `js/app/01-grundlagen.js`.
 
-**CSS:** `css/app.css` ist nach Teilen der App geordnet (Kopf, Bereiche, Listen, Karte, Planungsschalter, Übersicht, Heute, Fokusmodus, Popup …). Jede Klasse ist an einer Stelle beschrieben. Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Untersuchen“: Dort sieht man, welche Regel gewinnt und in welcher Zeile sie steht.
+
+## Welche CSS-Datei enthält was
+
+Die Gestaltung ist auf mehrere Dateien in `css/` verteilt, ohne Build-Schritt: `index.html` lädt jede mit einem eigenen `<link>`, `sw.js` legt sie für den Offline-Betrieb ab. Die Reihenfolge ist in beiden gleich und zählt, weil bei gleich starken Regeln die spätere gewinnt.
+
+| Datei | Inhalt |
+|---|---|
+| `grundlagen.css` | Farben und Schrift (`:root`, hell und dunkel), Grundregeln für die ganze Seite, Hilfsklassen |
+| `bausteine.css` | Alles, was an mehreren Orten gleich aussieht: Knöpfe, Eingabefelder, runder Abhak-Knopf, Fortschrittsring, Planungsschalter an To-Dos und Karten, Hauptschalter „Planungsmodus“ (Bereichskopf und Tagesplan), Symbole der Kategorien, kleines Menü |
+| `karten.css` | Karten und To-Dos, wie sie in Übersicht und Tagesplan gleich aussehen: Grundform, Themenkarte, To-Do-Zeile, Ketten, Listen, gespiegelte, wiederholte und getimte To-Dos, Markierungen, „+“-Linien, Bearbeitungsmodus, Erledigtes |
+| `seitenrahmen.css` | Kopfzeile, Umschalter Übersicht / Tagesplan, Menü der App mit Synchronisation, Hinweis unten („Rückgängig“) |
+| `eingabe.css` | Neue To-Dos eingeben: Schnelleingabe unten (Handy), runder „+“-Knopf (Desktop), Menü am „+“, Feld „Neues To-Do“ am Ende einer Spalte |
+| `uebersicht.css` | Übersicht: Bereiche, Kopf eines offenen Bereichs, Filter, Kategorie-Navigation, Kategorie-Spalten, Abschnitte, Umbenennen |
+| `tagesplan.css` | Tagesplan: Rahmen, Kopf, Tagesspalten und was an Karten nur dort anders ist |
+| `fokus.css` | Fokusmodus |
+| `popups.css` | Popups und Overlays: Grundform, Overlay hinter ⋯, Auswahlzeilen, „Neues To-Do“, Markierungen, Freischaltung, weitere Popups |
+| `ziehen.css` | Ziehen mit Maus oder Finger (spät geladen, damit Gezogenes über allem liegt) |
+| `anleitung.css` | Bedienungsanleitung mit den animierten Beispielbildern |
+
+Jede Datei ist innen in Abschnitte gegliedert (`/* ---------- Titel ---------- */`), jeder Abschnitt sagt in einem kurzen Kommentar, wofür er da ist.
+
+**Regeln:**
+
+- **Gleiches steht an einem Ort.** Ein Element, das an mehreren Stellen vorkommt (z. B. der Planungsschalter in Übersicht und Tagesplan), steht mit allen seinen Varianten in `bausteine.css` oder, wenn es zu Karten gehört, in `karten.css`. Die Ortsdateien enthalten nur, was an diesem Ort anders ist.
+- Neue Regeln zum passenden Abschnitt stellen, nicht ans Ende einer Datei.
+- Eine neue CSS-Datei in `index.html` **und** in `FILES` in `sw.js` eintragen, an derselben Stelle der Reihenfolge.
+
+Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Untersuchen“: Dort sieht man, welche Regel gewinnt und in welcher Datei und Zeile sie steht.
 
 ## Speichern und Synchronisation
 

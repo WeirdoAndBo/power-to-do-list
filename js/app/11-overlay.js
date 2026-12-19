@@ -1183,7 +1183,7 @@ function openAppMenu(anchor) {
 }
 // Darstellung Hell / Dunkel / Automatisch (folgt dem System). Pro Gerät gespeichert, nicht synchronisiert:
 // Jedes Gerät hat eigenes Licht und eigene Systemeinstellung. Eigener Schlüssel statt state, damit das Inline-Skript
-// im <head> von index.html das Design vor dem ersten Zeichnen setzen kann. Die Farben selbst: light-dark() in app.css.
+// im <head> von index.html das Design vor dem ersten Zeichnen setzen kann. Die Farben selbst: light-dark() in css/grundlagen.css.
 const THEME_KEY = 'powerliste-theme';
 const THEME_CHOICES = [
  ['auto', 'Automatisch', 'Wie am Gerät eingestellt, wechselt mit'],

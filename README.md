@@ -270,7 +270,7 @@ Wer am Code arbeiten will: Aufbau, Datenmodell und Arbeitsweise stehen in [DEVEL
 
 ```
 index.html             Einstieg der App
-css/app.css            Gestaltung
+css/                   Gestaltung, nach Orten der App aufgeteilt (siehe DEVELOPING.md)
 js/app/                Logik, Ansichten, Export/Import (14 Teile, siehe DEVELOPING.md)
 js/store.js            Laden und Speichern der Liste, merkt sich Änderungen für die Synchronisation
 js/sync.js             Synchronisation: Verschlüsselung, GitHub, Einstellungen, Statusanzeige

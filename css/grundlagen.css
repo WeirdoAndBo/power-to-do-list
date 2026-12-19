@@ -1,0 +1,99 @@
+/* ============================================================================
+   Meine Power-Liste – Gestaltung, Teil 1: Grundlagen
+   Ruhig, freundlich, aufgeräumt. Wenig Text, viel Luft. Helles Grau-Weiß, tiefe Tinte,
+   Bereiche als sanfte Farbtöne, abgerundete Systemschrift (funktioniert offline).
+
+   Die Gestaltung ist auf mehrere Dateien in css/ verteilt. index.html lädt sie in dieser
+   Reihenfolge (spätere Dateien gewinnen bei gleicher Spezifität):
+     grundlagen    Farben, Schrift, Grundregeln, Hilfsklassen
+     bausteine     was an mehreren Orten vorkommt: Knöpfe, Felder, Abhak-Kreis, Planungsschalter, Menüs
+     karten        Karten, To-Do-Zeilen, Ketten, Listen, „+“-Linien, Bearbeitungsmodus
+     seitenrahmen  Kopfzeile, Umschalter Übersicht/Tagesplan, Menü der App, Hinweis unten
+     eingabe       Schnelleingabe, runder „+“-Knopf, Feld „Neues To-Do“ am Spaltenende, Menü am „+“
+     uebersicht    Bereiche, Bereichskopf, Kategorie-Spalten und ihre Abschnitte
+     tagesplan     Tagesplan mit Kopf, Tagesspalten und Karten
+     fokus         Fokusmodus
+     popups        Popups und Overlays
+     ziehen        alles, was beim Ziehen mit Maus oder Finger zu sehen ist
+     anleitung     Bedienungsanleitung und ihre Beispielbilder
+
+   LESEHILFE (siehe auch DEVELOPING.md)
+   - Farben, Schrift und Schatten: die Variablen in :root direkt hier drunter.
+     light-dark(hell, dunkel) = erster Wert im hellen, zweiter im dunklen Modus.
+   - --c ist die Farbe des jeweiligen Bereichs. Sie wird im HTML pro Element gesetzt
+     (style="--c:…") und gilt dann für alles darin.
+   - Jedes Element ist an EINER Stelle beschrieben, auch wenn es an mehreren Orten vorkommt
+     (dann in bausteine.css). Im Editor über alle Dateien nach dem Klassennamen suchen, z. B. „.today“.
+   - Bildschirmbreiten: @media(max-width:600px) = Handy, @media(min-width:601px) = Desktop.
+     (hover:hover) = mit Maus, (hover:none) = nur Finger.
+   ============================================================================ */
+
+/* ---------- Farben und Schrift ---------- */
+:root{
+color-scheme:light dark;
+--bg:light-dark(#f4f5f7,#141618);           /* Hintergrund der Seite */
+--card:light-dark(#fff,#1e2124);            /* Karten, Popups */
+--ink:light-dark(#1c1f23,#eceef0);          /* Schrift */
+--mute:light-dark(#6b7178,#9aa1a8);         /* leise Schrift, Symbole */
+--line:light-dark(#e4e6ea,#2c3035);         /* feine Linien */
+--soft:light-dark(#eceef1,#25292d);         /* sanfte Flächen, z. B. beim Drüberfahren */
+--acc:light-dark(#1c1f23,#eceef0);          /* Hauptknöpfe */
+--accInk:light-dark(#fff,#141618);          /* Schrift auf Hauptknöpfen */
+--neutral:light-dark(#2f3439,#3b4148);      /* Plus der Schnelleingabe, wenn kein Bereich offen ist (Anthrazit) */
+--shadow:0 1px 2px rgb(20 25 30/.05),0 4px 14px rgb(20 25 30/.05);
+--orange:light-dark(#e8892f,#f0a050);
+--orangeInk:#fff;
+--placeholder:color-mix(in srgb,var(--mute) 9%,transparent);
+--placeholderLine:color-mix(in srgb,var(--mute) 38%,transparent)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+/* Schrift auf der Bereichsfarbe (--on): weiß, bei hellen Farben (z. B. aus der bunten Reihe) dunkel.
+   --cd = Bereichsfarbe als Schrift auf Weiß, --ct = als Schrift auf getöntem Grund (hell: dunkler, dunkel: wie sie ist).
+   Die gedeckten Farben sind alle dunkler als die Schwelle 0,65 und behalten weiße Schrift. Ohne „relative Farben“
+   im Browser bleibt die Schrift weiß (var(--on,#fff)). */
+@supports (color: oklch(from red calc(l * 1) c h)){
+ *,::before,::after{--on:oklch(from var(--c) clamp(.235,(.65 - l) * 1000,1) 0 0 / 1);--cd:oklch(from var(--c) min(l,.6) c h / 1);--ct:light-dark(var(--cd),var(--c))}
+ /* Handy: Die Sammlung ist nur getönt. Im dunklen Modus ist ihr Grund dunkel, die Schrift darauf deshalb immer weiß. */
+ @media(max-width:600px){
+  .cat .col.colsammlung,.cat .col.colsammlung :is(.colhead,.colhead *,.empty,.zlabel,summary,.dclear,.addcol,.colnew,.colnewin,.rowins,.rowins *,.dropgap,.colarrow,.colarrow *){
+   --on:light-dark(oklch(from var(--c) clamp(.235,(.65 - l) * 1000,1) 0 0 / 1),#fff)}
+ }
+}
+*{box-sizing:border-box;min-width:0}
+/* Desktop: Sind in der Übersicht alle Bereiche zugeklappt, hat die oberste Leiste zur dunklen Kopfzeile
+   denselben Abstand wie links und rechts zum Fensterrand (--edgegap = .wrap 8px + #acc-Rand = --rim).
+   Ist ein Bereich offen, stehen oben 8px: so viel Abstand, wie deskScrollBereichToTop jedem anderen Bereich
+   unter der Kopfzeile lässt. */
+@media(min-width:601px){
+ :root{--topbar:52px;--teaser:0px;--colgap:10px;--rim:26px;--edgegap:var(--rim)}
+}
+
+/* ---------- Grundregeln für die ganze Seite ---------- */
+/* Nichts darf seitlich über den Bildschirm hinausragen (auf dem Handy sonst seitlich verschiebbar) */
+html{overflow-x:hidden}
+body{margin:0;max-width:100%;background:var(--bg);color:var(--ink);font:15px/1.5 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--c,#5b8def) 70%,transparent);outline-offset:2px;border-radius:12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.foot{color:var(--mute);font-size:13px;text-align:center;margin:-90px 0 110px;min-height:1em}
+/* Kopf der Seite: Name nur, solange alle Bereiche zu sind */
+@media(max-width:600px){
+ .wrap{position:relative;display:flex;flex-direction:column}
+}
+/* Desktop: Ein offener Bereich füllt die Höhe bis unten, ohne Streifen des nächsten Bereichs (--teaser: 0) */
+@media(min-width:601px){
+ body{padding-top:var(--topbar)}
+ .wrap{max-width:none;padding:0 8px}
+}
+
+/* ---------- Hilfsklassen ----------
+   .wide/.narrow: Text nur am Desktop bzw. nur am Handy (wideNarrow() in js/app/05-ansichten.js). .noanim: Einstellung
+   „Sanfte Animationen“ aus. */
+/* Einstellung „Sanfte Animationen“ aus */
+.noanim *,.noanim *::before{transition:none!important;animation:none!important}
+.narrow{display:none}
+@media(max-width:600px){
+ .wide{display:none}
+ .narrow{display:inline}
+}

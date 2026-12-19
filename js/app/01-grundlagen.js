@@ -51,7 +51,7 @@ const COLORS = ['#4b70b9', '#8f6c35', '#7b67a5', '#3f7d6a', '#a45f57', '#367b8a'
 // sie im hellen und im dunklen Modus passen (der Hintergrund scheint durch)
 const PALE_COLORS = COLORS.map(c => c + '80');
 // Bunte Reihe: kräftige, fröhliche Farben (Sonne, Blumen, Himmel, Meer, Wald). Die Namen stehen nur hier im Code,
-// nicht in der App. Helle Farben bekommen automatisch dunkle Schrift (--on in css/app.css), dunkle weiße;
+// nicht in der App. Helle Farben bekommen automatisch dunkle Schrift (--on in css/grundlagen.css), dunkle weiße;
 // jede hat mit ihrer Schrift mindestens 4,5 : 1.
 const BRIGHT_COLORS = [
  '#ffc914', // Sonnengelb

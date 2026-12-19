@@ -7,7 +7,7 @@
       geht Schritt für Schritt und nennt alle Wege. Unterscheiden sich Handy und Desktop, gibt es zwei getrennte
       Mini-Antworten (anlFor), damit man nur die für sein Gerät lesen muss.
    Das Suchfeld oben blendet alles aus, was das Gesuchte nicht enthält. Die Beispielbilder sind kleine Nachbauten aus HTML
-   und CSS (Klassen anl-… und ad-… in css/app.css), keine Bilddateien: Sie folgen Hell und Dunkel, gehen offline
+   und CSS (Klassen anl-… und ad-… in css/anleitung.css), keine Bilddateien: Sie folgen Hell und Dunkel, gehen offline
    und machen die App kaum größer. Eine Animation läuft einmal, wenn ihr Abschnitt aufgeht, und mit
    „Nochmal zeigen“ wieder. Ohne Animationen (Menü ⋯ → Sanfte Animationen aus) steht das Bild still im Endzustand.
    Wer etwas an der App ändert, das hier beschrieben ist, passt den Text hier mit an. */
