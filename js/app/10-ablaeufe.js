@@ -63,7 +63,7 @@ async function toggleDone(id, mirrorEl = null) {
  const els = [...new Set([document.querySelector(`#acc .titem:not(.mirror)[data-id="${id}"], #acc .card[data-id="${id}"]`), mirrorEl])].filter(Boolean);
  // Ein wiederholtes To-Do, das noch wiederkommt, bleibt in den Spalten offen stehen (looksOpen) und gilt nur im
  // Tagesplan als erledigt. Dort wandert es wie alles nach „Heute geschafft“.
- const stays = isRepeating(task) && !!nextDueAfter(task.rep, todayKey()) && state.view !== 'heute';
+ const stays = isRepeating(task) && !!nextRepDayAfter(task, todayKey()) && state.view !== 'heute';
  if (els.length && state.anim && !stays) {
   els.forEach(el => {
    el.querySelector('.check')?.setAttribute('aria-checked', 'true');
@@ -88,7 +88,7 @@ async function toggleDone(id, mirrorEl = null) {
 }
 // „Wieder morgen.“ / „Wieder Mo 21.12.“ (nächster fälliger Tag eines wiederholten To-Dos)
 function againText(task) {
- const next = nextDueAfter(task.rep, todayKey());
+ const next = nextRepDayAfter(task, todayKey());
  if (!next) return '';
  const text = dueText(next);
  return `Wieder ${text === 'Morgen' ? 'morgen' : text}.`;
@@ -340,7 +340,7 @@ const KIND_ICONS = {
  theme: ICON_CARD_SMALL
 };
 const kindOf = task => isCard(task) ? 'theme' : isList(task) ? 'list' : 'single';
-const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'due', 'dueAuto', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
+const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'due', 'dueAuto', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
 // Wiederholung, Wichtig und Tagesplan von from auf to übertragen (bei from danach weg)
 function passKindFields(from, to) {
  KIND_FIELDS.forEach(key => {
