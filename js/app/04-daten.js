@@ -696,9 +696,23 @@ const getHeadSet = id => headSets().find(set => set.id === id);
 const isDayHeadText = text => HEADING_PATTERN.test(text || '');
 const headSetDays = set => Array.isArray(set.days) ? set.days : ALL_WEEKDAYS;
 const headSetWants = (set, day) => !!set.on && set.heads.length > 0 && headSetDays(set).includes(weekdayOfKey(day));
+/* Pausenbalken: ein Abschnitt mit pause: true. Entsteht aus einem Eintrag „Pause: Text“ (auch als Zeile eines Sets);
+   der Text darf fehlen, dann bleibt der Balken leer. Alle Pausenbalken haben dieselbe Farbe (state.pauseColor, eine
+   der Bereichsfarben, Standard ein ruhiges Blau), einstellbar per Doppeltipp auf einen Balken (pauseDialog). */
+const PAUSE_PATTERN = /^\s*pause\s*:\s*/i;
+const isPauseText = text => PAUSE_PATTERN.test(text || '');
+const PAUSE_COLOR = '#4b70b9';
+const pauseColor = () => state.pauseColor || PAUSE_COLOR;
+// Text und Art eines Abschnitts aus einer Eingabe oder Zeile eines Sets („---“ davor darf sein)
+function setDayHeadText(head, text) {
+ const line = String(text || '').replace(HEADING_PATTERN, '');
+ if (isPauseText(line)) { head.pause = true; head.t = line.replace(PAUSE_PATTERN, '').trim(); }
+ else { delete head.pause; head.t = line.trim(); }
+ return head;
+}
 function addDayHead(text, day, order = nextTodayOrder(), set = null) {
  if (!Array.isArray(state.dayHeads)) state.dayHeads = [];
- const head = { id: uid(), t: text, day, order, ...(set ? { set } : {}) };
+ const head = setDayHeadText({ id: uid(), t: '', day, order, ...(set ? { set } : {}) }, text);
  state.dayHeads.push(head);
  return head;
 }
@@ -753,7 +767,7 @@ function refreshHeadSet(set) {
  const days = [...new Set((state.dayHeads || []).filter(h => h.set === set.id).map(h => h.day))];
  days.forEach(day => {
   const placed = setHeadsOn(set, day);
-  placed.forEach((h, i) => { if (i < set.heads.length) h.t = set.heads[i]; else dropDayHeads(x => x !== h); });
+  placed.forEach((h, i) => { if (i < set.heads.length) setDayHeadText(h, set.heads[i]); else dropDayHeads(x => x !== h); });
   const last = placed.length ? placed[Math.min(placed.length, set.heads.length) - 1] : null;
   set.heads.slice(placed.length).forEach((text, i) => addDayHead(text, day, last ? last.order + (i + 1) / (set.heads.length + 1) : nextTodayOrder() + i, set.id));
  });

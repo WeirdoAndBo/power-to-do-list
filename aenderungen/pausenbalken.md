@@ -1,0 +1,2 @@
+stufe: neu
+- **Pausenbalken im Tagesplan, ab {version}**: Ein Eintrag im Tagesplan, der mit „Pause:“ beginnt (zum Beispiel „Pause: Mittagessen“), wird ein farbiger Balken ohne runde Ecken, so breit wie die Linie eines Abschnitts, mit dem Text in der Mitte. Ohne Text bleibt der Balken leer. Er lässt sich ziehen wie ein Abschnitt und geht auch als Zeile in einem Abschnittsset. Doppelt antippen öffnet Text und Farbe (die Farben der Bereiche, zum Löschen ebenfalls dort); die gewählte Farbe gilt für alle vorhandenen und neuen Pausenbalken. Voreingestellt ist ein ruhiges Blau.

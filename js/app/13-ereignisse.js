@@ -386,6 +386,7 @@ document.addEventListener('click', event => {
   case 'ldel': deleteListItem(id, button.dataset.i); break;
   case 'lren': if (secondTap(button)) startItemEdit(button); break;
   case 'dhren': if (secondTap(button)) startDayHeadEdit(button); break;
+  case 'dpren': if (secondTap(button)) pauseDialog(id); break;
   case 'dhdel': {
    const head = getDayHead(id);
    if (!head) break;
@@ -522,6 +523,11 @@ function titleKeys(event) {
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.dht[data-act="dhren"]')) {
   event.preventDefault();
   startDayHeadEdit(event.target);
+  return;
+ }
+ if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.dpt[data-act="dpren"]')) {
+  event.preventDefault();
+  pauseDialog(event.target.dataset.id);
   return;
  }
  if (event.target.matches('.tab[data-i]') && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {

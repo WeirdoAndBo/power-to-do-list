@@ -877,7 +877,7 @@ function headSetsHtml(warn = null) {
  };
  return `<div class="hset">${headSets().map(block).join('')}`
   + `<button type="button" class="btn ghost hsnew" data-ov="hsnew">+ Neues Abschnittsset</button>`
-  + `<p class="snote">Teilt deine Tage in Abschnitte, z. B. Morgens, Mittag, Abend. Sie stehen oben im Tag, die To-Dos ziehst du hinein. Wiederholte To-Dos stehen dann auch an den anderen Tagen mit diesem Set im selben Abschnitt. Einzelne Abschnitte gehen auch direkt im Tagesplan: einen Eintrag mit „---“ beginnen, z. B. „---Nachmittag“.</p></div>`;
+  + `<p class="snote">Teilt deine Tage in Abschnitte, z. B. Morgens, Mittag, Abend. Sie stehen oben im Tag, die To-Dos ziehst du hinein. Wiederholte To-Dos stehen dann auch an den anderen Tagen mit diesem Set im selben Abschnitt. Einzelne Abschnitte gehen auch direkt im Tagesplan: einen Eintrag mit „---“ beginnen, z. B. „---Nachmittag“. Eine Zeile oder ein Eintrag mit „Pause:“ wird ein Pausenbalken, z. B. „Pause: Mittagessen“.</p></div>`;
 }
 // Text aus dem Feld „Abschnitte“: eine Zeile pro Abschnitt, „---“ davor darf man weglassen
 const headLines = text => text.split('\n').map(line => line.replace(HEADING_PATTERN, '').trim()).filter(Boolean);

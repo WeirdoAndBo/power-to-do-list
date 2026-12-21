@@ -33,12 +33,12 @@ function enterEntry(input, place, asTheme = false) {
  return task;
 }
 // Im Tagesplan: Ein Eintrag, der mit „---“ beginnt, wird kein To-Do, sondern ein Abschnitt (Zwischenüberschrift)
-// für diesen Tag (addDayHead). Gibt true zurück, wenn es einer war.
+// für diesen Tag, einer mit „Pause:“ ein Pausenbalken (addDayHead). Gibt true zurück, wenn es einer war.
 function enterDayHead(input, day) {
  const text = input.value.trim();
- if (!isDayHeadText(text)) return false;
+ if (!isDayHeadText(text) && !isPauseText(text)) return false;
  undoSnapshot = snapshot();
- addDayHead(text.replace(HEADING_PATTERN, ''), day);
+ addDayHead(text, day);
  input.value = '';
  save();
  render();
@@ -471,6 +471,30 @@ function startItemEdit(el) {
   value: item.t, label: 'Punkt bearbeiten', empty: 'allow',
   save: text => { if (text) item.t = text; else task.list = task.list.filter(x => x !== item); }
  });
+}
+// Pausenbalken: Doppeltipp öffnet ein kleines Popup mit dem Text und den Farben der Bereiche. Die Farbe gilt für alle
+// Pausenbalken, auch für alle, die noch kommen (state.pauseColor).
+async function pauseDialog(id) {
+ const head = getDayHead(id);
+ if (!head) return;
+ const color = pauseColor();
+ const r = await modal(`<h2>Pausenbalken</h2>`
+  + `<input class="field" name="t" value="${esc(head.t)}" placeholder="Text (darf leer bleiben)" aria-label="Text des Pausenbalkens" autocomplete="off">`
+  + `<label class="lbl">Farbe <small>für alle Pausenbalken</small></label><div class="swatches">${colorChoicesHtml(color, COLORS)}</div>`
+  + `<p class="ovsub">Blass</p><div class="swatches pale">${colorChoicesHtml(color, PALE_COLORS)}</div>`
+  + `<p class="ovsub">Bunt</p><div class="swatches bright">${colorChoicesHtml(color, BRIGHT_COLORS)}</div>`
+  + `<p class="ovsub">Pastell</p><div class="swatches pastel">${colorChoicesHtml(color, PASTEL_COLORS)}</div>`
+  + `<div class="btns">${buttonHtml('del', 'Löschen', 'ghost danger')}${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
+ if (r.v !== 'ok' && r.v !== 'del') return;
+ undoSnapshot = snapshot();
+ if (r.v === 'del') deleteDayHead(head.id);
+ else {
+  head.t = (r.vals.t || '').trim();
+  if (r.vals.color && r.vals.color !== PAUSE_COLOR) state.pauseColor = r.vals.color; else if (r.vals.color) delete state.pauseColor;
+ }
+ save();
+ render();
+ if (r.v === 'del') toast('Pausenbalken gelöscht.', true);
 }
 // Abschnitt im Tagesplan bearbeiten (leer = löschen)
 function startDayHeadEdit(el) {
