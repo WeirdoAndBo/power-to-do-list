@@ -158,7 +158,7 @@ function fokusToDoHtml(task) {
   + `</div>`;
 }
 const fokusDavorHtml = () => `<form class="fkdavor" data-fk="davorform"><label for="fkdavorin">Muss erst etwas anderes gemacht werden, damit du das erledigen kannst?</label>`
- + `<div class="fkfeld"><input id="fkdavorin" class="fkdavorin" placeholder="Das kommt davor …" autocomplete="off" enterkeyhint="done">`
+ + `<div class="fkfeld"><input id="fkdavorin" class="fkdavorin" placeholder=" " autocomplete="off" enterkeyhint="done">`
  + `<button type="submit" class="fkdavorok" aria-label="Davor einfügen">${ICON_ARROW_UP}</button></div></form>`;
 function fokusFertigHtml() {
  return `<div class="fkmitte fkende"><div class="fkcheck fertig" aria-hidden="true">${ICON_FOKUS_CHECK}</div>`
