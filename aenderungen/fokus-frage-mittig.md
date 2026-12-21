@@ -1,0 +1,2 @@
+stufe: fix
+- **Frage im Fokusmodus mittig, ab {version}**: Die Frage „Muss erst etwas anderes gemacht werden …?“ und ihre Linie stehen jetzt mittig direkt unter dem Notizfeld. Beide sind dünner, und die Linie hat dieselbe Farbe wie die Frage. Der Cursor auf der leeren Linie ist weg, er erscheint erst beim Tippen. Am Handy steht der Pfeil zum nächsten To-Do unten in der Mitte statt eng am rechten Rand.

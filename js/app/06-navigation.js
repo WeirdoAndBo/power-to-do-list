@@ -362,6 +362,8 @@ function placeDockAboveKeyboard() {
  dock.style.transform = own ? `translateY(${-covered}px)` : '';
  dock.classList.toggle('kbhide', !!covered && !own);
  document.documentElement.style.setProperty('--kb', covered + 'px');
+ // Fokusmodus: Frage und Linie stehen in der Mitte, die mit der Tastatur schrumpft. Beim Tippen sichtbar halten
+ if (covered && document.activeElement?.matches('#fokus .fkdavorin')) document.activeElement.scrollIntoView({ block: 'nearest' });
 }
 window.visualViewport?.addEventListener('resize', placeDockAboveKeyboard);
 window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
