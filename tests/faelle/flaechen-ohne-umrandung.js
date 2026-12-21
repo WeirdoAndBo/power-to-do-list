@@ -1,6 +1,6 @@
-// Spalten, Balken und Leisten grenzen sich nur durch ihre Fläche ab, ohne hauchdünne Umrandung. Abhakkreise
+// Spalten und Leisten grenzen sich nur durch ihre Fläche ab, ohne hauchdünne Umrandung. Abhakkreise
 // behalten ihre Linie.
-test('Spalten und Balken ohne Umrandung', async () => {
+test('Spalten und Eingabeleiste ohne Umrandung', async () => {
  const own = localStorage.getItem('powerliste-theme');
  const ringOf = el => /0px 0px 0px [\d.]+px/.test(win.getComputedStyle(el).boxShadow);
  try {
