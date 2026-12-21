@@ -20,6 +20,7 @@
    LESEHILFE (siehe auch DEVELOPING.md)
    - Farben, Schrift und Schatten: die Variablen in :root direkt hier drunter.
      light-dark(hell, dunkel) = erster Wert im hellen, zweiter im dunklen Modus.
+     Der Tagesplan hat dieselben Variablen in wärmeren Tönen (body.vheute in tagesplan.css).
    - --c ist die Farbe des jeweiligen Bereichs. Sie wird im HTML pro Element gesetzt
      (style="--c:…") und gilt dann für alles darin.
    - Jedes Element ist an EINER Stelle beschrieben, auch wenn es an mehreren Orten vorkommt
@@ -40,6 +41,8 @@ color-scheme:light dark;
 --acc:light-dark(#1c1f23,#eceef0);          /* Hauptknöpfe */
 --accInk:light-dark(#fff,#141618);          /* Schrift auf Hauptknöpfen */
 --neutral:light-dark(#2f3439,#3b4148);      /* Plus der Schnelleingabe, wenn kein Bereich offen ist (Anthrazit) */
+--leiste:#1d2126;                          /* oberste Leiste: Name, Umschalter Übersicht/Tagesplan */
+--grau:#69727e;                            /* „Bereichsfarbe“ für alles ohne Bereich (GRAY in js/app/01-grundlagen.js) */
 --shadow:0 1px 2px rgb(20 25 30/.05),0 4px 14px rgb(20 25 30/.05);
 --orange:light-dark(#e8892f,#f0a050);
 --orangeInk:#fff;

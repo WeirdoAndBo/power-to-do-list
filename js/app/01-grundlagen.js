@@ -74,8 +74,8 @@ const PASTEL_COLORS = ['#f1d17f', '#f9b07b', '#fd9f91', '#ee8189', '#fe93be', '#
  '#b193e8', '#7d9ff9', '#8fc8f7', '#83d1c9', '#b6d586', '#7aab8b'];
 // Hellere Farben aus älteren Ständen werden beim Laden auf diese umgestellt (migrate).
 const OLD_COLORS = { '#5b8def': '#4b70b9', '#e0a03a': '#8f6c35', '#9b7fd1': '#7b67a5', '#4fae8c': '#3f7d6a', '#e07a6a': '#a45f57', '#3fa3b5': '#367b8a', '#d27fb0': '#966184', '#8a96a3': '#69727e' };
-// Grau für alles ohne Bereich
-const GRAY = '#69727e';
+// Grau für alles ohne Bereich (css/grundlagen.css, im Tagesplan wärmer: css/tagesplan.css)
+const GRAY = 'var(--grau)';
 // Ein „Tag“ beginnt morgens um 4 Uhr, damit späte Abende noch zum Vortag zählen.
 const DAY_STARTS_AT_HOUR = 4;
 const ONE_HOUR = 60 * 60 * 1000; // in Millisekunden
