@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Wärmere Grautöne im Tagesplan, ab 1.34.4**: Alle Grautöne im Tagesplan sind etwas wärmer. Hintergrund und Tagesspalten liegen im hellen Modus zwischen Sand und Grau, Kopf und Leisten sind warmgrau. Im dunklen Modus ist das Grau ein warmes Anthrazit. Die Karten bleiben im hellen Modus weiß, und die Übersicht sieht aus wie bisher.
 - **Eingabefeld im Fokusmodus schlichter, ab 1.34.3**: Unter der Frage „Muss erst etwas anderes gemacht werden …?“ steht statt des umrandeten Felds nur noch eine Linie mit einem Cursor. Der Pfeil zum Einfügen erscheint, sobald etwas im Feld steht. Die Frage selbst ist nicht mehr fett.
 - **Pfeilspitzen am Wiederkehr-Symbol etwas größer, ab 1.34.3**: Die Spitzen der beiden Pfeile am Abhak-Kreis wiederkehrender To-Dos sind im Verhältnis zur Linie etwas größer und dadurch besser zu erkennen. Das gilt auch für das Symbol im Menü am „+“ und in den Einstellungen.
 - **Wiederkehr-Symbol runder, ab 1.34.2**: Die beiden Pfeile am Abhak-Kreis wiederkehrender To-Dos sind weiter geschlossen und lassen nur noch eine kleine Lücke. So wirkt das Symbol wie ein Kreis, passend zu den anderen To-Dos. Das gleiche Symbol im Menü am „+“ und in den Einstellungen ist mit angepasst.
