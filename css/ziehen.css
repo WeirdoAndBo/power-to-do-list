@@ -45,6 +45,8 @@ body.catdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 #daylist.daycols.dragx{scroll-snap-type:none}
 /* Tagesplan: die gezogene Karte hebt sich an, die anderen rücken sanft zur Seite (dragDayCard) */
 #daylist .card.dlift{position:relative;z-index:30}
+/* Gezogener Abschnitt im Tagesplan: hinterlegt, damit er über den Karten lesbar bleibt */
+#daylist .dhead.dlift{z-index:30;background:var(--card);border-radius:10px;padding-left:8px}
 /* Dieselbe Optik hat das Schwebebild .dragghost. .dragx = Spalten, die beim Ziehen mitscrollen: solange nicht
    einrasten. body.dragging-now = es wird gerade irgendetwas gezogen. */
 .dlift{position:relative;z-index:30;translate:var(--dx,0) var(--dy,0);scale:1.03;rotate:.6deg;

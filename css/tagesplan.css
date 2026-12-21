@@ -144,6 +144,21 @@ body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflo
 /* Karten in einer vollen Spalte schrumpfen nicht, die Spalte scrollt stattdessen */
 .dcards>*{flex-shrink:0}
 
+/* ---------- Abschnitte im Tagesplan ----------
+   Zwischenüberschrift eines Tages (.dhead), mit „---“ eingetragen oder aus einem Abschnittsset: ohne Kästchen, in
+   Großbuchstaben wie in Listen, mit einer Linie darunter. Lässt sich ziehen wie eine Karte. */
+#daylist .dhead{position:relative;display:flex;align-items:center;gap:4px;margin:18px 4px 6px;padding:0 0 3px;border-bottom:2px solid color-mix(in srgb,var(--ink) 20%,transparent);cursor:grab}
+#daylist>.dhead:first-child,#daylist .dsec+.dhead{margin-top:4px}
+#daylist .dcards>.dhead{margin:6px 4px 0}
+#daylist .dcards>.dhead:first-child{margin-top:0}
+.dht{flex:1;min-width:0;padding:6px 0 2px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:18px;color:var(--ink);overflow-wrap:break-word;touch-action:manipulation}
+.dht.dhempty{color:var(--mute)}
+.dht .tinput{text-transform:none;letter-spacing:0}
+.dhead .hdel{width:28px;height:28px;opacity:0}
+.dhead:hover .hdel,.dhead .hdel:focus-visible{opacity:.55}
+@media(hover:none){.dhead .hdel{opacity:.45}}
+.dcards:has(.dhead) .dempty{display:none}
+
 /* ---------- Karten im Tagesplan ----------
    Im Tagesplan ist jede Karte ein To-Do (.tc.hc); was danach wartet, klappt der Pfeil auf. Darunter klein das Thema
    in Bereichsfarbe (.hlabel). Eine ganze Themenkarte steht als Päckchen (.pack). .rnext = kommende Tage eines

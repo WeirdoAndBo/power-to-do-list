@@ -848,9 +848,43 @@ function duplicateBereich(id, withTodos) {
  });
 }
 
+/* ---- Tagesplan: Abschnittssets ----
+   Jedes Set (state.headSets) mit Namen, Schalter „An“, seinen Abschnitten (eine Zeile pro Abschnitt) und, wenn es an
+   ist, den Wochentagen, an denen es gilt (alle sind vorgewählt). Wird ein Set an einem Wochentag mit einem anderen
+   kombiniert, fragt ein Hinweis im Set nach (headSetWarn), „Nein“ nimmt die Änderung zurück. */
+const WEEKDAY_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];  // wie weekdayOfKey: 0 = Montag
+const headSetsText = () => {
+ const on = headSets().filter(set => set.on).length;
+ return headSets().length ? `${headSets().length} ${headSets().length === 1 ? 'Set' : 'Sets'}${on ? `, ${on} an` : ''}` : 'Noch keine';
+};
+// Wochentage, an denen set mit anderen eingeschalteten Sets zusammen gilt: [[Wochentag, [andere Sets]], …]
+const headSetClashes = set => set.on && set.heads.length
+ ? headSetDays(set).map(d => [d, headSetsOnWeekday(d).filter(other => other !== set)]).filter(([, others]) => others.length) : [];
+function headSetsHtml(warn = null) {
+ const block = set => {
+  const days = headSetDays(set);
+  const clash = warn && warn.id === set.id ? headSetClashes(set) : [];
+  const others = [...new Set(clash.flatMap(([, list]) => list))];
+  return `<div class="hsblk${set.on ? ' hson' : ''}" data-set="${set.id}">`
+   + `<div class="hstop"><input class="field hsname" name="hsname" data-set="${set.id}" value="${esc(set.name)}" placeholder="Name des Sets" aria-label="Name des Sets" autocomplete="off">`
+   + `<label class="opt hsonopt"><input type="checkbox" name="hson" data-set="${set.id}"${set.on ? ' checked' : ''}><span>An</span></label></div>`
+   + `<textarea class="field hsheads" name="hsheads" data-set="${set.id}" rows="${Math.max(3, set.heads.length)}" placeholder="Morgens&#10;Mittag&#10;Abend" aria-label="Abschnitte von ${esc(set.name)}, einer pro Zeile">${esc(set.heads.join('\n'))}</textarea>`
+   + (set.on ? `<p class="hsdlbl">An diesen Wochentagen</p><div class="wdays" role="group" aria-label="${esc(set.name)} an diesen Wochentagen">`
+    + ALL_WEEKDAYS.map(d => `<label><input type="checkbox" name="hsday" data-set="${set.id}" value="${d}"${days.includes(d) ? ' checked' : ''}><b>${WEEKDAY_SHORT[d]}</b></label>`).join('') + '</div>' : '')
+   + (others.length ? `<div class="hswarn" role="alert"><p>Am ${clash.map(([d]) => WEEKDAY_SHORT[d]).join(', ')} ist auch ${others.map(o => `„${esc(o.name)}“`).join(' und ')} an. Willst du die Sets an diesen Tagen wirklich kombinieren? Dann stehen die Abschnitte beider Sets untereinander.</p>`
+    + `<div class="ovqbtns"><button type="button" class="btn ghost" data-ov="hsundo">Nein</button><button type="button" class="btn pri" data-ov="hskeep">Ja, kombinieren</button></div></div>` : '')
+   + `<button type="button" class="btn ghost hsdel" data-ov="hsdel" data-set="${set.id}">Set löschen</button></div>`;
+ };
+ return `<div class="hset">${headSets().map(block).join('')}`
+  + `<button type="button" class="btn ghost hsnew" data-ov="hsnew">+ Neues Abschnittsset</button>`
+  + `<p class="snote">Teilt deine Tage in Abschnitte, z. B. Morgens, Mittag, Abend. Sie stehen oben im Tag, die To-Dos ziehst du hinein. Wiederholte To-Dos stehen dann auch an den anderen Tagen mit diesem Set im selben Abschnitt. Einzelne Abschnitte gehen auch direkt im Tagesplan: einen Eintrag mit „---“ beginnen, z. B. „---Nachmittag“.</p></div>`;
+}
+// Text aus dem Feld „Abschnitte“: eine Zeile pro Abschnitt, „---“ davor darf man weglassen
+const headLines = text => text.split('\n').map(line => line.replace(HEADING_PATTERN, '').trim()).filter(Boolean);
+
 /* ---- Tagesplan: Einstellungen als Akkordeon ----
    Positionsnummerierung, Planungszeitraum (darunter: Nicht Erledigtes auf den nächsten Tag übertragen, für jeden
-   Zeitraum), Liste leeren. Die Auswahl gilt zur Vorschau gleich (der Tagesplan dahinter zeigt es), „Abbrechen“ nimmt
+   Zeitraum), Liste leeren, Abschnittssets. Die Auswahl gilt zur Vorschau gleich (der Tagesplan dahinter zeigt es), „Abbrechen“ nimmt
    alles zurück, „Fertig“ behält es. */
 async function heuteSettingsDialog(openSec = '') {
  const before = snapshot();
@@ -875,13 +909,40 @@ async function heuteSettingsDialog(openSec = '') {
    + HEUTE_CLEAR_CHOICES.map(([value, label, sub]) => radio('clear', value, label, sub, heuteClear() === value)
     + (value === 'weekly' ? `<div class="wdays" role="radiogroup" aria-label="Wochentag">${weekdays}</div>` : '')).join('')
    + `</div><p class="snote hcarrynote" role="note"${carryOver() ? '' : ' hidden'}>${CARRY_CLEAR_NOTE}</p></div>`,
-   { value: esc(clearText()), open: openSec === 'clear' });
+   { value: esc(clearText()), open: openSec === 'clear' })
+  + ovAccHtml('sets', 'Abschnittssets', headSetsHtml(), { value: esc(headSetsText()), open: openSec === 'sets' });
  const afterAcc = `<p class="snote hsum ovsum" role="status"><b>So wirkt es:</b> <span>${esc(heuteSummaryText())}</span></p>`
   + `<p class="snote">Geleert wird nur, was für einen vergangenen Tag geplant war.</p>`;
  const html = ovShellHtml({ kind: 'heute', accHtml, afterAcc });
+ // Hinweis beim Kombinieren: { id, set: Stand vor der Änderung }
+ let warn = null;
+ const refreshSets = box => {
+  box.querySelector('[data-sec=sets] .accb').innerHTML = headSetsHtml(warn);
+  box.querySelector('[data-sec=sets] .accv').textContent = headSetsText();
+ };
  const onChange = (event, box) => {
   if (event.type !== 'change') return;
   const input = event.target;
+  // Abschnittssets: Name, Abschnitte, an welchen Tagen
+  const set = input.dataset.set && getHeadSet(input.dataset.set);
+  if (set) {
+   const was = JSON.stringify(set);
+   const clashBefore = headSetClashes(set).length;
+   if (input.name === 'hsname') set.name = input.value.trim() || 'Abschnittsset';
+   else if (input.name === 'hsheads') { set.heads = headLines(input.value); refreshHeadSet(set); }
+   else if (input.name === 'hson') set.on = input.checked;
+   else if (input.name === 'hsday') {
+    const day = +input.value;
+    set.days = ALL_WEEKDAYS.filter(d => d === day ? input.checked : headSetDays(set).includes(d));
+   }
+   applyHeadSets();
+   render();
+   // Neu mit einem anderen Set kombiniert: nachfragen
+   if (headSetClashes(set).length > clashBefore) warn = { id: set.id, set: JSON.parse(was) };
+   else if (warn && warn.id === set.id && !headSetClashes(set).length) warn = null;
+   if (input.name === 'hson' || input.name === 'hsday' || warn) refreshSets(box);
+   return;
+  }
   if (input.name === 'carry') { if (input.checked) state.heuteCarry = 'carry'; else delete state.heuteCarry; }
   else if (input.name === 'numbers') { if (input.value === 'on') state.heuteNumbers = true; else delete state.heuteNumbers; }
   else if (input.name === 'clear') { state.heuteClear = input.value; delete state.dailyReset; }
@@ -902,7 +963,37 @@ async function heuteSettingsDialog(openSec = '') {
   box.querySelector('.hcarrynote').hidden = !carryOver();
   box.querySelector('.hsum span').textContent = heuteSummaryText();
  };
- const r = await ovRun(html, {}, onChange);
+ const handlers = {
+  hsnew: (button, box) => {
+   // Das erste Set ist gleich an (alle Wochentage), weitere erst, wenn man sie einschaltet
+   const set = { id: uid(), name: 'Mein Tag', heads: ['Morgens', 'Mittag', 'Abend'], on: !headSets().some(s => s.on), days: ALL_WEEKDAYS.slice() };
+   state.headSets = [...headSets(), set];
+   applyHeadSets();
+   render();
+   refreshSets(box);
+   const name = box.querySelector(`.hsname[data-set="${set.id}"]`);
+   if (name) { name.focus(); name.select(); }
+  },
+  hsdel: (button, box) => {
+   const set = getHeadSet(button.dataset.set);
+   if (!set) return;
+   deleteHeadSet(set.id);
+   if (warn && warn.id === set.id) warn = null;
+   refreshSets(box);
+   render();
+  },
+  hskeep: (button, box) => { warn = null; refreshSets(box); },
+  hsundo: (button, box) => {
+   if (!warn) return;
+   const set = getHeadSet(warn.id);
+   if (set) { Object.keys(set).forEach(k => delete set[k]); Object.assign(set, warn.set); }
+   warn = null;
+   applyHeadSets();
+   render();
+   refreshSets(box);
+  }
+ };
+ const r = await ovRun(html, handlers, onChange);
  if (r.v !== 'ok') { ovDiscard(before); return; }
  state.clearCheck = Date.now();
  save();

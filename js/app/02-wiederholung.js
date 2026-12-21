@@ -142,7 +142,8 @@ function repText(rep, long = false) {
 // wurde (saveDayOrder). Kommt sie an dem Tag in den Tagesplan, steht sie dort (todayOrder). Vergangene Tage fallen heraus.
 function applyRepeats() {
  const today = todayKey();
- let changed = false;
+ // Abschnittssets zuerst: Wiederholtes, das sich einen Abschnitt gemerkt hat, bekommt so heute gleich seinen Platz
+ let changed = applyHeadSets();
  [...allTasks(), ...allCards()].forEach(task => {
   if (task.rep === undefined) return;
   if (!validRep(task.rep)) { delete task.rep; changed = true; return; }
@@ -297,6 +298,8 @@ function clearPastDays() {
  if (state.clearCheck === undefined) state.clearCheck = typeof state.day === 'number' ? state.day : now;
  const moment = carryOver() ? carryClearMoment(now) : lastClearMoment(now);
  state.day = dayStart();
+ // Abschnitte gehören zu genau einem Tag
+ dropPastDayHeads(todayKey(now));
  if (!moment || moment <= state.clearCheck) {
   // Übertragen: Seit der letzten Prüfung hat ein neuer Tag begonnen → Offenes vergangener Tage auf heute,
   // Erledigtes vergangener Tage aus dem Tagesplan

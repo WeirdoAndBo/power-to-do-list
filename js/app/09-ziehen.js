@@ -352,7 +352,8 @@ function dragPreRowGrip(event) {
 // Merkt sich die Reihenfolge der Karten in „Heute“
 // Kommende Wiederholungen (.rnext) merken sich ihren Platz pro Tag in task.repOrder = { 'JJJJ-MM-TT': Zahl },
 // in derselben Zählung wie todayOrder. Kommt der Tag, übernimmt applyRepeats den Platz als todayOrder.
-function saveDayOrder() {
+// moved = die gezogene Karte: Ist sie wiederholt, rückt sie an den anderen Tagen in denselben Abschnitt (followHeadPlace).
+function saveDayOrder(moved = null) {
  const list = $('#daylist');
  if (!list) return;
  // Liegt eine Karte jetzt in einer anderen Tagesspalte, wandert sie auf diesen Tag
@@ -362,7 +363,13 @@ function saveDayOrder() {
   if (task && task.today && shownDayOf(task) !== day) moveToDay(task, day);
  });
  const tasks = [];
- [...list.querySelectorAll('.card, .rnext')].forEach((cardEl, i) => {
+ [...list.querySelectorAll(DAY_CARDS)].forEach((cardEl, i) => {
+  // Abschnitt: neuer Platz, bei Mehrtagesplanung auch der Tag der Spalte, in der er jetzt liegt
+  if (cardEl.classList.contains('dhead')) {
+   const head = getDayHead(cardEl.dataset.id);
+   if (head) { head.order = i + 1; head.day = cardEl.closest('.dcards')?.dataset.day || head.day; }
+   return;
+  }
   const task = getTask(cardEl.dataset.id);
   if (!task) return;
   if (cardEl.classList.contains('rnext')) task.repOrder = { ...task.repOrder, [cardEl.dataset.day]: i + 1 };
@@ -379,6 +386,14 @@ function saveDayOrder() {
   byCard.set(key, [...(byCard.get(key) || []), task]);
  });
  byCard.forEach((anchors, key) => { if (anchors.length > 1) reorderCardByAnchors(getTask(key.split('|')[0]), anchors); });
+ const movedTask = moved && !moved.classList.contains('dhead') && getTask(moved.dataset.id);
+ if (movedTask) {
+  let above = moved.previousElementSibling;
+  while (above && !above.matches('.dhead, .dsec')) above = above.previousElementSibling;
+  if (above && !above.classList.contains('dhead')) above = null;
+  const day = moved.dataset.day || moved.closest('.dcards')?.dataset.day || shownDayOf(movedTask);
+  followHeadPlace(movedTask, day, above && getDayHead(above.dataset.id));
+ }
  save();
 }
 // Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
@@ -424,7 +439,8 @@ function dayColumnAt(x) {
 // Die Karte hebt sich beim Aufnehmen an und folgt dem Zeiger, die anderen Karten rücken sanft zur Seite.
 // Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
 // Kommende Wiederholungen (.rnext) bleiben an ihrem Tag: Sie lassen sich nur innerhalb ihrer Spalte umsortieren.
-const DAY_CARDS = '.card, .rnext';
+// Abschnitte (.dhead) werden genauso gezogen wie Karten, auch auf einen anderen Tag.
+const DAY_CARDS = '.card, .rnext, .dhead';
 function dragDayCard(event, grip) {
  const cardEl = grip.closest(DAY_CARDS);
  const preview = cardEl.classList.contains('rnext');
@@ -433,7 +449,7 @@ function dragDayCard(event, grip) {
  startDrag(event, {
   source: cardEl,
   mode: 'lift',
-  others: () => [...document.querySelectorAll('#daylist .card, #daylist .rnext')],
+  others: () => [...document.querySelectorAll('#daylist :is(.card, .rnext, .dhead)')],
   scrollX: () => cols,
   move(d) {
    if (cols && !preview) {
@@ -449,7 +465,7 @@ function dragDayCard(event, grip) {
    }
   },
   drop(d) {
-   saveDayOrder();
+   saveDayOrder(cardEl);
    d.later(render);
   },
   cancel: () => render()
@@ -467,7 +483,7 @@ function dayCardGripKeys(event) {
  const next = column && (event.key === 'ArrowLeft' ? column.previousElementSibling : event.key === 'ArrowRight' ? column.nextElementSibling : null);
  if (next) next.querySelector('.dcards').prepend(cardEl);
  const day = cardEl.closest('.dcards')?.dataset.day;
- saveDayOrder();
+ saveDayOrder(cardEl);
  render();
  (document.querySelector(`.dcards[data-day="${day}"] .cgrip[data-id="${cardEl.dataset.id}"]`) || document.querySelector(`.cgrip[data-id="${cardEl.dataset.id}"]`))?.focus();
 }
@@ -1085,7 +1101,7 @@ function dragTargetAt(target) {
  // To-Do auf einer Karte (nicht in „Heute“, dort wird die ganze Karte gezogen)
  const todoItem = target.closest('.tc:not(.hc) .titem');
  if (todoItem && !todoItem.classList.contains('editing')) return [dragTodo, todoItem];
- const dayCard = target.closest('#daylist .card, #daylist .rnext');
+ const dayCard = target.closest('#daylist .card, #daylist .rnext, #daylist .dhead');
  if (dayCard) return [dragDayCard, dayCard];
  const card = target.closest('.card');
  if (card) return [dragCard, card];

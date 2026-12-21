@@ -676,11 +676,12 @@ function colNewHtml(bereich, kategorie) {
   + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
-// Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …]. Sortiert nach todayOrder (gleiche
+// Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …] (auch Abschnitte, siehe dayHeadEntry). Sortiert nach todayOrder (gleiche
 // Zahl, z. B. über den Schalter am Themenkopf: in Kartenreihenfolge). Danach bekommen die To-Dos einer Themenkarte
 // an einem Tag ihre Plätze in Kartenreihenfolge, damit Umsortieren auf der Karte auch im Tagesplan gilt.
 function dayPlanOrder(entries) {
  const sorted = entries.slice().sort(([a], [b]) => (a.todayOrder ?? 1e12) - (b.todayOrder ?? 1e12)
+  || !!b.head - !!a.head
   || (a.in && a.in === b.in ? byOrd(a, b) : byPrio(a, b)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
  const groups = new Map();
  sorted.forEach((entry, i) => {
@@ -744,6 +745,7 @@ function heuteViewHtml() {
  // Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
  const numbers = state.heuteNumbers === true;
  const dayCard = (task, waiting, n) => {
+  if (task.head) return dayHeadHtml(task.head);
   if (packs.has(task.id)) return packageCardHtml(packs.get(task.id), waiting, numbers && n ? n : 0, multi && shownDayOf(task) > todayKey());
   const color = colorOf(task);
   const after = followers.get(task.id).sort(byOrd);
@@ -761,7 +763,11 @@ function heuteViewHtml() {
  // So bleibt eine Karte genau dort, wo man sie hingezogen hat, auch zwischen To-Dos anderer Themenkarten.
  // To-Dos derselben Themenkarte am selben Tag behalten dabei die Reihenfolge der Karte: Sie tauschen nur
  // untereinander die Plätze, die sie im Tagesplan belegen (umgekehrte Kopplung zu saveDayOrder).
- const cards = dayPlanOrder([...free.map(t => [t, false]), ...orphans.map(t => [t, true])]);
+ // Abschnitte (dayHeads) stehen als eigene Einträge zwischen den Karten, an ihrem Platz in derselben Zählung.
+ const headEntries = shownDayHeads().filter(h => h.day >= todayKey()).map(dayHeadEntry);
+ const cards = dayPlanOrder([...free.map(t => [t, false]), ...orphans.map(t => [t, true]), ...headEntries.map(h => [h, false])]);
+ // Positionszahlen zählen nur Karten, keine Abschnitte
+ const numbered = (list, html) => { let n = 0; return list.map(item => html(item, item[0] && item[0].head ? 0 : ++n)).join(''); };
  // Bei Mehrtagesplanung eine Spalte pro Tag des Zeitraums (auch leere Tage), dazu Tage außerhalb des
  // Zeitraums, für die noch etwas geplant ist (z. B. nach dem Umstellen des Zeitraums). Karten lassen sich
  // zwischen den Spalten ziehen (dragDayCard → saveDayOrder setzt den Tag).
@@ -823,7 +829,7 @@ function heuteViewHtml() {
   const date = dateOfKey(key);
   const inDay = cards.filter(([t]) => shownDayOf(t) === key);
   const repeats = repeatsOn(key);
-  const count = inDay.length + repeats.length;
+  const count = inDay.filter(([t]) => !t.head).length + repeats.length;
   // Kommende Wiederholungen stehen dort, wo man sie hingezogen hat (task.repOrder[Tag], dieselbe Zählung wie
   // todayOrder), sonst unten. Die Reihenfolge der geplanten Karten untereinander bleibt dabei unverändert.
   const repPos = t => (t.repOrder && t.repOrder[key]) ?? 1e12;
@@ -841,14 +847,14 @@ function heuteViewHtml() {
   return `<section class="dcol${key === todayKey() ? ' dnow' : ''}${outside ? ' dout' : ''}" data-day="${key}" aria-label="${esc(title)}, ${date.getDate()}.${date.getMonth() + 1}.">`
    + `<h3 class="dchd"><b>${esc(title)}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small>`
    + `<span class="dcount" aria-label="${count} geplant">${count || ''}</span></h3>`
-   + `<div class="dcards" data-day="${key}">${items.map((item, i) => Array.isArray(item) ? dayCard(item[0], item[1], i + 1) : repeatCard(item, key, i + 1)).join('')}`
+   + `<div class="dcards" data-day="${key}">${numbered(items.map(item => Array.isArray(item) ? item : [null, item]), ([t, rest], n) => t ? dayCard(t, rest, n) : repeatCard(rest, key, n))}`
    + `<p class="dempty">${outside ? 'Liegt außerhalb des Zeitraums' : 'Nichts geplant'}</p>${key === todayKey() ? doneHtml : ''}</div>${dayNewHtml(key, title)}</section>`;
  };
  const freeHtml = multi ? days.map(columnHtml).join('')
   : !cards.length ? `<div class="empty">${emptyText}</div>`
-  : !sectioned ? cards.map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')
+  : !sectioned ? numbered(cards, ([t, waiting], n) => dayCard(t, waiting, n))
   : days.map(key => `<p class="dsec">${esc(sectionTitle(key))}</p>`
-   + cards.filter(([t]) => shownDayOf(t) === key).map(([t, waiting], i) => dayCard(t, waiting, i + 1)).join('')).join('');
+   + numbered(cards.filter(([t]) => shownDayOf(t) === key), ([t, waiting], n) => dayCard(t, waiting, n))).join('');
  // Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
  // Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
  // Davor der Hauptschalter „Planungsmodus“ wie im Bereichskopf der Übersicht: Nur wenn er an ist, stehen die
@@ -862,6 +868,17 @@ function heuteViewHtml() {
  return `${dayview}<section class="col daywrap${multi ? ' multi' : ''}" style="--c:${GRAY}"><div class="dayhead"><p>${headText}</p>${dayMenu}</div>
  <div class="list${multi ? ' daycols' : ''}" id="daylist">${freeHtml}</div>
  ${multi ? '' : doneHtml}</section>`;
+}
+// Ein Abschnitt (state.dayHeads) als Eintrag für dayPlanOrder: sieht für Sortieren und Tage aus wie ein geplantes To-Do
+const dayHeadEntry = h => ({ id: h.id, t: h.t, head: h, today: true, todayDay: h.day, todayOrder: h.order });
+// Abschnitt im Tagesplan: Zwischenüberschrift ohne Kästchen, in Großbuchstaben (wie in Listen). Ziehen wie eine Karte,
+// doppelt tippen = Text bearbeiten (leer = löschen), Mülleimer = löschen.
+function dayHeadHtml(head) {
+ const text = head.t || 'Abschnitt';
+ return `<div class="dhead" data-id="${head.id}" data-day="${head.day}">`
+  + `<button class="cgrip" data-act="grip" data-id="${head.id}" aria-label="Abschnitt ${esc(text)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
+  + `<span class="dht${head.t ? '' : ' dhempty'}" data-act="dhren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Abschnitt ${esc(text)} – Text bearbeiten (doppelt tippen)">${esc(text)}</span>`
+  + `<button class="mini del hdel" data-act="dhdel" data-id="${head.id}" aria-label="Abschnitt ${esc(text)} löschen" title="Löschen">${ICON_TRASH}</button></div>`;
 }
 // Päckchen im Tagesplan: offene Themenkarten, die selbst eingeplant sind (Schalter am Kopf), mit allen ihren offenen
 // To-Dos, die am selben Tag im Tagesplan stehen. Ohne solche To-Dos gibt es kein Päckchen.

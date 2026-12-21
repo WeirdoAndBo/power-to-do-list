@@ -611,8 +611,10 @@ function adoptLoose() {
 // mit raus, die mitgenommen wurden – selbst markierte bleiben. Gibt die Anzahl der
 // mitgenommenen bzw. mit entfernten Vorher-To-Dos zurück.
 // Auch Plätze kommender Wiederholungen (repOrder) zählen mit, damit Neues unter ihnen landet
+// Abschnitte des Tagesplans (dayHeads) zählen auch mit: Neues landet unter dem letzten Abschnitt
 const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0),
- ...Object.values(state.tasks).flatMap(t => Object.values(t.repOrder || {}).filter(Number.isFinite))) + 1;
+ ...Object.values(state.tasks).flatMap(t => Object.values(t.repOrder || {}).filter(Number.isFinite)),
+ ...(state.dayHeads || []).map(h => h.order).filter(Number.isFinite)) + 1;
 // day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
 // geplant, wechselt es (mit allem, was es mitgenommen hat) auf den neuen Tag.
 function setToday(id, on, day = planDefaultDay()) {
@@ -668,6 +670,128 @@ function setToday(id, on, day = planDefaultDay()) {
   }
  });
  return count;
+}
+
+/* ---------- Abschnitte im Tagesplan ----------
+   state.dayHeads = [{ id, t, day: 'JJJJ-MM-TT', order, set, gone }]: Zwischenüberschriften, die einen Tag des
+   Tagesplans in Abschnitte teilen. Entstehen, wenn man im Tagesplan einen Eintrag mit „---“ beginnt, oder aus einem
+   Abschnittsset. order zählt wie todayOrder (sie stehen zwischen den Karten und lassen sich wie sie ziehen).
+   set = ID des Abschnittssets, aus dem sie kommen (fehlt bei von Hand eingetragenen). Löscht man einen Abschnitt aus
+   einem Set, bleibt er unsichtbar stehen (gone), damit das Set ihn an diesem Tag nicht wiederbringt. Vergangene Tage
+   verlieren ihre Abschnitte (clearPastDays).
+   state.headSets = [{ id, name, heads: ['Morgens', …], on, days: [0–6] }]: Abschnittssets (⋯ im Tagesplan →
+   Abschnittssets). Ist ein Set an (on), stehen seine Abschnitte an jedem Tag des Planungszeitraums, dessen Wochentag
+   in days steht (0 = Montag … 6 = Sonntag, wie bei Wiederholungen), ganz oben im Tag (applyHeadSets).
+   Wiederholte To-Dos merken sich, in welchem Abschnitt eines Sets sie stehen (task.headPlace = { Set-ID: Nummer des
+   Abschnitts }): Zieht man sie heute in einen Abschnitt, stehen sie an den kommenden Tagen mit diesem Set auch dort
+   (followHeadPlace). Zieht man sie an einem kommenden Tag, gilt das nur für diesen Tag (task.headHand = [Tage]), und
+   der Tag folgt danach nicht mehr dem Abschnitt von heute. */
+const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+const shownDayHeads = () => (state.dayHeads || []).filter(h => !h.gone);
+const dayHeadsOn = key => shownDayHeads().filter(h => h.day === key);
+const getDayHead = id => (state.dayHeads || []).find(h => h.id === id);
+const headSets = () => state.headSets || [];
+const getHeadSet = id => headSets().find(set => set.id === id);
+const isDayHeadText = text => HEADING_PATTERN.test(text || '');
+const headSetDays = set => Array.isArray(set.days) ? set.days : ALL_WEEKDAYS;
+const headSetWants = (set, day) => !!set.on && set.heads.length > 0 && headSetDays(set).includes(weekdayOfKey(day));
+function addDayHead(text, day, order = nextTodayOrder(), set = null) {
+ if (!Array.isArray(state.dayHeads)) state.dayHeads = [];
+ const head = { id: uid(), t: text, day, order, ...(set ? { set } : {}) };
+ state.dayHeads.push(head);
+ return head;
+}
+function dropDayHeads(keep) {
+ state.dayHeads = (state.dayHeads || []).filter(keep);
+ if (!state.dayHeads.length) delete state.dayHeads;
+}
+// Löschen: von Hand eingetragene sind weg, Abschnitte eines Sets bleiben unsichtbar stehen (siehe oben)
+function deleteDayHead(id) {
+ const head = getDayHead(id);
+ if (head && head.set) head.gone = true;
+ else dropDayHeads(h => h.id !== id);
+}
+// Abschnitte eines Sets an einem Tag, von oben nach unten (auch gelöschte, damit die Nummern stimmen)
+const setHeadsOn = (set, day) => (state.dayHeads || []).filter(h => h.set === set.id && h.day === day).sort((a, b) => a.order - b.order);
+// Ein Set an einem Tag einsetzen: alle seine Abschnitte ganz oben, in ihrer Reihenfolge. Wiederholte To-Dos, die
+// sich einen Abschnitt dieses Sets gemerkt haben, kommen gleich darunter.
+function placeHeadSet(set, day) {
+ const orders = [...allTasks().filter(t => t.today && !t.done && shownDayOf(t) === day).map(t => t.todayOrder),
+  ...dayHeadsOn(day).map(h => h.order)].filter(Number.isFinite);
+ const first = orders.length ? Math.floor(Math.min(...orders)) - set.heads.length : nextTodayOrder();
+ const heads = set.heads.map((text, i) => addDayHead(text, day, first + i, set.id));
+ [...allTasks(), ...allCards()].forEach(task => {
+  const at = task.headPlace && task.headPlace[set.id];
+  if (Number.isInteger(at) && heads[at] && !(task.headHand || []).includes(day)) putInSection(task, day, heads[at]);
+ });
+}
+// Wiederholtes To-Do an einem Tag direkt unter einen Abschnitt stellen: geplant (heute) über todayOrder, an einem
+// späteren Tag über seinen Platz für diesen Tag (repOrder, siehe saveDayOrder)
+function putInSection(task, day, head) {
+ if (!isRepeating(task) || !isRepDay(task, day)) return;
+ const order = head.order + 0.5;
+ if (task.today && !task.done && shownDayOf(task) === day) placeInDay(task, order);
+ else if (day >= todayKey()) task.repOrder = { ...task.repOrder, [day]: order };
+}
+// Sets an allen Tagen des Planungszeitraums einsetzen bzw. wegnehmen (Set aus, Wochentag aus). Läuft mit
+// applyRepeats (Start, neuer Tag, Einstellungen) und nach jeder Änderung an einem Set. true = etwas geändert.
+function applyHeadSets() {
+ let changed = false;
+ const days = [...new Set([todayKey(), ...planWindow()])];
+ headSets().forEach(set => days.forEach(day => {
+  const has = setHeadsOn(set, day).length > 0;
+  const want = headSetWants(set, day);
+  if (want && !has) { placeHeadSet(set, day); changed = true; }
+  else if (!want && has) { dropDayHeads(h => !(h.set === set.id && h.day === day)); changed = true; }
+ }));
+ return changed;
+}
+// Nach dem Ändern der Abschnitte eines Sets: an den Tagen, an denen es steht, nachziehen (gleicher Platz, neuer Text;
+// weggefallene verschwinden, neue kommen unter den letzten).
+function refreshHeadSet(set) {
+ const days = [...new Set((state.dayHeads || []).filter(h => h.set === set.id).map(h => h.day))];
+ days.forEach(day => {
+  const placed = setHeadsOn(set, day);
+  placed.forEach((h, i) => { if (i < set.heads.length) h.t = set.heads[i]; else dropDayHeads(x => x !== h); });
+  const last = placed.length ? placed[Math.min(placed.length, set.heads.length) - 1] : null;
+  set.heads.slice(placed.length).forEach((text, i) => addDayHead(text, day, last ? last.order + (i + 1) / (set.heads.length + 1) : nextTodayOrder() + i, set.id));
+ });
+}
+// Sets, die an einem Wochentag zusammen an sind (für den Hinweis beim Kombinieren)
+const headSetsOnWeekday = weekday => headSets().filter(set => set.on && set.heads.length && headSetDays(set).includes(weekday));
+// Set löschen, mit seinen Abschnitten an allen Tagen
+function deleteHeadSet(id) {
+ dropDayHeads(h => h.set !== id);
+ Object.values(state.tasks).forEach(task => {
+  if (task.headPlace && id in task.headPlace) { delete task.headPlace[id]; if (!Object.keys(task.headPlace).length) delete task.headPlace; }
+ });
+ state.headSets = headSets().filter(s => s.id !== id);
+ if (!state.headSets.length) delete state.headSets;
+}
+// Ein wiederholtes To-Do wurde an einem Tag gezogen. Heute: Es merkt sich den Abschnitt eines Sets direkt darüber
+// (oder keinen), und an den kommenden Tagen mit diesem Set rückt es in denselben Abschnitt, außer an Tagen, an denen
+// es von Hand woanders hingezogen wurde. An einem kommenden Tag: nur dort, der Tag ist dann von Hand platziert.
+function followHeadPlace(task, day, headAbove) {
+ if (!isRepeating(task)) return;
+ const today = todayKey();
+ const hand = (task.headHand || []).filter(key => key >= today && key !== day);
+ if (day > today) hand.push(day);
+ if (hand.length) task.headHand = hand.sort(); else delete task.headHand;
+ if (day > today) return;
+ delete task.headPlace;
+ const set = headAbove && headAbove.set && getHeadSet(headAbove.set);
+ if (!set) return;
+ const index = setHeadsOn(set, day).indexOf(headAbove);
+ if (index < 0) return;
+ task.headPlace = { [set.id]: index };
+ [...new Set([todayKey(), ...planWindow()])].filter(key => key !== day).forEach(key => {
+  const head = setHeadsOn(set, key)[index];
+  if (head && !head.gone && !hand.includes(key)) putInSection(task, key, head);
+ });
+}
+// Vergangene Tage: ihre Abschnitte verschwinden
+function dropPastDayHeads(today = todayKey()) {
+ if (state.dayHeads) dropDayHeads(h => h.day >= today);
 }
 
 /* ---------- Ort: in welchem Bereich und welcher Kategorie ein To-Do steht ----------
