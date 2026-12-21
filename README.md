@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Play-Knopf nur noch am heutigen Tag, ab 1.34.11**: Bei mehreren Tagen im Tagesplan steht der Play-Knopf für den Fokusmodus nur noch an den To-Dos und Themenkarten von heute. Vorher hatten ihn an späteren Tagen einzeln geplante To-Dos, wiederholte aber nicht. „Fokus starten“ im Menü ⋯ gibt es weiterhin überall.
 - **Eingabeleiste im Tagesplan in derselben Farbe, ab 1.34.10**: Die Fläche hinter dem Eingabefeld am unteren Bildschirmrand hat am Handy im hellen Modus jetzt im Tagesplan denselben hellen Grauton wie in der Übersicht.
 - **Eingabekreis im Fokusmodus kleiner, ab 1.34.9**: Der Kreis mit dem Pfeil zum Einfügen ist kleiner und steht nicht mehr so nah an der Linie. Er hat dieselbe Farbe wie der Rand des Kreises zum Abhaken.
 - **Eingabeleiste unten im hellen Modus ruhiger, ab 1.34.8**: Das Eingabefeld am unteren Bildschirmrand hat keine Umrandung mehr und nur noch einen schmalen, leisen Schatten. Die Fläche dahinter ist am Handy ein wenig dunkler, damit sich das weiße Feld besser abhebt, und der Beispieltext im Feld ist blasser. Der dunkle Modus bleibt, wie er war.
