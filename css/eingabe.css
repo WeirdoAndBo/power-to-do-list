@@ -59,7 +59,7 @@
 .qhmenu .qhq{margin:4px 12px 6px;font-size:13px;color:var(--mute)}
 .qhmenu [data-act=qheute]{display:flex;align-items:center;gap:10px}
 .qhmenu [data-act=qheute] i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
-/* „Heute“: keine Pfeile, Feld so breit wie die ganze Zeile */
+/* Tagesplan mit nur einem Tag: keine Pfeile, Feld so breit wie die ganze Zeile */
 @media(max-width:600px){
  .qbar.qheute .qarrow{display:none}
  .qbar.open{background:var(--card)}

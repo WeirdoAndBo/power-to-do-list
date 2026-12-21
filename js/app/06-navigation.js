@@ -76,6 +76,7 @@ function placeDotsMenu(menu, anchor, r) {
  menu.querySelector('button:not(.ctxdots)')?.focus({ preventScroll: true });
 }
 function openKatMenu(anchor) {
+ if (state.view === 'heute') { openDayMenu(anchor); return; }
  const bereich = getBereich(anchor.dataset.id);
  if (!bereich) return;
  const columns = columnsOf(bereich);
@@ -86,6 +87,19 @@ function openKatMenu(anchor) {
    : `<button role="menuitem" data-act="gocol" data-i="${i}" data-cat="${bereich.id}"${i === currentColumn ? ' aria-current="true"' : ''}>${katLabelHtml(k)}</button>`;
  }).join('') + `<hr><button role="menuitem" class="new" data-act="newsub" data-id="${bereich.id}">+ Kategorie</button>`;
  openPopMenu(anchor, items, `Kategorien von ${bereich.name}`);
+ if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+}
+// Dasselbe Menü im Tagesplan mit mehreren Tagen: alle Tagesspalten mit Datum
+function openDayMenu(anchor) {
+ const current = shownDayIndex();
+ const items = dayColumns().map((column, i) => {
+  const date = dateOfKey(column.dataset.day);
+  const label = dayLabel(column.dataset.day);
+  const name = label === 'Heute' || label === 'Morgen' ? label : date.toLocaleDateString('de-DE', { weekday: 'long' });
+  return `<button role="menuitem" data-act="goday" data-i="${i}"${i === current ? ' aria-current="true"' : ''}>${esc(name)}<small>${date.getDate()}.${date.getMonth() + 1}.</small></button>`;
+ }).join('');
+ openPopMenu(anchor, items, 'Tage im Tagesplan');
+ document.querySelector('.ctxmenu')?.style.setProperty('--c', GRAY);
  if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
 }
 function closeMenuOnOutsideTap(event) {
@@ -198,7 +212,7 @@ function menuKeys(event) {
    der Spalte, die gerade zu sehen ist (deren Name steht klein darüber), unten an der Liste. Das Feld bleibt
    offen, man kann gleich das nächste tippen.
    Links und rechts davon runde Pfeile: eine Kategorie weiter (ausgegraut am Anfang/Ende), lange drücken =
-   Menü mit allen Kategorien. Der kleine Pfeil darunter fährt den Block nach oben aus: Dort stellt man selbst
+   Menü mit allen Kategorien. Im Tagesplan mit mehreren Tagen genauso, nur mit Tagen. Der kleine Pfeil darunter fährt den Block nach oben aus: Dort stellt man selbst
    ein, wohin es geht (Bereich, Kategorie, oben/unten, Backlog). Solange ausgefahren, gilt diese Wahl.
    „Mit davor/danach …“ öffnet das große Popup mit dem getippten Text. Nur am Handy (bis 600 px). */
 let quickOpen = false;   // Einsortier-Optionen ausgefahren?
@@ -211,20 +225,41 @@ function quickTargetPlace() {
 // Tagesspalte zu sehen ist (Handy), der Tag dieser Spalte, wie in der Übersicht die sichtbare Kategorie. Sonst
 // der Standardtag (planDefaultDay).
 function shownPlanDay() {
+ const column = dayColumns()[shownDayIndex()];
+ return column && column.dataset.day || planDefaultDay();
+}
+const dayColumns = () => [...document.querySelectorAll('#daylist.daycols > .dcol')];
+// Nummer der sichtbaren Tagesspalte, -1 = keine Tagesspalten oder mehrere zugleich zu sehen (Desktop).
+// Solange ein Sprung (goToDay) noch scrollt, gilt schon sein Ziel, damit mehrmals schnell Tippen weiterzählt.
+let dayJump = null;  // { index, until }
+function shownDayIndex() {
  const cols = $('#daylist.daycols');
- const first = cols && cols.querySelector('.dcol');
- if (!first || first.offsetWidth < cols.clientWidth * 0.9) return planDefaultDay();
- const columns = [...cols.querySelectorAll('.dcol')];
- const index = Math.round(cols.scrollLeft / Math.max(1, columns[1] ? columns[1].offsetLeft - first.offsetLeft : first.offsetWidth));
- const column = columns[Math.max(0, Math.min(index, columns.length - 1))];
- return column.dataset.day || planDefaultDay();
+ const columns = dayColumns();
+ const first = columns[0];
+ if (!first || first.offsetWidth < cols.clientWidth * 0.9) return -1;
+ const index = dayJump && Date.now() < dayJump.until ? dayJump.index
+  : Math.round(cols.scrollLeft / Math.max(1, columns[1] ? columns[1].offsetLeft - first.offsetLeft : first.offsetWidth));
+ return Math.max(0, Math.min(index, columns.length - 1));
+}
+// Zur Tagesspalte Nr. index springen; sie leuchtet kurz auf wie eine Kategorie-Spalte (goToColumn)
+function goToDay(index) {
+ const columns = dayColumns();
+ const column = columns[index];
+ if (!column) return;
+ dayJump = { index, until: Date.now() + 800 };
+ $('#daylist').scrollTo({ left: column.offsetLeft - columns[0].offsetLeft, behavior: state.anim ? 'smooth' : 'auto' });
+ column.classList.remove('jump');
+ void column.offsetWidth; // Animation neu starten, auch bei zweitem Tippen
+ column.classList.add('jump');
+ setTimeout(() => column.classList.remove('jump'), 1100);
+ updateQuickBar();
 }
 // Beim Blättern durch die Tage den Hinweis im Feld („für morgen“) mitziehen
 let dayScrollTimer = 0;
 document.addEventListener('scroll', event => {
  if (event.target.id !== 'daylist') return;
  clearTimeout(dayScrollTimer);
- dayScrollTimer = setTimeout(updateQuickBar, 60);
+ dayScrollTimer = setTimeout(() => { dayJump = null; updateQuickBar(); }, 60);
 }, true);
 // Name der Ziel-Spalte über der Zeile, Pfeile aus/an
 function updateQuickBar() {
@@ -249,18 +284,21 @@ function updateQuickBar() {
  bar.style.setProperty('--c', neutral ? 'var(--neutral)' : bereich ? bereich.color : GRAY);
  bar.classList.toggle('qneutral', neutral);
  const open = visibleBereiche().find(b => b.id === state.openCat);
- const count = open && !heute ? columnsOf(open).length : 0;
- // In „Heute“ keine Pfeile, das Feld nimmt ihren Platz ein
- bar.classList.toggle('qheute', heute);
+ const count = heute ? dayColumns().length : open ? columnsOf(open).length : 0;
+ const current = heute ? shownDayIndex() : currentColumn;
+ // Im Tagesplan mit nur einem Tag keine Pfeile, das Feld nimmt ihren Platz ein
+ bar.classList.toggle('qheute', heute && count < 2);
  // In der Übersicht mit allen Bereichen zu ebenfalls ohne Pfeile (Feld so breit wie in „Heute“)
  bar.classList.toggle('qwide', !heute && !open);
  bar.querySelectorAll('.qarrow').forEach(arrow => {
   const d = +arrow.dataset.d;
-  // Nicht disabled: lange drücken (Menü mit allen Kategorien) soll auch am Ende gehen
-  const off = !count || (d < 0 ? currentColumn <= 0 : currentColumn >= count - 1);
+  // Nicht disabled: lange drücken (Menü mit allen Kategorien bzw. Tagen) soll auch am Ende gehen
+  const off = !count || (d < 0 ? current <= 0 : current >= count - 1);
   arrow.classList.toggle('off', off);
   arrow.setAttribute('aria-disabled', off);
-  arrow.dataset.id = open && open.id ? open.id : '';
+  arrow.dataset.id = heute ? (count > 1 ? 'tage' : '') : open && open.id ? open.id : '';
+  arrow.setAttribute('aria-label', heute ? `${d < 0 ? 'Vorheriger' : 'Nächster'} Tag (lange drücken: alle Tage)`
+   : `${d < 0 ? 'Vorherige' : 'Nächste'} Kategorie (lange drücken: alle Kategorien)`);
  });
  syncDockHeight();
 }
@@ -361,6 +399,7 @@ function syncQuickTyping() {
 const quickButton = () => $('#qbar').classList.contains('qtyping') ? $('.qok') : $('.qadd');
 ['focusin', 'focusout', 'input'].forEach(type => document.addEventListener(type, () => setTimeout(syncQuickTyping, 0)));
 function quickStep(direction) {
+ if (state.view === 'heute') { goToDay(shownDayIndex() + direction); return; }
  const open = visibleBereiche().find(b => b.id === state.openCat);
  const count = open ? columnsOf(open).length : 0;
  const to = currentColumn + direction;
