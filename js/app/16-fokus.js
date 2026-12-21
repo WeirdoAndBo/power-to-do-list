@@ -147,7 +147,7 @@ function fokusToDoHtml(task) {
  const pos = kette.indexOf(task);
  const ketteHtml = kette.length < 2 ? '' :
   `<div class="fkkette"><button type="button" class="fkketteknopf" data-fk="kette" aria-expanded="${fokusKetteOffen}">`
-  + `<span>Kette · Schritt ${pos + 1} von ${kette.length}</span>${ICON_CHEVRON}</button>`
+  + `<span>Schritt ${pos + 1} von ${kette.length}</span>${ICON_CHEVRON}</button>`
   + (fokusKetteOffen ? `<ol class="fkglieder">${kette.map(t => `<li class="${t === task ? 'jetzt' : t.done ? 'erledigt' : isWaiting(t) ? 'wartet' : ''}"${t.done ? ' aria-label="Erledigt: ' + esc(shownTitle(t)) + '"' : ''}>${esc(shownTitle(t))}</li>`).join('')}</ol>` : '')
   + '</div>';
  const waiting = isWaiting(task) ? '<p class="fkhinweis">Wartet noch auf etwas davor.</p>' : '';
