@@ -399,6 +399,7 @@ function quickAdd(bereichId, asTheme = false) {
  if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
  const heuteMode = state.view === 'heute' && !quickOpen;
+ if (heuteMode && enterDayHead(input, shownPlanDay())) { input.focus({ preventScroll: true }); return; }
  const asks = quickAsksBereich();
  if (asks && bereichId === undefined) { askBereich(input, quickButton(), asTheme); return; }
  closeKatMenu();

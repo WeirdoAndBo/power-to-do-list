@@ -340,7 +340,7 @@ const KIND_ICONS = {
  theme: ICON_CARD_SMALL
 };
 const kindOf = task => isCard(task) ? 'theme' : isList(task) ? 'list' : 'single';
-const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'due', 'dueAuto', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
+const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
 // Wiederholung, Wichtig und Tagesplan von from auf to übertragen (bei from danach weg)
 function passKindFields(from, to) {
  KIND_FIELDS.forEach(key => {

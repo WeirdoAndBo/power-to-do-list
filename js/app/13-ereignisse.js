@@ -385,6 +385,17 @@ document.addEventListener('click', event => {
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;
   case 'lren': if (secondTap(button)) startItemEdit(button); break;
+  case 'dhren': if (secondTap(button)) startDayHeadEdit(button); break;
+  case 'dhdel': {
+   const head = getDayHead(id);
+   if (!head) break;
+   undoSnapshot = snapshot();
+   deleteDayHead(id);
+   save();
+   render();
+   toast(`Abschnitt „${esc(head.t || 'Abschnitt')}“ gelöscht.`, true);
+   break;
+  }
   case 'insroot': startInsertRoot(button); break;
   case 'inbox': sortInbox(); break;
   case 'menu': openAppMenu(button); break;
@@ -506,6 +517,11 @@ function titleKeys(event) {
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.lt[data-act="lren"]')) {
   event.preventDefault();
   startItemEdit(event.target);
+  return;
+ }
+ if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.dht[data-act="dhren"]')) {
+  event.preventDefault();
+  startDayHeadEdit(event.target);
   return;
  }
  if (event.target.matches('.tab[data-i]') && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {

@@ -158,6 +158,23 @@
 .ov .carryopt{margin:8px 4px 0;align-items:flex-start;font-size:15px;min-height:0}
 .ov .carryopt input{margin-top:2px;flex:none}
 .ov .carryopt small{display:block;color:var(--mute);font-size:13px}
+/* Abschnittssets in den Einstellungen des Tagesplans: je Set Name mit Schalter „An“, Abschnitte (eine Zeile pro
+   Abschnitt) und, wenn es an ist, die Wochentage (wie bei „Liste leeren“, .wdays). Ausgeschaltete Sets blass.
+   .hswarn = Nachfrage, wenn sich zwei Sets an einem Wochentag überschneiden. */
+.hset .hsblk{background:var(--card);border-radius:16px;padding:10px;margin:0 0 10px;display:grid;gap:6px}
+.hset .hsblk .field{margin:0}
+.hset .hsname{font-weight:600}
+.hset .hsheads{resize:vertical;min-height:72px;font:inherit;line-height:1.4}
+.hset .hsdlbl{margin:4px 2px 0;font-size:13px;color:var(--mute)}
+.hset .hsblk .wdays{padding:0}
+.hset .hsdel{justify-self:start;padding:6px 10px;min-height:0;font-size:14px;color:#b8392e}
+.hset .hsnew{width:100%}
+.hset .hstop{display:flex;align-items:center;gap:8px}
+.hset .hstop .hsname{flex:1;min-width:0}
+.hset .hsonopt{flex:none;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;cursor:pointer}
+.hset .hsblk:not(.hson) :is(.hsname,.hsheads){color:var(--mute)}
+.hset .hswarn{background:color-mix(in srgb,var(--orange) 14%,var(--card));border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}
+.hset .hswarn p{margin:0 0 8px}
 .ov .hcarrynote[hidden]{display:none}
 .accb .snote{font-size:13px;margin:10px 2px 0}
 

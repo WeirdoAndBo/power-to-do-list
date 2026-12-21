@@ -32,6 +32,18 @@ function enterEntry(input, place, asTheme = false) {
  render();
  return task;
 }
+// Im Tagesplan: Ein Eintrag, der mit „---“ beginnt, wird kein To-Do, sondern ein Abschnitt (Zwischenüberschrift)
+// für diesen Tag (addDayHead). Gibt true zurück, wenn es einer war.
+function enterDayHead(input, day) {
+ const text = input.value.trim();
+ if (!isDayHeadText(text)) return false;
+ undoSnapshot = snapshot();
+ addDayHead(text.replace(HEADING_PATTERN, ''), day);
+ input.value = '';
+ save();
+ render();
+ return true;
+}
 // Platz einer neuen Karte in ihrer Spalte: höhere prio steht weiter oben, bei gleicher prio das ältere zuerst.
 // Unten = kleinste prio (das Neue ist das jüngste), oben = eins mehr als die größte.
 function entryPrio(cat, area, backlog, top = false) {
@@ -321,6 +333,8 @@ function colNewAdd(input, asTheme = false) {
 // dessen Sammlung (ohne Sammlung: erste Kategorie).
 function dayNewAdd(input, bereichId, asTheme = false) {
  if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
+ const headDay = input.dataset.day;
+ if (enterDayHead(input, headDay)) { refocusAfterEntry({}, `#daylist .daynewin[data-day="${CSS.escape(headDay)}"]`); return; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
  const bereiche = state.cats;
  if (bereichId === undefined && bereiche.length > 1) { askBereich(input, input.parentElement.querySelector('.cnok'), asTheme); return; }
@@ -456,6 +470,15 @@ function startItemEdit(el) {
  editInPlace(el, {
   value: item.t, label: 'Punkt bearbeiten', empty: 'allow',
   save: text => { if (text) item.t = text; else task.list = task.list.filter(x => x !== item); }
+ });
+}
+// Abschnitt im Tagesplan bearbeiten (leer = löschen)
+function startDayHeadEdit(el) {
+ const head = getDayHead(el.dataset.id);
+ if (!head || el.querySelector('.tinput')) return;
+ editInPlace(el, {
+  value: head.t, label: 'Abschnitt bearbeiten', empty: 'allow',
+  save: text => { if (text) head.t = text.replace(HEADING_PATTERN, ''); else deleteDayHead(head.id); }
  });
 }
 /* ---------- Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
