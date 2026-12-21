@@ -243,7 +243,7 @@
 }
 /* Spalte leuchtet kurz auf, nachdem man über die Kategorie-Navigation hingesprungen ist */
 .cat .col.jump{animation:coljump 1s ease-out}
-@keyframes coljump{0%,35%{box-shadow:inset 0 0 0 3px var(--c)}100%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}}
+@keyframes coljump{0%,35%{box-shadow:inset 0 0 0 3px var(--c)}100%{box-shadow:inset 0 0 0 3px transparent}}
 /* Weiche Kante rechts/links, wenn es dort noch mehr Spalten gibt (Klassen ovf-r/ovf-l). Nur Desktop. */
 @media(min-width:700px){
  .cat.ovf-r .cols{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent)}
@@ -278,11 +278,12 @@
    render() merkt sich die senkrechte Position jeder Spalte, edgeScroll() scrollt sie beim Ziehen am Rand. */
 .cat .col{max-height:var(--colmax,calc(100dvh - var(--dockh,96px) - 16px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
 .cat .col.coladd{max-height:none;overflow:visible}
-/* Spalten kräftig hinterlegt (aber blasser als die Bereichsfarbe), damit sich die weißen Karten klar abheben */
-.cat .col{background:color-mix(in srgb,var(--c) 22%,var(--bg));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+/* Spalten kräftig hinterlegt (aber blasser als die Bereichsfarbe), damit sich die weißen Karten klar abheben.
+   Nur die Fläche grenzt sie ab, ohne Umrandung. */
+.cat .col{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
 /* Sammlung getönt (30 %), damit sich die Köpfe der Themenkarten (40 % auf --card) davon abheben. Bleibt blasser
    als die anderen Kategorien, die am Handy ganz in der Bereichsfarbe stehen. Im dunklen Modus kräftiger. */
-.cat .col.colsammlung{background:light-dark(color-mix(in srgb,var(--c) 55%,var(--bg)),color-mix(in srgb,var(--c) 75%,var(--bg)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 68%,transparent)}
+.cat .col.colsammlung{background:light-dark(color-mix(in srgb,var(--c) 55%,var(--bg)),color-mix(in srgb,var(--c) 75%,var(--bg)))}
 @media(max-width:600px){
  .cat .col,.cat .col.coladd{height:var(--colmax);max-height:none;padding-bottom:calc(12px + 22px)}
  /* Leere Spalte am Ende: „+ Neue Kategorie“ */
@@ -298,12 +299,12 @@
 .colhead [data-act="editsub"],.cat .col>.colhead [data-act="editsub"]{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;margin:0}
 .colhead [data-act="editsub"]:focus-visible,.cat .col>.colhead [data-act="editsub"]:focus-visible{position:static;width:32px;height:32px;opacity:1;overflow:visible;pointer-events:auto}
 @media(max-width:600px){
- .cat .col{background:var(--c);box-shadow:none}
+ .cat .col{background:var(--c)}
 }
 @media(min-width:601px){
  .cat.open>.colwrap{grid-column:1/-1;flex:1 1 auto;min-height:0;position:relative}
  /* Spalten ganz in der Bereichsfarbe, Name oben klein in Großbuchstaben, bleibt beim Scrollen stehen */
- .cat .col{background:var(--c);box-shadow:none;padding-top:0}
+ .cat .col{background:var(--c);padding-top:0}
  .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 75%,var(--bg))}
  /* etwas blasser als die anderen Spalten, aber kräftig genug für die Kartenköpfe */
  .cat .col>.colhead{position:sticky;top:0;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}

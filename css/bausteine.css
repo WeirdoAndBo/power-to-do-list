@@ -167,7 +167,7 @@ span.check.due.rmark:hover{background:transparent}
 .vheute .today[aria-checked=true] i{background:color-mix(in srgb,var(--c) 18%,var(--card))}
 .vheute .today[aria-checked=true] i::after{background:color-mix(in srgb,var(--c) 45%,var(--card));box-shadow:none}
 .vheute .today:not([aria-checked=true]) i{background:color-mix(in srgb,var(--mute) 22%,var(--card))}
-.vheute .today:not([aria-checked=true]) i::after{background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--mute) 30%,transparent)}
+.vheute .today:not([aria-checked=true]) i::after{background:var(--card)}
 .vheute .today.hasday span{color:var(--mute);font-weight:500}
 
 /* ---------- Hauptschalter „Planungsmodus“ (Bereichskopf und Kopf des Tagesplans) ----------
@@ -237,7 +237,7 @@ span.check.due.rmark:hover{background:transparent}
 
 /* ---------- Kleines Menü neben einem Knopf ---------- */
 /* Kleines Menü neben einem Knopf: alle Kategorien (Pfeil lange drücken) oder Farben (Punkt antippen) */
-.ctxmenu{position:fixed;z-index:35;min-width:190px;max-width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:6px;border-radius:16px;background:var(--card);box-shadow:0 12px 36px rgb(0 0 0/.2),0 0 0 1px var(--line);display:grid;gap:2px;animation:menuin .12s ease-out;transform-origin:top right}
+.ctxmenu{position:fixed;z-index:35;min-width:190px;max-width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:6px;border-radius:16px;background:var(--card);box-shadow:0 12px 36px light-dark(rgb(0 0 0/.24),rgb(0 0 0/.6));display:grid;gap:2px;animation:menuin .12s ease-out;transform-origin:top right}
 @keyframes menuin{from{opacity:0;transform:scale(.96)}}
 .ctxmenu>button{display:flex;align-items:center;gap:4px;min-height:42px;padding:6px 12px;border-radius:10px;text-align:left;font-size:15px}
 .ctxmenu>button:hover,.ctxmenu>button:focus-visible{background:var(--soft);outline:none}

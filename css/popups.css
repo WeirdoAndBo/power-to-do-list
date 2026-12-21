@@ -52,7 +52,7 @@
 .ovkbtn>svg:last-child{width:14px;height:14px;transform:rotate(90deg);transition:transform .15s}
 .ovkbtn[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
 .ovkic{display:inline-grid}
-.ovkmenu{position:absolute;left:-6px;top:34px;z-index:3;min-width:210px;background:var(--card);border-radius:14px;padding:5px;box-shadow:0 10px 30px rgb(0 0 0/.18),0 0 0 1px var(--line)}
+.ovkmenu{position:absolute;left:-6px;top:34px;z-index:3;min-width:210px;background:var(--card);border-radius:14px;padding:5px;box-shadow:0 10px 30px light-dark(rgb(0 0 0/.22),rgb(0 0 0/.6))}
 .ovkmenu[hidden]{display:none}
 .ovkmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:10px;font-size:15px;text-align:left}
 .ovkmenu button:hover{background:var(--soft)}
