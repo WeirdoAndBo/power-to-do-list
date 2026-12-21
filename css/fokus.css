@@ -8,7 +8,7 @@
    Kette) sind die Schriftfarbe mit wenig Deckkraft, so passt alles zu jeder Bereichsfarbe. Rechts unten liegt der runde
    „+“-Knopf (#fab) darüber, auch am Handy. Start: Play-Knopf .fkplay im Tagesplan und „Fokus starten“ im Overlay. */
 #fokus{--fbg:light-dark(var(--c),color-mix(in srgb,var(--c) 38%,#0d0f11));--fink:light-dark(var(--on,#fff),#f1f2f4);
- --fton:color-mix(in srgb,var(--fink) 85%,transparent);--fsoft:color-mix(in srgb,var(--fink) 13%,transparent);--fline:color-mix(in srgb,var(--fink) 30%,transparent);
+ --fkreis:color-mix(in srgb,var(--fink) 75%,transparent);--fton:color-mix(in srgb,var(--fink) 85%,transparent);--fsoft:color-mix(in srgb,var(--fink) 13%,transparent);--fline:color-mix(in srgb,var(--fink) 30%,transparent);
  position:fixed;inset:0;z-index:32;display:grid;grid-template-rows:auto 1fr auto;background:var(--fbg);color:var(--fink);
  padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom) + var(--kb,0px));
  animation:fkein .22s ease-out;transition:background-color .35s}
@@ -26,7 +26,7 @@ body.fokus-on{overflow:hidden}
 #fokus.wechsel .fkmitte{animation:fkwechsel .32s ease-out}
 @keyframes fkwechsel{from{opacity:0;transform:translateY(14px)}}
 .fkcheck{flex:none;width:76px;height:76px;margin:0 0 22px;display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;
- border:3px solid color-mix(in srgb,var(--fink) 75%,transparent);background:none;color:var(--fink);transition:background-color .2s,transform .2s,color .2s}
+ border:3px solid var(--fkreis);background:none;color:var(--fink);transition:background-color .2s,transform .2s,color .2s}
 .fkcheck svg{opacity:0;transition:opacity .15s}
 .fkcheck:hover svg{opacity:.45}
 .fkcheck.an,.fkcheck.fertig{background:var(--fink);border-color:var(--fink);color:var(--fbg);transform:scale(1.06)}
@@ -50,16 +50,16 @@ body.fokus-on{overflow:hidden}
 .fknotiz::placeholder{color:inherit;opacity:.55}
 .fknotiz:focus{box-shadow:0 0 0 2px var(--fline)}
 /* Frage und Feld mittig unter der Notiz. Das Feld ist nur eine feine Linie in der Farbe der Frage (--fton), der Pfeil
-   zum Einfügen hat dieselbe Farbe und kommt erst mit Text */
+   zum Einfügen hat die Farbe des Abhakkreises (--fkreis) und kommt erst mit Text */
 .fkdavor{width:100%;margin:52px 0 0;color:var(--fton);text-align:center}
 .fkdavor label{display:block;font-size:14px;font-weight:400;line-height:1.35;text-wrap:balance}
 .fkfeld{position:relative;border-bottom:1px solid var(--fton)}
 .fkdavorin{display:block;width:100%;height:44px;padding:8px 44px 0;border:0;border-radius:0;background:none;color:var(--fink);caret-color:var(--fton);font:inherit;font-size:16px;text-align:center;outline:none;scroll-margin-bottom:12px}
 .fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
-.fkdavorok{position:absolute;right:0;top:11px;width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fton);color:var(--fbg);cursor:pointer}
-.fkdavorok svg{width:16px;height:16px}
+.fkdavorok{position:absolute;right:0;top:13px;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fkreis);color:var(--fbg);cursor:pointer}
+.fkdavorok svg{width:14px;height:14px}
 /* Tippfläche größer als der Knopf */
-.fkdavorok::after{content:'';position:absolute;inset:-7px}
+.fkdavorok::after{content:'';position:absolute;inset:-10px}
 .fkende .fkzurueck{margin-top:26px;min-height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--fink);color:var(--fbg);font:inherit;font-weight:700;cursor:pointer}
 /* „Fokus starten“ oben rechts im Overlay eines To-Dos */
 .ovfokus{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px 0 9px;border-radius:16px;
@@ -89,7 +89,7 @@ body.fokus-on{overflow:hidden}
 .fkzkopf{display:flex;align-items:center;gap:14px}
 .fkztext{font-size:18px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 .fkrund{flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;
- border:2.5px solid color-mix(in srgb,var(--fink) 75%,transparent);background:none;color:var(--fink)}
+ border:2.5px solid var(--fkreis);background:none;color:var(--fink)}
 .fkrund svg{width:14px;height:14px;opacity:0}
 .fkrund:hover svg{opacity:.45}
 .fkrund.an,.fkliste li:is(.erledigt,.an) .fkrund{background:var(--fink);color:var(--fbg)}
