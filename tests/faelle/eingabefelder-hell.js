@@ -1,9 +1,9 @@
-// Eingabefelder unten (Schnelleingabe, Eingabezeilen am Desktop) im hellen Modus hell mit feiner Umrandung,
-// im dunklen Modus wie vorher
+// Eingabefelder unten (Schnelleingabe, Eingabezeilen am Desktop) im hellen Modus hell, im dunklen Modus wie vorher.
+// Eine feine Umrandung haben nur die Eingabezeilen am Desktop, die Schnelleingabe liegt auf leicht getönter Fläche.
 test('Eingabefelder im hellen Modus hell, im dunklen wie vorher', async () => {
  const own = localStorage.getItem('powerliste-theme');
  try {
-  for (const [theme, bg, ring] of [['light', 'rgb(255, 255, 255)', true], ['dark', 'rgb(236, 238, 240)', false]]) {
+  for (const [theme, bg] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(236, 238, 240)']]) {
    localStorage.setItem('powerliste-theme', theme);
    await loadApp();
    for (const sel of ['.qfield', '.fabfield']) {
@@ -11,8 +11,14 @@ test('Eingabefelder im hellen Modus hell, im dunklen wie vorher', async () => {
     if (!el) continue;
     const cs = win.getComputedStyle(el);
     expect(cs.backgroundColor === bg, `${sel} im Modus ${theme}: Hintergrund ${cs.backgroundColor} statt ${bg}`);
+    const ring = theme === 'light' && sel === '.fabfield';
     const hasRing = /rgba\(20, 25, 30, 0\.14\) 0px 0px 0px 1px/.test(cs.boxShadow);
     expect(hasRing === ring, `${sel} im Modus ${theme}: Umrandung ${ring ? 'fehlt' : 'ist zu sehen'}`);
+   }
+   if (win.innerWidth <= 600) {
+    const bar = win.getComputedStyle($('.qbar')).backgroundColor;
+    const want = theme === 'light' ? 'rgb(236, 238, 241)' : 'rgb(30, 33, 36)';
+    expect(bar === want, `Fläche hinter der Schnelleingabe im Modus ${theme}: ${bar} statt ${want}`);
    }
    if (theme === 'light') {
     const input = $('#qin');
