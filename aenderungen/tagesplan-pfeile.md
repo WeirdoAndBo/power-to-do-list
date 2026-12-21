@@ -1,2 +1,0 @@
-stufe: neu
-- **Pfeile im Tagesplan bei mehreren Tagen, ab {version}**: Planst du mehrere Tage, stehen am Handy jetzt auch im Tagesplan die Pfeile ‹ › links und rechts neben der Eingabezeile, wie in der Übersicht. Ein Tipp springt einen Tag weiter oder zurück, am ersten und letzten Tag ist der jeweilige Pfeil ausgegraut. Langes Drücken auf einen Pfeil zeigt alle Tage mit Datum, ein Tipp darauf springt direkt dorthin. Ist nur ein Tag zu sehen, bleibt die Eingabezeile ohne Pfeile so breit wie bisher.
