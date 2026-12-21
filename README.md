@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Eingabebutton im Fokusmodus kleiner, ab 1.34.7**: Der Pfeil zum Einfügen unter der Frage „Muss erst etwas anderes gemacht werden …?“ ist etwas kleiner und hat dieselbe Farbe wie die Linie und die Frage.
 - **Mehr Luft über der Frage im Fokusmodus, ab 1.34.6**: Der Abstand zwischen dem Notizfeld und der Frage „Muss erst etwas anderes gemacht werden …?“ ist doppelt so groß.
 - **Frage im Fokusmodus mittig, ab 1.34.5**: Die Frage „Muss erst etwas anderes gemacht werden …?“ und ihre Linie stehen jetzt mittig direkt unter dem Notizfeld. Beide sind dünner, und die Linie hat dieselbe Farbe wie die Frage. Der Cursor auf der leeren Linie ist weg, er erscheint erst beim Tippen. Am Handy steht der Pfeil zum nächsten To-Do unten in der Mitte statt eng am rechten Rand.
 - **Wärmere Grautöne im Tagesplan, ab 1.34.4**: Alle Grautöne im Tagesplan sind etwas wärmer. Hintergrund und Tagesspalten liegen im hellen Modus zwischen Sand und Grau, Kopf und Leisten sind warmgrau. Im dunklen Modus ist das Grau ein warmes Anthrazit. Die Karten bleiben im hellen Modus weiß, und die Übersicht sieht aus wie bisher.
