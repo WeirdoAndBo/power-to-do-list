@@ -47,14 +47,16 @@ body.fokus-on{overflow:hidden}
 .fkglieder li.wartet{opacity:.55}
 .fknotiz{display:block;width:100%;min-height:52px;margin:24px 0 0;padding:13px 16px;border:0;border-radius:16px;background:var(--fsoft);color:inherit;
  font:inherit;font-size:15px;line-height:1.45;resize:none;text-align:left;outline:none}
-.fknotiz::placeholder,.fkdavorin::placeholder{color:inherit;opacity:.55}
+.fknotiz::placeholder{color:inherit;opacity:.55}
 .fknotiz:focus{box-shadow:0 0 0 2px var(--fline)}
 .fkdavor{width:100%;max-width:640px;margin:0 auto}
-.fkdavor label{display:block;margin:0 0 8px 4px;font-size:14px;font-weight:600;line-height:1.35;opacity:.85}
-.fkfeld{display:flex;align-items:center;height:50px;border-radius:25px;background:var(--fsoft);box-shadow:inset 0 0 0 1px var(--fline)}
-.fkfeld:focus-within{box-shadow:inset 0 0 0 2px var(--fink)}
-.fkdavorin{flex:1;height:48px;padding:0 10px 0 18px;border:0;background:none;color:inherit;font:inherit;font-size:16px;outline:none}
-.fkdavorok{flex:none;width:38px;height:38px;margin-right:6px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fink);color:var(--fbg);cursor:pointer}
+.fkdavor label{display:block;margin:0 0 4px;font-size:14px;font-weight:500;line-height:1.35;opacity:.85}
+/* Nur eine Linie in der Schriftfarbe. Leer steht darauf ein ruhiger Cursor, beim Tippen der echte; der Pfeil kommt erst mit Text */
+.fkfeld{display:flex;align-items:center;height:46px;border-bottom:2px solid var(--fink)}
+.fkdavorin{flex:1;min-width:0;height:44px;padding:0;border:0;border-radius:0;background:none;color:inherit;caret-color:var(--fink);font:inherit;font-size:16px;outline:none}
+.fkdavorin:placeholder-shown:not(:focus){background:linear-gradient(var(--fink),var(--fink)) 0 50%/2px 22px no-repeat}
+.fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
+.fkdavorok{flex:none;width:38px;height:38px;margin-left:8px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fink);color:var(--fbg);cursor:pointer}
 .fkende .fkzurueck{margin-top:26px;min-height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--fink);color:var(--fbg);font:inherit;font-weight:700;cursor:pointer}
 /* „Fokus starten“ oben rechts im Overlay eines To-Dos */
 .ovfokus{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px 0 9px;border-radius:16px;
