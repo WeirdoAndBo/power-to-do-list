@@ -212,15 +212,9 @@ function menuKeys(event) {
    der Spalte, die gerade zu sehen ist (deren Name steht klein darüber), unten an der Liste. Das Feld bleibt
    offen, man kann gleich das nächste tippen.
    Links und rechts davon runde Pfeile: eine Kategorie weiter (ausgegraut am Anfang/Ende), lange drücken =
-   Menü mit allen Kategorien. Im Tagesplan mit mehreren Tagen genauso, nur mit Tagen. Der kleine Pfeil darunter fährt den Block nach oben aus: Dort stellt man selbst
-   ein, wohin es geht (Bereich, Kategorie, oben/unten, Backlog). Solange ausgefahren, gilt diese Wahl.
-   „Mit davor/danach …“ öffnet das große Popup mit dem getippten Text. Nur am Handy (bis 600 px). */
-let quickOpen = false;   // Einsortier-Optionen ausgefahren?
-// Fragt das „+“ nach dem Bereich? In „Heute“ und wenn kein Bereich aufgeklappt ist (ohne ausgefahrene Optionen).
-const quickAsksBereich = () => !quickOpen && (state.view === 'heute' || state.openCat === null);
-function quickTargetPlace() {
- return quickOpen ? $('#qopts [name=place]').value : currentPlace();
-}
+   Menü mit allen Kategorien. Im Tagesplan mit mehreren Tagen genauso, nur mit Tagen. Nur am Handy (bis 600 px). */
+// Fragt das „+“ nach dem Bereich? In „Heute“ und wenn kein Bereich aufgeklappt ist.
+const quickAsksBereich = () => state.view === 'heute' || state.openCat === null;
 // Tag, für den die Schnelleingabe im Tagesplan einträgt. Bei Mehrtagesplanung, wenn immer nur eine
 // Tagesspalte zu sehen ist (Handy), der Tag dieser Spalte, wie in der Übersicht die sichtbare Kategorie. Sonst
 // der Standardtag (planDefaultDay).
@@ -241,17 +235,13 @@ function shownDayIndex() {
   : Math.round(cols.scrollLeft / Math.max(1, columns[1] ? columns[1].offsetLeft - first.offsetLeft : first.offsetWidth));
  return Math.max(0, Math.min(index, columns.length - 1));
 }
-// Zur Tagesspalte Nr. index springen; sie leuchtet kurz auf wie eine Kategorie-Spalte (goToColumn)
+// Zur Tagesspalte Nr. index springen
 function goToDay(index) {
  const columns = dayColumns();
  const column = columns[index];
  if (!column) return;
  dayJump = { index, until: Date.now() + 800 };
  $('#daylist').scrollTo({ left: column.offsetLeft - columns[0].offsetLeft, behavior: state.anim ? 'smooth' : 'auto' });
- column.classList.remove('jump');
- void column.offsetWidth; // Animation neu starten, auch bei zweitem Tippen
- column.classList.add('jump');
- setTimeout(() => column.classList.remove('jump'), 1100);
  updateQuickBar();
 }
 // Beim Blättern durch die Tage den Hinweis im Feld („für morgen“) mitziehen
@@ -266,19 +256,18 @@ function updateQuickBar() {
  const bar = $('#qbar');
  if (!bar) return;
  const heute = state.view === 'heute';
- const [bereichId, kategorieId] = quickTargetPlace().split('|');
+ const [bereichId, kategorieId] = currentPlace().split('|');
  const bereich = getBereich(bereichId);
- const backlog = quickOpen && $('#qopts [name=bl]')?.checked;
  // Wohin es geht, steht im Hinweistext des Felds (kein Schild mehr darüber)
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  const where = kategorie ? kategorie.name : placeName(bereichId, kategorieId);
  // kurz halten, das Feld ist schmal. Für Vorlesehilfen steht es ausführlich im aria-label.
  const asks = quickAsksBereich();
- const hint = heute && !quickOpen ? `für ${dayLabel(shownPlanDay()).replace(/^(Heute|Morgen)$/, w => w.toLowerCase())}` : asks ? 'Neues To-Do' : `in „${where}“${backlog ? ' · Backlog' : ''}`;
+ const hint = heute ? `für ${dayLabel(shownPlanDay()).replace(/^(Heute|Morgen)$/, w => w.toLowerCase())}` : asks ? 'Neues To-Do' : `in „${where}“`;
  const input = $('#qin');
  input.placeholder = hint;
- input.setAttribute('aria-label', heute && !quickOpen ? `Neues To-Do im Tagesplan für ${dayLabel(shownPlanDay())}` : asks ? 'Neues To-Do (fragt nach dem Bereich)' : `Neues To-Do in ${where}${backlog ? ', Backlog' : ''}`);
- // Ist kein Bereich aufgeklappt (und nichts ausdrücklich gewählt), bleibt das Plus neutral (Anthrazit).
+ input.setAttribute('aria-label', heute ? `Neues To-Do im Tagesplan für ${dayLabel(shownPlanDay())}` : asks ? 'Neues To-Do (fragt nach dem Bereich)' : `Neues To-Do in ${where}`);
+ // Ist kein Bereich aufgeklappt, bleibt das Plus neutral (Anthrazit).
  // in „Heute“ ebenso.
  const neutral = asks;
  bar.style.setProperty('--c', neutral ? 'var(--neutral)' : bereich ? bereich.color : GRAY);
@@ -407,29 +396,6 @@ function quickStep(direction) {
  goToColumn(to, true);
  updateQuickBar();
 }
-function setQuickOpen(on) {
- quickOpen = on;
- const bar = $('#qbar');
- bar.classList.toggle('open', on);
- bar.querySelector('.qmore').setAttribute('aria-expanded', on);
- const opts = $('#qopts');
- if (on) {
-  opts.innerHTML = placePickerHtml(currentPlace())
-   + `<div class="qline"><div class="seg qpos" role="radiogroup" aria-label="Wo in der Spalte?">`
-   + `<label><input type="radio" name="qpos" value="top">Oben</label><label><input type="radio" name="qpos" value="bottom" checked>Unten</label></div>`
-   + `<label class="opt"><input type="checkbox" name="bl"> Backlog</label></div>`
-   + `<button type="button" class="link qfull" data-act="qfull">Mehrere mit davor/danach …</button>`;
- }
- opts.inert = !on;
- updateQuickBar();
- setTimeout(syncDockHeight, 320); // nach dem Ausfahren
-}
-// Ausgefahrene Optionen einklappen (z. B. mit der Zurück-Taste). true = war offen.
-function closeQuickOptions() {
- if (!quickOpen) return false;
- setQuickOpen(false);
- return true;
-}
 // In „Heute“ fragt das „+“ (oder Enter), zu welchem Bereich das To-Do gehört.
 // Es landet in der Sammlung dieses Bereichs und steht für heute. Bei nur einem Bereich ohne Frage.
 // Genauso, wenn in der Übersicht kein Bereich aufgeklappt ist (dann nicht für heute).
@@ -437,12 +403,12 @@ function quickAdd(bereichId, asTheme = false) {
  const input = $('#qin');
  if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
- const heuteMode = state.view === 'heute' && !quickOpen;
+ const heuteMode = state.view === 'heute';
  if (heuteMode && enterDayHead(input, shownPlanDay())) { input.focus({ preventScroll: true }); return; }
  const asks = quickAsksBereich();
  if (asks && bereichId === undefined) { askBereich(input, quickButton(), asTheme); return; }
  closeKatMenu();
- let [cat, area] = quickTargetPlace().split('|');
+ let [cat, area] = currentPlace().split('|');
  if (asks) {
   const bereich = getBereich(bereichId);
   cat = bereich ? bereich.id : '';
@@ -450,8 +416,6 @@ function quickAdd(bereichId, asTheme = false) {
  }
  const place = {
   cat, area,
-  backlog: quickOpen && $('#qopts [name=bl]').checked,
-  top: quickOpen && $('#qopts [name=qpos]:checked')?.value === 'top',
   today: heuteMode,
   todayDay: heuteMode ? shownPlanDay() : undefined
  };
@@ -468,11 +432,8 @@ function quickAdd(bereichId, asTheme = false) {
 function quickInputKeys(event) {
  if (event.target.id !== 'qin') return;
  if (event.key === 'Enter') { event.preventDefault(); quickAdd(); }
- if (event.key === 'Escape') { event.preventDefault(); if (!closeQuickOptions()) event.target.blur(); }
+ if (event.key === 'Escape') { event.preventDefault(); event.target.blur(); }
 }
-document.addEventListener('change', event => {
- if (event.target.closest && event.target.closest('#qopts')) setTimeout(updateQuickBar, 0);
-});
 /* ---------- Desktop: runder „+“-Knopf rechts unten ----------
    Ersetzt in der Übersicht die Schnelleingabe unten, auch im Tagesplan mit mehreren Tagen (nur heute: Leiste). Ein Klick öffnet für jeden Bereich eine
    Eingabezeile (wie die Schnelleingabe am Handy: dunkle Pille, links „+“ in der Bereichsfarbe, beim Tippen rechts
@@ -572,7 +533,7 @@ function markQuickTarget() {
  document.querySelectorAll('#acc .col.qtarget').forEach(col => col.classList.remove('qtarget'));
  // Der Rand erscheint nur, solange man unten tippt
  if (isNarrow() || state.view === 'heute' || quickAsksBereich() || !$('#qbar')?.classList.contains('qtyping')) return;
- const [cat, area] = quickTargetPlace().split('|');
+ const [cat, area] = currentPlace().split('|');
  const section = [...document.querySelectorAll('#acc .cat.open[data-cat]')].find(el => el.dataset.cat === cat);
  const col = section && [...section.querySelectorAll('.cols > .col')].find(el => el.dataset.area === area);
  if (col) col.classList.add('qtarget');

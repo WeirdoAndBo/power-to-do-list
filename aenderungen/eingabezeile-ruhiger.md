@@ -1,0 +1,2 @@
+stufe: fix
+- **Eingabezeile am Handy ruhiger, ab {version}**: Beim Wechseln der Spalte über die Pfeile ‹ › blitzt kein Rahmen mehr um die nächste Spalte auf, weder in der Übersicht noch im Tagesplan. Der kleine Pfeil unter der Eingabezeile mit den erweiterten Optionen (Bereich, Kategorie, oben/unten, Backlog, „Mehrere mit davor/danach“) ist weg. Neues landet immer in der Spalte, die gerade zu sehen ist; verschieben geht danach wie gewohnt.
