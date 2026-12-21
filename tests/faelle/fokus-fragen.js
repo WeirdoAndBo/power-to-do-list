@@ -9,6 +9,12 @@ async function fokusMitFrage(id, grund, change) {
  await sleep(60);
  await fokusFrage(grund);
 }
+// Tag im aufgeklappten Kalender wählen (blättert, bis er zu sehen ist)
+async function fokusKalenderTag(day) {
+ if (!$('#fokus .fkkalender')) await click('#fokus .fktagwahl');
+ if (!$(`#fokus .fktage [data-day="${day}"]`)) await click('#fokus [data-fk="monat"][data-n="1"]');
+ await click(`#fokus .fktage [data-day="${day}"]`);
+}
 async function fokusFrage(grund) {
  await click('#fokus .fkfrage');
  await click(`#fokus .fkfragen [data-id="${grund}"]`);
@@ -51,10 +57,11 @@ test('Fokusmodus: Pfeil an der Frage öffnet die anderen Fragen', async () => {
 test('Fokusmodus: „Nicht genug Zeit“ plant auf einen anderen Tag', async () => {
  await fokusMitFrage('f1', 'zeit');
  const day = fokusTag(5);
- expect($('#fokus .fkfeld .fkvorne svg') && win.getComputedStyle($('#fokus .fkdavorok')).visibility === 'hidden', 'Kalendersymbol fehlt oder der Pfeil steht schon ohne Tag da');
- await setField('#fokus .fkdavorin', day);
- expect(/\d+\.\d+\./.test($('#fokus .fktag').textContent), 'Gewählter Tag steht nicht auf der Linie');
- await click('#fokus .fkdavorok');
+ expect($('#fokus .fkfeld .fkvorne svg') && !$('#fokus .fkkalender'), 'Kalendersymbol fehlt auf der Linie oder der Kalender ist schon offen');
+ await click('#fokus .fktagwahl');
+ expect($$('#fokus .fkkalender .fkandere button').map(b => b.dataset.day).join() === fokusTag(1), 'Morgen steht nicht oben im Kalender');
+ expect($$('#fokus .fktage button:not(:disabled)').every(b => b.dataset.day > win.eval('todayKey()')), 'Vergangene Tage lassen sich wählen');
+ await fokusKalenderTag(day);
  let t = saved().tasks;
  expect(!t.f1.today && t.f1.due === day, 'To-Do steht noch heute oder hat kein Datum');
  expect(t.f1.in === 'FW' && t.f2.needs.includes('f1'), 'Verschobenes To-Do ist aus seiner Kette gefallen');
@@ -64,7 +71,7 @@ test('Fokusmodus: „Nicht genug Zeit“ plant auf einen anderen Tag', async () 
  expect(t.f1.today && !t.f1.due && fokusTitel() === 'Texte schreiben', 'Rückgängig holt das To-Do nicht auf heute zurück');
  // Vorschlag „Morgen“, der Tag liegt im Zeitraum des Tagesplans
  await fokusMitFrage('u', 'zeit', d => { d.planDays = '3'; });
- await click('#fokus .fkchip[data-fk="tag"]');
+ await fokusKalenderTag(fokusTag(1));
  t = saved().tasks;
  expect(t.u.today && t.u.todayDay === fokusTag(1) && t.u.due === fokusTag(1), '„Morgen“ timt das To-Do nicht oder es fehlt im Tagesplan');
  // Wiederholtes behält seine Wiederholung
@@ -73,15 +80,32 @@ test('Fokusmodus: „Nicht genug Zeit“ plant auf einen anderen Tag', async () 
   d.tasks.s.rep = { days: [win.eval('weekdayOfKey(todayKey())')], from: key, end: 'never' };
   d.tasks.s.repAuto = key;
  });
- await click('#fokus .fkchip[data-fk="tag"]');
+ await fokusKalenderTag(fokusTag(1));
  t = saved().tasks;
  expect(t.s.rep && !t.s.due && !t.s.today && t.s.repExtra.includes(fokusTag(1)), 'Wiederholtes To-Do falsch verschoben');
  // Ganze Themenkarte
  await fokusMitFrage('FW', 'zeit');
- await setField('#fokus .fkdavorin', day);
- await click('#fokus .fkdavorok');
+ await fokusKalenderTag(day);
  t = saved().tasks;
  expect(t.FW.due === day && !t.f1.today && !t.f2.today, 'Themenkarte geht nicht als Ganzes auf den anderen Tag');
+ await freshApp();
+});
+test('Fokusmodus: „Nicht genug Zeit“ bietet spätere Abschnitte von heute an', async () => {
+ const abschnitte = d => {
+  const day = win.eval('todayKey()');
+  d.dayHeads = [{ id: 'h0', t: 'Morgens', day, order: 0 }, { id: 'hp', t: '', pause: true, day, order: 3.5 }, { id: 'h1', t: 'Mittags', day, order: 4 }, { id: 'h2', t: 'Abends', day, order: 6 }];
+ };
+ await fokusMitFrage('f1', 'zeit', abschnitte);
+ await click('#fokus .fktagwahl');
+ const zeilen = $$('#fokus .fkkalender .fkandere button').map(b => b.textContent);
+ expect(zeilen.length === 3 && zeilen[0] === 'Heute: Mittags' && zeilen[1] === 'Heute: Abends' && zeilen[2].startsWith('Morgen,'), 'Spätere Abschnitte und morgen fehlen: ' + zeilen);
+ await click('#fokus [data-fk="abschnitt"][data-id="h2"]');
+ const t = saved().tasks;
+ expect(t.f1.today && t.f1.todayOrder > 6 && t.f2.todayOrder >= t.f1.todayOrder && !t.f1.due, 'To-Do steht nicht mit seiner Kette unter dem Abschnitt');
+ expect(fokusTitel() === 'Unterkunft buchen', 'Danach kommt nicht das nächste To-Do: ' + fokusTitel());
+ await click('#fokus [data-fk="close"]');
+ const plan = $$('#daylist .dhead, #daylist .card').map(e => e.dataset.id);
+ expect(plan.indexOf('f1') > plan.indexOf('h2') && plan.indexOf('u') < plan.indexOf('h1'), 'Tagesplan zeigt das To-Do nicht unter „Abends“: ' + plan);
  await freshApp();
 });
 test('Fokusmodus: „Ich bin blockiert“ zeigt die To-Dos von heute und eine Pause', async () => {
