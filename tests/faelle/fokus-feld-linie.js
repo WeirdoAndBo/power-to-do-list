@@ -15,8 +15,8 @@ test('Fokusmodus: Feld unter der Frage ist nur eine Linie', async () => {
  expect(css('#fokus .fkdavorok').visibility === 'hidden', 'Pfeil ist schon im leeren Feld zu sehen');
  await type('#fokus .fkdavorin', 'Fotos sichten');
  expect(css('#fokus .fkdavorok').visibility === 'visible', 'Pfeil fehlt, obwohl Text im Feld steht');
- expect(css('#fokus .fkdavorok').backgroundColor === feld.borderBottomColor, 'Pfeil hat nicht die Farbe der Linie');
- expect($('#fokus .fkdavorok').offsetWidth <= 32, 'Pfeil ist zu groß');
+ expect(css('#fokus .fkdavorok').backgroundColor === css('#fokus .fkcheck').borderTopColor, 'Pfeil hat nicht die Farbe des Abhakkreises');
+ expect($('#fokus .fkfeld').getBoundingClientRect().bottom - $('#fokus .fkdavorok').getBoundingClientRect().bottom >= 6, 'Pfeil steht zu nah an der Linie');
 });
 test('Fokusmodus: Frage mittig unter der Notiz, Pfeil am Handy unten in der Mitte', async () => {
  const box = sel => $(sel).getBoundingClientRect();
