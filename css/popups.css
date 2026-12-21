@@ -148,6 +148,10 @@
 .hset .wdays label:has(input:checked) b{background:var(--acc);color:var(--accInk);box-shadow:none;font-weight:600}
 .hset .wdays label:has(input:focus-visible) b{outline:3px solid #5b8def}
 .hset .snote{font-size:13px;margin:12px 6px 0}
+/* Abschnitt im Tagesplan (unter „Wie lange“): Auswahlfeld über die ganze Breite, bei mehreren Sets mit Namen darüber */
+.hset .hplace{display:block;margin:0 0 8px}
+.hset .hplace span{display:block;margin:0 6px 4px;font-size:13px;color:var(--mute)}
+.hset .hplace .ovsel{width:100%;min-height:44px;font-size:16px;background-color:var(--card)}
 /* Einstellungen: Kasten „So wirkt es“ */
 .hset .hsum{background:var(--bg);border-radius:14px;padding:12px 14px;margin:14px 0 0;font-size:14px;line-height:1.45}
 .hset .repn{display:flex;align-items:center;gap:8px;padding:2px 12px 10px 12px}

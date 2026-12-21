@@ -387,16 +387,6 @@ document.addEventListener('click', event => {
   case 'lren': if (secondTap(button)) startItemEdit(button); break;
   case 'dhren': if (secondTap(button)) startDayHeadEdit(button); break;
   case 'dpren': if (secondTap(button)) pauseDialog(id); break;
-  case 'dhdel': {
-   const head = getDayHead(id);
-   if (!head) break;
-   undoSnapshot = snapshot();
-   deleteDayHead(id);
-   save();
-   render();
-   toast(`Abschnitt „${esc(head.t || 'Abschnitt')}“ gelöscht.`, true);
-   break;
-  }
   case 'insroot': startInsertRoot(button); break;
   case 'inbox': sortInbox(); break;
   case 'menu': openAppMenu(button); break;

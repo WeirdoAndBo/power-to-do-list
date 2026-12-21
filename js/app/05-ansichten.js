@@ -874,20 +874,19 @@ function heuteViewHtml() {
 // Ein Abschnitt (state.dayHeads) als Eintrag für dayPlanOrder: sieht für Sortieren und Tage aus wie ein geplantes To-Do
 const dayHeadEntry = h => ({ id: h.id, t: h.t, head: h, today: true, todayDay: h.day, todayOrder: h.order });
 // Abschnitt im Tagesplan: Zwischenüberschrift ohne Kästchen, in Großbuchstaben (wie in Listen). Ziehen wie eine Karte,
-// doppelt tippen = Text bearbeiten (leer = löschen), Mülleimer = löschen.
+// doppelt tippen = Text bearbeiten, dort auch der Mülleimer zum Löschen (leer = auch löschen).
 function dayHeadHtml(head) {
- // Pausenbalken: eckiger farbiger Balken über die ganze Breite, Text mittig (leer = leerer Balken)
+ // Pausenbalken: zwei Linien in der Pausenfarbe, dazwischen eine blassere Fläche mit dem Text in der Mitte (leer = ohne Text)
  if (head.pause) {
   const label = head.t ? `Pause ${head.t}` : 'Pause';
-  return `<div class="dhead dpause" data-id="${head.id}" data-day="${head.day}" style="--c:${pauseColor()}">`
+  return `<div class="dhead dpause" data-id="${head.id}" data-day="${head.day}" style="--pause:${pauseColor()}">`
    + `<button class="cgrip" data-act="grip" data-id="${head.id}" aria-label="${esc(label)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
    + `<span class="dpt" data-act="dpren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: Text und Farbe" aria-label="${esc(label)} – Text und Farbe ändern (doppelt tippen)">${esc(head.t)}</span></div>`;
  }
  const text = head.t || 'Abschnitt';
  return `<div class="dhead" data-id="${head.id}" data-day="${head.day}">`
   + `<button class="cgrip" data-act="grip" data-id="${head.id}" aria-label="Abschnitt ${esc(text)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-  + `<span class="dht${head.t ? '' : ' dhempty'}" data-act="dhren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Abschnitt ${esc(text)} – Text bearbeiten (doppelt tippen)">${esc(text)}</span>`
-  + `<button class="mini del hdel" data-act="dhdel" data-id="${head.id}" aria-label="Abschnitt ${esc(text)} löschen" title="Löschen">${ICON_TRASH}</button></div>`;
+  + `<span class="dht${head.t ? '' : ' dhempty'}" data-act="dhren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: bearbeiten oder löschen" aria-label="Abschnitt ${esc(text)} – bearbeiten oder löschen (doppelt tippen)">${esc(text)}</span></div>`;
 }
 // Päckchen im Tagesplan: offene Themenkarten, die selbst eingeplant sind (Schalter am Kopf, oder sie wiederholen sich),
 // mit allen ihren offenen To-Dos, die am selben Tag im Tagesplan stehen. Hat die Karte gar keine offenen To-Dos, steht

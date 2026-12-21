@@ -39,8 +39,10 @@ test('Tagesplan: Abschnitte mit „---“ und Abschnittssets', async () => {
   field.value = 'Früh';
   await pressKey(field, 'Enter');
   expect(saved().dayHeads[0].t === 'Früh', 'Umbenennen klappt nicht: ' + JSON.stringify(saved().dayHeads));
-  // Mülleimer: weg, Rückgängig: wieder da
-  await click('#daylist .dhead .hdel');
+  // Mülleimer steht erst im Bearbeitungsmodus: weg, Rückgängig: wieder da
+  expect(!$('#daylist .dhead .del'), 'Mülleimer ist schon ohne Bearbeiten zu sehen');
+  await dblclick('#daylist .dhead .dht');
+  await click('#daylist .dhead .editdel');
   expect(!(saved().dayHeads || []).length && !heads().length, 'Abschnitt lässt sich nicht löschen');
   await undoLast();
   expect(heads().join() === 'Früh', 'Rückgängig bringt den Abschnitt nicht zurück: ' + heads().join());

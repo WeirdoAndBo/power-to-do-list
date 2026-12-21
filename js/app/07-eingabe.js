@@ -496,13 +496,22 @@ async function pauseDialog(id) {
  render();
  if (r.v === 'del') toast('Pausenbalken gelöscht.', true);
 }
-// Abschnitt im Tagesplan bearbeiten (leer = löschen)
+// Abschnitt im Tagesplan löschen (Mülleimer beim Bearbeiten)
+function removeDayHead(head) {
+ undoSnapshot = snapshot();
+ deleteDayHead(head.id);
+ save();
+ render();
+ toast(`Abschnitt „${esc(head.t || 'Abschnitt')}“ gelöscht.`, true);
+}
+// Abschnitt im Tagesplan bearbeiten (leer oder Mülleimer = löschen)
 function startDayHeadEdit(el) {
  const head = getDayHead(el.dataset.id);
  if (!head || el.querySelector('.tinput')) return;
  editInPlace(el, {
   value: head.t, label: 'Abschnitt bearbeiten', empty: 'allow',
-  save: text => { if (text) head.t = text.replace(HEADING_PATTERN, ''); else deleteDayHead(head.id); }
+  save: text => { if (text) head.t = text.replace(HEADING_PATTERN, ''); else deleteDayHead(head.id); },
+  trash: { run: () => removeDayHead(head), label: 'Abschnitt löschen' }
  });
 }
 /* ---------- Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------

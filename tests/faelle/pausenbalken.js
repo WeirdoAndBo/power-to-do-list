@@ -1,5 +1,5 @@
-// Pausenbalken im Tagesplan: „Pause: Text“ wird ein farbiger, eckiger Balken mit dem Text in der Mitte (ohne Text
-// leer), kein To-Do. Doppeltipp: Text und Farbe; die Farbe gilt für alle Pausenbalken, auch neue. Standard: ruhiges Blau.
+// Pausenbalken im Tagesplan: „Pause: Text“ wird kein To-Do, sondern zwei Linien mit blasser Farbfläche dazwischen
+// (70 % der Farbe, so hoch wie eine einzeilige Karte), der Text mittig in Großbuchstaben (ohne Text leer). Doppeltipp: Text und Farbe; die Farbe gilt für alle Pausenbalken, auch neue. Standard: ruhiges Blau.
 test('Tagesplan: Pausenbalken mit „Pause:“', async () => {
  try {
   localStorage.setItem(KEY, JSON.stringify({ ...testData(), view: 'heute' }));
@@ -16,7 +16,10 @@ test('Tagesplan: Pausenbalken mit „Pause:“', async () => {
   expect(bars()[0].textContent.trim() === 'Mittagessen' && bars()[1].textContent.trim() === '', 'Text der Balken: ' + bars().map(b => b.textContent.trim()).join('|'));
   const css = win.getComputedStyle(bars()[0]);
   expect(css.borderTopLeftRadius === '0px', 'Pausenbalken hat runde Ecken');
-  expect(sameColor(css.backgroundColor, '#4b70b9'), 'Pausenbalken nicht im ruhigen Blau: ' + css.backgroundColor);
+  expect(sameColor(css.borderTopColor, '#4b70b9') && sameColor(css.borderBottomColor, '#4b70b9') && css.borderTopWidth === '2px' && css.borderBottomWidth === '2px', 'Linien nicht im ruhigen Blau: ' + css.borderTopColor);
+  expect(!sameColor(css.backgroundColor, '#4b70b9') && contrastOf(css.backgroundColor, css.color) >= 4.5, `Fläche nicht blasser oder Text schlecht lesbar: ${css.backgroundColor}`);
+  expect(win.getComputedStyle(bars()[0].querySelector('.dpt')).textTransform === 'uppercase', 'Text steht nicht in Großbuchstaben');
+  expect(bars().every(b => Math.abs(b.clientHeight - 46) <= 1), 'Abstand der Linien ist nicht eine Kartenhöhe: ' + bars().map(b => b.clientHeight).join());
   expect(win.getComputedStyle(bars()[0].querySelector('.dpt')).textAlign === 'center', 'Text steht nicht mittig');
   // So breit wie die Linie eines Abschnitts
   await type('#qin', '---Nachmittag');
@@ -33,12 +36,12 @@ test('Tagesplan: Pausenbalken mit „Pause:“', async () => {
   await click('#modal [data-v="ok"]');
   await sleep(80);
   expect(saved().pauseColor === '#3f7d6a', 'Farbe nicht gespeichert');
-  expect(bars().every(b => sameColor(win.getComputedStyle(b).backgroundColor, '#3f7d6a')), 'Nicht alle Pausenbalken haben die neue Farbe');
+  expect(bars().every(b => sameColor(win.getComputedStyle(b).borderTopColor, '#3f7d6a')), 'Nicht alle Pausenbalken haben die neue Farbe');
   expect(bars()[1].textContent.trim() === 'Luft holen', 'Text nicht geändert');
   await type('#qin', 'Pause: Spaziergang');
   win.eval('quickAdd()');
   await sleep(80);
-  expect(sameColor(win.getComputedStyle(bars().at(-1)).backgroundColor, '#3f7d6a'), 'Neuer Pausenbalken hat nicht die eingestellte Farbe');
+  expect(sameColor(win.getComputedStyle(bars().at(-1)).borderTopColor, '#3f7d6a'), 'Neuer Pausenbalken hat nicht die eingestellte Farbe');
   // Löschen im Popup
   await dblclick(bars()[0].querySelector('.dpt'));
   await click('#modal [data-v="del"]');
