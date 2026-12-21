@@ -196,8 +196,36 @@ function repBodyHtml(task) {
   + `<div class="repn rcount"><input class="field" type="number" name="n" min="1" max="3650" inputmode="numeric" value="${n}" aria-label="Anzahl Tage"><span>Tage</span></div>`
   + radio('end', 'date', 'Bis zu einem Datum', 'einschließlich', end === 'date')
   + `<div class="repn rdate"><input class="field" type="date" name="until" min="${today}" value="${until}" aria-label="Letzter Tag"></div>`
-  + `</div></div><p class="snote">${isCard(task) ? 'An jedem fälligen Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan.'
+  + `</div>${headPlaceHtml(task)}</div><p class="snote">${isCard(task) ? 'An jedem fälligen Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan.'
    : 'Abgehakt gilt nur für den Tag: Am nächsten fälligen Tag ist es wieder offen und steht von selbst im Tagesplan.'}</p></div>`;
+}
+// Unter „Wie lange“: in welchem Abschnitt es im Tagesplan steht, ein Auswahlfeld pro eingeschaltetem Abschnittsset.
+// Gilt mit „Fertig“ für heute und alle folgenden Tage (setHeadPlace).
+const headPlaceSets = () => headSets().filter(set => set.on && set.heads.length);
+function headPlaceHtml(task) {
+ const sets = headPlaceSets();
+ if (!sets.length) return '';
+ const optionText = line => { const h = setDayHeadText({}, line); return h.pause ? `Nach der Pause${h.t ? ': ' + h.t : ''}` : h.t; };
+ return `<h3 class="shd">Abschnitt im Tagesplan</h3>` + sets.map(set => {
+  const at = headPlaceIn(task, set);
+  return `<label class="hplace">${sets.length > 1 ? `<span>${esc(set.name)}</span>` : ''}`
+   + ovSelect('hp_' + esc(set.id), `Abschnitt im Tagesplan, ${esc(set.name)}`, ovOption('', 'Keiner', at === null)
+    + set.heads.map((line, i) => ovOption(String(i), optionText(line), i === at)).join('')) + '</label>';
+ }).join('') + '<p class="snote">Gilt für heute und alle folgenden Tage.</p>';
+}
+// Zwei Sets am selben Wochentag: Ein To-Do steht nur in einem davon, das andere Feld springt auf „Keiner“
+function headPlaceChanged(box, field) {
+ const set = getHeadSet(field.name.slice(3));
+ if (!set || field.value === '') return;
+ headPlaceSets().filter(s => s !== set && headSetsMeet(s, set)).forEach(s => { box.querySelector(`[name="hp_${CSS.escape(s.id)}"]`).value = ''; });
+}
+function applyHeadPlace(task, vals) {
+ if (!isRepeating(task)) return;
+ const changed = headPlaceSets().map(set => [set, vals['hp_' + set.id]])
+  .filter(([set, value]) => value !== undefined && value !== String(headPlaceIn(task, set) ?? ''));
+ // Erst wegnehmen, dann einsortieren, damit „Keiner“ im einen Set die Wahl im anderen nicht überschreibt
+ changed.filter(([, value]) => value === '').forEach(([set]) => setHeadPlace(task, set, null));
+ changed.filter(([, value]) => value !== '').forEach(([set, value]) => setHeadPlace(task, set, Number(value)));
 }
 // Wiederholung aus den Feldern (null = keine). Ohne Wochentag wäre es nie dran: dann der heutige Tag.
 function repFromVals(vals) {
@@ -571,6 +599,7 @@ async function itemOverlay(id, openSec = '') {
    }
    box.querySelector('[data-sec=due] .accv').textContent = dueValueText(dueFromVals(readModalValues(box)));
   }
+  if (event.type === 'change' && name && name.startsWith('hp_')) headPlaceChanged(box, event.target);
   if (name === 'lmode') box.querySelector('[data-sec=lmode] .accv').textContent = listModeName(readModalValues(box).lmode);
   if (event.target.closest('.tags')) box.querySelector('[data-sec=mark] .accv').textContent = markValueText(markChecked(box));
  };
@@ -611,6 +640,7 @@ async function itemOverlay(id, openSec = '') {
  }
  // Ort, Zeitnah/Backlog, Erledigt
  await applyPlace(item, { b: v.ob || '', k: getBereich(v.ob) && getBereich(v.ob).subs.length ? v.ok : '', c: isCard(item) ? '' : v.oc || '', s: v.os || 'now' }, ownC);
+ if (getTask(item.id)) applyHeadPlace(getTask(item.id), v);
  applyRepeats();
  save();
  render();

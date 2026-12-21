@@ -154,15 +154,14 @@ body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflo
 .dht{flex:1;min-width:0;padding:6px 0 2px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:18px;color:var(--ink);overflow-wrap:break-word;touch-action:manipulation}
 .dht.dhempty{color:var(--mute)}
 .dht .tinput{text-transform:none;letter-spacing:0}
-.dhead .hdel{width:28px;height:28px;opacity:0}
-.dhead:hover .hdel,.dhead .hdel:focus-visible{opacity:.55}
-@media(hover:none){.dhead .hdel{opacity:.45}}
+.dht.editing{display:flex;align-items:center;gap:4px}
+.dht.editing .tinput{flex:1}
 .dcards:has(.dhead) .dempty{display:none}
-/* Pausenbalken (.dpause): eckiger Balken in der Farbe aller Pausenbalken (--c), so breit wie die Linie eines
-   Abschnitts, der Text mittig. Ohne Text bleibt er leer. */
-#daylist .dhead.dpause{justify-content:center;min-height:32px;padding:0 10px;border:0;border-radius:0;background:var(--c);color:var(--on,#fff)}
-.dpt{flex:1;min-width:0;padding:6px 0;text-align:center;font-size:14px;font-weight:600;line-height:20px;overflow-wrap:break-word;touch-action:manipulation}
-.dpt:empty{min-height:32px}
+/* Pausenbalken (.dpause): zwei Linien in der Farbe aller Pausenbalken (--pause), so breit wie die Linie eines
+   Abschnitts, mit dem Abstand einer einzeiligen Karte. Die Fläche dazwischen (--c, danach richtet sich die
+   Schriftfarbe --on) hat 70 % der Farbe, der Text steht mittig in Großbuchstaben wie bei Abschnitten. */
+#daylist .dhead.dpause{--c:color-mix(in srgb,var(--pause) 70%,var(--card));justify-content:center;padding:0 10px;border:solid var(--pause);border-width:2px 0;border-radius:0;background:var(--c);color:var(--on,#fff)}
+.dpt{flex:1;min-width:0;min-height:46px;padding:14px 0;text-align:center;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:18px;overflow-wrap:break-word;touch-action:manipulation}
 
 /* ---------- Karten im Tagesplan ----------
    Im Tagesplan ist jede Karte ein To-Do (.tc.hc); was danach wartet, klappt der Pfeil auf. Darunter klein das Thema
