@@ -515,7 +515,7 @@ function anleitungHtml() {
   + '<p>Wer Zahlen mag: ⋯ im Kopf des Tagesplans → Positionsnummerierung.</p>'),
 
  anlQ('Wie plane ich für morgen oder mehrere Tage?', anlFor(
-  anlSteps('Im Tagesplan auf ⋯ im Kopf tippen.', '„Planungszeitraum“ wählen: heute und morgen, mehrere Tage oder eine Woche.', 'Jetzt klappt der Planungsschalter beim Antippen zu einem Schalter pro Tag auf. Den Tag antippen.'),
+  anlSteps('Im Tagesplan auf ⋯ im Kopf tippen.', '„Planungszeitraum“ wählen: heute und morgen, mehrere Tage oder eine Woche.', 'Jetzt klappt der Planungsschalter beim Antippen zu einem Schalter pro Tag auf. Den Tag antippen.', 'Im Tagesplan wechselst du den Tag durch Wischen oder mit den Pfeilen ‹ › neben der Eingabezeile. Einen Pfeil lange drücken zeigt alle Tage zur Auswahl.'),
   anlSteps('Im Tagesplan auf ⋯ im Kopf klicken.', '„Planungszeitraum“ wählen.', 'Jetzt klappt der Planungsschalter beim Anklicken zu einem Schalter pro Tag auf. Den Tag anklicken.'))
   + '<p>Jeder Tag hat dann eine eigene Spalte im Tagesplan. Karten kannst du zwischen den Tagen ziehen. An jedem Tag kannst du die Reihenfolge ändern, auch mit den blassen Karten kommender Wiederholungen. Die bleiben dabei an ihrem Tag.</p>'),
 

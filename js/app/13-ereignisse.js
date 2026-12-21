@@ -427,6 +427,7 @@ document.addEventListener('click', event => {
    goToColumn(+button.dataset.i, true);
    break;
   }
+  case 'goday': goToDay(+button.dataset.i); break;
   case 'colstep':
    if (swallowArrowClick) { swallowArrowClick = false; break; }
    if (!isNarrow()) deskStepColumn(button, +button.dataset.d);

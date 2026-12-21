@@ -242,7 +242,7 @@
  .cat .col:only-child{max-width:600px}
 }
 /* Spalte leuchtet kurz auf, nachdem man über die Kategorie-Navigation hingesprungen ist */
-.cat .col.jump{animation:coljump 1s ease-out}
+:is(.cat .col,.dcol).jump{animation:coljump 1s ease-out}
 @keyframes coljump{0%,35%{box-shadow:inset 0 0 0 3px var(--c)}100%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}}
 /* Weiche Kante rechts/links, wenn es dort noch mehr Spalten gibt (Klassen ovf-r/ovf-l). Nur Desktop. */
 @media(min-width:700px){
@@ -309,7 +309,7 @@
  .cat .col>.colhead{position:sticky;top:0;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
  .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:var(--on,#fff);cursor:default}
  .cat .col>.colhead .colgrip{position:absolute;left:6px;top:50%;margin:-18px 0 0;color:var(--on,#fff)}
- .cat .col.jump{animation:none}
+ :is(.cat .col,.dcol).jump{animation:none}
 }
 .cat .col.coladd,body .cat .col.coladd{background:var(--placeholder);border:2px dashed var(--placeholderLine);box-shadow:none}
 .cat .col.coladd .addcol,body .cat .col.coladd .addcol{color:var(--mute)}
