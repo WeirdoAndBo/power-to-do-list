@@ -876,6 +876,13 @@ const dayHeadEntry = h => ({ id: h.id, t: h.t, head: h, today: true, todayDay: h
 // Abschnitt im Tagesplan: Zwischenüberschrift ohne Kästchen, in Großbuchstaben (wie in Listen). Ziehen wie eine Karte,
 // doppelt tippen = Text bearbeiten (leer = löschen), Mülleimer = löschen.
 function dayHeadHtml(head) {
+ // Pausenbalken: eckiger farbiger Balken über die ganze Breite, Text mittig (leer = leerer Balken)
+ if (head.pause) {
+  const label = head.t ? `Pause ${head.t}` : 'Pause';
+  return `<div class="dhead dpause" data-id="${head.id}" data-day="${head.day}" style="--c:${pauseColor()}">`
+   + `<button class="cgrip" data-act="grip" data-id="${head.id}" aria-label="${esc(label)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
+   + `<span class="dpt" data-act="dpren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: Text und Farbe" aria-label="${esc(label)} – Text und Farbe ändern (doppelt tippen)">${esc(head.t)}</span></div>`;
+ }
  const text = head.t || 'Abschnitt';
  return `<div class="dhead" data-id="${head.id}" data-day="${head.day}">`
   + `<button class="cgrip" data-act="grip" data-id="${head.id}" aria-label="Abschnitt ${esc(text)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
