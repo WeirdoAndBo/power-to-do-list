@@ -40,10 +40,12 @@ test('Fokusmodus: Pfeil an der Frage öffnet die anderen Fragen', async () => {
  const frage = css($('#fokus .fkfrage')), zeile = css(zeilen()[0]);
  expect(['fontSize', 'fontWeight', 'fontFamily', 'color', 'textAlign'].every(k => frage[k] === zeile[k]), 'Liste hat eine andere Schrift als die Frage');
  expect(zeile.backgroundColor === 'rgba(0, 0, 0, 0)' && css($('#fokus .fkfragen')).backgroundColor === 'rgba(0, 0, 0, 0)', 'Liste hat einen eigenen Hintergrund');
+ expect(zeilen().every(b => b.textContent.includes('?')), 'Situationen stehen nicht als Fragen in der Liste: ' + zeilen().map(b => b.textContent));
+ expect($$('#fokus .fkfragen li').every(li => css(li).borderTopWidth === '1px'), 'Zwischen der obersten und der zweiten Frage fehlt die Linie');
  await click('#fokus .fkfrage');
  expect(!zeilen().length, 'Pfeil klappt die Liste nicht wieder zu');
  await fokusFrage('gross');
- expect(!zeilen().length && $('#fokus .fkfrage').textContent.includes('Zu groß?'), 'Gewählte Frage steht nicht da');
+ expect(!zeilen().length && $('#fokus .fkfrage').textContent.includes('Ist die Aufgabe zu groß?'), 'Gewählte Frage steht nicht da');
  expect($('#fokus .fkfeld .fkvorne svg'), 'Vorne auf der Linie steht kein „+“');
  await click('#fokus [data-fk="weiter"]');
  expect($('#fokus .fkfrage').textContent.includes('Muss erst'), 'Beim nächsten To-Do steht nicht wieder die Standardfrage');

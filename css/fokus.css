@@ -61,9 +61,11 @@ body.fokus-on{overflow:hidden}
 /* Ausgeklappte Fragen und die To-Dos von heute bei „Ich bin blockiert“: schlichte Zeilen wie die Frage selbst */
 .fkfragen,.fkandere{list-style:none;margin:4px 0 0;padding:0}
 :is(.fkfragen,.fkandere) li{border-top:1px solid var(--fline)}
-:is(.fkfragen,.fkandere) li:first-child{border-top:0}
+.fkandere li:first-child{border-top:0}
 :is(.fkfragen,.fkandere) button{display:block;width:100%;min-height:42px;padding:8px 0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:14px;font-weight:400;line-height:1.35;text-align:center;overflow-wrap:anywhere;cursor:pointer}
 :is(.fkfragen,.fkandere) button:hover:not(:disabled){background:var(--fsoft)}
+/* Auch unter der gewählten Frage eine Linie */
+.fkfragen button{text-wrap:balance}
 .fkfragen b{font-weight:inherit;white-space:nowrap}
 .fkandere button:disabled{opacity:.55;cursor:default}
 .fkandere small{font-size:12px}
