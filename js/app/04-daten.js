@@ -684,8 +684,9 @@ function setToday(id, on, day = planDefaultDay()) {
    in days steht (0 = Montag … 6 = Sonntag, wie bei Wiederholungen), ganz oben im Tag (applyHeadSets).
    Wiederholte To-Dos merken sich, in welchem Abschnitt eines Sets sie stehen (task.headPlace = { Set-ID: Nummer des
    Abschnitts }): Zieht man sie heute in einen Abschnitt, stehen sie an den kommenden Tagen mit diesem Set auch dort
-   (followHeadPlace). Zieht man sie an einem kommenden Tag, gilt das nur für diesen Tag (task.headHand = [Tage]), und
-   der Tag folgt danach nicht mehr dem Abschnitt von heute. */
+   (followHeadPlace), ebenso beim ersten Einsortieren an einem kommenden Tag (dann für die Tage danach). Ist es schon
+   einsortiert, gilt Ziehen an einem kommenden Tag nur für diesen Tag (task.headHand = [Tage]), und der Tag folgt
+   danach nicht mehr dem gemerkten Abschnitt. */
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 const shownDayHeads = () => (state.dayHeads || []).filter(h => !h.gone);
 const dayHeadsOn = key => shownDayHeads().filter(h => h.day === key);
@@ -768,23 +769,26 @@ function deleteHeadSet(id) {
  state.headSets = headSets().filter(s => s.id !== id);
  if (!state.headSets.length) delete state.headSets;
 }
-// Ein wiederholtes To-Do wurde an einem Tag gezogen. Heute: Es merkt sich den Abschnitt eines Sets direkt darüber
-// (oder keinen), und an den kommenden Tagen mit diesem Set rückt es in denselben Abschnitt, außer an Tagen, an denen
-// es von Hand woanders hingezogen wurde. An einem kommenden Tag: nur dort, der Tag ist dann von Hand platziert.
+// Ein wiederholtes To-Do wurde an einem Tag gezogen. Es merkt sich den Abschnitt eines Sets direkt darüber (oder
+// keinen), und an den folgenden Tagen mit diesem Set rückt es in denselben Abschnitt, außer an Tagen, an denen es von
+// Hand woanders hingezogen wurde. Das gilt heute immer und an einem kommenden Tag, solange es noch in keinem Abschnitt
+// einsortiert ist. Ist es schon einsortiert, gilt das Ziehen an einem kommenden Tag nur dort (der Tag ist dann von Hand
+// platziert).
 function followHeadPlace(task, day, headAbove) {
  if (!isRepeating(task)) return;
  const today = todayKey();
+ const first = day > today && !task.headPlace;
  const hand = (task.headHand || []).filter(key => key >= today && key !== day);
- if (day > today) hand.push(day);
+ if (day > today && !first) hand.push(day);
  if (hand.length) task.headHand = hand.sort(); else delete task.headHand;
- if (day > today) return;
+ if (day > today && !first) return;
  delete task.headPlace;
  const set = headAbove && headAbove.set && getHeadSet(headAbove.set);
  if (!set) return;
  const index = setHeadsOn(set, day).indexOf(headAbove);
  if (index < 0) return;
  task.headPlace = { [set.id]: index };
- [...new Set([todayKey(), ...planWindow()])].filter(key => key !== day).forEach(key => {
+ [...new Set([todayKey(), ...planWindow()])].filter(key => key > day).forEach(key => {
   const head = setHeadsOn(set, key)[index];
   if (head && !head.gone && !hand.includes(key)) putInSection(task, key, head);
  });
