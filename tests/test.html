@@ -486,7 +486,7 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   expect(prev.classList.contains('off') && !next.classList.contains('off'), 'Linker Pfeil am Anfang nicht ausgegraut');
   await click(next);
   await sleep(150);
-  expect(cols.children[1].classList.contains('jump'), 'Runder Pfeil springt nicht zur nächsten Kategorie');
+  expect(win.eval('currentColumn') === 1 && !$('.jump'), 'Runder Pfeil springt nicht ohne Aufleuchten zur nächsten Kategorie');
   // Rechtsklick (wie langes Drücken): Menü mit allen Kategorien
   next.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   await sleep(60);
@@ -495,7 +495,7 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   expect(items.length === real.length, 'Menü zeigt nicht alle Kategorien');
   await click(items.at(-1));
   await sleep(150);
-  expect(real.at(-1).classList.contains('jump') && !$('.ctxmenu'), 'Menü springt nicht zur Kategorie');
+  expect(win.eval('currentColumn') === real.length - 1 && !$('.jump') && !$('.ctxmenu'), 'Menü springt nicht zur Kategorie');
   expect(next.classList.contains('off'), 'Rechter Pfeil an der letzten Kategorie nicht ausgegraut');
   // Leere Spalte am Ende mit „+ Neue Kategorie“
   const add = $('#cols > .coladd [data-act="newsub"]');
@@ -656,7 +656,7 @@ test('1.20.0: Menü ⋯ → Bedienungsanleitung: zugeklappte Übersicht, Abschni
  await closeModal();
  expect(!modalOpen(), 'Bedienungsanleitung schließt nicht');
 });
-test('Handy: Schnelleingabe legt in der sichtbaren Spalte an, ausgefahren auch woanders und ins Backlog', async () => {
+test('Handy: Schnelleingabe legt in der sichtbaren Spalte an', async () => {
  frame.style.width = '360px';
  await sleep(200);
  try {
@@ -675,24 +675,8 @@ test('Handy: Schnelleingabe legt in der sichtbaren Spalte an, ausgefahren auch w
   expect(qin.value === '' && doc.activeElement === qin, 'Feld ist nach Enter nicht leer und bereit');
   const order = $$('.col[aria-label="Finanzen"] .card').map(c => c.dataset.id);
   expect(order.at(-1) === s2.in && order.at(-2) === s1.in, 'Neue To-Dos stehen nicht unten in der Reihenfolge des Tippens');
-  // Ausfahren: Ort und Backlog selbst wählen
-  await click('.qmore');
-  expect($('#qbar').classList.contains('open') && $('#qopts [data-pick=cat]'), 'Einsortier-Optionen fahren nicht aus');
-  const bereich = $('#qopts [data-pick=cat]');
-  bereich.value = 'privat';
-  bereich.dispatchEvent(new Event('change', { bubbles: true }));
-  $('#qopts [name=bl]').checked = true;
-  $('#qopts [name=bl]').dispatchEvent(new Event('change', { bubbles: true }));
-  await sleep(30);
-  expect($('#qin').placeholder === 'in „Haushalt“ · Backlog', 'Hinweistext zeigt nicht Haushalt · Backlog');
-  qin.value = 'Schnell Privat';
-  await pressKey(qin, 'Enter');
-  const sp = todos().find(t => t.t === 'Schnell Privat');
-  expect(sp && where(sp).cat === 'privat' && where(sp).area === 'haus' && where(sp).backlog, 'To-Do liegt nicht in Privat · Haushalt · Backlog');
-  await click('.qmore');
-  expect(!$('#qbar').classList.contains('open'), 'Optionen fahren nicht wieder ein');
   await undoLast();
-  expect(!todos().some(t => t.t === 'Schnell Privat'), 'Rückgängig nimmt das Anlegen nicht zurück');
+  expect(!todos().some(t => t.t === 'Schnell 2'), 'Rückgängig nimmt das Anlegen nicht zurück');
  } finally {
   win.eval('goToColumn(0)'); await sleep(150);
   frame.style.width = '';
@@ -706,9 +690,7 @@ test('Handy: Popup „Neues To-Do“ – Enter legt ein weiteres To-Do an, „+ 
   const before = todoCount();
   const orga = $$('#cols > .col').findIndex(c => c.getAttribute('aria-label') === 'Orga');
   win.eval(`goToColumn(${orga})`); await sleep(150);
-  // Weg über die Schnelleingabe: ausfahren → „Mehrere mit davor/danach …“
-  await click('.qmore');
-  await click('#qopts [data-act="qfull"]');
+  win.eval('newTaskDialog()'); await sleep(60);
   expect(modalOpen() && $('#modal .mcard'), 'Popup für mehrere To-Dos geht nicht auf');
   const rows = () => $$('#modal .mrow');
   const inp = n => rows()[n].querySelector('input');

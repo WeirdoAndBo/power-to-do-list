@@ -28,7 +28,7 @@ function readModalValues(modalEl) {
    Wird ein Popup auf anderem Weg geschlossen (Knopf, Escape), nimmt die App ihren Eintrag selbst wieder weg.
    Am Handy fliegt man mit „Zurück“ nicht mehr aus der App. Unter allem liegen zwei eigene
    Einträge: „base“ und darüber „home“. Zurück ohne offenes Popup landet auf „base“, die App legt „home“
-   sofort wieder darauf. Ist die Schnelleingabe ausgefahren, klappt sie zuerst ein. Zweimal schnell
+   sofort wieder darauf. Zweimal schnell
    hintereinander fragt die App „App verlassen?“. Ja = die App geht wirklich zurück (bzw. schließt sich). */
 let closeOpenModal = null;   // schließt das gerade offene Popup (wie Abbrechen)
 let backGuard = false;       // liegt gerade ein eigener Eintrag im Verlauf?
@@ -90,7 +90,6 @@ addEventListener('popstate', () => {
 // „Zurück“ gedrückt, ohne dass ein Popup offen ist
 function backAtHome() {
  if (closeFokusOnBack()) return;
- if (closeQuickOptions()) return;
  const now = Date.now();
  if (now - lastHomeBack < EXIT_DOUBLE_MS) { lastHomeBack = 0; askLeave(); return; }
  lastHomeBack = now;
