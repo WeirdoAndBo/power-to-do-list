@@ -23,7 +23,7 @@
 /* Handy: runde Pfeile links/rechts, rundes Feld in der Mitte */
 @media(max-width:600px){
  .dock .plus{display:none}
- .qbar{display:grid;pointer-events:auto;justify-items:center;width:100%;max-width:none;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:light-dark(#eceef1,var(--card));border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgb(0 0 0/.10),0 -1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
+ .qbar{display:grid;pointer-events:auto;justify-items:center;width:100%;max-width:none;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:light-dark(#eceef1,var(--card));border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgb(0 0 0/.10)}
  /* Fläche der Leiste im hellen Modus leicht getönt, damit sich das weiße Feld ohne Umrandung abhebt. Fester Ton statt
     --soft, weil --soft im Tagesplan wärmer ist und die Leiste in beiden Ansichten gleich aussehen soll. */
  /* Leiste liegt als eigene Ebene über allem; mit Tastatur rutscht sie per transform darüber */

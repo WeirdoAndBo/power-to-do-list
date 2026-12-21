@@ -28,8 +28,8 @@ body.coldrag .cat .cols{scroll-snap-type:none!important}
 /* Bereiche umsortieren: .catghost = Namensschild am Zeiger; die Linie (.treeline) zeigt die Zielstelle */
 body.catdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .catghost{border-radius:14px}
-.cat .col.dropl{box-shadow:inset 4px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
-.cat .col.dropr{box-shadow:inset -4px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
+.cat .col.dropl{box-shadow:inset 4px 0 0 var(--c)}
+.cat .col.dropr{box-shadow:inset -4px 0 0 var(--c)}
 .colghost{padding:10px 16px;background:var(--card);font-weight:700;font-size:15px;border-left:4px solid var(--c);max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Ziehen geht überall, wo man anfasst. Die Griffe gibt es nur für die Tastatur: unsichtbar, bis man sie mit
    Tab ansteuert. */
