@@ -146,7 +146,7 @@ function addAsTheme(kind = 'theme') {
  else colNewAdd(input, asTheme);
 }
 const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
- + '<path d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M19.31 6.81L21.85 9.36L22.79 5.88M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M4.69 17.19L2.15 14.64L1.21 18.12"/></svg>';
+ + '<path d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M18.55 6.04L21.85 9.36L23.07 4.84M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M5.45 17.96L2.15 14.64L0.93 19.16"/></svg>';
 /* ---------- Menü am „+“ der Eingabe ----------
    Das „+“ links in einer Eingabe (Schnelleingabe unten am Handy, Feld am Spaltenende und unter den Tagesspalten am
    Desktop, Zeilen des runden „+“-Knopfs) öffnet die Wahl der Art (Einzel-To-Do, Liste, Themenkarte) und darunter

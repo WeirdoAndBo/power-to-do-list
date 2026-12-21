@@ -39,7 +39,7 @@ function kindChoiceHtml(preselected = 'hard') {
 
 // Kontur eines wiederholten To-Dos: zwei halbkreisförmige Pfeile im Uhrzeigersinn, fast geschlossen (kleine Lücken links und rechts)
 const ICON_REPEAT_RING = '<svg class="repsvg" viewBox="0 0 24 24" aria-hidden="true"><circle class="rfill" cx="12" cy="12" r="8"/>'
- + '<path class="rarrows" d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M19.31 6.81L21.85 9.36L22.79 5.88M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M4.69 17.19L2.15 14.64L1.21 18.12"/></svg>';
+ + '<path class="rarrows" d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M18.55 6.04L21.85 9.36L23.07 4.84M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M5.45 17.96L2.15 14.64L0.93 19.16"/></svg>';
 // Runder Abhak-Knopf
 // Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
