@@ -8,7 +8,7 @@
    Kette) sind die Schriftfarbe mit wenig Deckkraft, so passt alles zu jeder Bereichsfarbe. Rechts unten liegt der runde
    „+“-Knopf (#fab) darüber, auch am Handy. Start: Play-Knopf .fkplay im Tagesplan und „Fokus starten“ im Overlay. */
 #fokus{--fbg:light-dark(var(--c),color-mix(in srgb,var(--c) 38%,#0d0f11));--fink:light-dark(var(--on,#fff),#f1f2f4);
- --fsoft:color-mix(in srgb,var(--fink) 13%,transparent);--fline:color-mix(in srgb,var(--fink) 30%,transparent);
+ --fton:color-mix(in srgb,var(--fink) 85%,transparent);--fsoft:color-mix(in srgb,var(--fink) 13%,transparent);--fline:color-mix(in srgb,var(--fink) 30%,transparent);
  position:fixed;inset:0;z-index:32;display:grid;grid-template-rows:auto 1fr auto;background:var(--fbg);color:var(--fink);
  padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom) + var(--kb,0px));
  animation:fkein .22s ease-out;transition:background-color .35s}
@@ -49,14 +49,14 @@ body.fokus-on{overflow:hidden}
  font:inherit;font-size:15px;line-height:1.45;resize:none;text-align:left;outline:none}
 .fknotiz::placeholder{color:inherit;opacity:.55}
 .fknotiz:focus{box-shadow:0 0 0 2px var(--fline)}
-.fkdavor{width:100%;max-width:640px;margin:0 auto}
-.fkdavor label{display:block;margin:0 0 4px;font-size:14px;font-weight:500;line-height:1.35;opacity:.85}
-/* Nur eine Linie in der Schriftfarbe. Leer steht darauf ein ruhiger Cursor, beim Tippen der echte; der Pfeil kommt erst mit Text */
-.fkfeld{display:flex;align-items:center;height:46px;border-bottom:2px solid var(--fink)}
-.fkdavorin{flex:1;min-width:0;height:44px;padding:0;border:0;border-radius:0;background:none;color:inherit;caret-color:var(--fink);font:inherit;font-size:16px;outline:none}
-.fkdavorin:placeholder-shown:not(:focus){background:linear-gradient(var(--fink),var(--fink)) 0 50%/2px 22px no-repeat}
+/* Frage und Feld mittig unter der Notiz. Das Feld ist nur eine feine Linie in der Farbe der Frage (--fton), der Pfeil
+   zum Einfügen kommt erst mit Text */
+.fkdavor{width:100%;margin:26px 0 0;color:var(--fton);text-align:center}
+.fkdavor label{display:block;font-size:14px;font-weight:400;line-height:1.35;text-wrap:balance}
+.fkfeld{position:relative;border-bottom:1px solid var(--fton)}
+.fkdavorin{display:block;width:100%;height:44px;padding:0 44px;border:0;border-radius:0;background:none;color:var(--fink);caret-color:var(--fton);font:inherit;font-size:16px;text-align:center;outline:none;scroll-margin-bottom:12px}
 .fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
-.fkdavorok{flex:none;width:38px;height:38px;margin-left:8px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fink);color:var(--fbg);cursor:pointer}
+.fkdavorok{position:absolute;right:0;top:3px;width:38px;height:38px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fink);color:var(--fbg);cursor:pointer}
 .fkende .fkzurueck{margin-top:26px;min-height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--fink);color:var(--fbg);font:inherit;font-weight:700;cursor:pointer}
 /* „Fokus starten“ oben rechts im Overlay eines To-Dos */
 .ovfokus{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px 0 9px;border-radius:16px;
@@ -70,7 +70,7 @@ body.fokus-on{overflow:hidden}
 .fkplay svg{width:20px;height:20px;margin-left:2px}
 .fkplay:hover{background:color-mix(in srgb,var(--c) 24%,var(--card))}
 .titem.wait .fkplay{opacity:.6}
-/* Pfeil „nächstes To-Do“ rechts in der Mitte des Fokus */
+/* Pfeil „nächstes To-Do“: rechts in der Mitte des Fokus, am Handy unten in der Mitte auf Höhe des „+“-Knopfs */
 .fkweiter{position:absolute;right:max(6px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);opacity:.8}
 .fkweiter:hover:not(:disabled){opacity:1}
 .fkglieder li.erledigt{opacity:.55;text-decoration:line-through;text-decoration-thickness:1px}
@@ -130,9 +130,8 @@ body.fokus-on #fab .fabfield.typing .fabplus{display:none}
 body.fokus-on #fab .fabfield.typing .fabok{display:flex}
 body.fokus-on #fab .fabfield.typing .fabin{padding:0 8px 0 20px}
 body.fokus-on .dock{display:none}
-/* Unten rechts Platz für den Knopf, solange das Feld bis an den Rand reicht */
 @media(max-width:840px){
- .fkdavor{padding-right:62px}
+ .fkweiter{position:static;transform:none;justify-self:center;width:50px;height:50px}
 }
 @media(min-width:601px){
  body.fokus-on #fab{right:24px;bottom:24px}

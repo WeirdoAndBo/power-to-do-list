@@ -138,7 +138,7 @@ function fokusKarteHtml(card) {
  return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${esc(card.t)}</h2>`
   + (startklar.length ? `<ul class="fkzeilen">${startklar.map(fokusZeileHtml).join('')}</ul>` : '<p class="fkhinweis">Gerade ist hier nichts startklar.</p>')
   + restHtml
-  + `<textarea class="fknotiz" data-id="${card.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu dieser Themenkarte">${esc(card.note || '')}</textarea></div>`;
+  + `<textarea class="fknotiz" data-id="${card.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu dieser Themenkarte">${esc(card.note || '')}</textarea>${fokusDavorHtml()}</div>`;
 }
 function fokusToDoHtml(task) {
  const card = cardOf(task);
@@ -154,8 +154,7 @@ function fokusToDoHtml(task) {
  return `<div class="fkmitte">`
   + `<button type="button" class="fkcheck" data-fk="done" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_FOKUS_CHECK}</button>`
   + `<h2 class="fktitel">${esc(shownTitle(task))}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
-  + `<textarea class="fknotiz" data-id="${task.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu diesem To-Do">${esc(task.note || '')}</textarea>`
-  + `</div>`;
+  + `<textarea class="fknotiz" data-id="${task.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu diesem To-Do">${esc(task.note || '')}</textarea>${fokusDavorHtml()}</div>`;
 }
 const fokusDavorHtml = () => `<form class="fkdavor" data-fk="davorform"><label for="fkdavorin">Muss erst etwas anderes gemacht werden, damit du das erledigen kannst?</label>`
  + `<div class="fkfeld"><input id="fkdavorin" class="fkdavorin" placeholder=" " autocomplete="off" enterkeyhint="done">`
@@ -200,7 +199,6 @@ function renderFokus() {
   + `<span class="fkname">Fokus</span>`
   + `<button type="button" class="fkknopf fkzu" data-fk="close" aria-label="Fokus verlassen" title="Fokus verlassen">${ICON_CLOSE}</button></div>`
   + (!task ? fokusFertigHtml() : fokusIsCard(task) ? fokusKarteHtml(task) : fokusToDoHtml(task))
-  + (task ? fokusDavorHtml() : '')
   + (task ? `<button type="button" class="fkknopf fkweiter" data-fk="weiter" aria-label="Zum nächsten To-Do springen" title="Nächstes To-Do"${weiter ? '' : ' disabled'}>${ICON_WEITER}</button>` : '');
  fitFokusNote();
 }
