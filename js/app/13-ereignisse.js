@@ -428,7 +428,6 @@ document.addEventListener('click', event => {
    if (swallowArrowClick) { swallowArrowClick = false; break; }
    quickStep(+button.dataset.d);
    break;
-  case 'qmore': setQuickOpen(!quickOpen); break;
   case 'qadd': quickAdd(); break;
   // Keine Zeile ist gleich aktiv, so zeigt jede ihr „+“ mit der Auswahl der Kartenart
   // Im Fokusmodus steht der Cursor gleich im Feld des Bereichs, aus dem das To-Do im Fokus stammt
@@ -436,14 +435,6 @@ document.addEventListener('click', event => {
   case 'cnok': colNewAdd(button.parentElement.querySelector('.colnewin')); break;
   case 'dnok': dayNewAdd(button.parentElement.querySelector('.daynewin')); break;
   case 'fabok': fabAdd(button.parentElement.querySelector('.fabin')); break;
-  case 'qfull': {
-   const text = $('#qin').value.trim();
-   const place = quickTargetPlace();
-   $('#qin').value = '';
-   setQuickOpen(false);
-   newTaskDialog(text, place);
-   break;
-  }
   case 'bren': startBereichRename(id); break;
   case 'bdel': deleteBereich(id); break;
   case 'eye': toggleKategorieHidden(id, button.dataset.s); break;

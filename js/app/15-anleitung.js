@@ -253,8 +253,8 @@ function anleitungHtml() {
    'Text eintippen und auf den Haken ✓ tippen.')
   + ANL_FIGS.eingabe()
   + anlWay('An eine andere Stelle',
-   'Mit den Pfeilen ‹ › neben der Eingabezeile die Kategorie wechseln.',
-   'Oder den kleinen Pfeil unter der Zeile antippen. Dann wählst du Bereich, Kategorie, oben oder unten in der Spalte oder das Backlog.')
+   'Mit den Pfeilen ‹ › neben der Eingabezeile die Kategorie wechseln, dann eintippen.',
+   'Oder erst eintragen und die Karte danach verschieben, auch ins Backlog.')
   + '<p>Sind alle Bereiche zu, fragt die App nach dem Eintragen, wohin es soll.</p>',
   anlWay('Am Ende einer Spalte',
    'Auf „+ Neues To-Do“ unter den Karten klicken.',

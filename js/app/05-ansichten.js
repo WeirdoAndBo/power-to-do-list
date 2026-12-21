@@ -1239,7 +1239,8 @@ function goToColumn(index, highlight = false) {
   // (die letzte Spalte kann oft nicht ganz nach links rutschen)
   columnJumpUntil = Date.now() + 800;
   cols.scrollTo({ left: column.offsetLeft - cols.offsetLeft, behavior: state.anim ? 'smooth' : 'auto' });
-  if (highlight) {
+  // Aufleuchten nur am Desktop, wo mehrere Spalten zugleich zu sehen sind. Am Handy ist die Spalte die einzige.
+  if (highlight && !isNarrow()) {
    column.classList.remove('jump');
    void column.offsetWidth; // Animation neu starten, auch bei zweitem Klick
    column.classList.add('jump');

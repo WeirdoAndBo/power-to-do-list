@@ -7,7 +7,7 @@
 
 /* ---------- Schnelleingabe unten (Handy) ----------
    Leiste unten am Handy: rundes Feld, links das „+“ (Symbol und Knopf zugleich), beim Tippen weicht es dem Haken rechts
-   (.qtyping). Ausgefahren wächst der Block nach oben und zeigt die Einsortier-Optionen. Mit Tastatur rutscht die Leiste
+   (.qtyping). Mit Tastatur rutscht die Leiste
    per transform darüber (js/app/06-navigation.js). */
 /* Leiste unten (Grundform; am Desktop mit Knopf „+ Neues To-Do“, der nicht mehr gezeigt wird) */
 .dock{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:14px 0 calc(18px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(transparent,var(--bg) 60%)}
@@ -20,10 +20,10 @@
 }
 /* Schnelleingabe und leere Spalte „+ Neue Kategorie“ gibt es nur am Handy */
 .qbar{display:none}
-/* Handy: runde Pfeile links/rechts, rundes Feld in der Mitte, kleiner Pfeil darunter */
+/* Handy: runde Pfeile links/rechts, rundes Feld in der Mitte */
 @media(max-width:600px){
  .dock .plus{display:none}
- .qbar{display:grid;pointer-events:auto;justify-items:center;width:100%;max-width:none;padding:8px 6px calc(2px + env(safe-area-inset-bottom));background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgb(0 0 0/.10),0 -1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
+ .qbar{display:grid;pointer-events:auto;justify-items:center;width:100%;max-width:none;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgb(0 0 0/.10),0 -1px 0 color-mix(in srgb,var(--ink) 8%,transparent)}
  /* Leiste liegt als eigene Ebene über allem; mit Tastatur rutscht sie per transform darüber */
  /* 5. Schnelleingabe als feste Einheit */
  .dock{z-index:20;will-change:transform;padding:0;background:none}
@@ -39,19 +39,6 @@
  .qadd{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff);touch-action:manipulation;margin:0 0 0 4px}
  .qadd svg{display:block}
  .qadd:active{transform:scale(.92)}
- .qmore{width:56px;height:20px;display:grid;place-items:center;color:var(--mute);border-radius:10px;margin-top:2px}
- .qmore svg{transition:transform .25s}
- .qbar.open .qmore svg{transform:rotate(180deg)}
- /* Ausfahren: der Block wächst nach oben, darunter erscheinen die Einsortier-Optionen */
- .qopts{width:100%;max-height:0;overflow:hidden;opacity:0;transition:max-height .28s ease,opacity .2s,padding .28s;padding:0 14px;max-width:520px;background:none;box-shadow:none;border-radius:0}
- .qbar.open .qopts{max-height:330px;opacity:1;margin-top:0;padding:2px 8px 6px;border-top:1px solid var(--line)}
- .qopts .lbl{margin-top:6px}
- .qopts .field{min-height:42px;padding:8px 12px;font-size:16px}
- .qline{display:flex;align-items:center;gap:12px;margin-top:8px}
- .qline .seg{flex:1;margin:0}
- .qline .seg label{min-height:36px}
- .qline .opt{min-height:40px;gap:8px;font-size:15px}
- .qfull{display:block;margin:6px auto 0;font-size:14px}
  /* Leiste unten ausblenden, solange die Tastatur für ein anderes Feld offen ist */
  .dock.kbhide{visibility:hidden}
 }
@@ -62,7 +49,6 @@
 /* Tagesplan mit nur einem Tag: keine Pfeile, Feld so breit wie die ganze Zeile */
 @media(max-width:600px){
  .qbar.qheute .qarrow{display:none}
- .qbar.open{background:var(--card)}
 }
 /* Beim Tippen weicht das „+“ links einem Haken rechts (.qtyping, solange das Feld aktiv ist oder Text darin steht) */
 .qok{display:none}
@@ -87,15 +73,6 @@
  .qin:focus{outline:none}
  .qadd{flex:none;width:36px;height:36px;margin-left:5px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .qadd svg{display:block}
- .qmore{width:56px;height:20px;display:grid;place-items:center;color:var(--mute);border-radius:10px}
- .qmore svg{transition:transform .25s}
- .qbar.open .qmore svg{transform:rotate(180deg)}
- .qopts{width:100%;max-height:0;overflow:hidden;opacity:0;transition:max-height .28s ease,opacity .2s,padding .28s;border-radius:18px;background:var(--card);box-shadow:var(--shadow);padding:0 14px}
- .qbar.open .qopts{max-height:330px;opacity:1;padding:4px 14px 12px;margin-top:2px}
- .qopts .lbl{margin-top:6px}
- .qline{display:flex;align-items:center;gap:12px;margin-top:8px}
- .qline .seg{flex:1;margin:0}
- .qfull{display:block;margin:6px auto 0;font-size:14px}
 }
 /* Alle Bereiche zu: Eingabefeld ohne Pfeile, so breit wie in „Heute“ */
 @media(max-width:600px){

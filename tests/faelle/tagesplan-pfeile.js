@@ -31,7 +31,7 @@ test('Pfeile neben der Eingabezeile wechseln im Tagesplan den Tag', async () => 
   // Zweimal schnell tippen = zwei Tage weiter, auch wenn die Spalten noch scrollen
   next.click();
   next.click();
-  expect(days[2].classList.contains('jump'), 'Zweimal schnell tippen führt nicht zum dritten Tag');
+  expect(!$('.jump'), 'Tagesspalte leuchtet beim Springen auf');
   await sleep(1000);
   expect(shown() === 2, `Nach zwei Tipps steht Spalte ${shown()} statt 2 da`);
   await click(prev);
