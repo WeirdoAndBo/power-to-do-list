@@ -5,6 +5,27 @@
    Leisten oben (Umschalter, Tageskopf) bleiben beim Scrollen stehen; jede Tagesspalte scrollt in sich.
    ============================================================================ */
 
+/* ---------- Farben des Tagesplans ----------
+   Dieselben Grautöne wie in :root (grundlagen.css), aber wärmer: hell zwischen Sand und Grau, dunkel ein warmes
+   Anthrazit. Gleich hell wie dort, damit Schrift und Flächen denselben Kontrast behalten. Karten bleiben im hellen
+   Modus weiß. --placeholder… stehen hier noch einmal, weil sie sonst mit dem --mute aus :root gemischt würden. */
+body.vheute{
+--bg:light-dark(#f6f4ef,#181614);
+--card:light-dark(#fff,#23201d);
+--ink:light-dark(#221f1b,#f0eeea);
+--mute:light-dark(#756f65,#a69f95);
+--line:light-dark(#e9e5dc,#33302b);
+--soft:light-dark(#f1ede6,#2b2824);
+--acc:var(--ink);
+--accInk:light-dark(#fff,#181614);
+--neutral:light-dark(#38332d,#46403a);
+--leiste:#24201c;
+--grau:#777064;
+--tageskopf:light-dark(#4f4a43,#45413b);
+--shadow:0 1px 2px rgb(30 25 20/.05),0 4px 14px rgb(30 25 20/.05);
+--placeholder:color-mix(in srgb,var(--mute) 9%,transparent);
+--placeholderLine:color-mix(in srgb,var(--mute) 38%,transparent)}
+
 /* ---------- Rahmen des Tagesplans ---------- */
 .daywrap{max-width:620px;padding-bottom:120px}
 /* Tageskopf (.dayview) im selben Format wie der Bereichskopf */
@@ -13,12 +34,12 @@
 @media(max-width:600px){
  body.areaopen .dayview{display:block}
 }
-/* „Heute“: grauer Kopf wie der Bereichskopf, Karten mittig */
+/* „Heute“: warmgrauer Kopf wie der Bereichskopf, Karten mittig */
 @media(min-width:601px){
  .dayview{display:block;margin:0 0 14px}
  .daywrap{width:100%;max-width:720px;margin:0 auto;background:none;box-shadow:none;padding-top:0}
 }
-.dayview,.daywrap{--c:light-dark(#434a55,#3a414b) !important}
+.dayview,.daywrap{--c:var(--tageskopf) !important}
 /* Unten: die Schnelleingabe schwebt ohne Verlauf (der Teaser des nächsten Bereichs bleibt sichtbar).
     Beim Tippen weicht das „+“ links einem Haken rechts, wie am Handy. */
 /* Übersicht am Desktop: keine Schnelleingabe unten, dafür der runde Knopf */
@@ -59,7 +80,7 @@ body.vheute .daywrap.multi{padding-bottom:var(--dockh,96px)}
 }
 
 /* ---------- Kopf des Tagesplans ----------
-   Kopf des Tagesplans (.dayhd) wie ein offener Bereich, in Grau: Zeitraum (lang am Desktop, kurz am Handy),
+   Kopf des Tagesplans (.dayhd) wie ein offener Bereich, in warmem Grau (--tageskopf): Zeitraum (lang am Desktop, kurz am Handy),
    Planungsmodus und Menü ⋯. */
 .dayhead{margin:4px 0 14px;color:var(--mute);font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dayhead p{margin:0;flex:1 1 auto}
@@ -81,7 +102,7 @@ body.vheute .daywrap.multi{padding-bottom:var(--dockh,96px)}
  .dayhd .daymenu{color:var(--on,#fff);margin-left:auto}
  .dayhead{display:none}
 }
-.dayhd{background:light-dark(#434a55,#3a414b)}
+.dayhd{background:var(--tageskopf)}
 /* Zeitraum im Kopf: lang am Desktop, kurz am Handy (passt in eine Zeile des Kopfs) */
 .dayhd .cname,.dayhead p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rshort{display:none}
