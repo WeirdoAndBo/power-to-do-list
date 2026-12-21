@@ -11,6 +11,7 @@ test('Fokusmodus: Feld unter der Frage ist nur eine Linie', async () => {
  expect(feld.borderBottomWidth === '1px' && feld.borderBottomColor === css('#fokus .fkdavor label').color, 'Linie fehlt oder hat die falsche Farbe');
  expect(css('#fokus .fkdavorin').backgroundImage === 'none', 'Auf der leeren Linie steht noch ein Cursor');
  expect(+css('#fokus .fkdavor label').fontWeight <= 400, 'Frage ist noch fett');
+ expect($('#fokus .fkketteknopf').textContent.trim() === 'Schritt 1 von 2', 'Am Kettenknopf steht nicht nur der Schritt: ' + $('#fokus .fkketteknopf').textContent);
  expect(css('#fokus .fkdavorok').visibility === 'hidden', 'Pfeil ist schon im leeren Feld zu sehen');
  await type('#fokus .fkdavorin', 'Fotos sichten');
  expect(css('#fokus .fkdavorok').visibility === 'visible', 'Pfeil fehlt, obwohl Text im Feld steht');
