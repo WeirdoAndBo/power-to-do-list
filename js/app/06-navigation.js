@@ -374,14 +374,14 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 function keepFocusOnFieldButtons(event) {
  if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu, .fabok, .cnok, .cnplus, .fabplus, .kindmenu')) event.preventDefault();
 }
-// Solange man in der Leiste tippt (oder Text im Feld steht), weicht das „+“ links einem Haken rechts.
+// Solange das Feld aktiv ist (oder Text darin steht), weicht das „+“ links einem Haken rechts.
 // Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: das „+“ ist zurück.
+// Der Fokus auf einem Pfeil daneben zählt nicht.
 function syncQuickTyping() {
  const bar = $('#qbar');
  const input = $('#qin');
  if (!bar || !input) return;
- const dock = bar.closest('.dock');
- bar.classList.toggle('qtyping', (!!dock && dock.contains(document.activeElement)) || !!input.value);
+ bar.classList.toggle('qtyping', document.activeElement === input || !!input.value);
  markQuickTarget();
 }
 // Der sichtbare der beiden Knöpfe (für das Menü „Zu welchem Bereich?“)
