@@ -8,9 +8,9 @@ test('Fokusmodus: Feld unter der Frage ist nur eine Linie', async () => {
  const feld = css('#fokus .fkfeld');
  expect(feld.boxShadow === 'none' && feld.borderTopWidth === '0px' && feld.borderLeftWidth === '0px', 'Feld hat noch eine Umrandung');
  expect(feld.backgroundColor === 'rgba(0, 0, 0, 0)', 'Feld hat noch eine Fläche: ' + feld.backgroundColor);
- expect(feld.borderBottomWidth === '1px' && feld.borderBottomColor === css('#fokus .fkdavor label').color, 'Linie fehlt oder hat die falsche Farbe');
+ expect(feld.borderBottomWidth === '1px' && feld.borderBottomColor === css('#fokus .fkfrage').color, 'Linie fehlt oder hat die falsche Farbe');
  expect(css('#fokus .fkdavorin').backgroundImage === 'none', 'Auf der leeren Linie steht noch ein Cursor');
- expect(+css('#fokus .fkdavor label').fontWeight <= 400, 'Frage ist noch fett');
+ expect(+css('#fokus .fkfrage').fontWeight <= 400, 'Frage ist noch fett');
  expect($('#fokus .fkketteknopf').textContent.trim() === 'Schritt 1 von 2', 'Am Kettenknopf steht nicht nur der Schritt: ' + $('#fokus .fkketteknopf').textContent);
  expect(css('#fokus .fkdavorok').visibility === 'hidden', 'Pfeil ist schon im leeren Feld zu sehen');
  await type('#fokus .fkdavorin', 'Fotos sichten');
@@ -28,7 +28,7 @@ test('Fokusmodus: Frage mittig unter der Notiz, Pfeil am Handy unten in der Mitt
    await loadApp();
    await click('#daylist .fkplay[data-id="f1"]');
    await sleep(300);
-   const notiz = box('#fokus .fknotiz'), frage = box('#fokus .fkdavor label'), linie = box('#fokus .fkfeld'), pfeil = box('#fokus .fkweiter');
+   const notiz = box('#fokus .fknotiz'), frage = box('#fokus .fkfrage'), linie = box('#fokus .fkfeld'), pfeil = box('#fokus .fkweiter');
    expect(frage.top >= notiz.bottom && linie.top >= frage.bottom, `Breite ${breite}: Frage und Linie stehen nicht unter der Notiz`);
    expect(Math.abs(mitte(frage) - mitte(notiz)) < 1 && Math.abs(mitte(linie) - mitte(notiz)) < 1, `Breite ${breite}: Frage und Linie stehen nicht mittig`);
    if (breite === 390) {

@@ -407,6 +407,7 @@ document.addEventListener('click', event => {
   case 'filter': toggleFilterRow(); break;
   case 'daymenu': heuteSettingsDialog(); break;
   case 'fokus': startFokus(id); break;
+  case 'fkgrund': waehleFokusGrund(id); break;
   case 'gocol': {
    // Desktop: Menü am Randpfeil (lange drücken) springt in der Spalte des eigenen Bereichs
    if (!isNarrow() && button.dataset.cat) { closeKatMenu(); deskGoColumn(button.dataset.cat, +button.dataset.i); break; }
