@@ -177,12 +177,12 @@ function fokusToDoHtml(task) {
   + `<h2 class="fktitel">${esc(shownTitle(task))}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
   + `<textarea class="fknotiz" data-id="${task.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu diesem To-Do">${esc(task.note || '')}</textarea>${fokusFrageHtml(task)}</div>`;
 }
-// Die Fragen unter der Notiz: name = Eintrag im Menü am Pfeil, frage = steht über dem Feld, knopf = Pfeil im Feld
+// Die Fragen unter der Notiz: frage = steht über dem Feld und ausgeklappt in der Liste, knopf = Pfeil im Feld
 const FOKUS_GRUENDE = {
- davor: { name: 'Es muss etwas vorher erledigt werden', frage: 'Muss erst etwas anderes gemacht werden, damit du das erledigen kannst?', knopf: 'Davor einfügen' },
- zeit: { name: 'Nicht genug Zeit', frage: 'Nicht genug Zeit? An welchem Tag passt es besser?' },
- leicht: { name: 'Ich bin blockiert', frage: 'Welches andere To-Do fällt dir jetzt leicht?' },
- gross: { name: 'Das To-Do ist zu groß', frage: 'Zu groß? In welche kleineren To-Dos lässt es sich aufteilen?', knopf: 'Kleineres To-Do anlegen' }
+ davor: { frage: 'Muss erst etwas anderes gemacht werden, damit du das erledigen kannst?', knopf: 'Davor einfügen' },
+ zeit: { frage: 'Ist grade nicht genug Zeit? Plane dein To-Do für einen anderen Zeitpunkt.' },
+ leicht: { frage: 'Du bist grade blockiert? Welches andere To-Do fällt dir jetzt leichter?' },
+ gross: { frage: 'Ist die Aufgabe zu groß? In welche Teilschritte kannst du sie zerlegen?', knopf: 'Teilschritt anlegen' }
 };
 // Eine Themenkarte ist schon aufgeteilt. „Zu groß“ gibt es dort nur, solange man sie gerade erst daraus macht.
 const fokusGruendeFuer = task => Object.keys(FOKUS_GRUENDE)
@@ -191,7 +191,7 @@ const ohneUmbruch = text => esc(text).replace(/To-Dos?/g, '<b>$&</b>');
 function fokusFrageHtml(task) {
  const grund = FOKUS_GRUENDE[fokusGrund];
  const andere = !fokusFragenOffen ? '' : `<ul class="fkfragen">${fokusGruendeFuer(task).filter(key => key !== fokusGrund)
-  .map(key => `<li><button type="button" data-fk="grund" data-id="${key}">${ohneUmbruch(FOKUS_GRUENDE[key].name)}</button></li>`).join('')}</ul>`;
+  .map(key => `<li><button type="button" data-fk="grund" data-id="${key}">${ohneUmbruch(FOKUS_GRUENDE[key].frage)}</button></li>`).join('')}</ul>`;
  return `<form class="fkdavor"><button type="button" class="fkfrage" data-fk="frage" aria-expanded="${fokusFragenOffen}" title="Andere Frage wählen">`
   + `<span id="fkfragetext">${ohneUmbruch(grund.frage)}</span> ${ICON_CHEVRON}</button>${andere}`
   + (fokusGrund === 'leicht' ? fokusLeichtesHtml(task) : fokusGrund === 'zeit' ? fokusTageHtml(task) : fokusFeldHtml()) + '</form>';
