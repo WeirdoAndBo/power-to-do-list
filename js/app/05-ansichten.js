@@ -37,9 +37,9 @@ function kindChoiceHtml(preselected = 'hard') {
    Jede Funktion hier gibt ein Stück HTML als Text zurück. Die Variable `color` ist
    die Farbe des Bereichs; sie landet als CSS-Variable --c im HTML. */
 
-// Kontur eines wiederholten To-Dos: zwei halbkreisförmige Pfeile im Uhrzeigersinn, Lücken links und rechts
+// Kontur eines wiederholten To-Dos: zwei halbkreisförmige Pfeile im Uhrzeigersinn, fast geschlossen (kleine Lücken links und rechts)
 const ICON_REPEAT_RING = '<svg class="repsvg" viewBox="0 0 24 24" aria-hidden="true"><circle class="rfill" cx="12" cy="12" r="8"/>'
- + '<path class="rarrows" d="M2.42 8.51A10.2 10.2 0 0 1 21.24 7.69M18.3 5.62L21.24 7.69L21.56 4.1M21.58 15.49A10.2 10.2 0 0 1 2.76 16.31M5.7 18.38L2.76 16.31L2.44 19.9"/></svg>';
+ + '<path class="rarrows" d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M19.31 6.81L21.85 9.36L22.79 5.88M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M4.69 17.19L2.15 14.64L1.21 18.12"/></svg>';
 // Runder Abhak-Knopf
 // Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
 function checkButtonHtml(task, color) {
