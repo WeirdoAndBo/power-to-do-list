@@ -426,9 +426,10 @@ function todoItemHtml(task, color, o = {}) {
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
   + `${task.done ? '' : todaySwitchHtml(task)}${o.menu || ''}${fokusPlayFor(task, o)}</div>${list}</div>`;
 }
-// Play-Knopf für den Fokusmodus rechts an jedem offenen To-Do im Tagesplan (nicht an kommenden Wiederholungen)
-function fokusPlayFor(task, o) {
- return state.view === 'heute' && !task.done && !previewDay && !o.mirror ? fokusPlayHtml(task) : '';
+// Play-Knopf für den Fokusmodus rechts an offenen To-Dos und Päckchen im Tagesplan, nur am heutigen Tag. An späteren
+// Tagen steht keiner, weder an Geplantem noch an kommenden Wiederholungen (previewDay).
+function fokusPlayFor(task, o = {}) {
+ return state.view === 'heute' && !task.done && !previewDay && !o.mirror && shownDayOf(task) === todayKey() ? fokusPlayHtml(task) : '';
 }
 /* ---------- Gespiegelte To-Dos (Abhängigkeiten sichtbar machen) ----------
    Hängt ein To-Do über „Erst freischalten nach …“ an einem anderen To-Do X (auf einer anderen Karte), steht X direkt
@@ -899,7 +900,7 @@ function dayPackages() {
  }).filter(pack => pack.todos.length || pack.empty);
 }
 // Das Päckchen einer Themenkarte im Tagesplan: oben der Kopf (Thema, „Themenkarte · N offen“, Planungsschalter,
-// Play-Knopf für die ganze Karte), darunter ihre To-Dos wie auf der Karte. Was noch wartet, hängt eingeklappt unter
+// heute auch der Play-Knopf für die ganze Karte), darunter ihre To-Dos wie auf der Karte. Was noch wartet, hängt eingeklappt unter
 // dem Startklaren davor (Pfeil daneben klappt es auf). Gezogen wird das Päckchen nur als Ganzes (Griff am Kopf).
 function packageCardHtml({ card, todos, empty }, waiting, n, later) {
  const color = colorOf(card);
@@ -910,7 +911,7 @@ function packageCardHtml({ card, todos, empty }, waiting, n, later) {
   + (empty ? checkButtonHtml(card, color) : `<span class="pkicon" aria-hidden="true">${ICON_CARD_SMALL}</span>`)
   + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${card.id}" title="Doppelt tippen: Einstellungen">${esc(title)}</span></h3>`
   + `<small class="hlabel">Themenkarte${empty ? '' : ` · ${todos.length} ${todos.length === 1 ? 'To-Do' : 'To-Dos'}`}</small></div>`
-  + `${todaySwitchHtml(card)}${state.view === 'heute' && !empty ? fokusPlayHtml(card) : ''}</div></div>`;
+  + `${todaySwitchHtml(card)}${empty ? '' : fokusPlayFor(card)}</div></div>`;
  return `<article class="card tc hc pack${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${card.id}" style="--c:${color}" aria-label="Themenkarte ${esc(title)}">`
   + `<button class="cgrip" data-act="grip" data-id="${card.id}" aria-label="${esc(title)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
   + `${head}${empty ? '' : `<div class="tlist">${todoRowsHtml(shown, followers, color, true)}</div>`}</article>`;

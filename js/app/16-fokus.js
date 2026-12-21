@@ -17,7 +17,7 @@
      zum nächsten To-Do springen, ohne abzuhaken.
    Reihenfolge nach dem Abhaken (fokusNachAbhaken): zuerst das nächste Glied der eigenen Kette, sobald es startklar ist,
    danach das oberste machbare To-Do des Tagesplans (fokusQueue). Ist nichts mehr machbar: ein ruhiger Abschluss.
-   Starten: Play-Knopf rechts an jedem To-Do im Tagesplan und „Fokus starten“ im Menü ⋯ jedes To-Dos und jeder Karte
+   Starten: Play-Knopf rechts an jedem heutigen To-Do im Tagesplan und „Fokus starten“ im Menü ⋯ jedes To-Dos und jeder Karte
    (Overlay und Rechtsklick, auch in der Übersicht). Nichts davon wird gespeichert: Nach dem Neuladen ist der Fokus zu. */
 const ICON_PLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg>';
 const ICON_UNDO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
@@ -57,7 +57,7 @@ function fokusKette(task) {
 const fokusIsCard = task => !!task && isCard(task);
 const fokusOffen = task => !!task && (fokusIsCard(task) ? openTodosOf(task).length > 0 : !task.done);
 
-// Play-Knopf rechts an einem To-Do im Tagesplan (todoItemHtml)
+// Play-Knopf rechts an einem To-Do oder Päckchen im Tagesplan (wo er steht, entscheidet fokusPlayFor)
 const fokusPlayHtml = task => `<button class="fkplay" data-act="fokus" data-id="${task.id}" aria-label="Fokus: ${esc(shownTitle(task))}" title="Fokus starten">${ICON_PLAY}</button>`;
 
 function startFokus(id) {
