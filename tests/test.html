@@ -3561,8 +3561,11 @@ test('1.10.1: Mehrtagesplanung: wiederholte To-Dos stehen an allen fälligen Tag
  d2.tasks.g8.rep.days = [0];
  win.localStorage.setItem(KEY, JSON.stringify(d2));
  await loadApp();
- const mondays = $$('#daylist .dcol').slice(1).filter(col => col.querySelector('.rnext')).map(col => col.dataset.day);
- expect(mondays.length === 1 && new Date(mondays[0] + 'T12:00').getDay() === 1, 'Wöchentliche Wiederholung steht an falschen Tagen: ' + mondays.join());
+ // Erwartet: genau die Montage unter den späteren Tagen (ist heute Montag, liegt der nächste außerhalb der 7 Tage)
+ const later2 = $$('#daylist .dcol').slice(1);
+ const mondays = later2.filter(col => col.querySelector('.rnext')).map(col => col.dataset.day);
+ const soll = later2.map(col => col.dataset.day).filter(day => new Date(day + 'T12:00').getDay() === 1);
+ expect(mondays.join() === soll.join(), 'Wöchentliche Wiederholung steht an falschen Tagen: ' + mondays.join() + ' statt ' + soll.join());
  // Ohne Mehrtagesplanung: keine Vorschau
  const d3 = saved(); d3.planDays = 'today'; win.localStorage.setItem(KEY, JSON.stringify(d3));
  await loadApp();
