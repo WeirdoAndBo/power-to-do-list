@@ -1,5 +1,5 @@
 // Fragen im Fokusmodus: Der Pfeil an der Frage unter der Notiz öffnet die Gründe, warum es gerade nicht klappt.
-// Standard ist „davor“ (siehe fokusmodus.js), dazu Zeit (anderer Tag), blockiert (etwas Leichtes) und zu groß (aufteilen).
+// Standard ist „davor“ (siehe fokusmodus.js), dazu Zeit (anderer Tag), blockiert (anderes To-Do oder Pause) und zu groß (aufteilen).
 async function fokusMitFrage(id, grund, change) {
  const d = fokusData();
  if (change) change(d);
@@ -11,7 +11,7 @@ async function fokusMitFrage(id, grund, change) {
 }
 async function fokusFrage(grund) {
  await click('#fokus .fkfrage');
- await click(`.ctxmenu [data-act="fkgrund"][data-id="${grund}"]`);
+ await click(`#fokus .fkfragen [data-id="${grund}"]`);
 }
 const fokusTitel = () => $('#fokus .fktitel')?.textContent;
 const fokusTag = n => win.eval(`addDaysToKey(todayKey(), ${n})`);
@@ -28,26 +28,32 @@ test('Fokusmodus: Pfeil an der Frage öffnet die anderen Fragen', async () => {
  expect($('#fokus .fkfrage').textContent.trim().startsWith('Muss erst etwas anderes') && $('#fokus .fkfrage svg'), 'Standard ist nicht die bisherige Frage mit Pfeil');
  expect(!$('#fokus').textContent.includes('Klappt nicht'), '„Klappt nicht?“ steht davor');
  await click('#fokus .fkfrage');
- const menu = $('.ctxmenu');
- expect(menu && menu.querySelectorAll('button').length === 4, 'Menü zeigt nicht alle vier Fragen');
- expect(menu.querySelector('[aria-current=true]').dataset.id === 'davor', 'Aktuelle Frage ist nicht markiert');
- const r = menu.getBoundingClientRect();
- expect(r.left >= 0 && r.right <= win.innerWidth && r.top >= 0 && r.bottom <= win.innerHeight, 'Menü ragt aus dem Bild');
- await click('.ctxmenu [data-id="gross"]');
- expect(!$('.ctxmenu') && $('#fokus .fkfrage').textContent.includes('Zu groß?'), 'Gewählte Frage steht nicht da');
+ const zeilen = () => $$('#fokus .fkfragen button');
+ expect(!$('.ctxmenu') && zeilen().length === 3 && !$('#fokus .fkfragen [data-id="davor"]'), 'Es klappen nicht die drei anderen Fragen aus');
+ const css = el => win.getComputedStyle(el);
+ const frage = css($('#fokus .fkfrage')), zeile = css(zeilen()[0]);
+ expect(['fontSize', 'fontWeight', 'fontFamily', 'color', 'textAlign'].every(k => frage[k] === zeile[k]), 'Liste hat eine andere Schrift als die Frage');
+ expect(zeile.backgroundColor === 'rgba(0, 0, 0, 0)' && css($('#fokus .fkfragen')).backgroundColor === 'rgba(0, 0, 0, 0)', 'Liste hat einen eigenen Hintergrund');
+ await click('#fokus .fkfrage');
+ expect(!zeilen().length, 'Pfeil klappt die Liste nicht wieder zu');
+ await fokusFrage('gross');
+ expect(!zeilen().length && $('#fokus .fkfrage').textContent.includes('Zu groß?'), 'Gewählte Frage steht nicht da');
+ expect($('#fokus .fkfeld .fkvorne svg'), 'Vorne auf der Linie steht kein „+“');
  await click('#fokus [data-fk="weiter"]');
  expect($('#fokus .fkfrage').textContent.includes('Muss erst'), 'Beim nächsten To-Do steht nicht wieder die Standardfrage');
  // Themenkarte: schon aufgeteilt, darum ohne „zu groß“
  win.eval("startFokus('FT')");
  await sleep(60);
  await click('#fokus .fkfrage');
- expect($$('.ctxmenu button').length === 3 && !$('.ctxmenu [data-id="gross"]'), 'Themenkarte bietet „zu groß“ an');
+ expect(zeilen().length === 2 && !$('#fokus .fkfragen [data-id="gross"]'), 'Themenkarte bietet „zu groß“ an');
  await freshApp();
 });
 test('Fokusmodus: „Nicht genug Zeit“ plant auf einen anderen Tag', async () => {
  await fokusMitFrage('f1', 'zeit');
  const day = fokusTag(5);
+ expect($('#fokus .fkfeld .fkvorne svg') && win.getComputedStyle($('#fokus .fkdavorok')).visibility === 'hidden', 'Kalendersymbol fehlt oder der Pfeil steht schon ohne Tag da');
  await setField('#fokus .fkdavorin', day);
+ expect(/\d+\.\d+\./.test($('#fokus .fktag').textContent), 'Gewählter Tag steht nicht auf der Linie');
  await click('#fokus .fkdavorok');
  let t = saved().tasks;
  expect(!t.f1.today && t.f1.due === day, 'To-Do steht noch heute oder hat kein Datum');
@@ -60,7 +66,7 @@ test('Fokusmodus: „Nicht genug Zeit“ plant auf einen anderen Tag', async () 
  await fokusMitFrage('u', 'zeit', d => { d.planDays = '3'; });
  await click('#fokus .fkchip[data-fk="tag"]');
  t = saved().tasks;
- expect(t.u.today && t.u.todayDay === fokusTag(1) && !t.u.due, '„Morgen“ plant nicht im Tagesplan um');
+ expect(t.u.today && t.u.todayDay === fokusTag(1) && t.u.due === fokusTag(1), '„Morgen“ timt das To-Do nicht oder es fehlt im Tagesplan');
  // Wiederholtes behält seine Wiederholung
  await fokusMitFrage('s', 'zeit', d => {
   const key = win.eval('todayKey()');
@@ -78,22 +84,24 @@ test('Fokusmodus: „Nicht genug Zeit“ plant auf einen anderen Tag', async () 
  expect(t.FW.due === day && !t.f1.today && !t.f2.today, 'Themenkarte geht nicht als Ganzes auf den anderen Tag');
  await freshApp();
 });
-test('Fokusmodus: „Ich bin blockiert“ bringt erst etwas Leichtes und dann zurück', async () => {
+test('Fokusmodus: „Ich bin blockiert“ zeigt die To-Dos von heute und eine Pause', async () => {
  await fokusMitFrage('f1', 'leicht');
- expect([...$$('#fokus .fkchip')].map(b => b.textContent).join() === 'Unterkunft buchen,Steuer abschicken', 'Vorschläge aus dem Tagesplan fehlen');
- await fokusEintrag('Tee kochen');
- const neu = nachText('Tee kochen');
- expect(neu && neu.today && fokusTitel() === 'Tee kochen', 'Leichtes To-Do steht nicht im Fokus');
- expect(!saved().tasks.f1.needs.includes(neu.id) && neu.in !== 'FW', 'Leichtes To-Do hängt in der Kette');
- expect(saved().tasks[neu.in].cat === saved().tasks.FW.cat, 'Leichtes To-Do liegt in einem anderen Bereich');
+ const liste = $$('#fokus .fkandere button');
+ expect(liste.map(b => b.firstChild.textContent.trim() || b.textContent.trim()).join() === 'Unterkunft buchen,Steuer abschicken,Bilder aussuchen,Pause machen', 'Liste zeigt nicht alle To-Dos von heute und die Pause: ' + liste.map(b => b.textContent));
+ expect(liste[2].disabled && !liste[0].disabled, 'Wartendes To-Do lässt sich wählen');
+ await click('#fokus .fkandere [data-id="s"]');
+ expect(fokusTitel() === 'Steuer abschicken', 'Gewähltes To-Do kommt nicht in den Fokus');
+ await click('#fokus [data-fk="undo"]');
+ expect(fokusTitel() === 'Texte schreiben', 'Rückgängig führt nicht zurück');
+ await click('#fokus .fkandere [data-id="s"]');
  await click('#fokus [data-fk="done"]');
  await sleep(900);
  expect(fokusTitel() === 'Texte schreiben', 'Danach kommt nicht das blockierte To-Do: ' + fokusTitel());
  await fokusFrage('leicht');
- await click('#fokus .fkchip[data-id="s"]');
- expect(fokusTitel() === 'Steuer abschicken', 'Vorschlag kommt nicht in den Fokus');
- await click('#fokus [data-fk="undo"]');
- expect(fokusTitel() === 'Texte schreiben', 'Rückgängig führt nicht zurück');
+ await click('#fokus [data-fk="pause"]');
+ expect(fokusTitel() === 'Pause' && $('#fokus .fkthema').textContent.includes('Texte schreiben'), 'Pause wird nicht gezeigt');
+ await click('#fokus [data-fk="pauseende"]');
+ expect(fokusTitel() === 'Texte schreiben' && !saved().tasks.f1.done, 'Nach der Pause geht es nicht mit dem To-Do weiter');
  await freshApp();
 });
 test('Fokusmodus: „Zu groß“ macht eine Themenkarte mit kleineren To-Dos', async () => {

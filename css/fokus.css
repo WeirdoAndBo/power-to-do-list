@@ -51,24 +51,40 @@ body.fokus-on{overflow:hidden}
 .fknotiz:focus{box-shadow:0 0 0 2px var(--fline)}
 /* Frage und Feld mittig unter der Notiz. Das Feld ist nur eine feine Linie in der Farbe der Frage (--fton), der Pfeil
    zum Einfügen hat die Farbe des Abhakkreises (--fkreis) und kommt erst mit Text. Die ganze Frage ist ein Knopf: Der
-   kleine Pfeil dahinter öffnet das Menü mit den anderen Fragen */
+   kleine Pfeil dahinter klappt darunter die anderen Fragen aus, in derselben Schrift */
 .fkdavor{width:100%;margin:52px 0 0;color:var(--fton);text-align:center}
 .fkfrage{display:block;width:100%;padding:6px 0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:14px;font-weight:400;line-height:1.35;text-align:center;text-wrap:balance;cursor:pointer}
 /* „To-Do“ bricht nicht am Bindestrich um */
 .fkfrage b{font-weight:inherit;white-space:nowrap}
-.fkfrage svg{width:18px;height:18px;margin:-3px 0 -3px 1px;vertical-align:middle;transform:rotate(90deg)}
-/* Vorschläge unter der Frage: Tage bei „Nicht genug Zeit“, To-Dos aus dem Tagesplan bei „Ich bin blockiert“ */
+.fkfrage svg{width:18px;height:18px;margin:-3px 0 -3px 1px;vertical-align:middle;transform:rotate(90deg);transition:transform .15s}
+.fkfrage[aria-expanded=true] svg{transform:rotate(-90deg)}
+/* Ausgeklappte Fragen und die To-Dos von heute bei „Ich bin blockiert“: schlichte Zeilen wie die Frage selbst */
+.fkfragen,.fkandere{list-style:none;margin:4px 0 0;padding:0}
+:is(.fkfragen,.fkandere) li{border-top:1px solid var(--fline)}
+:is(.fkfragen,.fkandere) li:first-child{border-top:0}
+:is(.fkfragen,.fkandere) button{display:block;width:100%;min-height:42px;padding:8px 0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:14px;font-weight:400;line-height:1.35;text-align:center;overflow-wrap:anywhere;cursor:pointer}
+:is(.fkfragen,.fkandere) button:hover:not(:disabled){background:var(--fsoft)}
+.fkfragen b{font-weight:inherit;white-space:nowrap}
+.fkandere button:disabled{opacity:.55;cursor:default}
+.fkandere small{font-size:12px}
+.fkandere .fkpause svg{margin-right:5px;vertical-align:-3px}
+/* Schnelle Tage bei „Nicht genug Zeit“ */
 .fkchips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 4px}
 .fkchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:0 16px;border:0;border-radius:20px;background:var(--fsoft);color:var(--fink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .fkchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fkchip small{flex:none;font-size:12.5px;font-weight:400;opacity:.8}
 .fkfeld{position:relative;border-bottom:1px solid var(--fton)}
 .fkdavorin{display:block;width:100%;height:44px;padding:8px 44px 0;border:0;border-radius:0;background:none;color:var(--fink);caret-color:var(--fton);font:inherit;font-size:16px;text-align:center;outline:none;scroll-margin-bottom:12px}
-/* Datum: mittig wie der Text, ein Tipp irgendwo auf die Linie öffnet den Kalender */
-.fkdavorin[type=date]{-webkit-appearance:none;appearance:none;position:relative}
-.fkdavorin[type=date]::-webkit-datetime-edit{text-align:center}
-.fkdavorin[type=date]::-webkit-date-and-time-value{text-align:center}
-.fkdavorin[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+/* Zeichen vorne auf der Linie: „+“ beim Aufteilen, Kalender bei „Nicht genug Zeit“ */
+.fkvorne{position:absolute;left:2px;top:13px;height:24px;display:grid;place-items:center;pointer-events:none}
+.fkvorne svg{width:20px;height:20px;margin:0;stroke:currentColor}
+/* Tag wählen: Das Datumsfeld liegt unsichtbar über der ganzen Linie, zu sehen ist nur der Tag (.fktag) */
+.fktag{position:absolute;inset:8px 44px 0;display:grid;place-items:center;font-size:16px;opacity:.75;pointer-events:none}
+.fkfeld.gewaehlt .fktag{color:var(--fink);opacity:1}
+.fkfeld.datum .fkdavorin{position:relative;opacity:0;cursor:pointer}
+.fkfeld.datum:focus-within{box-shadow:0 1px 0 var(--fton)}
+.fkdavorin::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.fkfeld.datum:not(.gewaehlt) .fkdavorok{visibility:hidden}
 .fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
 .fkdavorok{position:absolute;right:0;top:13px;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fkreis);color:var(--fbg);cursor:pointer}
 .fkdavorok svg{width:14px;height:14px}
