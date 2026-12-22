@@ -1,0 +1,2 @@
+stufe: fix
+- **Fragen im Fokusmodus verfeinert, ab {version}**: Die erste Frage heißt jetzt „Muss dafür etwas vorher passieren?“. Bei „Du bist grade blockiert?“ stehen nur noch To-Dos, die startklar sind, in einem kräftigeren Ton ihrer Bereichsfarbe. Der Kalender geht rechts neben seinem Symbol auf und liegt über der Eingabelinie. Der gewählte Zeitpunkt steht dann auf der Linie und gilt erst, wenn du ihn mit dem Haken rechts bestätigst. Der Pfeil zum Einfügen erscheint, sobald der Cursor auf der Linie steht.

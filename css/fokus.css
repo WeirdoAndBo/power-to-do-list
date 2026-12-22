@@ -67,32 +67,34 @@ body.fokus-on{overflow:hidden}
 /* Auch unter der gewählten Frage eine Linie */
 .fkfragen button{text-wrap:balance}
 .fkfragen b{font-weight:inherit;white-space:nowrap}
-/* To-Dos von heute bei „blockiert“: Form einer Karte, Hintergrund leicht in der Farbe des Bereichs (--kc) */
+/* To-Dos von heute bei „blockiert“: Form einer Karte, Hintergrund leicht in der Farbe des Bereichs (--kc)
+   und mit der Farbe des Fokus abgedunkelt, damit sie nicht grell darauf stehen */
 .fkkarten{list-style:none;margin:12px 0 0;padding:0 2px 4px;display:grid;gap:8px}
-.fkkarten button{display:block;width:100%;min-height:46px;padding:10px 16px;border:0;border-radius:16px;background:color-mix(in srgb,var(--kc) 18%,var(--card));color:var(--ink);
+.fkkarten button{display:block;width:100%;min-height:46px;padding:10px 16px;border:0;border-radius:16px;background:color-mix(in srgb,color-mix(in srgb,var(--kc) 18%,var(--card)) 60%,var(--fbg));color:var(--ink);
  box-shadow:var(--shadow);font:inherit;font-size:15px;font-weight:600;line-height:1.3;text-align:left;overflow-wrap:anywhere;cursor:pointer}
-.fkkarten button:hover:not(:disabled){background:color-mix(in srgb,var(--kc) 28%,var(--card))}
-.fkkarten button:disabled{opacity:.6;cursor:default}
-.fkkarten small{font-size:12px;font-weight:400}
+.fkkarten button:hover{background:color-mix(in srgb,color-mix(in srgb,var(--kc) 18%,var(--card)) 72%,var(--fbg))}
 .fkkarten .fkpause svg{margin-right:6px;vertical-align:-3px}
 .fkfeld{position:relative;border-bottom:1px solid var(--fton)}
 .fkdavorin{display:block;width:100%;height:44px;padding:8px 44px 0;border:0;border-radius:0;background:none;color:var(--fink);caret-color:var(--fton);font:inherit;font-size:16px;text-align:center;outline:none;scroll-margin-bottom:12px}
 /* Zeichen vorne auf der Linie: „+“ beim Aufteilen, Kalender bei „Nicht genug Zeit“ */
 .fkvorne{position:absolute;left:2px;top:13px;height:24px;display:grid;place-items:center;pointer-events:none}
 .fkvorne svg{width:20px;height:20px;margin:0;stroke:currentColor}
-/* „Nicht genug Zeit“: Die Linie ist ein Knopf und klappt darunter Abschnitte, morgen und den Monat auf */
-.fktagwahl{display:block;width:100%;height:45px;padding:8px 44px 0;border:0;border-bottom:1px solid var(--fton);background:none;color:inherit;font:inherit;font-size:16px;text-align:center;cursor:pointer}
-.fkkalender{max-width:340px;margin:10px auto 0;padding:4px 8px 8px;border-radius:16px;background:rgb(255 255 255/.14);font-size:14px}
+/* „Nicht genug Zeit“: Die Linie ist ein Knopf. Der Kalender (Abschnitte, morgen und der Monat) geht rechts neben
+   dem Symbol auf dessen Höhe auf und liegt über der Linie; das Symbol bleibt frei und schließt ihn wieder. */
+.fktagwahl{display:block;width:100%;height:44px;padding:8px 44px 0;border:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:none;color:inherit;font:inherit;font-size:16px;text-align:center;cursor:pointer}
+.fkkalender{position:relative;max-width:340px;margin:-38px 0 0 34px;padding:0 6px 6px;border-radius:16px;background:color-mix(in srgb,#fff 14%,var(--fbg));font-size:14px}
+.fkkalender .fkandere{margin-top:0}
 .fkmonat{display:flex;align-items:center;justify-content:space-between;margin-top:4px;border-top:1px solid var(--fline)}
 .fkmonat .zurueck svg{transform:scaleX(-1)}
 .fkmonat svg{width:18px;height:18px}
 .fktage{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center}
 .fktage span{padding:2px 0 4px;font-size:12px;opacity:.7}
-.fktage button{width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--fink);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.fktage button{width:100%;max-width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;color:var(--fink);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer}
 .fktage button:hover:not(:disabled){background:var(--fsoft)}
 .fktage button:disabled{opacity:.4;cursor:default}
 .fktage .heute{box-shadow:inset 0 0 0 1px var(--fton)}
-.fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
+.fktage .gewaehlt{background:var(--fkreis);color:var(--fbg)}
+.fkfeld:not(:focus-within) .fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
 .fkdavorok{position:absolute;right:0;top:13px;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fkreis);color:var(--fbg);cursor:pointer}
 .fkdavorok svg{width:14px;height:14px}
 /* Tippfläche größer als der Knopf */

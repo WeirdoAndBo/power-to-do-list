@@ -1,5 +1,5 @@
 // Frage und Feld im Fokusmodus: mittig unter der Notiz, nur eine Linie in der Farbe der Frage, ohne Umrandung
-// und Fläche; der Pfeil zum Einfügen kommt erst mit Text. Der Pfeil zum nächsten To-Do steht am Handy unten in der Mitte
+// und Fläche; der Pfeil zum Einfügen kommt, sobald der Cursor auf der Linie steht, und bleibt mit Text stehen. Der Pfeil zum nächsten To-Do steht am Handy unten in der Mitte
 test('Fokusmodus: Feld unter der Frage ist nur eine Linie', async () => {
  localStorage.setItem(KEY, JSON.stringify(fokusData()));
  await loadApp();
@@ -12,8 +12,13 @@ test('Fokusmodus: Feld unter der Frage ist nur eine Linie', async () => {
  expect(css('#fokus .fkdavorin').backgroundImage === 'none', 'Auf der leeren Linie steht noch ein Cursor');
  expect(+css('#fokus .fkfrage').fontWeight <= 400, 'Frage ist noch fett');
  expect($('#fokus .fkketteknopf').textContent.trim() === 'Schritt 1 von 2', 'Am Kettenknopf steht nicht nur der Schritt: ' + $('#fokus .fkketteknopf').textContent);
- expect(css('#fokus .fkdavorok').visibility === 'hidden', 'Pfeil ist schon im leeren Feld zu sehen');
+ expect(css('#fokus .fkdavorok').visibility === 'hidden', 'Pfeil ist schon ohne Cursor im leeren Feld zu sehen');
+ $('#fokus .fkdavorin').focus();
+ expect(css('#fokus .fkdavorok').visibility === 'visible', 'Pfeil fehlt, obwohl der Cursor auf der Linie steht');
+ $('#fokus .fkdavorin').blur();
+ expect(css('#fokus .fkdavorok').visibility === 'hidden', 'Pfeil bleibt ohne Cursor im leeren Feld stehen');
  await type('#fokus .fkdavorin', 'Fotos sichten');
+ $('#fokus .fkdavorin').blur();
  expect(css('#fokus .fkdavorok').visibility === 'visible', 'Pfeil fehlt, obwohl Text im Feld steht');
  expect(css('#fokus .fkdavorok').backgroundColor === css('#fokus .fkcheck').borderTopColor, 'Pfeil hat nicht die Farbe des Abhakkreises');
  expect($('#fokus .fkfeld').getBoundingClientRect().bottom - $('#fokus .fkdavorok').getBoundingClientRect().bottom >= 6, 'Pfeil steht zu nah an der Linie');
