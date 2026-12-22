@@ -884,7 +884,7 @@ const dayHeadEntry = h => ({ id: h.id, t: h.t, head: h, today: true, todayDay: h
 // Abschnitt im Tagesplan: Zwischenüberschrift ohne Kästchen, in Großbuchstaben (wie in Listen). Ziehen wie eine Karte,
 // doppelt tippen = Text bearbeiten, dort auch der Mülleimer zum Löschen (leer = auch löschen).
 function dayHeadHtml(head) {
- // Pausenbalken: blassere Fläche in der Pausenfarbe mit dem Text in der Mitte (leer = ohne Text)
+ // Pausenbalken: zwei Linien in der Pausenfarbe, dazwischen eine blassere Fläche mit dem Text in der Mitte (leer = ohne Text)
  if (head.pause) {
   const label = head.t ? `Pause ${head.t}` : 'Pause';
   return `<div class="dhead dpause" data-id="${head.id}" data-day="${head.day}" style="--pause:${pauseColor()}">`
