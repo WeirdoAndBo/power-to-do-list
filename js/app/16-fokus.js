@@ -425,7 +425,7 @@ function renderFokus() {
  const weiter = task && fokusWeiterZiel(task);
  el.innerHTML = `<div class="fkoben">`
   + `<button type="button" class="fkknopf fkundo" data-fk="undo" aria-label="Rückgängig" title="Rückgängig"${fokusSchritte.length ? '' : ' disabled'}>${ICON_UNDO}</button>`
-  + `<span class="fkname">${fokusBalken ? '' : 'Fokus'}</span>`
+  + (pause ? pauseUhrSchalterHtml() : '<span class="fkname">Fokus</span>')
   + `<button type="button" class="fkknopf fkzu" data-fk="close" aria-label="Fokus verlassen" title="Fokus verlassen">${ICON_CLOSE}</button></div>`
   + (pause ? pauseHtml(task) : !task ? fokusFertigHtml() : fokusIsCard(task) ? fokusKarteHtml(task) : fokusToDoHtml(task))
   + (task && !fokusPause ? `<button type="button" class="fkknopf fkweiter" data-fk="weiter" aria-label="Zum nächsten To-Do springen" title="Nächstes To-Do"${weiter ? '' : ' disabled'}>${ICON_WEITER}</button>` : '');
@@ -459,6 +459,7 @@ function fokusClick(event) {
  else if (act === 'leicht') fokusLeichtes(getTask(button.dataset.id));
  else if (act === 'pause') fokusPauseStart();
  else if (act === 'timerstopp') { pauseStellen(0); $('#fokus .pzuhr')?.focus({ preventScroll: true }); }
+ else if (act === 'uhr') togglePauseUhr();
  else if (act === 'pauseende') fokusZeige(getTask(fokusId));
  else if (act === 'lcheck') { fokusSchritte.push({ snap: snapshot(), id: fokusId }); toggleListItem(button.dataset.id, button.dataset.i); }
  else if (act === 'lfold') {
@@ -642,7 +643,7 @@ function fokusPauseStart() {
  fokusFrageZu();
  fokusPause = true;
  renderFokus();
- $('#fokus .pzuhr')?.focus({ preventScroll: true });
+ $('#fokus :is(.pzuhr, .fkzurueck)')?.focus({ preventScroll: true });
 }
 // „Zu groß“: Der erste Eintrag macht aus dem To-Do eine Themenkarte, jeder weitere kommt unten dazu. Was auf das große
 // To-Do gewartet hat, wartet danach auf alle kleinen, und die kleinen warten auf das, worauf das große gewartet hat.
