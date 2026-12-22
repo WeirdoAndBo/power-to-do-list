@@ -28,15 +28,7 @@ function cardMenuItemsHtml(card) {
  return (card.done ? '' : item('fokus', 'Fokus starten') + '<hr>') + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …') + item('tdue', 'Getimt einstellen …')
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
-// Einmal auf ein To-Do mit eingeklappter Kette tippen = auf/zu. Wartet kurz, denn doppelt tippen bearbeitet.
-let foldTimer = null;
-function toggleFoldSoon(id) {
- clearTimeout(foldTimer);
- foldTimer = setTimeout(() => {
-  if (document.querySelector('.titem.editing, .tinput:focus')) return;
-  toggleFold(id);
- }, DOUBLE_TAP_MS);
-}
+// Kette hinter einem To-Do auf- oder zuklappen (Pfeil mit der Anzahl hinter dem Text)
 function toggleFold(id) {
  if (foldOpen.has(id)) foldOpen.delete(id);
  else foldOpen.add(id);

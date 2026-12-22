@@ -228,9 +228,9 @@
 @keyframes anl-out-at40{0%,26%{opacity:1}32%,100%{opacity:0}}
 .anl-demo.play .p2{animation-name:anl-fly}
 @keyframes anl-fly{0%,34%{opacity:0;transform:translateX(-40px)}48%,100%{opacity:1;transform:none}}
-/* Bearbeitungsmodus: Text antippen, Feld und „+“-Linien erscheinen */
+/* Bearbeitungsmodus: Text doppelt antippen, Feld und „+“-Linien erscheinen */
 .anl-demo.play.ad-bearb .ad-tap{animation-name:anl-tap4}
-@keyframes anl-tap4{0%,8%{opacity:0;transform:scale(1.6)}16%{opacity:1;transform:scale(1)}22%{transform:scale(.8)}30%,100%{opacity:0;transform:scale(.8)}}
+@keyframes anl-tap4{0%,6%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}15%{transform:scale(.8)}18%{transform:scale(1.1)}21%{opacity:1;transform:scale(.8)}30%,100%{opacity:0;transform:scale(.8)}}
 .anl-demo.play .e1{animation-name:anl-grow}
 @keyframes anl-grow{0%,24%{height:0;opacity:0}36%,100%{height:19px;opacity:1}}
 .anl-demo.play .ad-fld{animation-name:anl-field}

@@ -134,6 +134,22 @@ function fabPreferredCat() {
  return (task && bereicheOf(task)[0]) || state.openCat || '';
 }
 
+// Text eines To-Dos oder Thema der Karte im Fokus. Doppeltipp bearbeitet ihn wie überall in der App (editInPlace),
+// Rückgängig im Fokus nimmt die Änderung zurück.
+const fokusTextHtml = task => `<span class="fktext" data-fk="text" data-id="${task.id}" title="Doppelt tippen: Text bearbeiten">${esc(isCard(task) ? task.t : shownTitle(task))}</span>`;
+function startFokusTextEdit(el) {
+ const task = getTask(el.dataset.id);
+ if (!task || fokusBusy || el.querySelector('.tinput')) return;
+ flushFokusNote();
+ editInPlace(el, {
+  value: task.t, label: isCard(task) ? 'Kartenthema bearbeiten' : 'Text bearbeiten', empty: 'keep',
+  save: text => {
+   fokusSchritte.push({ snap: undoSnapshot, id: fokusId, grund: fokusGrund });
+   task.t = text;
+   if (!isCard(task)) ensureList(task);
+  }
+ });
+}
 // Pfeil-Chip hinter dem Titel einer Liste: zeigt „erledigt/alle“ und klappt die Punkte im Fokus auf und zu
 function fokusListChipHtml(task) {
  if (!isList(task)) return '';
@@ -163,14 +179,14 @@ function fokusZeileHtml(row, prev) {
  const cls = `${wartet ? ' wartet' : ''}${row.kids.length ? ' ku' : ''}${row.up && row.up.kids.length === 1 ? ' kd' : ''}${!prev || !prev.up ? ' neu' : ''}`;
  return `<li class="fkzeile${cls}" data-id="${task.id}" style="--d:${depth}">${rails.map(([col, kind]) => `<i class="fkrl ${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('')}<div class="fkzkopf">`
   + `<button type="button" class="fkrund" data-fk="tdone" data-id="${task.id}" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_TICK}</button>`
-  + `<span class="fkztext">${esc(shownTitle(task))}${wartet && !row.kids.length ? ' <small>wartet noch</small>' : ''}</span>${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
+  + `<span class="fkztext">${fokusTextHtml(task)}${wartet && !row.kids.length ? ' <small>wartet noch</small>' : ''}</span>${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
 }
 function fokusZeilenHtml(card) {
  const rows = rowTree(openTodosOf(card).map(task => ({ task, key: '' })));
  return `<ul class="fkzeilen">${rows.map((row, i) => fokusZeileHtml(row, rows[i - 1])).join('')}</ul>`;
 }
 function fokusKarteHtml(card) {
- return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${esc(card.t)}</h2>${fokusZeilenHtml(card)}`
+ return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${fokusTextHtml(card)}</h2>${fokusZeilenHtml(card)}`
   + `<textarea class="fknotiz" data-id="${card.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu dieser Themenkarte">${esc(card.note || '')}</textarea>${fokusFrageHtml(card)}</div>`;
 }
 /* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): Hinhalten = parallel, ein
@@ -242,7 +258,7 @@ function fokusToDoHtml(task) {
  const waiting = isWaiting(task) ? '<p class="fkhinweis">Wartet noch auf etwas davor.</p>' : '';
  return `<div class="fkmitte">`
   + `<button type="button" class="fkcheck" data-fk="done" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_FOKUS_CHECK}</button>`
-  + `<h2 class="fktitel">${esc(shownTitle(task))}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
+  + `<h2 class="fktitel">${fokusTextHtml(task)}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
   + `<textarea class="fknotiz" data-id="${task.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu diesem To-Do">${esc(task.note || '')}</textarea>${fokusFrageHtml(task)}</div>`;
 }
 // Die Fragen unter der Notiz: frage = steht in der ausgeklappten Liste, dann = Satz dahinter, sobald die
@@ -422,7 +438,8 @@ function fokusClick(event) {
  const button = event.target.closest('[data-fk]');
  if (!button || button.tagName === 'FORM') return;
  const act = button.dataset.fk;
- if (act === 'close') closeFokus();
+ if (act === 'text') { if (secondTap(button)) startFokusTextEdit(button); }
+ else if (act === 'close') closeFokus();
  else if (act === 'undo') fokusRueckgaengig();
  else if (act === 'done') fokusAbhaken(fokusId);
  else if (act === 'tdone') fokusAbhaken(button.dataset.id);
@@ -707,6 +724,8 @@ function fokusRueckgaengig() {
 function fokusKeys(event) {
  if (!fokusOpen() || !$('#modal').hidden) return;
  if (document.querySelector('.ctxmenu')) return;
+ // Text wird gerade bearbeitet: Enter und Escape gehören dem Feld (editInPlace)
+ if (event.target.closest && event.target.closest('#fokus .fktext')) return;
  if (event.key !== 'Escape' && event.target.closest && event.target.closest('#fab')) return;
  if (event.key === 'Escape') {
   event.preventDefault();
