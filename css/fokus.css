@@ -51,7 +51,7 @@ body.fokus-on{overflow:hidden}
 .fknotiz:focus{box-shadow:0 0 0 2px var(--fline)}
 /* Frage und Feld mittig unter der Notiz. Das Feld ist nur eine feine Linie in der Farbe der Frage (--fton), der Pfeil
    zum Einfügen hat die Farbe des Abhakkreises (--fkreis) und kommt erst mit Text. Die ganze Frage ist ein Knopf: Der
-   kleine Pfeil dahinter klappt darunter die anderen Fragen aus, in derselben Schrift */
+   kleine Pfeil dahinter klappt alle Fragen aus, in derselben Schrift */
 .fkdavor{width:100%;margin:52px 0 0;color:var(--fton);text-align:center}
 .fkfrage{display:block;width:100%;padding:6px 0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:14px;font-weight:400;line-height:1.35;text-align:center;text-wrap:balance;cursor:pointer}
 /* „To-Do“ bricht nicht am Bindestrich um */
@@ -61,11 +61,13 @@ body.fokus-on{overflow:hidden}
 /* Ausgeklappte Fragen und die Zeilen über dem Kalender: schlichte Zeilen wie die Frage selbst */
 .fkfragen,.fkandere{list-style:none;margin:4px 0 0;padding:0}
 :is(.fkfragen,.fkandere) li{border-top:1px solid var(--fline)}
-.fkandere li:first-child{border-top:0}
+:is(.fkfragen,.fkandere) li:first-child{border-top:0}
 :is(.fkfragen,.fkandere) button{display:block;width:100%;min-height:42px;padding:8px 0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:14px;font-weight:400;line-height:1.35;text-align:center;overflow-wrap:anywhere;cursor:pointer}
 :is(.fkfragen,.fkandere) button:hover:not(:disabled){background:var(--fsoft)}
-/* Auch unter der gewählten Frage eine Linie */
+/* Die gewählte Frage steht an ihrem Platz in der Liste, etwas fetter */
+.fkfragen{margin-top:-6px}
 .fkfragen button{text-wrap:balance}
+.fkfragen .fkfrage{font-weight:500}
 .fkfragen b{font-weight:inherit;white-space:nowrap}
 /* To-Dos von heute bei „blockiert“: Form einer Karte, Hintergrund leicht in der Farbe des Bereichs (--kc)
    und mit der Farbe des Fokus abgedunkelt, damit sie nicht grell darauf stehen */

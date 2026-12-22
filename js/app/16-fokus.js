@@ -12,7 +12,7 @@
      erst ganz, einklappbar wie beim To-Do. Dann die Notiz der Karte.
    - Unten: „Muss dafür etwas vorher passieren?“ Bei einem To-Do kommt der Eintrag in der
      Kette direkt davor (wie „+ To-Do davor“) und steht sofort im Fokus. Bei einer Themenkarte kommt er oben auf die Karte.
-     Der Pfeil an der Frage klappt darunter die anderen Gründe aus, warum es gerade nicht klappt (FOKUS_GRUENDE): keine Zeit
+     Der Pfeil an der Frage klappt alle Fragen in fester Reihenfolge aus, warum es gerade nicht klappt (FOKUS_GRUENDE): keine Zeit
      (späterer Abschnitt von heute oder anderer Tag, getimt), blockiert (erst ein anderes To-Do von heute oder eine Pause, danach kommt das To-Do zurück)
      und zu groß (wird zur Themenkarte).
    - Rechts unten der runde „+“-Knopf vom Desktop (#fab): Einfälle in die Sammlung eines Bereichs, ohne den Fokus zu
@@ -245,12 +245,15 @@ const FOKUS_GRUENDE = {
 const fokusGruendeFuer = task => Object.keys(FOKUS_GRUENDE)
  .filter(key => key !== 'gross' || !fokusIsCard(task) || (fokusGeteilt && fokusGeteilt.id === task.id));
 const ohneUmbruch = text => esc(text).replace(/To-Dos?/g, '<b>$&</b>');
+// Zu: die gewählte Frage mit ihrem zweiten Satz. Ausgeklappt: alle Fragen immer in derselben Reihenfolge, die gewählte
+// steht etwas fetter an ihrem Platz und klappt die Liste wieder zu.
 function fokusFrageHtml(task) {
- const grund = FOKUS_GRUENDE[fokusGrund];
- const andere = !fokusFragenOffen ? '' : `<ul class="fkfragen">${fokusGruendeFuer(task).filter(key => key !== fokusGrund)
-  .map(key => `<li><button type="button" data-fk="grund" data-id="${key}">${ohneUmbruch(FOKUS_GRUENDE[key].frage)}</button></li>`).join('')}</ul>`;
- return `<form class="fkdavor"><button type="button" class="fkfrage" data-fk="frage" aria-expanded="${fokusFragenOffen}" title="Andere Frage wählen">`
-  + `<span id="fkfragetext">${ohneUmbruch(grund.dann && !fokusFragenOffen ? `${grund.frage} ${grund.dann}` : grund.frage)}</span> ${ICON_CHEVRON}</button>${andere}`
+ const { frage, dann } = FOKUS_GRUENDE[fokusGrund];
+ const gewaehlt = `<button type="button" class="fkfrage" data-fk="frage" aria-expanded="${fokusFragenOffen}" title="Andere Frage wählen">`
+  + `<span id="fkfragetext">${ohneUmbruch(fokusFragenOffen ? frage : `${frage} ${dann}`)}</span> ${ICON_CHEVRON}</button>`;
+ const liste = () => `<ul class="fkfragen">${fokusGruendeFuer(task).map(key => `<li>${key === fokusGrund ? gewaehlt
+  : `<button type="button" data-fk="grund" data-id="${key}">${ohneUmbruch(FOKUS_GRUENDE[key].frage)}</button>`}</li>`).join('')}</ul>`;
+ return `<form class="fkdavor">${fokusFragenOffen ? liste() : gewaehlt}`
   // Ausgeklappt verdeckt die Liste die Aktion der gewählten Frage
   + (fokusFragenOffen ? '' : fokusGrund === 'leicht' ? fokusLeichtesHtml(task) : fokusGrund === 'zeit' ? fokusTageHtml(task) : fokusFeldHtml()) + '</form>';
 }
