@@ -25,7 +25,9 @@ test('Pausenscreen: Tipp auf den Pausenbalken, Doppeltipp bearbeitet', async () 
  try {
   await mitPausenbalken();
   await balkenTippen();
-  expect($('#fokus .fktitel')?.textContent === 'Pause' && $('#fokus .fkthema').textContent === 'Mittagessen', 'Tipp auf den Balken öffnet den Pausenscreen nicht');
+  expect($('#fokus .fktitel')?.textContent === 'Mittagessen' && !$('#fokus .fkmitte').textContent.includes('Pause'), 'Auf dem Pausenscreen steht nicht nur der Text des Balkens');
+  win.eval('pauseStellen(5); pauseTimer.ende = Date.now() - 10; pauseTick()');
+  expect($('#fokus .fktitel').textContent === 'Mittagessen' && $('#fokus .fkthema').textContent === 'Die Zeit ist um.', 'Ende wird beim Balken nicht angezeigt');
   expect($('#fokus .pzuhr') && uhrMinuten() === 0 && !uhrFlaeche(), 'Uhr ist am Anfang nicht leer');
   await click('#fokus .fkzurueck');
   expect(!$('#fokus') && $('#daylist .dpt'), 'Zurück führt nicht zum Tagesplan');
@@ -77,7 +79,7 @@ test('Pausenscreen: Timer läuft nach dem Neuladen weiter und ab', async () => {
   win.eval("startFokus('f1')");
   await fokusFrage('leicht');
   await click('#fokus .fkpause');
-  expect($('#fokus .fkthema').textContent.includes('Texte schreiben'), 'Pause bei „blockiert“ nennt das To-Do nicht');
+  expect($('#fokus .fktitel').textContent === 'Pause' && $('#fokus .fkthema').textContent.includes('Texte schreiben'), 'Pause bei „blockiert“ nennt das To-Do nicht');
   await uhrZiehen(0, 30);
   await loadApp();
   expect($('#fokus .pzuhr') && uhrMinuten() === 30 && $('#fokus .fkthema').textContent.includes('Texte schreiben'), 'Pausenscreen kommt nach dem Neuladen nicht zurück');
@@ -88,7 +90,7 @@ test('Pausenscreen: Timer läuft nach dem Neuladen weiter und ab', async () => {
   // Pausenscreen verlassen: Der Timer läuft weiter, am Ende kommt ein Hinweis
   await click('#fokus .fkzu');
   await balkenTippen();
-  expect($('#fokus .fktitel').textContent === 'Pause', '„Pause vorbei“ steht noch da');
+  expect($('#fokus .fktitel').textContent === 'Mittagessen' && !$('#fokus .fkthema').textContent, '„Pause vorbei“ steht noch da');
   await uhrZiehen(0, 10);
   await click('#fokus .fkzu');
   await loadApp();
