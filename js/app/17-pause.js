@@ -2,7 +2,8 @@
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
 /* ---------- Pausenscreen ----------
    Eine Seite des Fokusmodus (#fokus, js/app/16-fokus.js) in der Farbe der Pausenbalken. Zwei Wege führen hin:
-   - im Fokus „Du bist grade blockiert?“ → „Pause machen“ (fokusPause), danach geht es mit dem To-Do weiter
+   - im Fokus „Du bist grade blockiert?“ → „Pause machen“ (fokusPause), danach geht es mit dem To-Do weiter,
+     nach Ablauf des Timers von selbst
    - ein Tipp auf einen Pausenbalken im Tagesplan (fokusBalken), danach geht es zurück zum Tagesplan
    Darauf steht ein Timer als analoge Uhr: Man zieht im Uhrzeigersinn eine Fläche auf, in der Mitte stehen die Minuten.
    Über eine volle Stunde hinaus bleibt die Uhr voll, nur die Zahl steigt (bis PAUSE_MAX). Nach dem Loslassen läuft er.
@@ -209,8 +210,13 @@ function pauseTick() {
  pauseTimer = null;
  pauseSpeichern();
  pauseTicken();
- pauseVorbei = pauseOffen();
- pauseNachZeichnen();
+ pauseVorbei = !!fokusBalken;
+ // Pause aus dem Fokus: von selbst zurück zum To-Do. Wer gerade woanders tippt (Feld am „+“), bleibt dort.
+ if (fokusPause) {
+  const aktiv = document.activeElement;
+  fokusZeige(getTask(fokusId));
+  if (aktiv && aktiv !== document.body && aktiv.isConnected) aktiv.focus({ preventScroll: true });
+ } else pauseNachZeichnen();
  if (spaet > PAUSE_VERPASST_MS) return;
  // Lag die App im Hintergrund, kommt der Ton nicht erst Minuten später
  if (spaet < MINUTE) pauseSignal();
