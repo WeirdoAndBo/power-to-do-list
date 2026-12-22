@@ -79,9 +79,8 @@ function pauseUhrHtml() {
   + `<circle class="pzgriff" r="8"/><circle class="pznabe" cx="120" cy="120" r="${PAUSE_NABE}"/><text class="pzminuten" x="120" y="116"></text><text class="pzeinheit" x="120" y="138">Min.</text></svg>`;
 }
 function pauseHtml(task) {
- const head = fokusBalken && getDayHead(fokusBalken);
- const danach = task ? `Danach geht es weiter mit „${esc(shownTitle(task))}“.` : head ? esc(head.t) : '';
- return `<div class="fkmitte fkende fkpausenseite"><h2 class="fktitel" aria-live="polite"></h2>${danach ? `<p class="fkthema">${danach}</p>` : ''}${pauseUhrHtml()}`
+ const danach = task ? `Danach geht es weiter mit „${esc(shownTitle(task))}“.` : '';
+ return `<div class="fkmitte fkende fkpausenseite"><h2 class="fktitel" aria-live="polite"></h2><p class="fkthema" aria-live="polite">${danach}</p>${pauseUhrHtml()}`
   + `<div class="pzunten"><p class="pzhinweis">Zieh auf der Uhr auf, wie lange.</p><button type="button" class="pzstopp" data-fk="timerstopp">Timer stoppen</button></div>`
   + (task ? '<button type="button" class="fkzurueck" data-fk="pauseende">Weiter</button>' : '<button type="button" class="fkzurueck" data-fk="close">Zurück zum Tagesplan</button>') + '</div>';
 }
@@ -92,7 +91,10 @@ function pauseZeichnen() {
  const rest = pauseZug ? pauseZug.minuten : pauseRest();
  const minuten = Math.ceil(rest);
  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
- set($('#fokus .fktitel'), pauseVorbei ? 'Pause vorbei' : 'Pause');
+ // Über einen Pausenbalken steht nur sein Text da, sonst (auch bei leerem Balken) „Pause“
+ const wort = fokusBalken && getDayHead(fokusBalken)?.t;
+ set($('#fokus .fktitel'), wort || (pauseVorbei ? 'Pause vorbei' : 'Pause'));
+ if (wort) set($('#fokus .fkthema'), pauseVorbei ? 'Die Zeit ist um.' : '');
  set(uhr.querySelector('.pzminuten'), String(minuten));
  uhr.querySelector('.pzflaeche').setAttribute('d', pauseFlaeche(rest));
  const [x, y] = pausePunkt(Math.min(rest, 60), 90).split(' ');
