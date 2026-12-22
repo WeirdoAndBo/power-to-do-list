@@ -14,7 +14,7 @@
      anderes sein (Schreibtisch aufräumen). Er bekommt darum eine eigene Karte ohne Kopf direkt davor (task.vor, siehe
      fokusVorher) und steht sofort im Fokus. Es entsteht keine Themenkarte. Bei einer Themenkarte kommt er oben auf die Karte.
      Der Pfeil an der Frage klappt alle Fragen in fester Reihenfolge aus, warum es gerade nicht klappt (FOKUS_GRUENDE): keine Zeit
-     (späterer Abschnitt von heute oder anderer Tag, getimt), blockiert (erst ein anderes To-Do von heute oder eine Pause, danach kommt das To-Do zurück)
+     (späterer Abschnitt von heute oder anderer Tag, getimt), blockiert (erst ein anderes To-Do von heute, ein neues oder eine Pause, danach kommt das To-Do zurück)
      und zu groß (wird zur Themenkarte).
    - Rechts unten der runde „+“-Knopf vom Desktop (#fab): Einfälle in die Sammlung eines Bereichs, ohne den Fokus zu
      verlassen. Vorausgewählt ist der Bereich im Fokus.
@@ -376,11 +376,15 @@ function fokusKalenderZeigen(n) {
  $('#fokus .fkkalender')?.scrollIntoView({ block: 'nearest' });
 }
 // „Ich bin blockiert“: alle anderen startklaren To-Dos von heute in der Reihenfolge des Tagesplans als
-// kleine Karten, leicht in der Farbe ihres Bereichs, darunter eine Pause.
+// kleine Karten, leicht in der Farbe ihres Bereichs, darunter ein Feld für eines, das noch nicht in der Liste steht
+// (fokusLeichtesNeu), und eine Pause.
 function fokusLeichtesHtml(task) {
  const today = todayKey();
  const list = dayPlanOrder(allTasks().filter(t => t !== task && t.in !== task.id && t.today && !t.done && !isWaiting(t) && shownDayOf(t) <= today).map(t => [t, false]));
  return `<ul class="fkkarten">${list.map(([t]) => `<li><button type="button" data-fk="leicht" data-id="${t.id}" style="--kc:${colorOf(t)}">${esc(shownTitle(t))}</button></li>`).join('')}`
+  + `<li><label class="fkneu"><span class="fkneuplus" aria-hidden="true">${ICON_PLUS_ROW}</span>`
+  + `<input class="fkdavorin" aria-label="Neues To-Do für heute" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done">`
+  + `<button type="submit" class="fkdavorok" aria-label="Eintragen und damit anfangen">${ICON_ARROW_UP}</button></label></li>`
   + `<li><button type="button" class="fkpause" data-fk="pause" style="--kc:${pauseColor()}">${ICON_PAUSE}Pause machen</button></li></ul>`;
 }
 function fokusFertigHtml() {
@@ -568,6 +572,7 @@ function fokusEintragen(input) {
  if (!ref || !input) return;
  if (!text) { input.focus({ preventScroll: true }); return; }
  if (fokusGrund === 'gross') fokusTeilen(text);
+ else if (fokusGrund === 'leicht') fokusLeichtesNeu(input);
  else fokusDavor(input);
 }
 // Vor jeder Änderung über die Fragen: Stand für „Rückgängig“ merken
@@ -632,6 +637,19 @@ function fokusLeichtes(task) {
  const ref = fokusId && getTask(fokusId);
  if (!ref || !task || task.done) return;
  fokusMerken(ref);
+ fokusZurueck.set(task.id, ref.id);
+ fokusZeige(task);
+}
+// „Ich bin blockiert“: ein To-Do, das noch nirgends steht. Es kommt ohne Rückfrage in die Sammlung des Bereichs im Fokus und
+// unten in den Tagesplan von heute und ist gleich dran, wie eines aus der Liste (fokusLeichtes).
+function fokusLeichtesNeu(input) {
+ const ref = fokusId && getTask(fokusId);
+ if (!ref) return;
+ const bereich = bereicheOf(ref).map(getBereich).find(Boolean) || null;
+ fokusMerken(ref);
+ const task = enterEntry(input, { cat: bereich ? bereich.id : '', area: eingangOf(bereich), today: true, todayDay: todayKey() });
+ if (!task) return;
+ input.blur();
  fokusZurueck.set(task.id, ref.id);
  fokusZeige(task);
 }

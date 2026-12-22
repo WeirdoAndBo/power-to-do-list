@@ -75,6 +75,13 @@ color-scheme:light dark;
 /* Nichts darf seitlich über den Bildschirm hinausragen (auf dem Handy sonst seitlich verschiebbar) */
 html{overflow-x:hidden}
 body{margin:0;max-width:100%;background:var(--bg);color:var(--ink);font:15px/1.5 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+/* Am Finger markiert langes Drücken nirgends Text, sonst stört es beim Anheben und Ziehen. Es gilt für die ganze Seite,
+   weil manche Handys sonst den nächsten markierbaren Text daneben nehmen. Markieren und kopieren geht in Eingabefeldern
+   (auch beim Bearbeiten eines To-Dos) und in Popups. */
+@media(max-width:600px),(hover:none){
+ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+ input,textarea,#modal{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:3px solid color-mix(in srgb,var(--c,#5b8def) 70%,transparent);outline-offset:2px;border-radius:12px}
