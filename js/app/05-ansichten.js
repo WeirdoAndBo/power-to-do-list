@@ -492,6 +492,34 @@ function visibleTodos(todos, collapse) {
  });
  return { shown, followers };
 }
+// Ordnet Zeilen [{ task, key }] zu Bäumen (key = nur Zeilen mit gleichem key hängen zusammen) und gibt sie in der
+// Reihenfolge von oben nach unten zurück, jede mit up (Zeile, die auf sie wartet), kids (worauf sie wartet), depth
+// (Einrückung) und rails (Linien links davon, [Spalte, Art]). Für die Karten und den Fokusmodus (js/app/16-fokus.js).
+function rowTree(rows) {
+ // Baum: jede Zeile hängt an der ersten Zeile darunter (im selben Baum), die auf sie wartet
+ rows.forEach((row, j) => {
+  row.kids = [];
+  row.up = rows.slice(j + 1).find(r => r.key === row.key && openNeeds(r.task).includes(row.task.id)) || null;
+ });
+ rows.forEach(row => { if (row.up) row.up.kids.push(row); });
+ const order = [];
+ const emit = (row, depth) => {
+  row.depth = depth;
+  row.kids.forEach(kid => emit(kid, row.kids.length > 1 ? depth + 1 : depth));
+  order.push(row);
+ };
+ rows.filter(row => !row.up).forEach(row => emit(row, 0));
+ order.forEach(row => { row.rails = []; });
+ order.forEach((row, j) => {
+  if (row.kids.length < 2) return;
+  const first = order.indexOf(row.kids[0]);
+  for (let k = first; k < j; k++) {
+   const kind = k === first ? 'corner' : row.kids.includes(order[k]) ? 'tee' : 'full';
+   order[k].rails.push([row.depth, kind]);
+  }
+ });
+ return order;
+}
 // Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
 // withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
 // firstNum (Tagesplan): Positionszahl vor der ersten Zeile
@@ -518,28 +546,7 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
   rows.push({ task, i, key });
   present.add(task.id);
  });
- // Baum: jede Zeile hängt an der ersten Zeile darunter (im selben Baum), die auf sie wartet
- rows.forEach((row, j) => {
-  row.kids = [];
-  row.up = rows.slice(j + 1).find(r => r.key === row.key && openNeeds(r.task).includes(row.task.id)) || null;
- });
- rows.forEach(row => { if (row.up) row.up.kids.push(row); });
- const order = [];
- const emit = (row, depth) => {
-  row.depth = depth;
-  row.kids.forEach(kid => emit(kid, row.kids.length > 1 ? depth + 1 : depth));
-  order.push(row);
- };
- rows.filter(row => !row.up).forEach(row => emit(row, 0));
- order.forEach(row => { row.rails = []; });
- order.forEach((row, j) => {
-  if (row.kids.length < 2) return;
-  const first = order.indexOf(row.kids[0]);
-  for (let k = first; k < j; k++) {
-   const kind = k === first ? 'corner' : row.kids.includes(order[k]) ? 'tee' : 'full';
-   order[k].rails.push([row.depth, kind]);
-  }
- });
+ const order = rowTree(rows);
  return order.map((row, j) => {
   const { task } = row;
   const prev = order[j - 1] && order[j - 1].task;
