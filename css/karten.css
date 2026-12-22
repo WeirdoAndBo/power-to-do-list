@@ -58,7 +58,7 @@
 .card.tc:not(.cclosed){padding-bottom:0}
 
 /* ---------- Themenkarte: Kopf, Fortschritt, einklappen ----------
-   .chd = Kopf einer Themenkarte, .cprog = Fortschrittslinie darunter. .cfold = Pfeil-Chip am rechten Rand des Kopfs
+   .chd = Kopf einer Themenkarte, .cprog = Fortschrittslinie darunter. .cfold = Pfeil-Chip rechts im Kopf, vor dem Planungsschalter
    (wie der Listen-Chip .lchip); zugeklappt (.cclosed) steht davor erledigt/alle, die To-Dos sind ausgeblendet.
    .tph = leerer Kopf: grauer Platzhalter „Kartenthema“ mit blinkendem Cursor. */
 .tc>.cprog{position:relative;z-index:2;height:7px;background:color-mix(in srgb,var(--c) 26%,var(--card));cursor:grab}
