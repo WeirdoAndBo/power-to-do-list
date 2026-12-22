@@ -1,0 +1,2 @@
+stufe: fix
+- **„Vorher“ im Fokus macht keine Themenkarte mehr, ab {version}**: Wer im Fokusmodus bei „Muss dafür etwas vorher passieren?“ etwas einträgt, bekommt dafür ein eigenes, normales To-Do direkt davor, zum Beispiel „Schreibtisch aufräumen“. Das To-Do im Fokus bleibt, wie und wo es ist, und bekommt keinen Themenkopf. „Schritt 1 von 2“ steht im Fokus weiter da, und nach dem Abhaken kommt das bisherige To-Do von selbst wieder dran.
