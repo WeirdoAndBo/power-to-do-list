@@ -145,9 +145,9 @@ span.check.due.rmark:hover{background:transparent}
 .trow>.today i::after,.chd>.today i::after{width:13px;height:13px}
 .trow>.today[aria-checked=true] i::after,.chd>.today[aria-checked=true] i::after{transform:translateX(11px)}
 .titem.editing>.trow>.today,.titem.editing>.trow>.fold{display:none}
-/* Planungsschalter immer ganz rechts, das Menü ⋯ einer Karte steht davor */
+/* Planungsschalter immer ganz rechts, das Menü ⋯ einer Karte steht davor (im Kartenkopf schon durch die Reihenfolge im HTML) */
 @media(max-width:600px){
- .trow>.today,.chd>.today{order:2}
+ .trow>.today{order:2}
  .trow>.today span{display:none}
  .trow>.today{padding:6px 4px}
 }

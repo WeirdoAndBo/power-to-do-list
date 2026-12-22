@@ -586,7 +586,8 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
   // Desktop: Ein leerer Kopf ist gleich ein offenes Textfeld (ein Klick, tippen, Enter = Kartentitel)
   + `<input class="hin" data-id="${card.id}" placeholder="Kartenthema" autocomplete="off" enterkeyhint="done" aria-label="Kartenthema eingeben">`;
- // Themenkarten lassen sich mit dem Pfeil am rechten Rand des Kopfs einklappen (card.closed, fehlt = offen;
+ // Themenkarten lassen sich mit dem Pfeil rechts im Kopf einklappen. Im Planungsmodus steht der Planungsschalter
+ // ganz rechts, wie bei den To-Dos darunter, und der Pfeil davor (card.closed, fehlt = offen;
  // wird wie alle Felder auf andere Geräte mitgenommen). Zugeklappt zeigt der Chip erledigt/alle vor dem Pfeil.
  const closed = theme && !!card.closed;
  const fold = theme
@@ -596,7 +597,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
    + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} offen">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
  const head = theme
-  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${dueLabelHtml(card)}</h3>${card.done ? '' : todaySwitchHtml(card)}${fold}</div>`
+  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${dueLabelHtml(card)}</h3>${fold}${card.done ? '' : todaySwitchHtml(card)}</div>`
   : '';
  // Abgehakte wiederholte To-Dos, die noch wiederkommen, bleiben (offen gezeichnet) auf der Karte stehen (looksOpen)
  const { shown, followers } = closed ? { shown: [], followers: new Map() } : visibleTodos(all.filter(t => !t.done || doneUntilNext(t)), collapse);

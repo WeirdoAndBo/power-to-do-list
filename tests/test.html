@@ -1102,7 +1102,8 @@ test('Themenkarte einklappen: Pfeil rechts im Kopf, bleibt nach Neuladen', async
  await loadApp();
  try {
   const fold = () => $('.tc[data-id="CQ"] .chd .cfold');
-  expect(fold() && !fold().nextElementSibling, 'Pfeil steht nicht am rechten Rand des Kopfs');
+  // Im Planungsmodus steht rechts vom Pfeil nur noch der Planungsschalter
+  expect(fold() && (!fold().nextElementSibling || fold().nextElementSibling.matches('.today:last-child')), 'Pfeil steht nicht rechts im Kopf');
   expect(!$('.tc[data-id="CP"] .cfold'), 'Karte ohne Kopf hat einen Pfeil');
   await click(fold());
   expect(saved().tasks.CQ.closed === true && !$('.titem[data-id="q1"]') && fold().querySelector('.lcount')?.textContent === '2', 'Karte ist nicht zugeklappt oder die Anzahl fehlt');
