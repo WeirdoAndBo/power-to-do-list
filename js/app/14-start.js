@@ -47,6 +47,7 @@ PowerSync.init({
 });
 syncShortcuts();
 if (neuLink !== null) openNeuFromLink(neuLink);
+pauseFortsetzen();
 if (hadOpenToday) toast('Guten Morgen. Der Tagesplan ist wieder leer – Offenes steht weiter in der Übersicht.', false, true);
 // Beim Zurückkehren zur App (z. B. am nächsten Morgen) prüfen, ob ein neuer Tag begonnen hat
 document.addEventListener('visibilitychange', () => {
