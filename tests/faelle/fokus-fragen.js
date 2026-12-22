@@ -9,11 +9,12 @@ async function fokusMitFrage(id, grund, change) {
  await sleep(60);
  await fokusFrage(grund);
 }
-// Tag im aufgeklappten Kalender wählen (blättert, bis er zu sehen ist)
+// Tag im aufgeklappten Kalender wählen (blättert, bis er zu sehen ist) und mit dem Haken bestätigen
 async function fokusKalenderTag(day) {
  if (!$('#fokus .fkkalender')) await click('#fokus .fktagwahl');
  if (!$(`#fokus .fktage [data-day="${day}"]`)) await click('#fokus [data-fk="monat"][data-n="1"]');
  await click(`#fokus .fktage [data-day="${day}"]`);
+ await click('#fokus [data-fk="zeitok"]');
 }
 async function fokusFrage(grund) {
  await click('#fokus .fkfrage');
@@ -31,7 +32,7 @@ test('Fokusmodus: Pfeil an der Frage öffnet die anderen Fragen', async () => {
  await loadApp();
  win.eval("startFokus('f1')");
  await sleep(60);
- expect($('#fokus .fkfrage').textContent.trim().startsWith('Muss dafür erst etwas anderes passieren? Trag es ein') && $('#fokus .fkfrage svg'), 'Standard ist nicht die bisherige Frage mit Pfeil');
+ expect($('#fokus .fkfrage').textContent.trim().startsWith('Muss dafür etwas vorher passieren? Trag es ein') && $('#fokus .fkfrage svg'), 'Standard ist nicht die bisherige Frage mit Pfeil');
  expect(!$('#fokus').textContent.includes('Klappt nicht'), '„Klappt nicht?“ steht davor');
  await click('#fokus .fkfrage');
  const zeilen = () => $$('#fokus .fkfragen button');
@@ -49,7 +50,7 @@ test('Fokusmodus: Pfeil an der Frage öffnet die anderen Fragen', async () => {
  expect(!zeilen().length && $('#fokus .fkfrage').textContent.includes('Ist die Aufgabe zu groß? In welche Teilschritte'), 'Gewählte Frage steht nicht da');
  expect($('#fokus .fkfeld .fkvorne svg'), 'Vorne auf der Linie steht kein „+“');
  await click('#fokus [data-fk="weiter"]');
- expect($('#fokus .fkfrage').textContent.includes('Muss dafür erst'), 'Beim nächsten To-Do steht nicht wieder die Standardfrage');
+ expect($('#fokus .fkfrage').textContent.includes('Muss dafür etwas vorher'), 'Beim nächsten To-Do steht nicht wieder die Standardfrage');
  // Themenkarte: schon aufgeteilt, darum ohne „zu groß“
  win.eval("startFokus('FT')");
  await sleep(60);
@@ -62,8 +63,17 @@ test('Fokusmodus: „Nicht genug Zeit“ plant auf einen anderen Tag', async () 
  const day = fokusTag(5);
  expect($('#fokus .fkfeld .fkvorne svg') && !$('#fokus .fkkalender'), 'Kalendersymbol fehlt auf der Linie oder der Kalender ist schon offen');
  await click('#fokus .fktagwahl');
+ const symbol = $('#fokus .fktagwahl .fkvorne').getBoundingClientRect(), linie = $('#fokus .fktagwahl').getBoundingClientRect(), kalender = $('#fokus .fkkalender').getBoundingClientRect();
+ expect(kalender.left >= symbol.right && Math.abs(kalender.top - symbol.top) <= 12 && kalender.bottom > linie.bottom && kalender.right <= linie.right + 1, 'Kalender steht nicht rechts neben dem Symbol über der Linie');
  expect($$('#fokus .fkkalender .fkandere button').map(b => b.dataset.day).join() === fokusTag(1), 'Morgen steht nicht oben im Kalender');
  expect($$('#fokus .fktage button:not(:disabled)').every(b => b.dataset.day > win.eval('todayKey()')), 'Vergangene Tage lassen sich wählen');
+ expect(!$('#fokus [data-fk="zeitok"]'), 'Haken ist schon ohne gewählten Tag da');
+ // Der gewählte Tag steht erst auf der Linie, geplant wird mit dem Haken
+ await click('#fokus .fkkalender .fkandere button');
+ expect($('#fokus .fktagwahl').textContent.startsWith('Morgen,') && !$('#fokus .fkkalender'), 'Gewählter Tag steht nicht auf der Linie');
+ const haken = $('#fokus [data-fk="zeitok"]').getBoundingClientRect(), feld = $('#fokus .fkfeld').getBoundingClientRect();
+ expect(haken.width && Math.abs(haken.right - feld.right) < 1 && haken.bottom < feld.bottom, 'Haken steht nicht rechts auf der Linie');
+ expect(win.eval("getTask('f1').today && !getTask('f1').due") && fokusTitel() === 'Texte schreiben', 'To-Do ist schon vor dem Bestätigen verplant');
  await fokusKalenderTag(day);
  let t = saved().tasks;
  expect(!t.f1.today && t.f1.due === day, 'To-Do steht noch heute oder hat kein Datum');
@@ -103,6 +113,8 @@ test('Fokusmodus: „Nicht genug Zeit“ bietet spätere Abschnitte von heute an
  const zeilen = $$('#fokus .fkkalender .fkandere button').map(b => b.textContent);
  expect(zeilen.length === 3 && zeilen[0] === 'Heute: Mittags' && zeilen[1] === 'Heute: Abends' && zeilen[2].startsWith('Morgen,'), 'Spätere Abschnitte und morgen fehlen: ' + zeilen);
  await click('#fokus [data-fk="abschnitt"][data-id="h2"]');
+ expect($('#fokus .fktagwahl').textContent === 'Heute: Abends' && fokusTitel() === 'Texte schreiben', 'Gewählter Abschnitt steht nicht zum Bestätigen auf der Linie');
+ await click('#fokus [data-fk="zeitok"]');
  const t = saved().tasks;
  expect(t.f1.today && t.f1.todayOrder > 6 && t.f2.todayOrder >= t.f1.todayOrder && !t.f1.due, 'To-Do steht nicht mit seiner Kette unter dem Abschnitt');
  expect(fokusTitel() === 'Unterkunft buchen', 'Danach kommt nicht das nächste To-Do: ' + fokusTitel());
@@ -115,8 +127,7 @@ test('Fokusmodus: „Ich bin blockiert“ zeigt die To-Dos von heute und eine Pa
  await fokusMitFrage('f1', 'leicht');
  const liste = $$('#fokus .fkkarten button');
  expect(win.getComputedStyle(liste[0]).borderRadius === '16px' && win.getComputedStyle(liste[0]).backgroundColor !== 'rgba(0, 0, 0, 0)', 'To-Dos stehen nicht in Kartenform da');
- expect(liste.map(b => b.firstChild.textContent.trim() || b.textContent.trim()).join() === 'Unterkunft buchen,Steuer abschicken,Bilder aussuchen,Pause machen', 'Liste zeigt nicht alle To-Dos von heute und die Pause: ' + liste.map(b => b.textContent));
- expect(liste[2].disabled && !liste[0].disabled, 'Wartendes To-Do lässt sich wählen');
+ expect(liste.map(b => b.textContent.trim()).join() === 'Unterkunft buchen,Steuer abschicken,Pause machen', 'Liste zeigt nicht genau die startklaren To-Dos von heute und die Pause: ' + liste.map(b => b.textContent));
  await click('#fokus .fkkarten [data-id="s"]');
  expect(fokusTitel() === 'Steuer abschicken', 'Gewähltes To-Do kommt nicht in den Fokus');
  await click('#fokus [data-fk="undo"]');
