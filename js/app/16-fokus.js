@@ -7,9 +7,10 @@
      Abhaken, die Kette (eingeklappt) und die Notiz.
    - Listen stehen erst ganz da. Der Pfeil-Chip hinter dem Titel (mit „erledigt/alle“, wie .lchip in der App) klappt
      die Punkte zu und wieder auf. Das gilt nur im Fokus (fokusListenZu) und ändert nichts an der Liste in der App.
-   - Themenkarte: Thema als Titel, darunter alles Startklare der Karte als schlichte Zeilen zum Abhaken (ohne Kartenoptik),
-     das noch nicht Startklare eingeklappt. Listen erst ganz, einklappbar wie beim To-Do. Dann die Notiz der Karte.
-   - Unten: „Muss erst etwas anderes gemacht werden, damit du das erledigen kannst?“ Bei einem To-Do kommt der Eintrag in der
+   - Themenkarte: Thema als Titel, darunter alle offenen To-Dos der Karte in ihrer Reihenfolge als schlichte Zeilen zum
+     Abhaken, Ketten mit denselben Linien wie auf der Karte. Ziehen sortiert sie um und in Ketten (dragFokusZeile). Listen
+     erst ganz, einklappbar wie beim To-Do. Dann die Notiz der Karte.
+   - Unten: „Muss dafür erst etwas anderes passieren?“ Bei einem To-Do kommt der Eintrag in der
      Kette direkt davor (wie „+ To-Do davor“) und steht sofort im Fokus. Bei einer Themenkarte kommt er oben auf die Karte.
      Der Pfeil an der Frage klappt darunter die anderen Gründe aus, warum es gerade nicht klappt (FOKUS_GRUENDE): keine Zeit
      (späterer Abschnitt von heute oder anderer Tag, getimt), blockiert (erst ein anderes To-Do von heute oder eine Pause, danach kommt das To-Do zurück)
@@ -32,7 +33,6 @@ const ICON_WEITER = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
 let fokusId = null;          // To-Do oder Themenkarte im Fokus (null = Fokus zu)
 let fokusFertig = false;     // Abschluss: nichts mehr machbar
 let fokusKetteOffen = false; // Kette aufgeklappt (Standard: zu)
-let fokusRestOffen = false;  // Themenkarte: noch nicht Startklares aufgeklappt (Standard: zu)
 const fokusListenZu = new Set(); // Listen, deren Punkte im Fokus eingeklappt sind (Standard: offen, nur bis der Fokus zugeht)
 let fokusSchritte = [];      // für „Rückgängig“: [{ snap, id, grund }] vor jedem Abhaken, Eintragen und Weiterspringen
 let fokusGrund = 'davor';    // gewählte Frage unter der Notiz (FOKUS_GRUENDE), bei jedem neuen To-Do wieder die erste
@@ -90,7 +90,6 @@ function startFokus(id) {
  fokusId = task.id;
  fokusFertig = false;
  fokusKetteOffen = false;
- fokusRestOffen = false;
  fokusListenZu.clear();
  fokusSchritte = [];
  fokusFrageZu();
@@ -142,24 +141,79 @@ function fokusListeHtml(task) {
   : `<li class="${item.done ? (pick ? 'an' : 'erledigt') : ''}"><button type="button" class="fklpunkt" role="checkbox" aria-checked="${!!item.done}" data-fk="lcheck" data-id="${task.id}" data-i="${item.id}">`
    + `<span class="fkrund klein" aria-hidden="true">${ICON_TICK}</span><span>${esc(item.t)}</span></button></li>`).join('')}</ul>`;
 }
-// Eine schlichte Zeile auf einer Themenkarte im Fokus (Kreis, Text, bei Listen die Punkte)
-function fokusZeileHtml(task) {
- return `<li class="fkzeile${isWaiting(task) ? ' wartet' : ''}"><div class="fkzkopf">`
+// Eine schlichte Zeile auf einer Themenkarte im Fokus (Kreis, Text, bei Listen die Punkte). row = ihr Platz im Baum
+// (rowTree): .ku / .kd = Linie nach oben / unten, .neu = hier beginnt etwas Unabhängiges, .fkrl = Linien der Zweige
+function fokusZeileHtml(row, prev) {
+ const { task, depth, rails } = row;
+ const wartet = isWaiting(task);
+ const cls = `${wartet ? ' wartet' : ''}${row.kids.length ? ' ku' : ''}${row.up && row.up.kids.length === 1 ? ' kd' : ''}${!prev || !prev.up ? ' neu' : ''}`;
+ return `<li class="fkzeile${cls}" data-id="${task.id}" style="--d:${depth}">${rails.map(([col, kind]) => `<i class="fkrl ${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('')}<div class="fkzkopf">`
   + `<button type="button" class="fkrund" data-fk="tdone" data-id="${task.id}" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_TICK}</button>`
-  + `<span class="fkztext">${esc(shownTitle(task))}</span>${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
+  + `<span class="fkztext">${esc(shownTitle(task))}${wartet && !row.kids.length ? ' <small>wartet noch</small>' : ''}</span>${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
+}
+function fokusZeilenHtml(card) {
+ const rows = rowTree(openTodosOf(card).map(task => ({ task, key: '' })));
+ return `<ul class="fkzeilen">${rows.map((row, i) => fokusZeileHtml(row, rows[i - 1])).join('')}</ul>`;
 }
 function fokusKarteHtml(card) {
- const offen = openTodosOf(card);
- const startklar = offen.filter(t => !isWaiting(t));
- const rest = offen.filter(isWaiting);
- const restHtml = !rest.length ? '' :
-  `<div class="fkrest"><button type="button" class="fkketteknopf" data-fk="rest" aria-expanded="${fokusRestOffen}">`
-  + `<span>Noch nicht startklar · ${rest.length}</span>${ICON_CHEVRON}</button>`
-  + (fokusRestOffen ? `<ul class="fkzeilen">${rest.map(fokusZeileHtml).join('')}</ul>` : '') + '</div>';
- return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${esc(card.t)}</h2>`
-  + (startklar.length ? `<ul class="fkzeilen">${startklar.map(fokusZeileHtml).join('')}</ul>` : '<p class="fkhinweis">Gerade ist hier nichts startklar.</p>')
-  + restHtml
+ return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${esc(card.t)}</h2>${fokusZeilenHtml(card)}`
   + `<textarea class="fknotiz" data-id="${card.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu dieser Themenkarte">${esc(card.note || '')}</textarea>${fokusFrageHtml(card)}</div>`;
+}
+/* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): Hinhalten = parallel, ein
+   Stück nach rechts = in die Kette. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
+function dragFokusZeile(event, item) {
+ const id = item.dataset.id;
+ const task = getTask(id);
+ const card = getTask(fokusId);
+ const liste = item.closest('.fkzeilen');
+ if (!task || !fokusIsCard(card) || fokusBusy) return;
+ let target = null, indent = null, vorschau = null, key = '';
+ const weg = () => { vorschau?.remove(); vorschau = null; liste.classList.remove('fkweg'); };
+ // Ablegen zur Probe, zeichnen, zurück (trialRun). null = geht nicht
+ const probe = t => trialRun(() => {
+  if (placeTodo(id, card.id, t.refId, t.side, t.chain) !== true) return null;
+  normalizeCards();
+  if (getTask(id)?.in !== card.id) return null;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = fokusZeilenHtml(getTask(card.id));
+  const zeile = tpl.content.querySelector(`.fkzeile[data-id="${CSS.escape(id)}"]`);
+  zeile.classList.add('fkprobe');
+  zeile.querySelector('.fkzkopf').insertAdjacentHTML('beforeend', `<em>${esc(dropLabel(t))}</em>`);
+  return tpl.content.firstElementChild;
+ });
+ startDrag(event, {
+  source: item,
+  mode: 'ghost',
+  ghost: dragTag(shownTitle(task), colorOf(card)),
+  move({ x, y }) {
+   const items = [...(vorschau || liste).querySelectorAll('.fkzeile')].filter(el => el.dataset.id !== id);
+   if (!items.length) return;
+   indent = dropIndent(indent, card.id, x);
+   target = todoDropAt(card.id, items, vorschau?.querySelector('.fkprobe').getBoundingClientRect(), indent, target, y);
+   const jetzt = [target.refId, target.side, target.chain].join('|');
+   if (jetzt === key) return;
+   key = jetzt;
+   const neu = probe(target);
+   weg();
+   if (!neu) { target = null; return; }
+   vorschau = neu;
+   liste.classList.add('fkweg');
+   liste.after(vorschau);
+  },
+  end: weg,
+  drop() {
+   if (!target) return;
+   const before = snapshot();
+   if (placeTodo(id, card.id, target.refId, target.side, target.chain) !== true) { state = JSON.parse(before); return; }
+   normalizeCards();
+   if (snapshot() === before) return;
+   undoSnapshot = before;
+   fokusSchritte.push({ snap: before, id: card.id, grund: fokusGrund });
+   if (document.activeElement?.closest('#fokus')) document.activeElement.blur();
+   save();
+   render();
+  }
+ });
 }
 function fokusToDoHtml(task) {
  const card = cardOf(task);
@@ -177,12 +231,13 @@ function fokusToDoHtml(task) {
   + `<h2 class="fktitel">${esc(shownTitle(task))}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
   + `<textarea class="fknotiz" data-id="${task.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu diesem To-Do">${esc(task.note || '')}</textarea>${fokusFrageHtml(task)}</div>`;
 }
-// Die Fragen unter der Notiz: frage = steht über dem Feld und ausgeklappt in der Liste, knopf = Pfeil im Feld
+// Die Fragen unter der Notiz: frage = steht in der ausgeklappten Liste, dann = Satz dahinter, sobald die
+// Frage gewählt und die Liste zu ist, knopf = Pfeil im Feld
 const FOKUS_GRUENDE = {
- davor: { frage: 'Muss erst etwas anderes gemacht werden, damit du das erledigen kannst?', knopf: 'Davor einfügen' },
- zeit: { frage: 'Ist grade nicht genug Zeit? Plane dein To-Do für einen anderen Zeitpunkt.' },
- leicht: { frage: 'Du bist grade blockiert? Welches andere To-Do fällt dir jetzt leichter?' },
- gross: { frage: 'Ist die Aufgabe zu groß? In welche Teilschritte kannst du sie zerlegen?', knopf: 'Teilschritt anlegen' }
+ davor: { frage: 'Muss dafür erst etwas anderes passieren?', dann: 'Trag es ein.', knopf: 'Davor einfügen' },
+ zeit: { frage: 'Ist grade nicht genug Zeit?', dann: 'Plane dein To-Do für einen anderen Zeitpunkt.' },
+ leicht: { frage: 'Du bist grade blockiert?', dann: 'Welches andere To-Do fällt dir jetzt leichter?' },
+ gross: { frage: 'Ist die Aufgabe zu groß?', dann: 'In welche Teilschritte kannst du sie zerlegen?', knopf: 'Teilschritt anlegen' }
 };
 // Eine Themenkarte ist schon aufgeteilt. „Zu groß“ gibt es dort nur, solange man sie gerade erst daraus macht.
 const fokusGruendeFuer = task => Object.keys(FOKUS_GRUENDE)
@@ -193,8 +248,9 @@ function fokusFrageHtml(task) {
  const andere = !fokusFragenOffen ? '' : `<ul class="fkfragen">${fokusGruendeFuer(task).filter(key => key !== fokusGrund)
   .map(key => `<li><button type="button" data-fk="grund" data-id="${key}">${ohneUmbruch(FOKUS_GRUENDE[key].frage)}</button></li>`).join('')}</ul>`;
  return `<form class="fkdavor"><button type="button" class="fkfrage" data-fk="frage" aria-expanded="${fokusFragenOffen}" title="Andere Frage wählen">`
-  + `<span id="fkfragetext">${ohneUmbruch(grund.frage)}</span> ${ICON_CHEVRON}</button>${andere}`
-  + (fokusGrund === 'leicht' ? fokusLeichtesHtml(task) : fokusGrund === 'zeit' ? fokusTageHtml(task) : fokusFeldHtml()) + '</form>';
+  + `<span id="fkfragetext">${ohneUmbruch(grund.dann && !fokusFragenOffen ? `${grund.frage} ${grund.dann}` : grund.frage)}</span> ${ICON_CHEVRON}</button>${andere}`
+  // Ausgeklappt verdeckt die Liste die Aktion der gewählten Frage
+  + (fokusFragenOffen ? '' : fokusGrund === 'leicht' ? fokusLeichtesHtml(task) : fokusGrund === 'zeit' ? fokusTageHtml(task) : fokusFeldHtml()) + '</form>';
 }
 // Die Linie mit dem Textfeld, beim Aufteilen mit „+“ vorne
 function fokusFeldHtml() {
@@ -259,14 +315,15 @@ function fokusKalenderZeigen(n) {
  $(n ? `#fokus [data-fk="monat"][data-n="${n}"]` : '#fokus .fktagwahl')?.focus({ preventScroll: true });
  $('#fokus .fkkalender')?.scrollIntoView({ block: 'nearest' });
 }
-// „Ich bin blockiert“: alle anderen offenen To-Dos von heute in der Reihenfolge des Tagesplans, darunter eine Pause.
+// „Ich bin blockiert“: alle anderen offenen To-Dos von heute in der Reihenfolge des Tagesplans als kleine
+// Karten, leicht in der Farbe ihres Bereichs, darunter eine Pause.
 // Was noch auf etwas wartet, steht blass mit da und lässt sich nicht wählen.
 function fokusLeichtesHtml(task) {
  const today = todayKey();
  const list = dayPlanOrder(allTasks().filter(t => t !== task && t.in !== task.id && t.today && !t.done && shownDayOf(t) <= today).map(t => [t, false]));
- return `<ul class="fkandere">${list.map(([t]) => `<li><button type="button" data-fk="leicht" data-id="${t.id}"${isWaiting(t) ? ' disabled' : ''}>`
+ return `<ul class="fkkarten">${list.map(([t]) => `<li><button type="button" data-fk="leicht" data-id="${t.id}" style="--kc:${colorOf(t)}"${isWaiting(t) ? ' disabled' : ''}>`
   + `${esc(shownTitle(t))}${isWaiting(t) ? ' <small>wartet noch</small>' : ''}</button></li>`).join('')}`
-  + `<li><button type="button" class="fkpause" data-fk="pause">${ICON_PAUSE}Pause machen</button></li></ul>`;
+  + `<li><button type="button" class="fkpause" data-fk="pause" style="--kc:${pauseColor()}">${ICON_PAUSE}Pause machen</button></li></ul>`;
 }
 function fokusPauseHtml(task) {
  return `<div class="fkmitte fkende"><h2 class="fktitel">Pause</h2><p class="fkthema">Danach geht es weiter mit „${esc(shownTitle(task))}“.</p>`
@@ -348,8 +405,8 @@ function fokusClick(event) {
   renderFokus();
   $(`#fokus [data-fk="lfold"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
  }
- else if (act === 'kette' || act === 'rest') {
-  if (act === 'kette') fokusKetteOffen = !fokusKetteOffen; else fokusRestOffen = !fokusRestOffen;
+ else if (act === 'kette') {
+  fokusKetteOffen = !fokusKetteOffen;
   renderFokus();
   $(`#fokus [data-fk="${act}"]`)?.focus({ preventScroll: true });
  }
@@ -403,7 +460,6 @@ function fokusZeige(task) {
  fokusId = task ? task.id : null;
  fokusFertig = !task;
  fokusKetteOffen = false;
- fokusRestOffen = false;
  fokusFrageZu();
  const el = $('#fokus');
  if (el && state.anim) el.classList.add('wechsel');
@@ -547,7 +603,6 @@ function fokusTeilen(text) {
  });
  fokusId = card.id;
  fokusFragenOffen = false;
- fokusRestOffen = fokusGeteilt.needs.some(isOpen);
  save();
  document.activeElement?.blur();
  render();
@@ -556,7 +611,7 @@ function fokusTeilen(text) {
  input?.focus({ preventScroll: true });
  input?.scrollIntoView({ block: 'nearest' });
 }
-// „Muss etwas anderes gemacht werden …?“ Bei einem To-Do: neues To-Do davor in die Kette, es ersetzt das To-Do im
+// „Muss dafür erst etwas anderes passieren?“ Bei einem To-Do: neues To-Do davor in die Kette, es ersetzt das To-Do im
 // Fokus. Bei einer Themenkarte: neues To-Do oben auf die Karte, die Karte bleibt im Fokus.
 function fokusDavor(input) {
  const text = input.value.trim();

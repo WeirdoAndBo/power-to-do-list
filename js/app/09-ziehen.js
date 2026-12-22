@@ -916,6 +916,19 @@ function dropPreview(id, t, color, collapse) {
   return list;
  });
 }
+// Wohin ein To-Do auf einer Karte käme: items = ihre Zeilen (ohne das Gezogene), phBox = Lage der Vorschau-Zeile
+// (falls schon eine da ist), indent = Einrück-Bewegung (dropIndent), target = bisheriges Ziel, y = Höhe des Zeigers.
+function todoDropAt(cardId, items, phBox, indent, target, y) {
+ // Zeiger auf der Vorschau-Zeile selbst: Stelle bleibt, nur parallel/Kette kann wechseln
+ if (phBox && target && target.cardId === cardId && y >= phBox.top && y <= phBox.bottom) return { ...target, chain: !!target.refId && indent.chain };
+ if (!items.length) return { cardId, refId: '', side: 'after', chain: false };
+ // Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
+ // Hinhalten = parallel, kleine Bewegung nach rechts (Einrücken) = in die Kette.
+ const boxes = items.map(el => [el, el.getBoundingClientRect()]);
+ const hit = boxes.find(([, b]) => y >= b.top && y <= b.bottom)
+  || boxes.reduce((best, cur) => Math.abs(y - (cur[1].top + cur[1].height / 2)) < Math.abs(y - (best[1].top + best[1].height / 2)) ? cur : best);
+ return { cardId, refId: hit[0].dataset.id, side: y < hit[1].top + hit[1].height / 2 ? 'before' : 'after', chain: indent.chain };
+}
 function dragTodo(event, item) {
  const id = item.dataset.id;
  const task = getTask(id);
@@ -989,22 +1002,7 @@ function dragTodo(event, item) {
     indent = dropIndent(indent, cardId, x);
     const placeholder = preview && preview.cardEl === cardEl ? preview.list.querySelector('.dropph') : null;
     const phBox = placeholder && placeholder.getBoundingClientRect();
-    let refEl = null;
-    if (phBox && target && target.cardId === cardId && y >= phBox.top && y <= phBox.bottom) {
-     // Zeiger auf der Vorschau-Zeile selbst: Stelle bleibt, nur parallel/Kette kann wechseln
-     target = { ...target, chain: !!target.refId && indent.chain };
-    } else if (!items.length) {
-     target = { cardId, refId: '', side: 'after', chain: false };
-    } else {
-     // Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
-     // Hinhalten = parallel, kleine Bewegung nach rechts (Einrücken) = in die Kette.
-     const boxes = items.map(el => [el, el.getBoundingClientRect()]);
-     const hit = boxes.find(([, b]) => y >= b.top && y <= b.bottom)
-      || boxes.reduce((best, cur) => Math.abs(y - (cur[1].top + cur[1].height / 2)) < Math.abs(y - (best[1].top + best[1].height / 2)) ? cur : best);
-     refEl = hit[0];
-     const side = y < hit[1].top + hit[1].height / 2 ? 'before' : 'after';
-     target = { cardId, refId: refEl.dataset.id, side, chain: indent.chain };
-    }
+    target = todoDropAt(cardId, items, phBox, indent, target, y);
     // Vorschau = die Karte so, wie sie nach dem Loslassen aussähe, mit dem To-Do als blasser Zeile
     // samt seinen Verbindungslinien (dropPreview). Nur wenn das nicht geht (würde sich selbst blockieren,
     // zugeklappte Karte), die farbige Linie.
@@ -1094,7 +1092,11 @@ const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.cha
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
 function dragTargetAt(target) {
- if (!target.closest || target.closest(NO_DRAG) || !target.closest('#acc')) return null;
+ if (!target.closest || target.closest(NO_DRAG)) return null;
+ // To-Do auf einer Themenkarte im Fokusmodus (js/app/16-fokus.js)
+ const fokusZeile = target.closest('#fokus .fkzeile');
+ if (fokusZeile) return [dragFokusZeile, fokusZeile];
+ if (!target.closest('#acc')) return null;
  // Punkt einer Abhak-Liste (vor dem To-Do prüfen, sonst würde das ganze To-Do gezogen)
  const listRow = target.closest('.llist .litem');
  if (listRow) return [dragListItem, listRow];

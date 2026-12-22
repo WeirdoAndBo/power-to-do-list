@@ -31,7 +31,7 @@ test('Fokusmodus: Pfeil an der Frage öffnet die anderen Fragen', async () => {
  await loadApp();
  win.eval("startFokus('f1')");
  await sleep(60);
- expect($('#fokus .fkfrage').textContent.trim().startsWith('Muss erst etwas anderes') && $('#fokus .fkfrage svg'), 'Standard ist nicht die bisherige Frage mit Pfeil');
+ expect($('#fokus .fkfrage').textContent.trim().startsWith('Muss dafür erst etwas anderes passieren? Trag es ein') && $('#fokus .fkfrage svg'), 'Standard ist nicht die bisherige Frage mit Pfeil');
  expect(!$('#fokus').textContent.includes('Klappt nicht'), '„Klappt nicht?“ steht davor');
  await click('#fokus .fkfrage');
  const zeilen = () => $$('#fokus .fkfragen button');
@@ -40,15 +40,16 @@ test('Fokusmodus: Pfeil an der Frage öffnet die anderen Fragen', async () => {
  const frage = css($('#fokus .fkfrage')), zeile = css(zeilen()[0]);
  expect(['fontSize', 'fontWeight', 'fontFamily', 'color', 'textAlign'].every(k => frage[k] === zeile[k]), 'Liste hat eine andere Schrift als die Frage');
  expect(zeile.backgroundColor === 'rgba(0, 0, 0, 0)' && css($('#fokus .fkfragen')).backgroundColor === 'rgba(0, 0, 0, 0)', 'Liste hat einen eigenen Hintergrund');
- expect(zeilen().every(b => b.textContent.includes('?')), 'Situationen stehen nicht als Fragen in der Liste: ' + zeilen().map(b => b.textContent));
+ expect(zeilen().every(b => /^[^?]+\?$/.test(b.textContent)), 'In der Liste steht nicht nur die erste Frage in der Liste: ' + zeilen().map(b => b.textContent));
  expect($$('#fokus .fkfragen li').every(li => css(li).borderTopWidth === '1px'), 'Zwischen der obersten und der zweiten Frage fehlt die Linie');
+ expect(!$('#fokus .fkfeld'), 'Ausgeklappte Liste verdeckt die Aktion der Frage nicht');
  await click('#fokus .fkfrage');
- expect(!zeilen().length, 'Pfeil klappt die Liste nicht wieder zu');
+ expect($('#fokus .fkfeld') && !zeilen().length, 'Pfeil klappt die Liste nicht wieder zu');
  await fokusFrage('gross');
- expect(!zeilen().length && $('#fokus .fkfrage').textContent.includes('Ist die Aufgabe zu groß?'), 'Gewählte Frage steht nicht da');
+ expect(!zeilen().length && $('#fokus .fkfrage').textContent.includes('Ist die Aufgabe zu groß? In welche Teilschritte'), 'Gewählte Frage steht nicht da');
  expect($('#fokus .fkfeld .fkvorne svg'), 'Vorne auf der Linie steht kein „+“');
  await click('#fokus [data-fk="weiter"]');
- expect($('#fokus .fkfrage').textContent.includes('Muss erst'), 'Beim nächsten To-Do steht nicht wieder die Standardfrage');
+ expect($('#fokus .fkfrage').textContent.includes('Muss dafür erst'), 'Beim nächsten To-Do steht nicht wieder die Standardfrage');
  // Themenkarte: schon aufgeteilt, darum ohne „zu groß“
  win.eval("startFokus('FT')");
  await sleep(60);
@@ -112,14 +113,15 @@ test('Fokusmodus: „Nicht genug Zeit“ bietet spätere Abschnitte von heute an
 });
 test('Fokusmodus: „Ich bin blockiert“ zeigt die To-Dos von heute und eine Pause', async () => {
  await fokusMitFrage('f1', 'leicht');
- const liste = $$('#fokus .fkandere button');
+ const liste = $$('#fokus .fkkarten button');
+ expect(win.getComputedStyle(liste[0]).borderRadius === '16px' && win.getComputedStyle(liste[0]).backgroundColor !== 'rgba(0, 0, 0, 0)', 'To-Dos stehen nicht in Kartenform da');
  expect(liste.map(b => b.firstChild.textContent.trim() || b.textContent.trim()).join() === 'Unterkunft buchen,Steuer abschicken,Bilder aussuchen,Pause machen', 'Liste zeigt nicht alle To-Dos von heute und die Pause: ' + liste.map(b => b.textContent));
  expect(liste[2].disabled && !liste[0].disabled, 'Wartendes To-Do lässt sich wählen');
- await click('#fokus .fkandere [data-id="s"]');
+ await click('#fokus .fkkarten [data-id="s"]');
  expect(fokusTitel() === 'Steuer abschicken', 'Gewähltes To-Do kommt nicht in den Fokus');
  await click('#fokus [data-fk="undo"]');
  expect(fokusTitel() === 'Texte schreiben', 'Rückgängig führt nicht zurück');
- await click('#fokus .fkandere [data-id="s"]');
+ await click('#fokus .fkkarten [data-id="s"]');
  await click('#fokus [data-fk="done"]');
  await sleep(900);
  expect(fokusTitel() === 'Texte schreiben', 'Danach kommt nicht das blockierte To-Do: ' + fokusTitel());

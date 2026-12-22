@@ -58,7 +58,7 @@ body.fokus-on{overflow:hidden}
 .fkfrage b{font-weight:inherit;white-space:nowrap}
 .fkfrage svg{width:18px;height:18px;margin:-3px 0 -3px 1px;vertical-align:middle;transform:rotate(90deg);transition:transform .15s}
 .fkfrage[aria-expanded=true] svg{transform:rotate(-90deg)}
-/* Ausgeklappte Fragen und die To-Dos von heute bei „Ich bin blockiert“: schlichte Zeilen wie die Frage selbst */
+/* Ausgeklappte Fragen und die Zeilen über dem Kalender: schlichte Zeilen wie die Frage selbst */
 .fkfragen,.fkandere{list-style:none;margin:4px 0 0;padding:0}
 :is(.fkfragen,.fkandere) li{border-top:1px solid var(--fline)}
 .fkandere li:first-child{border-top:0}
@@ -67,9 +67,14 @@ body.fokus-on{overflow:hidden}
 /* Auch unter der gewählten Frage eine Linie */
 .fkfragen button{text-wrap:balance}
 .fkfragen b{font-weight:inherit;white-space:nowrap}
-.fkandere button:disabled{opacity:.55;cursor:default}
-.fkandere small{font-size:12px}
-.fkandere .fkpause svg{margin-right:5px;vertical-align:-3px}
+/* To-Dos von heute bei „blockiert“: Form einer Karte, Hintergrund leicht in der Farbe des Bereichs (--kc) */
+.fkkarten{list-style:none;margin:12px 0 0;padding:0 2px 4px;display:grid;gap:8px}
+.fkkarten button{display:block;width:100%;min-height:46px;padding:10px 16px;border:0;border-radius:16px;background:color-mix(in srgb,var(--kc) 18%,var(--card));color:var(--ink);
+ box-shadow:var(--shadow);font:inherit;font-size:15px;font-weight:600;line-height:1.3;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.fkkarten button:hover:not(:disabled){background:color-mix(in srgb,var(--kc) 28%,var(--card))}
+.fkkarten button:disabled{opacity:.6;cursor:default}
+.fkkarten small{font-size:12px;font-weight:400}
+.fkkarten .fkpause svg{margin-right:6px;vertical-align:-3px}
 .fkfeld{position:relative;border-bottom:1px solid var(--fton)}
 .fkdavorin{display:block;width:100%;height:44px;padding:8px 44px 0;border:0;border-radius:0;background:none;color:var(--fink);caret-color:var(--fton);font:inherit;font-size:16px;text-align:center;outline:none;scroll-margin-bottom:12px}
 /* Zeichen vorne auf der Linie: „+“ beim Aufteilen, Kalender bei „Nicht genug Zeit“ */
@@ -77,7 +82,7 @@ body.fokus-on{overflow:hidden}
 .fkvorne svg{width:20px;height:20px;margin:0;stroke:currentColor}
 /* „Nicht genug Zeit“: Die Linie ist ein Knopf und klappt darunter Abschnitte, morgen und den Monat auf */
 .fktagwahl{display:block;width:100%;height:45px;padding:8px 44px 0;border:0;border-bottom:1px solid var(--fton);background:none;color:inherit;font:inherit;font-size:16px;text-align:center;cursor:pointer}
-.fkkalender{max-width:340px;margin:0 auto;font-size:14px}
+.fkkalender{max-width:340px;margin:10px auto 0;padding:4px 8px 8px;border-radius:16px;background:rgb(255 255 255/.14);font-size:14px}
 .fkmonat{display:flex;align-items:center;justify-content:space-between;margin-top:4px;border-top:1px solid var(--fline)}
 .fkmonat .zurueck svg{transform:scaleX(-1)}
 .fkmonat svg{width:18px;height:18px}
@@ -114,12 +119,27 @@ body.fokus-on{overflow:hidden}
 .fkart{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.7}
 .fkkarte .fktitel{margin-bottom:18px}
 .fkzeilen{list-style:none;margin:0;padding:0;width:100%;max-width:520px;text-align:left;display:grid}
-.fkzeile{padding:10px 2px;border-top:1px solid var(--fline)}
-.fkzeile:first-child{border-top:0}
+.fkzeile{--ax:calc(16px + var(--d,0)*28px);position:relative;padding:10px 2px 10px calc(2px + var(--d,0)*28px);cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fkzeile.neu:not(:first-child){border-top:1px solid var(--fline)}
+/* Ketten wie auf den Karten: Linie von Kreis zu Kreis. Zweige einer Zusammenführung sind eingerückt und hängen an einer
+   Linie weiter links (.fkrl, Spalte --r). Die Kreise stehen 10px unter dem Zeilenrand und sind 30px groß. */
+.fkzeile.ku::before,.fkzeile.kd::after,.fkrl{content:'';position:absolute;left:var(--ax);width:2px;background:var(--fkreis);pointer-events:none}
+.fkzeile.ku::before{top:0;height:10px}
+.fkzeile.kd::after{top:40px;bottom:0}
+.fkrl{left:calc(16px + var(--r)*28px);top:0;bottom:0}
+.fkrl.corner{top:24px}
+.fkrl:is(.corner,.tee)::after{content:'';position:absolute;left:0;top:24px;width:13px;height:2px;background:inherit}
+.fkrl.corner::after{top:0}
+/* Ziehen: Die echte Liste macht der Vorschau Platz, das Gezogene steht dort blass an seiner neuen Stelle */
+.fkzeilen.fkweg{display:none}
+.fkprobe .fkzkopf{border-radius:15px;background:var(--fsoft)}
+.fkprobe .fkztext{opacity:.6}
+.fkprobe em{flex:none;margin-left:auto;padding:5px 12px 0 0;font-size:12px;font-style:normal;font-weight:600}
 .fkzeile.geht{opacity:.5;transition:opacity .3s}
 .fkzeile.wartet .fkztext{opacity:.7}
-.fkzkopf{display:flex;align-items:center;gap:14px}
-.fkztext{font-size:18px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.fkzkopf{display:flex;align-items:flex-start;gap:14px}
+.fkztext{padding:3px 0;font-size:18px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.fkztext small{font-size:12px;font-weight:400}
 .fkrund{flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;
  border:2.5px solid var(--fkreis);background:none;color:var(--fink)}
 .fkrund svg{width:14px;height:14px;opacity:0}
@@ -128,8 +148,6 @@ body.fokus-on{overflow:hidden}
 .fkrund.an svg{opacity:1}
 .fkrund.klein{width:22px;height:22px;border-width:2px}
 .fkrund.klein svg{width:11px;height:11px}
-.fkrest{margin:16px 0 0;width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center}
-.fkrest .fkzeilen{margin-top:8px}
 /* Listen im Fokus: alle Punkte, ganz */
 .fklchip{display:inline-flex;align-items:center;gap:1px;vertical-align:middle;height:26px;margin-left:8px;padding:0 5px 0 10px;border:0;border-radius:13px;
  background:var(--fsoft);color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1;cursor:pointer;position:relative;
@@ -139,7 +157,7 @@ body.fokus-on{overflow:hidden}
 .fklchip svg{width:16px;height:16px;transition:transform .2s}
 .fklchip.offen svg{transform:rotate(90deg)}
 .fktitel .fklchip{height:30px;font-size:14px;vertical-align:.25em}
-.fkzeile .fklchip{flex:none;height:24px;margin-left:-6px;font-size:12px}
+.fkzeile .fklchip{flex:none;height:24px;margin-top:3px;margin-left:-6px;font-size:12px}
 .fkliste{list-style:none;margin:14px auto 0;padding:0;width:100%;max-width:440px;text-align:left;display:grid;gap:2px}
 .fkzeile .fkliste{margin:8px 0 0 44px;width:auto}
 .fkliste li.fklkopf{margin:8px 0 2px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
