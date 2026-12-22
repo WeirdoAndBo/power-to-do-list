@@ -85,7 +85,11 @@ test('Pausenscreen: Timer läuft nach dem Neuladen weiter und ab', async () => {
   await loadApp();
   expect($('#fokus .pzuhr') && uhrMinuten() === 30 && $('#fokus .fkzurueck').textContent === 'Weiter mit „Texte schreiben“', 'Pausenscreen kommt nach dem Neuladen nicht zurück');
   win.eval('pauseTimer.ende = Date.now() - 10; pauseTick()');
-  expect($('#fokus .fkthema').textContent === 'Die Zeit ist um.' && uhrMinuten() === 0 && !localStorage.getItem(PAUSE_TIMER), 'Ablauf wird nicht angezeigt');
+  expect($('#fokus .fktitel').textContent === 'Texte schreiben' && !$('#fokus .fkpausenseite') && !localStorage.getItem(PAUSE_TIMER), 'Nach dem Ablauf geht es nicht von selbst zum To-Do zurück');
+  expect(toastText().includes('Pause ist vorbei'), 'Hinweis beim Zurückspringen fehlt');
+  // Ohne Timer oder früher: über den Knopf
+  await fokusFrage('leicht');
+  await click('#fokus .fkpause');
   await click('#fokus .fkzurueck');
   expect($('#fokus .fktitel').textContent === 'Texte schreiben', 'Weiter führt nicht zum To-Do');
   // Pausenscreen verlassen: Der Timer läuft weiter, am Ende kommt ein Hinweis
