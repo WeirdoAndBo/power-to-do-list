@@ -102,6 +102,29 @@ body.fokus-on{overflow:hidden}
 /* Tippfläche größer als der Knopf */
 .fkdavorok::after{content:'';position:absolute;inset:-10px}
 .fkende .fkzurueck{margin-top:26px;min-height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--fink);color:var(--fbg);font:inherit;font-weight:700;cursor:pointer}
+/* Pausenscreen (js/app/17-pause.js): Timer als analoge Uhr. Aufgezogene Fläche in der Schriftfarbe, die Mitte mit der
+   Zahl in der Farbe des Fokus. Auf der Uhr scrollt nichts, damit das Aufziehen mit dem Finger klappt. */
+.pzuhr{flex:none;display:block;width:min(100%,340px,52vh);margin:20px 0 0;border-radius:50%;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.pzuhr:active{cursor:grabbing}
+.pzuhr:focus{outline:none}
+.pzuhr:focus-visible{outline:2px solid var(--fline)}
+.pzblatt{fill:var(--fsoft)}
+.pzflaeche,.pzgriff{fill:var(--fink)}
+.pzgriff{stroke:var(--fbg);stroke-width:2.5}
+.pznabe{fill:var(--fbg)}
+.pzstriche{stroke:var(--fkreis);stroke-width:1;stroke-linecap:round}
+.pzstriche .gross{stroke-width:2}
+.pzuhr text{fill:var(--fink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.pzzahlen{font-size:11px;font-weight:600}
+.pzuhr .pzminuten{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
+.pzuhr .pzeinheit{font-size:10px;font-weight:600}
+/* Unter der Uhr steht ohne Timer der Hinweis, sonst „Timer stoppen“, beides an derselben Stelle */
+.pzunten{display:grid;place-items:center;min-height:44px;margin-top:8px;font-size:14px;color:var(--fton)}
+.pzunten>*{grid-area:1/1;margin:0}
+.pzstopp{visibility:hidden;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pzunten.laeuft .pzstopp{visibility:visible}
+.pzunten.laeuft .pzhinweis{visibility:hidden}
+.fkpausenseite .fkzurueck{flex:none;margin-top:12px}
 /* „Fokus starten“ oben rechts im Overlay eines To-Dos */
 .ovfokus{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px 0 9px;border-radius:16px;
  background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--card));color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}

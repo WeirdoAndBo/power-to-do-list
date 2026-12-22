@@ -889,7 +889,7 @@ function dayHeadHtml(head) {
   const label = head.t ? `Pause ${head.t}` : 'Pause';
   return `<div class="dhead dpause" data-id="${head.id}" data-day="${head.day}" style="--pause:${pauseColor()}">`
    + `<button class="cgrip" data-act="grip" data-id="${head.id}" aria-label="${esc(label)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-   + `<span class="dpt" data-act="dpren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: Text und Farbe" aria-label="${esc(label)} – Text und Farbe ändern (doppelt tippen)">${esc(head.t)}</span></div>`;
+   + `<span class="dpt" data-act="dpren" data-id="${head.id}" tabindex="0" role="button" title="Tippen: Pause mit Timer. Doppelt tippen: Text und Farbe" aria-label="${esc(label)} – Pause mit Timer öffnen (doppelt tippen oder Leertaste: Text und Farbe)">${esc(head.t)}</span></div>`;
  }
  const text = head.t || 'Abschnitt';
  return `<div class="dhead" data-id="${head.id}" data-day="${head.day}">`

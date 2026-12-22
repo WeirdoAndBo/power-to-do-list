@@ -386,7 +386,7 @@ document.addEventListener('click', event => {
   case 'ldel': deleteListItem(id, button.dataset.i); break;
   case 'lren': if (secondTap(button)) startItemEdit(button); break;
   case 'dhren': if (secondTap(button)) startDayHeadEdit(button); break;
-  case 'dpren': if (secondTap(button)) pauseDialog(id); break;
+  case 'dpren': pauseBalkenTipp(button, id); break;
   case 'insroot': startInsertRoot(button); break;
   case 'inbox': sortInbox(); break;
   case 'menu': openAppMenu(button); break;
@@ -509,7 +509,8 @@ function titleKeys(event) {
  }
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.dpt[data-act="dpren"]')) {
   event.preventDefault();
-  pauseDialog(event.target.dataset.id);
+  // Enter öffnet den Pausenscreen, die Leertaste Text und Farbe
+  if (event.key === 'Enter') startPause(event.target.dataset.id); else pauseDialog(event.target.dataset.id);
   return;
  }
  if (event.target.matches('.tab[data-i]') && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
