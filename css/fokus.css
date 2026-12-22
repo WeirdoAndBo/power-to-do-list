@@ -32,6 +32,10 @@ body.fokus-on{overflow:hidden}
 .fkcheck.an,.fkcheck.fertig{background:var(--fink);border-color:var(--fink);color:var(--fbg);transform:scale(1.06)}
 .fkcheck.an svg,.fkcheck.fertig svg{opacity:1}
 .fktitel{margin:0;font-size:clamp(26px,6.6vw,40px);line-height:1.18;font-weight:700;text-wrap:balance;overflow-wrap:anywhere}
+/* Text im Fokus: doppelt tippen bearbeitet ihn an Ort und Stelle */
+.fktext{touch-action:manipulation}
+.fktext.editing{display:block;width:100%}
+.fktext>.tinput{margin:-4px 0;padding:4px 8px;border-radius:12px;text-align:inherit;color:inherit;background:color-mix(in srgb,currentColor 14%,transparent);box-shadow:none;caret-color:currentColor}
 .fkthema{margin:8px 0 0;font-size:14px;font-weight:600;opacity:.75}
 .fkhinweis{margin:10px 0 0;font-size:14px;opacity:.75}
 .fkkette{margin:18px 0 0;display:flex;flex-direction:column;align-items:center;width:100%}
