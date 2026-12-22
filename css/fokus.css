@@ -39,7 +39,7 @@ body.fokus-on{overflow:hidden}
 .fkthema{margin:8px 0 0;font-size:14px;font-weight:600;opacity:.75}
 .fkhinweis{margin:10px 0 0;font-size:14px;opacity:.75}
 .fkkette{margin:18px 0 0;display:flex;flex-direction:column;align-items:center;width:100%}
-.fkketteknopf{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px 0 14px;border:0;border-radius:17px;background:var(--fsoft);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+:is(.fkketteknopf,.fkpausenseite .fkzurueck){display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px 0 14px;border:0;border-radius:17px;background:var(--fsoft);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .fkketteknopf svg{width:16px;height:16px;transition:transform .15s}
 .fkketteknopf[aria-expanded=true] svg{transform:rotate(90deg)}
 .fkglieder{margin:10px 0 0;padding:0;list-style:none;counter-reset:glied;text-align:left;display:grid;gap:2px;max-width:100%}
@@ -105,7 +105,7 @@ body.fokus-on{overflow:hidden}
 .fkdavorok svg{width:14px;height:14px}
 /* Tippfläche größer als der Knopf */
 .fkdavorok::after{content:'';position:absolute;inset:-10px}
-.fkende .fkzurueck{margin-top:26px;min-height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--fink);color:var(--fbg);font:inherit;font-weight:700;cursor:pointer}
+.fkende:not(.fkpausenseite) .fkzurueck{margin-top:26px;min-height:46px;padding:0 22px;border:0;border-radius:23px;background:var(--fink);color:var(--fbg);font:inherit;font-weight:700;cursor:pointer}
 /* Pausenscreen (js/app/17-pause.js): Timer als analoge Uhr. Aufgezogene Fläche in der Schriftfarbe, die Mitte mit der
    Zahl in der Farbe des Fokus. Auf der Uhr scrollt nichts, damit das Aufziehen mit dem Finger klappt. */
 .pzuhr{flex:none;display:block;width:min(100%,340px,52vh);margin:20px 0 0;border-radius:50%;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -129,7 +129,12 @@ body.fokus-on{overflow:hidden}
 .pzunten.laeuft .pzstopp{visibility:visible}
 .pzunten.laeuft .pzhinweis{visibility:hidden}
 .fkpausenseite .fkthema{min-height:1.5em}
-.fkpausenseite .fkzurueck{flex:none;margin-top:12px}
+.fkpausenseite .fkzurueck{flex:none;max-width:100%;min-height:44px;margin-top:12px;padding:8px 18px;border-radius:22px;font-size:14px}
+.fkpausenseite .fkzurueck:hover{background:color-mix(in srgb,var(--fink) 20%,transparent)}
+.fkpausenseite .fkzurueck span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+/* Schalter oben: Uhr eingeblendet = hinterlegt, ausgeblendet = durchgestrichenes Symbol ohne Fläche */
+.pzschalter[aria-checked=true]{background:var(--fsoft)}
+.pzschalter[aria-checked=false]{opacity:.7}
 /* „Fokus starten“ oben rechts im Overlay eines To-Dos */
 .ovfokus{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px 0 9px;border-radius:16px;
  background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--card));color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}

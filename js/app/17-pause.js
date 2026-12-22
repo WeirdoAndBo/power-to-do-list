@@ -10,6 +10,7 @@
    deshalb stimmt sie auch, wenn die App im Hintergrund oder zu war. bei = auf welchem Pausenscreen man gerade ist:
    Lädt die App neu, geht er wieder auf. Es gibt immer nur einen Timer. */
 const PAUSE_KEY = 'powerliste-pause-timer';
+const PAUSE_UHR_KEY = 'powerliste-pause-uhr'; // '0' = Uhr ausgeblendet
 const PAUSE_MAX = 180;                   // Minuten, weiter lässt sich nicht aufziehen
 const PAUSE_NABE = 36;                   // Radius der Mitte mit der Zahl (Uhr: 240 × 240, Fläche mit Radius 90)
 const PAUSE_TIPP_MS = 300;               // so lange wartet ein Tipp auf den Balken auf den zweiten (Text und Farbe)
@@ -21,6 +22,8 @@ try {
  const stored = JSON.parse(localStorage.getItem(PAUSE_KEY));
  if (stored && Number.isFinite(stored.ende)) pauseTimer = stored;
 } catch (e) {}
+let pauseUhrAn = true;       // Uhr auf dem Pausenscreen eingeblendet
+try { pauseUhrAn = localStorage.getItem(PAUSE_UHR_KEY) !== '0'; } catch (e) {}
 let pauseVorbei = false;     // Timer ist auf dem offenen Pausenscreen abgelaufen
 let pauseZug = null;         // Uhr wird gerade aufgezogen: { minuten, … }, siehe pauseUhrZiehen
 let pauseTakt = 0;
@@ -54,7 +57,7 @@ function startPause(balkenId) {
  fokusFrageZu();
  fokusBalken = balkenId;
  renderFokus();
- $('#fokus .pzuhr')?.focus({ preventScroll: true });
+ $('#fokus :is(.pzuhr, .fkzurueck)')?.focus({ preventScroll: true });
 }
 
 // Punkt auf der Uhr: Minute im Uhrzeigersinn ab oben, r = Abstand zur Mitte
@@ -79,22 +82,30 @@ function pauseUhrHtml() {
   + `<circle class="pzgriff" r="8"/><circle class="pznabe" cx="120" cy="120" r="${PAUSE_NABE}"/><text class="pzminuten" x="120" y="116"></text><text class="pzeinheit" x="120" y="138">Min.</text></svg>`;
 }
 function pauseHtml(task) {
- const danach = task ? `Danach geht es weiter mit „${esc(shownTitle(task))}“.` : '';
- return `<div class="fkmitte fkende fkpausenseite"><h2 class="fktitel" aria-live="polite"></h2><p class="fkthema" aria-live="polite">${danach}</p>${pauseUhrHtml()}`
-  + `<div class="pzunten"><p class="pzhinweis">Zieh auf der Uhr auf, wie lange.</p><button type="button" class="pzstopp" data-fk="timerstopp">Timer stoppen</button></div>`
-  + (task ? '<button type="button" class="fkzurueck" data-fk="pauseende">Weiter</button>' : '<button type="button" class="fkzurueck" data-fk="close">Zurück zum Tagesplan</button>') + '</div>';
+ return `<div class="fkmitte fkende fkpausenseite"><h2 class="fktitel"></h2><p class="fkthema" aria-live="polite"></p>`
+  + (pauseUhrAn ? pauseUhrHtml() + '<div class="pzunten"><p class="pzhinweis">Zieh auf der Uhr auf, wie lange.</p><button type="button" class="pzstopp" data-fk="timerstopp">Timer stoppen</button></div>' : '')
+  + (task ? `<button type="button" class="fkzurueck" data-fk="pauseende"><span>Weiter mit „${esc(shownTitle(task))}“</span></button>` : '<button type="button" class="fkzurueck" data-fk="close"><span>Weiter im Tagesplan</span></button>') + '</div>';
+}
+// Schalter oben in der Mitte: Uhr ein- und ausblenden (pro Gerät gemerkt). Ein laufender Timer läuft auch ausgeblendet weiter.
+const pauseUhrSchalterHtml = () => `<button type="button" class="fkknopf pzschalter" data-fk="uhr" role="switch" aria-checked="${pauseUhrAn}" aria-label="Timer anzeigen" title="Timer ${pauseUhrAn ? 'ausblenden' : 'einblenden'}">`
+ + `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.8h5"/>${pauseUhrAn ? '' : '<path d="M4 3.5l16.5 18"/>'}</svg></button>`;
+function togglePauseUhr() {
+ pauseUhrAn = !pauseUhrAn;
+ try { if (pauseUhrAn) localStorage.removeItem(PAUSE_UHR_KEY); else localStorage.setItem(PAUSE_UHR_KEY, '0'); } catch (e) {}
+ renderFokus();
+ $('#fokus .pzschalter')?.focus({ preventScroll: true });
 }
 // Uhr auf den aktuellen Stand bringen, ohne den Pausenscreen neu zu bauen (jede Sekunde und beim Ziehen)
 function pauseZeichnen() {
+ if (!$('#fokus .fkpausenseite')) return;
+ const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+ // Über einen Pausenbalken steht nur sein Text da, sonst (auch bei leerem Balken) „Pause“
+ set($('#fokus .fktitel'), (fokusBalken && getDayHead(fokusBalken)?.t) || 'Pause');
+ set($('#fokus .fkthema'), pauseVorbei ? 'Die Zeit ist um.' : '');
  const uhr = $('#fokus .pzuhr');
  if (!uhr) return;
  const rest = pauseZug ? pauseZug.minuten : pauseRest();
  const minuten = Math.ceil(rest);
- const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
- // Über einen Pausenbalken steht nur sein Text da, sonst (auch bei leerem Balken) „Pause“
- const wort = fokusBalken && getDayHead(fokusBalken)?.t;
- set($('#fokus .fktitel'), wort || (pauseVorbei ? 'Pause vorbei' : 'Pause'));
- if (wort) set($('#fokus .fkthema'), pauseVorbei ? 'Die Zeit ist um.' : '');
  set(uhr.querySelector('.pzminuten'), String(minuten));
  uhr.querySelector('.pzflaeche').setAttribute('d', pauseFlaeche(rest));
  const [x, y] = pausePunkt(Math.min(rest, 60), 90).split(' ');

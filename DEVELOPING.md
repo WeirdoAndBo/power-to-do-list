@@ -216,7 +216,7 @@ Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Un
 
 Im Selbsttest (App im Rahmen von `tests/test.html`) schreibt der Speicher nichts mit und die Synchronisation ist aus, auch wenn sie im selben Browser eingerichtet ist.
 
-Gespeichert auf dem Gerät (`localStorage`): `powerliste-pause-timer` (Endzeit des Timers im Pausenscreen), `powerliste-sync` (Repo, Token, abgeleiteter Schlüssel, Salz, letzter Abgleich), `powerliste-sync-stand` (Änderungszeiten), ggf. `powerliste-vor-sync` (Liste von vor dem ersten „Übernehmen“).
+Gespeichert auf dem Gerät (`localStorage`): `powerliste-pause-timer` (Endzeit des Timers im Pausenscreen), `powerliste-pause-uhr` (Uhr dort ausgeblendet), `powerliste-sync` (Repo, Token, abgeleiteter Schlüssel, Salz, letzter Abgleich), `powerliste-sync-stand` (Änderungszeiten), ggf. `powerliste-vor-sync` (Liste von vor dem ersten „Übernehmen“).
 
 ## Lokal starten
 

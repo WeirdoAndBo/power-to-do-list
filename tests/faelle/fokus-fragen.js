@@ -143,7 +143,7 @@ test('Fokusmodus: „Ich bin blockiert“ zeigt die To-Dos von heute und eine Pa
  expect(fokusTitel() === 'Texte schreiben', 'Danach kommt nicht das blockierte To-Do: ' + fokusTitel());
  await fokusFrage('leicht');
  await click('#fokus [data-fk="pause"]');
- expect(fokusTitel() === 'Pause' && $('#fokus .fkthema').textContent.includes('Texte schreiben'), 'Pause wird nicht gezeigt');
+ expect(fokusTitel() === 'Pause' && $('#fokus .fkzurueck').textContent === 'Weiter mit „Texte schreiben“', 'Pause wird nicht gezeigt');
  await click('#fokus [data-fk="pauseende"]');
  expect(fokusTitel() === 'Texte schreiben' && !saved().tasks.f1.done, 'Nach der Pause geht es nicht mit dem To-Do weiter');
  await freshApp();
