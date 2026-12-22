@@ -128,10 +128,10 @@ document.addEventListener('pointermove', event => {
 // Handy: Bereichskopf (oder zugeklappte Leiste) lange drücken = Popup „Bereich bearbeiten“
 // (Name, Farbe, Löschen). Nicht auf dem Schalter „Nur Startklares“.
 let headPress = null;
-// Nach dem langen Drücken markiert das Handy sonst Text im Popup (z. B. „bearbeiten“). Kurz keine Textauswahl.
+// Nach dem langen Drücken (Bereichskopf, Karte, To-Do …) markiert das Handy sonst Text. Kurz keine Textauswahl, außer in Feldern.
 let noSelectUntil = 0;
 let swallowHoldClick = false;  // der Klick, der beim Loslassen nach dem langen Drücken noch kommt
-document.addEventListener('selectstart', event => { if (Date.now() < noSelectUntil) event.preventDefault(); }, true);
+document.addEventListener('selectstart', event => { if (Date.now() < noSelectUntil && !event.target.matches?.('input, textarea')) event.preventDefault(); }, true);
 ['pointerup', 'touchend'].forEach(type => document.addEventListener(type, () => {
  // Kommt nach dem Loslassen kein Klick (je nach Handy), darf der nächste echte Tipp nicht verschluckt werden
  if (swallowHoldClick) setTimeout(() => { swallowHoldClick = false; }, 350);

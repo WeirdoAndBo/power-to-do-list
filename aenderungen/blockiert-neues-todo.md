@@ -1,0 +1,3 @@
+stufe: neu
+- **Neues To-Do bei „Du bist grade blockiert?“, ab {version}**: Im Fokusmodus steht zwischen den To-Dos von heute und „Pause machen“ jetzt ein gestricheltes Feld mit „+“. Was du dort einträgst, ist gleich dran und steht im Tagesplan von heute sowie in der Sammlung des Bereichs, in dem du gerade bist. Nach dem Abhaken kommt das blockierte To-Do zurück.
+- **Langes Drücken markiert keinen Text mehr, ab {version}**: Am Handy wird beim langen Drücken auf Karten und To-Dos kein Text mehr markiert, die Karte hebt sich nur noch zum Ziehen an. Kopieren geht weiter beim Bearbeiten (doppelt tippen).

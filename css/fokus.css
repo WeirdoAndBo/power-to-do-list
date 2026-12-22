@@ -76,10 +76,19 @@ body.fokus-on{overflow:hidden}
 /* To-Dos von heute bei „blockiert“: Form einer Karte, Hintergrund leicht in der Farbe des Bereichs (--kc)
    und mit der Farbe des Fokus abgedunkelt, damit sie nicht grell darauf stehen */
 .fkkarten{list-style:none;margin:12px 0 0;padding:0 2px 4px;display:grid;gap:8px}
-.fkkarten button{display:block;width:100%;min-height:46px;padding:10px 16px;border:0;border-radius:16px;background:color-mix(in srgb,color-mix(in srgb,var(--kc) 18%,var(--card)) 60%,var(--fbg));color:var(--ink);
+.fkkarten li>button{display:block;width:100%;min-height:46px;padding:10px 16px;border:0;border-radius:16px;background:color-mix(in srgb,color-mix(in srgb,var(--kc) 18%,var(--card)) 60%,var(--fbg));color:var(--ink);
  box-shadow:var(--shadow);font:inherit;font-size:15px;font-weight:600;line-height:1.3;text-align:left;overflow-wrap:anywhere;cursor:pointer}
-.fkkarten button:hover{background:color-mix(in srgb,color-mix(in srgb,var(--kc) 18%,var(--card)) 72%,var(--fbg))}
+.fkkarten li>button:hover{background:color-mix(in srgb,color-mix(in srgb,var(--kc) 18%,var(--card)) 72%,var(--fbg))}
 .fkkarten .fkpause svg{margin-right:6px;vertical-align:-3px}
+/* Feld für ein neues To-Do zwischen Liste und Pause: gestrichelt wie das Feld am Ende einer Spalte (.colnew in eingabe.css) */
+.fkneu{position:relative;display:flex;align-items:center;gap:6px;min-height:46px;padding:0 44px 0 8px;border:1.5px dashed color-mix(in srgb,var(--fink) 70%,transparent);border-radius:16px;color:var(--fink);cursor:text}
+.fkneu:hover{background:color-mix(in srgb,var(--fink) 8%,transparent)}
+.fkneu:focus-within,.fkneu:has(input:not(:placeholder-shown)){border-style:solid;background:var(--fsoft)}
+.fkneuplus{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1.5px dashed currentColor;border-radius:50%;opacity:.85}
+.fkneuplus svg{width:16px;height:16px}
+.fkneu .fkdavorin{flex:1;min-width:0;padding:0 4px;font-weight:500;text-align:left}
+.fkneu .fkdavorin::placeholder{color:inherit;opacity:.9}
+.fkneu .fkdavorok{top:50%;right:12px;margin-top:-12px}
 .fkfeld{position:relative;border-bottom:1px solid var(--fton)}
 .fkdavorin{display:block;width:100%;height:44px;padding:8px 44px 0;border:0;border-radius:0;background:none;color:var(--fink);caret-color:var(--fton);font:inherit;font-size:16px;text-align:center;outline:none;scroll-margin-bottom:12px}
 /* Zeichen vorne auf der Linie: „+“ beim Aufteilen, Kalender bei „Nicht genug Zeit“ */
@@ -100,7 +109,8 @@ body.fokus-on{overflow:hidden}
 .fktage button:disabled{opacity:.4;cursor:default}
 .fktage .heute{box-shadow:inset 0 0 0 1px var(--fton)}
 .fktage .gewaehlt{background:var(--fkreis);color:var(--fbg)}
-.fkfeld:not(:focus-within) .fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
+/* Pfeil zum Eintragen erst beim Tippen */
+:is(.fkfeld,.fkneu):not(:focus-within) .fkdavorin:placeholder-shown+.fkdavorok{visibility:hidden}
 .fkdavorok{position:absolute;right:0;top:13px;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fkreis);color:var(--fbg);cursor:pointer}
 .fkdavorok svg{width:14px;height:14px}
 /* Tippfläche größer als der Knopf */

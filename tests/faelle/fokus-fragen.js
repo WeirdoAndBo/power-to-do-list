@@ -130,7 +130,7 @@ test('Fokusmodus: „Nicht genug Zeit“ bietet spätere Abschnitte von heute an
 });
 test('Fokusmodus: „Ich bin blockiert“ zeigt die To-Dos von heute und eine Pause', async () => {
  await fokusMitFrage('f1', 'leicht');
- const liste = $$('#fokus .fkkarten button');
+ const liste = $$('#fokus .fkkarten li>button');
  expect(win.getComputedStyle(liste[0]).borderRadius === '16px' && win.getComputedStyle(liste[0]).backgroundColor !== 'rgba(0, 0, 0, 0)', 'To-Dos stehen nicht in Kartenform da');
  expect(liste.map(b => b.textContent.trim()).join() === 'Unterkunft buchen,Steuer abschicken,Pause machen', 'Liste zeigt nicht genau die startklaren To-Dos von heute und die Pause: ' + liste.map(b => b.textContent));
  await click('#fokus .fkkarten [data-id="s"]');

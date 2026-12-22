@@ -1144,6 +1144,7 @@ function startDragAtPointer(event) {
   try { navigator.vibrate?.(12); } catch (e) {}
   // Langes Drücken macht nur noch eins: anheben und ziehen. Verschieben und Abhängigkeiten: Doppeltipp
   // auf den Text → ⋯ (todoActions).
+  noSelectUntil = Date.now() + 1500;
   dragHere(event, element);
  }, HOLD_MS);
  addEventListener('pointermove', onMove);
