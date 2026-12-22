@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Planungsschalter bei Themenkarten ganz rechts, ab 1.39.1**: Am Desktop steht im Planungsmodus der Planungsschalter jetzt auch im Kopf einer Themenkarte ganz rechts, genau über den Schaltern der To-Dos darunter (am Handy war das schon so). Der Pfeil zum Ein- und Ausklappen steht links daneben. Ohne Planungsmodus bleibt der Pfeil ganz rechts.
 - **Neues To-Do bei „Du bist grade blockiert?“, ab 1.39.0**: Im Fokusmodus steht zwischen den To-Dos von heute und „Pause machen“ jetzt ein gestricheltes Feld mit „+“. Was du dort einträgst, ist gleich dran und steht im Tagesplan von heute sowie in der Sammlung des Bereichs, in dem du gerade bist. Nach dem Abhaken kommt das blockierte To-Do zurück.
 - **Langes Drücken markiert keinen Text mehr, ab 1.39.0**: Am Handy wird beim langen Drücken auf Karten und To-Dos kein Text mehr markiert, die Karte hebt sich nur noch zum Ziehen an. Kopieren geht weiter beim Bearbeiten (doppelt tippen).
 - **Nach der Pause von selbst weiter, ab 1.38.1**: Machst du aus dem Fokusmodus heraus eine Pause und stellst einen Timer, steht nach Ablauf der Zeit von selbst wieder dein To-Do da. Der Knopf „Weiter mit …“ bleibt, falls du früher zurückwillst oder keinen Timer stellst.
