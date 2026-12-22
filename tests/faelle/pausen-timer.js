@@ -29,6 +29,7 @@ test('Pausenscreen: Tipp auf den Pausenbalken, Doppeltipp bearbeitet', async () 
   win.eval('pauseStellen(5); pauseTimer.ende = Date.now() - 10; pauseTick()');
   expect($('#fokus .fktitel').textContent === 'Mittagessen' && $('#fokus .fkthema').textContent === 'Die Zeit ist um.', 'Ende wird beim Balken nicht angezeigt');
   expect($('#fokus .pzuhr') && uhrMinuten() === 0 && !uhrFlaeche(), 'Uhr ist am Anfang nicht leer');
+  expect($('#fokus .fkzurueck').textContent === 'Weiter im Tagesplan', 'Knopf unten heißt anders');
   await click('#fokus .fkzurueck');
   expect(!$('#fokus') && $('#daylist .dpt'), 'Zurück führt nicht zum Tagesplan');
   await sleep(500);
@@ -79,18 +80,18 @@ test('Pausenscreen: Timer läuft nach dem Neuladen weiter und ab', async () => {
   win.eval("startFokus('f1')");
   await fokusFrage('leicht');
   await click('#fokus .fkpause');
-  expect($('#fokus .fktitel').textContent === 'Pause' && $('#fokus .fkthema').textContent.includes('Texte schreiben'), 'Pause bei „blockiert“ nennt das To-Do nicht');
+  expect($('#fokus .fktitel').textContent === 'Pause' && $('#fokus .fkzurueck').textContent === 'Weiter mit „Texte schreiben“', 'Pause bei „blockiert“ nennt das To-Do nicht');
   await uhrZiehen(0, 30);
   await loadApp();
-  expect($('#fokus .pzuhr') && uhrMinuten() === 30 && $('#fokus .fkthema').textContent.includes('Texte schreiben'), 'Pausenscreen kommt nach dem Neuladen nicht zurück');
+  expect($('#fokus .pzuhr') && uhrMinuten() === 30 && $('#fokus .fkzurueck').textContent === 'Weiter mit „Texte schreiben“', 'Pausenscreen kommt nach dem Neuladen nicht zurück');
   win.eval('pauseTimer.ende = Date.now() - 10; pauseTick()');
-  expect($('#fokus .fktitel').textContent === 'Pause vorbei' && uhrMinuten() === 0 && !localStorage.getItem(PAUSE_TIMER), 'Ablauf wird nicht angezeigt');
+  expect($('#fokus .fkthema').textContent === 'Die Zeit ist um.' && uhrMinuten() === 0 && !localStorage.getItem(PAUSE_TIMER), 'Ablauf wird nicht angezeigt');
   await click('#fokus .fkzurueck');
   expect($('#fokus .fktitel').textContent === 'Texte schreiben', 'Weiter führt nicht zum To-Do');
   // Pausenscreen verlassen: Der Timer läuft weiter, am Ende kommt ein Hinweis
   await click('#fokus .fkzu');
   await balkenTippen();
-  expect($('#fokus .fktitel').textContent === 'Mittagessen' && !$('#fokus .fkthema').textContent, '„Pause vorbei“ steht noch da');
+  expect($('#fokus .fktitel').textContent === 'Mittagessen' && !$('#fokus .fkthema').textContent, '„Die Zeit ist um“ steht noch da');
   await uhrZiehen(0, 10);
   await click('#fokus .fkzu');
   await loadApp();
@@ -101,4 +102,22 @@ test('Pausenscreen: Timer läuft nach dem Neuladen weiter und ab', async () => {
   win.eval('pauseTimer.ende = Date.now() - 10; pauseTick()');
   expect(toastText().includes('Pause ist vorbei') && !$('#fokus'), 'Hinweis am Ende fehlt');
  } finally { localStorage.removeItem(PAUSE_TIMER); await freshApp(); }
+});
+test('Pausenscreen: Timer ein- und ausblenden', async () => {
+ try {
+  await mitPausenbalken();
+  await balkenTippen();
+  await uhrZiehen(0, 15);
+  const schalter = () => $('#fokus .pzschalter');
+  expect(schalter().getAttribute('aria-checked') === 'true', 'Uhr ist am Anfang nicht eingeblendet');
+  await click(schalter());
+  expect(!$('#fokus .pzuhr') && !$('#fokus .pzstopp') && $('#fokus .fkzurueck'), 'Uhr lässt sich nicht ausblenden');
+  expect(localStorage.getItem(PAUSE_TIMER), 'Ausblenden stoppt den Timer');
+  await loadApp();
+  expect($('#fokus .fkpausenseite') && !$('#fokus .pzuhr'), 'Ausgeblendet wird nicht gemerkt');
+  win.eval('pauseTimer.ende = Date.now() - 10; pauseTick()');
+  expect($('#fokus .fkthema').textContent === 'Die Zeit ist um.', 'Ende wird ohne Uhr nicht angezeigt');
+  await click(schalter());
+  expect($('#fokus .pzuhr') && uhrMinuten() === 0, 'Uhr lässt sich nicht wieder einblenden');
+ } finally { localStorage.removeItem(PAUSE_TIMER); localStorage.removeItem('powerliste-pause-uhr'); await freshApp(); }
 });
