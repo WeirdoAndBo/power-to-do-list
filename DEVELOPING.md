@@ -148,6 +148,8 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
+**Welche Geste was tut (überall gleich):** Einmal tippen benutzt nur sichtbare Knöpfe, Felder und Menüpunkte, auf Text passiert nichts. Doppeltipp bearbeitet (`secondTap`, am Bereichskopf `headTap`). Lange drücken hebt zum Ziehen an, auf Knöpfen zeigt es mehr Möglichkeiten (Pfeile: alle Spalten, Eingabe-Haken: „Eintragen als …“), auf dem Kreis tut es nichts. Wischen blättert nur. Maus: Klick = Tippen, Doppelklick = Doppeltipp, Rechtsklick = Menü.
+
 **Wie ein Knopf funktioniert:** Knöpfe haben im HTML `data-act="…"` und meist `data-id="<To-Do-ID>"`. Ein einziger Klick-Listener im Abschnitt „Ereignisse“ liest das aus und ruft die passende Funktion auf. Für einen neuen Knopf: im HTML `data-act="meinknopf"` setzen und im `switch` ein `case 'meinknopf':` ergänzen.
 
 **Wie ein Popup funktioniert:** `modal(html)` gibt ein Promise zurück. Mit `await` wartet man, bis es geschlossen wird, und bekommt `{v, vals}`: `v` ist der `data-v`-Wert des gedrückten Knopfs, `vals` enthält alle Felder mit `name="…"`.
