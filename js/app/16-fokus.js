@@ -10,8 +10,9 @@
    - Themenkarte: Thema als Titel, darunter alle offenen To-Dos der Karte in ihrer Reihenfolge als schlichte Zeilen zum
      Abhaken, Ketten mit denselben Linien wie auf der Karte. Ziehen sortiert sie um und in Ketten (dragFokusZeile). Listen
      erst ganz, einklappbar wie beim To-Do. Dann die Notiz der Karte.
-   - Unten: „Muss dafür etwas vorher passieren?“ Bei einem To-Do kommt der Eintrag in der
-     Kette direkt davor (wie „+ To-Do davor“) und steht sofort im Fokus. Bei einer Themenkarte kommt er oben auf die Karte.
+   - Unten: „Muss dafür etwas vorher passieren?“ Bei einem To-Do gilt der Eintrag nur für den Moment und kann etwas ganz
+     anderes sein (Schreibtisch aufräumen). Er bekommt darum eine eigene Karte ohne Kopf direkt davor (task.vor, siehe
+     fokusVorher) und steht sofort im Fokus. Es entsteht keine Themenkarte. Bei einer Themenkarte kommt er oben auf die Karte.
      Der Pfeil an der Frage klappt alle Fragen in fester Reihenfolge aus, warum es gerade nicht klappt (FOKUS_GRUENDE): keine Zeit
      (späterer Abschnitt von heute oder anderer Tag, getimt), blockiert (erst ein anderes To-Do von heute oder eine Pause, danach kommt das To-Do zurück)
      und zu groß (wird zur Themenkarte).
@@ -19,7 +20,7 @@
      verlassen. Vorausgewählt ist der Bereich im Fokus.
    - Oben links „Rückgängig“ (immer sichtbar), oben rechts × zum Verlassen, rechts in der Mitte ein kleiner Pfeil:
      zum nächsten To-Do springen, ohne abzuhaken.
-   Reihenfolge nach dem Abhaken (fokusNachAbhaken): zuerst das nächste Glied der eigenen Kette, sobald es startklar ist,
+   Reihenfolge nach dem Abhaken (fokusNachAbhaken): zuerst der nächste Schritt (fokusKette), sobald er startklar ist,
    danach das oberste machbare To-Do des Tagesplans (fokusQueue). Ist nichts mehr machbar: ein ruhiger Abschluss.
    Starten: Play-Knopf rechts an jedem heutigen To-Do im Tagesplan und „Fokus starten“ im Menü ⋯ jedes To-Dos und jeder Karte
    (Overlay und Rechtsklick, auch in der Übersicht). Nichts davon wird gespeichert: Nach dem Neuladen ist der Fokus zu. */
@@ -55,14 +56,25 @@ function fokusQueue() {
  const items = [...new Set(list.map(t => packOf.get(t.id) || t))];
  return dayPlanOrder(items.map(t => [t, false])).map(([t]) => t);
 }
-// Die Kette, in der task steht (auf derselben Karte), von oben nach unten. Erledigte Glieder davor stehen abgehakt
-// mit drin, danach kommen nur offene.
+// Was nur für den Moment vor task gesetzt wurde (Feld vor = ID von task), samt dem, was wiederum davor kam. Erledigtes
+// zählt nur am selben Tag noch als Schritt. seen schützt vor Kreisen (nur nach einem Abgleich denkbar).
+function fokusVorher(task, seen = new Set([task])) {
+ return allTasks().filter(t => t.vor === task.id && (!t.done || t.doneAt >= dayStart())).sort((a, b) => a.created - b.created)
+  .flatMap(t => seen.has(t) ? [] : [...fokusVorher(t, seen.add(t)), t]);
+}
+// Alle Schritte rund um task, von oben nach unten: die Kette auf seiner Karte, dazu vor jedem Glied das, was im Fokus
+// davor gesetzt wurde. Erledigte Glieder davor stehen abgehakt mit drin, danach kommen nur offene.
 function fokusKette(task) {
+ // Steht task selbst nur für den Moment vor einem anderen To-Do, zählt dessen Kette
+ let ziel = task;
+ const weg = new Set([task]);
+ for (let t = getTask(task.vor); t && !weg.has(t); t = getTask(t.vor)) { weg.add(t); if (!t.done) ziel = t; }
  const up = [];
- for (let t = chainPrev(task); t && !up.includes(t) && up.length < 50; t = chainPrev(t)) up.unshift(t);
+ for (let t = chainPrev(ziel); t && !up.includes(t) && up.length < 50; t = chainPrev(t)) up.unshift(t);
  const down = [];
- for (let t = chainNext(task); t && !t.done && !down.includes(t) && down.length < 50; t = chainNext(t)) down.push(t);
- return [...up, task, ...down];
+ for (let t = chainNext(ziel); t && !t.done && !down.includes(t) && down.length < 50; t = chainNext(t)) down.push(t);
+ const kette = [...up, ziel, ...down].flatMap(t => [...fokusVorher(t), t]);
+ return kette.includes(task) ? kette : [task];
 }
 // Themenkarte im Fokus: noch etwas offen?
 const fokusIsCard = task => !!task && isCard(task);
@@ -456,8 +468,8 @@ function flushFokusNote() {
  if (text) task.note = text; else delete task.note;
  save();
 }
-// Was nach dem Abhaken kommt: nach etwas Leichtem wieder das blockierte To-Do, sonst erst das nächste Glied der eigenen Kette (sobald startklar), dann das
-// oberste machbare To-Do des Tagesplans. next = das Kettenglied, das vor dem Abhaken darunter hing.
+// Was nach dem Abhaken kommt: nach etwas Leichtem wieder das blockierte To-Do, sonst erst der nächste Schritt (sobald startklar), dann das
+// oberste machbare To-Do des Tagesplans. next = der Schritt, der vor dem Abhaken als nächster offen war (fokusKette).
 function fokusNachAbhaken(task, next) {
  const blockiert = getTask(fokusZurueck.get(task.id));
  if (fokusOffen(blockiert)) return blockiert;
@@ -503,7 +515,8 @@ async function fokusAbhaken(id) {
  try {
   flushFokusNote();
   const snap = snapshot();
-  const next = chainNext(task);
+  const kette = fokusKette(task);
+  const next = kette.slice(kette.indexOf(task) + 1).find(t => !t.done);
   const el = $('#fokus');
   if (el && state.anim) {
    const ring = task === shown ? el.querySelector('.fkcheck') : el.querySelector(`.fkrund[data-id="${CSS.escape(id)}"]`);
@@ -638,8 +651,24 @@ function fokusTeilen(text) {
  input?.focus({ preventScroll: true });
  input?.scrollIntoView({ block: 'nearest' });
 }
-// „Muss dafür etwas vorher passieren?“ Bei einem To-Do: neues To-Do davor in die Kette, es ersetzt das To-Do im
-// Fokus. Bei einer Themenkarte: neues To-Do oben auf die Karte, die Karte bleibt im Fokus.
+// Neues To-Do nur für den Moment vor ref: eigene Karte ohne Kopf direkt über der Karte von ref, im Tagesplan direkt
+// davor. ref bleibt, wie und wo es ist, und wartet nicht darauf (kein needs, keine Linie). Nur der Fokus kennt über
+// task.vor die Reihenfolge.
+function fokusVoranstellen(text, ref, card) {
+ const eigene = newCard({ cat: card.cat, area: card.area, backlog: !!card.backlog, prio: (card.prio || 0) + 0.5 });
+ const task = createTask(text, { in: eigene.id, ord: 0, backlog: !!card.backlog, vor: ref.id });
+ if (!ref.today) return task;
+ // Steht ref in einem Päckchen, kommt das Neue vor das ganze Päckchen
+ const pack = dayPackages().find(p => p.todos.includes(ref));
+ const platz = (pack ? pack.card : ref).todayOrder ?? nextTodayOrder();
+ const day = shownDayOf(ref);
+ const davor = [...Object.values(state.tasks).filter(t => t.today && !t.done && shownDayOf(t) === day).map(t => t.todayOrder), ...dayHeadsOn(day).map(h => h.order)]
+  .filter(order => Number.isFinite(order) && order < platz);
+ Object.assign(task, { today: true, todayBy: null, todayDay: ref.todayDay || null, todayOrder: (Math.max(platz - 1, ...davor) + platz) / 2 });
+ return task;
+}
+// „Muss dafür etwas vorher passieren?“ Bei einem To-Do: neues To-Do auf einer eigenen Karte davor (fokusVoranstellen),
+// es ersetzt das To-Do im Fokus. Bei einer Themenkarte: neues To-Do oben auf die Karte, die Karte bleibt im Fokus.
 function fokusDavor(input) {
  const text = input.value.trim();
  const ref = getTask(fokusId);
@@ -649,9 +678,7 @@ function fokusDavor(input) {
  if (fokusIsCard(ref)) {
   insertTodo(text, card, 'at', '');
  } else {
-  const task = insertTodo(text, card, 'before', ref.id);
-  planInsertedLikeRef(task, ref, 'before');
-  fokusId = task.id;
+  fokusId = fokusVoranstellen(text, ref, card).id;
   fokusKetteOffen = false;
  }
  save();
