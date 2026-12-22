@@ -66,12 +66,18 @@ body.vheute{
 }
 /* Umschalter und Tageskopf bleiben beim Scrollen oben stehen. Bei mehreren Tagen ist jede Spalte höchstens
    --daymax hoch (fitDayColumns): Datum oben und „+ Neues To-Do“ unten stehen fest, dazwischen scrollen die Karten. */
+body.vheute .dayview{position:sticky;z-index:20}
 @media(max-width:600px){
  body.vheute .wrap>.switch{position:sticky;top:0;z-index:21}
  body.vheute .dayview{top:var(--swh,0px)}
 }
 body.vheute:has(.daywrap.multi) #acc{padding-bottom:0}
 body.vheute .daywrap.multi{padding-bottom:var(--dockh,96px)}
+/* Handy: Die Spalten reichen 22px unter die Leiste unten (DOCK_OVERLAP in js/app/06-navigation.js). So viel weniger
+   Platz bleibt darunter frei, sonst ließe sich die ganze Seite schieben statt nur die Spalten. */
+@media(max-width:600px){
+ body.vheute .daywrap.multi{padding-bottom:calc(var(--dockh,96px) - 22px)}
+}
 @media(min-width:601px){
  body.vheute:has(.daywrap.multi) .foot{display:none}
  /* Desktop, mehrere Tage: Jede Tagesspalte hat ihr eigenes Feld „+ Neues To-Do“, die Leiste unten entfällt.
