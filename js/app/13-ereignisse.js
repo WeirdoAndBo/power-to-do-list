@@ -19,6 +19,7 @@ const VERTEILER = {
    holdBereichHead,       // 06: Finger: Bereichskopf lange drücken = anheben (ziehen oder „Bereich bearbeiten“)
    rememberTappedColumn,  // 06: Handy: angetippte Spalte merken (Ziel der Schnelleingabe)
    holdSubmitTick,        // 07: Haken eines Eingabefelds lange drücken = Menü „Als …“
+   rememberCirclePress,   // 13: Finger: Kreis lange drücken tut nichts (hakt beim Loslassen nicht ab)
   ],
   danach: [
    keepFocusOnFieldButtons, // 06: Knöpfe an Eingabefeldern (Haken, „+“, Menüs) nehmen dem Feld nicht den Fokus
@@ -68,6 +69,22 @@ function dispatchTo(handlers) {
  document.addEventListener(type, dispatchTo(lists.vorher), true);
  document.addEventListener(type, dispatchTo(lists.danach));
 });
+
+// Kreis (Abhaken, auch Listenpunkte und Fokusmodus) mit dem Finger lange gedrückt: Loslassen hakt nicht ab. Abhaken ist
+// nur der kurze Tipp, den Fokus starten die Play-Knöpfe.
+const CIRCLES = '.check, .lcheck, .fkcheck, .fkrund, .fklpunkt';
+let circlePress = null;  // { circle, at } seit dem Aufsetzen des Fingers
+function rememberCirclePress(event) {
+ const circle = event.pointerType !== 'mouse' && event.target.closest && event.target.closest(CIRCLES);
+ circlePress = circle ? { circle, at: Date.now() } : null;
+}
+document.addEventListener('click', event => {
+ const press = circlePress;
+ circlePress = null;
+ if (!press || Date.now() - press.at < LONG_PRESS_MS || event.target.closest?.(CIRCLES) !== press.circle) return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+}, true);
 
 /* ---------- Ereignisse ---------- */
 // Im Popup: Art „Neues Ziel“/„Unter-To-Do“ gewechselt → anderer Platzhalter im Titelfeld.
@@ -299,8 +316,9 @@ function arrowTap(bereichId) {
  toggleBereich(bereichId);
 }
 const HEAD_TAP_MS = 320;
-// Text bearbeiten erst beim zweiten Antippen desselben Titels bzw. Listenpunkts kurz hintereinander.
-// Einmal antippen tut nichts; so lassen sich Karten mit viel Text auch am Text anfassen und verschieben.
+// Gesten, überall gleich: Doppeltipp (Doppelklick) auf einen Text = bearbeiten. Einmal tippen wirkt nur auf sichtbare
+// Knöpfe, Felder und Menüpunkte. Lange drücken = anheben und ziehen, auf Pfeil-Knöpfen die Übersicht aller Spalten.
+// secondTap: true beim zweiten Antippen desselben Textes (To-Do, Listenpunkt, Kopf …) kurz hintereinander.
 const DOUBLE_TAP_MS = 450;
 let lastTap = { key: '', at: 0 };
 function secondTap(el) {
@@ -328,13 +346,13 @@ document.addEventListener('click', event => {
  // Ein Tipp irgendwo auf den Kopf des offenen Bereichs (Name, Pfeil, Hintergrund) klappt ihn zu.
  // Ausnahme: Knöpfe im Kopf (Planen, Stift). Handy: Doppeltipp = „Bereich bearbeiten“; deshalb klappt
  // ein einzelner Tipp erst nach kurzer Wartezeit zu (headTap).
- // Mit der Maus (breites Fenster) klappt ein Klick sofort; ein Klick auf den Namen tut nichts, denn
- // Doppelklick auf den Namen = „Bereich bearbeiten“ (dblclick-Listener unten). Mit Finger: headTap.
+ // Mit der Maus (breites Fenster) klappt ein Klick sofort, nur auf dem Namen wartet er wie mit dem Finger, denn
+ // Doppelklick auf den Namen = umbenennen.
  const openHead = state.openCat !== null && event.target.closest('.cat.open > .cathead');
  if (openHead && !event.target.closest('.mswitch, .iconbtn:not(.cdot), input')) {
   const headId = bereichIdOf(openHead) ?? state.openCat;
   if (isNarrow() || isTouch()) { if (event.target.closest('.cdot')) arrowTap(headId); else headTap(headId); return; }
-  if (event.target.closest('.cname')) return;
+  if (event.target.closest('.cname')) { headTap(headId); return; }
   if (!button) { toggleBereich(headId); return; }
  }
  // Leiste eines zugeklappten Bereichs, deren Name gerade bearbeitet wird: Klicks (auch die Leertaste im Feld, die
@@ -372,16 +390,15 @@ document.addEventListener('click', event => {
   case 'cleardone': clearDone(button.dataset.cat, button.dataset.area); break;
   case 'add': addTask(); break;
   case 'rename':
-   // Einmal auf den Text tippen öffnet sofort den Bearbeitungsmodus.
-   // Listen und Ketten klappen nur noch über den Pfeil daneben (.lfold bzw. .fcount) auf und zu.
-   clearTimeout(listFoldTimer); clearTimeout(foldTimer);
-   startRename(button.matches('.t') ? button : button.querySelector('.t'));
+   // Doppeltipp (Doppelklick) auf den Text öffnet den Bearbeitungsmodus, einmal tippen tut nichts.
+   // Listen und Ketten klappen nur über den Pfeil daneben (.lfold bzw. .fcount) auf und zu.
+   if (secondTap(button)) startRename(button.matches('.t') ? button : button.querySelector('.t'));
    break;
   case 'lcopy': copyList(id); break;
   // Erledigte To-Dos (Kasten „Erledigt“, „Heute geschafft“): ⋯ oder Doppeltipp auf den Text = Einstellungen
   case 'dmenu': doneActions(id); break;
   case 'dren': if (secondTap(button)) doneActions(id); break;
-  case 'lfold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); toggleListFold(id, 0); break;
+  case 'lfold': event.stopPropagation(); toggleListFold(id); break;
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;
   case 'lren': if (secondTap(button)) startItemEdit(button); break;
@@ -447,7 +464,7 @@ document.addEventListener('click', event => {
   case 'kren': startKategorieRename(id, button.dataset.s); break;
   case 'kdup': kategorieActions(id, button.dataset.s, 'dup'); break;
   case 'kdel': kategorieActions(id, button.dataset.s, 'del'); break;
-  case 'fold': event.stopPropagation(); clearTimeout(listFoldTimer); clearTimeout(foldTimer); if (isList(getTask(id))) toggleListAndChain(id); else toggleFold(id); break;
+  case 'fold': event.stopPropagation(); if (isList(getTask(id))) toggleListAndChain(id); else toggleFold(id); break;
   case 'tins': openTodoInsert(button.dataset.card, 'at', button.dataset.after); break;
   // „+ To-Do davor / danach / parallel“ beim Drüberfahren (Desktop) und im Rechtsklick-Menü
   case 'rowroot': { const root = button.rootButton; setHot(null); if (root) root.click(); break; }
@@ -519,7 +536,7 @@ function titleKeys(event) {
   document.querySelector(`.tab[data-i="${currentColumn}"]`)?.focus();
  }
 }
-/* ---------- Desktop: Rechtsklick, Doppelklick, Tastenkürzel ----------
+/* ---------- Desktop: Rechtsklick, Tastenkürzel ----------
    Mit der Maus gibt es dieselben Menüs wie ⋯ bzw. langes Drücken am Handy, nur zusätzlich per Rechtsklick.
    Keine Funktion gibt es nur per Rechtsklick oder nur per Taste. Mit Finger (isTouch) bleibt alles wie am Handy. */
 // Kleines Menü an der Stelle des Mauszeigers (at = {x, y}) oder unter dem Element anchor (Kontextmenü-Taste)
@@ -591,15 +608,6 @@ document.addEventListener('contextmenu', event => {
   if (!bereich || !bereich.id) return;
   event.preventDefault();
   openContextMenu(bereichContextMenuHtml(bereich), 'Bereich', head, at);
- }
-});
-// Doppelklick auf den Namen im Bereichskopf = umbenennen (wie Doppeltipp am Handy). Spaltenkopf: secondTap im Klick-Listener
-document.addEventListener('dblclick', event => {
- if (isNarrow() || isTouch() || !$('#modal').hidden || !event.target.closest) return;
- const name = event.target.closest('#acc .cat.open > .cathead .cname');
- if (name) {
-  const id = bereichIdOf(name.closest('.cathead'));
-  if (getBereich(id) && id) startBereichRename(id);
  }
 });
 // Tastenkürzel. Einzelne Buchstaben wirken nur, wenn gerade kein Textfeld aktiv ist.

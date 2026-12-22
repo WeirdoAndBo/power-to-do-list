@@ -142,7 +142,7 @@ const isOptionalIdList = value => value == null || (Array.isArray(value) && valu
 function isValidTask(key, task) {
  return task && typeof task === 'object' && ID_PATTERN.test(key) && task.id === key && typeof task.t === 'string'
   && isOptionalIdList(task.needs) && isOptionalIdList(task.soft)
-  && isOptionalId(task.cat) && isOptionalId(task.area) && isOptionalId(task.todayBy)
+  && isOptionalId(task.cat) && isOptionalId(task.area) && isOptionalId(task.todayBy) && isOptionalId(task.vor)
   && isOptionalId(task.in) && (task.kind == null || task.kind === 'card')
   && (task.list == null || (Array.isArray(task.list) && task.list.every(item => item && typeof item.t === 'string' && typeof item.id === 'string')));
 }

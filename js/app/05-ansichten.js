@@ -135,12 +135,12 @@ function todaySwitchHtml(task, mini) {
   + ` title="${planWindow().length > 1 ? 'Tag wählen' : 'Für heute'} – mit allen Vorher-To-Dos">`
   + `${showDay ? `<span>${esc(dayLabel(day, true))}</span>` : ''}<i></i></button>`;
 }
-// Titel eines To-Dos. Einmal antippen = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
+// Titel eines To-Dos. Doppeltipp = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
 function titleHtml(task, noFold = false) {
  // Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
  // „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
- // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt. Einmal auf den Titel tippen klappt weiter auch.
+ // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt.
  // Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
  const listItems = listPoints(task);
  const count = `<small class="lcount">${listItems.filter(item => item.done).length}/${listItems.length}</small>`;
@@ -148,7 +148,7 @@ function titleHtml(task, noFold = false) {
   ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
    + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${listItems.length ? count : ''}${ICON_CHEVRON}</button>`
   : '';
- return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Antippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten">${esc(shownTitle(task))}</span>${chip}`;
+ return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>${chip}`;
 }
 // Themenkarte ein- oder ausklappen (Pfeil rechts im Kopf)
 function toggleCardFold(id) {
@@ -159,19 +159,15 @@ function toggleCardFold(id) {
  render();
  document.querySelector(`.cfold[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
-// Liste ein- oder ausklappen. Erst nach kurzer Wartezeit, denn ein zweites Antippen bearbeitet den Text.
-let listFoldTimer = null;
-function toggleListFold(id, wait = DOUBLE_TAP_MS) {
- clearTimeout(listFoldTimer);
- listFoldTimer = setTimeout(() => {
-  const task = getTask(id);
-  if (!task || !isList(task) || document.querySelector('.titem.editing, .tinput:focus')) return;
-  if (listHasChainFold(id)) { toggleListAndChain(id); return; }
-  task.listClosed = !task.listClosed;
-  if (!task.listClosed) delete task.listClosed;
-  save();
-  render();
- }, wait);
+// Liste ein- oder ausklappen (Pfeil-Chip hinter dem Titel)
+function toggleListFold(id) {
+ const task = getTask(id);
+ if (!task || !isList(task)) return;
+ if (listHasChainFold(id)) { toggleListAndChain(id); return; }
+ task.listClosed = !task.listClosed;
+ if (!task.listClosed) delete task.listClosed;
+ save();
+ render();
 }
 // Eine Liste, an der in „Nur Startklares“ eingeklappte To-Dos hängen, hatte zwei Pfeile (Liste und Kette).
 // Jetzt steht nur noch der Pfeil der Kette (mit Anzahl) da; er klappt Listenpunkte und Kette zusammen auf und zu.
@@ -465,8 +461,7 @@ function mirrorIds(task, aboveId, present = null) {
 }
 // Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
 // Kein Knopf mehr rechts neben dem Planungsschalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
-// der Anzahl der eingeklappten Glieder. Einmal auf das To-Do tippen klappt die Kette auf und zu (toggleFoldSoon),
-// wie bei einer Liste; doppelt tippen bearbeitet weiter den Text.
+// der Anzahl der eingeklappten Glieder. Er klappt die Kette auf und zu (toggleFold), wie bei einer Liste.
 const foldButtonHtml = (task, count) => {
  const open = isList(task) ? listChainOpen(task) : foldOpen.has(task.id);
  return ` <span class="fcount${open ? ' fopen' : ''}" data-act="fold" data-id="${task.id}" role="button" tabindex="0" aria-expanded="${open}"`

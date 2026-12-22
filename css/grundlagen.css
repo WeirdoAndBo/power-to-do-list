@@ -90,6 +90,14 @@ button{cursor:pointer;border:0;background:none;padding:0}
  .wrap{max-width:none;padding:0 8px}
 }
 
+/* Handy und Tablet: nirgends Scrollbalken, gescrollt wird mit dem Finger. Gilt für die Seite und alles, was darin scrollt
+   (Spalten, Popups, Menüs, Fokusmodus, Textfelder), deshalb !important statt einer Ausnahme an jedem Ort.
+   ::-webkit-scrollbar ist für ältere Safari-Versionen, die scrollbar-width nicht kennen. */
+@media(max-width:600px),(hover:none){
+ *{scrollbar-width:none!important}
+ ::-webkit-scrollbar{display:none!important}
+}
+
 /* ---------- Hilfsklassen ----------
    .wide/.narrow: Text nur am Desktop bzw. nur am Handy (wideNarrow() in js/app/05-ansichten.js). .noanim: Einstellung
    „Sanfte Animationen“ aus. */

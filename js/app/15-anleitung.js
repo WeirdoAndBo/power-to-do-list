@@ -113,13 +113,13 @@ const ANL_FIGS = {
   + `<div class="ad-q"><b class="ad-qplus">+</b><span class="ad-qin"><i class="h0">in „Verwaltung“</i><i class="h2">Brief an Vermieter</i></span><b class="ad-qok">✓${AD_TAP}</b></div>`,
   'Handy: Unten tippen, mit dem Haken eintragen. Es landet in der Kategorie, die gerade zu sehen ist.'),
 
- // Bearbeitungsmodus nach einem Tipp auf den Text
+ // Bearbeitungsmodus nach einem Doppeltipp auf den Text
  bearbeiten: () => anlFig('ad-bearb',
   adCol('Verwaltung', adCard(
    `<div class="ad-ins e1"><b>+</b>To-Do davor</div>`
    + `<div class="ad-row e0">${adCk()}<span class="ad-fld">Steuererklärung abgeben${AD_TAP}</span><i class="ad-dots">⋯</i><i class="ad-bin">${AD_BIN}</i></div>`
    + `<div class="ad-ins e1"><b>+</b>To-Do danach</div><div class="ad-ins e1 par"><b>+</b>To-Do parallel</div>`)),
-  'Ein Tipp auf den Text: Jetzt kannst du ihn ändern, mit ⋯ einstellen, löschen oder ein To-Do davor, danach oder parallel anlegen.'),
+  'Doppelt auf den Text tippen: Jetzt kannst du ihn ändern, mit ⋯ einstellen, löschen oder ein To-Do davor, danach oder parallel anlegen.'),
 
  // Ziehen: Karte anheben und an eine andere Stelle legen
  ziehen: () => anlFig('ad-ziehen',
@@ -148,8 +148,8 @@ const anlWay = (title, ...steps) => `<p class="anl-way">${title}</p>` + anlSteps
 const anlFor = (handy, desktop) => `<div class="anl-ans"><div class="anl-for">${anlDev('Handy')}${handy}</div>`
  + `<div class="anl-for">${anlDev('Desktop')}${desktop}</div></div>`;
 // Wiederkehrende Wege: Einstellungen eines To-Dos öffnen
-const ANL_SET_HANDY = 'Einmal auf den Text des To-Dos tippen, dann auf ⋯ neben dem Textfeld.';
-const ANL_SET_DESK = 'Auf den Text des To-Dos klicken, dann auf ⋯ daneben. Oder: Rechtsklick auf das To-Do.';
+const ANL_SET_HANDY = 'Doppelt auf den Text des To-Dos tippen, dann auf ⋯ neben dem Textfeld.';
+const ANL_SET_DESK = 'Doppelt auf den Text des To-Dos klicken, dann auf ⋯ daneben. Oder: Rechtsklick auf das To-Do.';
 
 function anleitungHtml() {
  anlCount = 0;
@@ -242,7 +242,15 @@ function anleitungHtml() {
    <li>${anlDev('Handy')}Ein Bereich und eine Spalte auf einmal, wischen zum Wechseln, die Eingabezeile unten. Ziehen nach kurzem Festhalten.</li>
    <li>${anlDev('Desktop')}Mehrere Spalten und Bereiche nebeneinander. „+“ erscheint beim Drüberfahren mit der Maus, Rechtsklick öffnet Menüs, Tastenkürzel helfen.</li>
    <li>${anlDev('Tablet')}Sieht aus wie der Desktop und wird bedient wie das Handy.</li>
-  </ul>`))
+  </ul>`),
+
+ anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
+  <ul>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf einem Text passiert nichts.</li>
+   <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
+   <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ der Eingabe, als was du den Text eintragen kannst. Auf dem Kreis passiert dabei nichts.</li>
+  </ul>
+  <p>Mit der Maus ist es genauso: Klick, Doppelklick, und zum Ziehen gleich mit gedrückter Taste bewegen. Der Rechtsklick öffnet zusätzlich ein Menü.</p>`))
 
  // ---------- Teil 2: Fragen ----------
  + anlGrp('Fragen: To-Dos anlegen und bearbeiten',
@@ -267,8 +275,8 @@ function anleitungHtml() {
    'In die Zeile des Bereichs schreiben, Enter. Es landet in seiner Sammlung.'))),
 
  anlQ('Wie ändere ich den Text eines To-Dos?', anlFor(
-  anlSteps('Einmal auf den Text tippen. Er wird zum Textfeld.', 'Ändern.', 'Irgendwo daneben tippen. Das speichert.'),
-  anlSteps('Auf den Text klicken (oder Rechtsklick → Bearbeiten).', 'Ändern.', 'Enter oder daneben klicken. Das speichert.'))
+  anlSteps('Doppelt auf den Text tippen. Er wird zum Textfeld.', 'Ändern.', 'Irgendwo daneben tippen. Das speichert.'),
+  anlSteps('Doppelt auf den Text klicken (oder Rechtsklick → Bearbeiten).', 'Ändern.', 'Enter oder daneben klicken. Das speichert.'))
   + ANL_FIGS.bearbeiten()),
 
  anlQ('Wie öffne ich die Einstellungen eines To-Dos?', anlFor(anlSteps(ANL_SET_HANDY), anlSteps(ANL_SET_DESK))
@@ -286,10 +294,10 @@ function anleitungHtml() {
   + anlWay('Zurückholen', 'Unten in der Spalte „Erledigt“ aufklappen.', 'Den Haken des To-Dos noch einmal anklicken.'))),
 
  anlQ('Wie lösche ich ein To-Do?', anlFor(
-  anlWay('Schnell', 'Einmal auf den Text tippen.', 'Auf den Papierkorb daneben tippen.')
+  anlWay('Schnell', 'Doppelt auf den Text tippen.', 'Auf den Papierkorb daneben tippen.')
   + anlWay('Über die Einstellungen', ANL_SET_HANDY, 'Ganz unten „Löschen“, dann bestätigen.'),
   anlWay('Schnell', 'Rechtsklick auf das To-Do → Löschen. Oder: To-Do ansteuern und Entf drücken.')
-  + anlWay('Im Bearbeitungsmodus', 'Auf den Text klicken.', 'Auf den Papierkorb daneben klicken.'))
+  + anlWay('Im Bearbeitungsmodus', 'Doppelt auf den Text klicken.', 'Auf den Papierkorb daneben klicken.'))
   + '<p>Aus Versehen gelöscht? Siehe „Wie mache ich etwas rückgängig?“.</p>'),
 
  anlQ('Wie mache ich etwas rückgängig?', anlFor(
@@ -332,12 +340,12 @@ function anleitungHtml() {
 
  anlQ('Wie sortiere ich ein, was in der Sammlung liegt?', anlFor(
   anlSteps('In der Sammlung die Karte festhalten.', 'Zum rechten Rand ziehen und halten, bis die richtige Kategorie kommt.', 'Loslassen.')
-  + '<p>Oder über die Einstellungen (Text antippen, ⋯) bei „wo“ die Kategorie wählen.</p>',
+  + '<p>Oder über die Einstellungen (Text doppelt antippen, ⋯) bei „wo“ die Kategorie wählen.</p>',
   anlSteps('Die Karte aus der Sammlung in die richtige Spalte ziehen.')
   + '<p>Oder Rechtsklick → Einstellungen … und bei „wo“ die Kategorie wählen.</p>')),
 
  anlQ('Wie lege ich etwas ins Backlog, und wie hole ich es zurück?', anlFor(
-  anlWay('Ins Backlog', 'Die Karte auf „Backlog“ unten in der Spalte ziehen.', 'Oder: Einstellungen (Text antippen, ⋯), bei „wo“ Backlog wählen, Fertig.')
+  anlWay('Ins Backlog', 'Die Karte auf „Backlog“ unten in der Spalte ziehen.', 'Oder: Einstellungen (Text doppelt antippen, ⋯), bei „wo“ Backlog wählen, Fertig.')
   + anlWay('Zurück', '„Backlog“ unten in der Spalte aufklappen.', 'Die Karte nach oben zu den anderen ziehen, oder in den Einstellungen „Zeitnah“ wählen.'),
   anlWay('Ins Backlog', 'Die Karte auf „Backlog“ unten in der Spalte ziehen.', 'Oder: Rechtsklick → Einstellungen …, bei „wo“ Backlog wählen, Fertig.')
   + anlWay('Zurück', '„Backlog“ aufklappen.', 'Die Karte nach oben ziehen, oder in den Einstellungen „Zeitnah“ wählen.'))
@@ -388,15 +396,15 @@ function anleitungHtml() {
 
  + anlGrp('Fragen: Ketten und Reihenfolge',
  anlQ('Wie lege ich fest, dass ein To-Do erst nach einem anderen dran ist?', anlFor(
-  anlWay('Neues To-Do davor oder danach', 'Einmal auf den Text eines To-Dos tippen.', 'Darüber „+ To-Do davor“ oder darunter „+ To-Do danach“ antippen.', 'Text eintippen, Haken.')
+  anlWay('Neues To-Do davor oder danach', 'Doppelt auf den Text eines To-Dos tippen.', 'Darüber „+ To-Do davor“ oder darunter „+ To-Do danach“ antippen.', 'Text eintippen, Haken.')
   + anlWay('Ein bestehendes To-Do anhängen', 'Festhalten, bis es sich anhebt.', 'Über das andere To-Do ziehen, etwas nach rechts eingerückt. Eine Linie zeigt, dass es ein Kettenglied wird.', 'Loslassen.'),
-  anlWay('Neues To-Do davor oder danach', 'Rechtsklick auf das To-Do → „+ To-Do davor“ oder „+ To-Do danach“.', 'Oder: auf den Text klicken und die Zeilen darüber und darunter nutzen. Mit der Tastatur: Umschalt + Enter (davor), Strg + Enter (danach).')
+  anlWay('Neues To-Do davor oder danach', 'Rechtsklick auf das To-Do → „+ To-Do davor“ oder „+ To-Do danach“.', 'Oder: doppelt auf den Text klicken und die Zeilen darüber und darunter nutzen. Mit der Tastatur: Umschalt + Enter (davor), Strg + Enter (danach).')
   + anlWay('Ein bestehendes To-Do anhängen', 'Über das andere To-Do ziehen, etwas nach rechts eingerückt.', 'Loslassen.'))),
 
  anlQ('Wie lasse ich ein To-Do auf mehrere andere warten (Zusammenführung)?',
   `<p>Beispiel: „Bewerbung abschicken“ soll erst gehen, wenn das Anschreiben fertig ist <b>und</b> das Foto gedruckt ist.</p>`
   + anlFor(
-  anlSteps('Das erste davon (Anschreiben) steht schon direkt über „Bewerbung abschicken“, mit Linie.', 'Einmal auf den Text von „Anschreiben“ tippen.', '„+ To-Do parallel“ antippen und „Foto drucken“ eintippen. Es wird ein zweiter Zweig, und „Bewerbung abschicken“ wartet auf beide.'),
+  anlSteps('Das erste davon (Anschreiben) steht schon direkt über „Bewerbung abschicken“, mit Linie.', 'Doppelt auf den Text von „Anschreiben“ tippen.', '„+ To-Do parallel“ antippen und „Foto drucken“ eintippen. Es wird ein zweiter Zweig, und „Bewerbung abschicken“ wartet auf beide.'),
   anlSteps('Das erste davon (Anschreiben) steht schon direkt über „Bewerbung abschicken“, mit Linie.', 'Rechtsklick auf „Anschreiben“ → „+ To-Do parallel“ (oder Alt + Enter).', '„Foto drucken“ eintippen. Es wird ein zweiter Zweig, und „Bewerbung abschicken“ wartet auf beide.'))
   + '<p>Jeder Zweig kann wieder eine Kette werden: einfach im Zweig „+ To-Do davor“ nutzen. Was worauf wartet, siehst und änderst du auch in den Einstellungen unter „Freischaltung und Abhängigkeit“.</p>'
   + ANL_FIGS.zusammen()),
