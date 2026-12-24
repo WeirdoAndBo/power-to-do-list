@@ -681,7 +681,10 @@ function openTodoInsert(cardId, kind, refId) {
   const text = input.value.trim();
   if (!keep || !text || !isCard(getTask(cardId))) { render(); return; }
   undoSnapshot = snapshot();
-  const task = insertTodo(text, getTask(cardId), kind, refId);
+  const target = getTask(cardId);
+  const task = insertTodo(text, target, kind, refId);
+  // Im Tagesplan vor ein Einzel-To-Do gesetzt: Die beiden bleiben ein Paar ohne Kopf (normalizeCards)
+  if (inHeute && kind === 'before' && !isTheme(target) && todosOf(target).length === 2) target.paar = true;
   if (inHeute) planInsertedLikeRef(task, getTask(refId), kind, getTask(cardEl.dataset.id));
   save();
   if (isList(task)) { render(); focusListInput(task.id); return; }

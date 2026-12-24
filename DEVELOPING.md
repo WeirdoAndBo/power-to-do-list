@@ -53,6 +53,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Filter der Übersicht, gemerkt auch während „Heute“ (true = Nur Startklares) | `state.machbar` | |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
 | Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
+| Zwei To-Dos auf einer Karte ohne Kopf („To-Do davor“ im Tagesplan) | `karte.paar` (true, optional) | |
 | Markierungen (1.15.0) | `state.tags` (Liste `{id, name, color}`), am To-Do bzw. an der Themenkarte `task.tags` (IDs) | Anrufen, Fristen |
 | Notiz (1.15.0) | `task.note` | |
 | Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |
