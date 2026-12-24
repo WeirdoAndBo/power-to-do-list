@@ -22,9 +22,9 @@ test('Play-Knopf im Tagesplan nur am heutigen Tag', async () => {
  await loadApp();
  const spalte = n => `#daylist .dcol[data-day="${tag(n)}"]`;
  const plays = sel => $$(sel + ' .fkplay').map(b => b.dataset.id).sort().join();
- expect($(spalte(1) + ' .titem[data-id="morgen"]') && $(spalte(1) + ' .pkhead[data-id="PM"]') && $(spalte(2) + ' .rnext[data-id="rep"]'),
+ expect($(spalte(1) + ' .titem[data-id="morgen"]') && $(spalte(1) + ' .pack[data-id="PM"]') && $(spalte(2) + ' .rnext[data-id="rep"]'),
   'Ausgangslage: Geplantes, Päckchen oder Wiederholung fehlt an den späteren Tagen');
- expect(plays(spalte(0)) === ['PH', 'gestern', 'heute', 'ph'].sort().join(), 'Heute haben nicht alle To-Dos und Päckchen einen Play-Knopf: ' + plays(spalte(0)));
+ expect(plays(spalte(0)) === ['PH', 'gestern', 'heute'].sort().join(), 'Heute haben nicht alle To-Dos und Päckchen einen Play-Knopf: ' + plays(spalte(0)));
  expect($$('#daylist .fkplay').every(b => b.closest('.dcol').dataset.day === tag(0)), 'An einem späteren Tag steht ein Play-Knopf: ' + plays('#daylist'));
  // Auf heute umgeplant bekommt es den Knopf, zurück auf morgen verliert es ihn
  win.eval(`moveToDay(getTask('morgen'), ${JSON.stringify(tag(0))}); save(); render();`);

@@ -9,7 +9,8 @@
      die Punkte zu und wieder auf. Das gilt nur im Fokus (fokusListenZu) und ändert nichts an der Liste in der App.
    - Themenkarte: Thema als Titel, darunter alle offenen To-Dos der Karte in ihrer Reihenfolge als schlichte Zeilen zum
      Abhaken, Ketten mit denselben Linien wie auf der Karte. Ziehen sortiert sie um und in Ketten (dragFokusZeile). Listen
-     erst ganz, einklappbar wie beim To-Do. Dann die Notiz der Karte.
+     erst ganz, einklappbar wie beim To-Do. Was noch wartet, klappt der Pfeil am Startklaren davor zu und wieder auf
+     (fokusFolgeZu, nur im Fokus). Dann die Notiz der Karte.
    - Unten: „Muss dafür etwas vorher passieren?“ Bei einem To-Do gilt der Eintrag nur für den Moment und kann etwas ganz
      anderes sein (Schreibtisch aufräumen). Er bekommt darum eine eigene Karte ohne Kopf direkt davor (task.vor, siehe
      fokusVorher) und steht sofort im Fokus. Es entsteht keine Themenkarte. Bei einer Themenkarte kommt er oben auf die Karte.
@@ -36,6 +37,7 @@ let fokusId = null;          // To-Do oder Themenkarte im Fokus (null = Fokus zu
 let fokusFertig = false;     // Abschluss: nichts mehr machbar
 let fokusKetteOffen = false; // Kette aufgeklappt (Standard: zu)
 const fokusListenZu = new Set(); // Listen, deren Punkte im Fokus eingeklappt sind (Standard: offen, nur bis der Fokus zugeht)
+const fokusFolgeZu = new Set(); // To-Dos einer Themenkarte, deren wartende Nachfolger eingeklappt sind (Standard: offen, wie bei Listen)
 let fokusSchritte = [];      // für „Rückgängig“: [{ snap, id, grund }] vor jedem Abhaken, Eintragen und Weiterspringen
 let fokusGrund = 'davor';    // gewählte Frage unter der Notiz (FOKUS_GRUENDE), bei jedem neuen To-Do wieder die erste
 let fokusFragenOffen = false; // Liste der anderen Fragen ausgeklappt
@@ -109,6 +111,7 @@ function startFokus(id) {
  fokusFertig = false;
  fokusKetteOffen = false;
  fokusListenZu.clear();
+ fokusFolgeZu.clear();
  fokusSchritte = [];
  fokusFrageZu();
  fokusZurueck.clear();
@@ -177,17 +180,32 @@ function fokusListeHtml(task) {
 }
 // Eine schlichte Zeile auf einer Themenkarte im Fokus (Kreis, Text, bei Listen die Punkte). row = ihr Platz im Baum
 // (rowTree): .ku / .kd = Linie nach oben / unten, .neu = hier beginnt etwas Unabhängiges, .fkrl = Linien der Zweige
-function fokusZeileHtml(row, prev) {
+// folgen = wie viele wartende To-Dos an ihm hängen (Pfeil zum Einklappen)
+function fokusZeileHtml(row, prev, folgen) {
  const { task, depth, rails } = row;
  const wartet = isWaiting(task);
  const cls = `${wartet ? ' wartet' : ''}${row.kids.length ? ' ku' : ''}${row.up && row.up.kids.length === 1 ? ' kd' : ''}${!prev || !prev.up ? ' neu' : ''}`;
  return `<li class="fkzeile${cls}" data-id="${task.id}" style="--d:${depth}">${rails.map(([col, kind]) => `<i class="fkrl ${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('')}<div class="fkzkopf">`
   + `<button type="button" class="fkrund" data-fk="tdone" data-id="${task.id}" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_TICK}</button>`
-  + `<span class="fkztext">${fokusTextHtml(task)}${wartet && !row.kids.length ? ' <small>wartet noch</small>' : ''}</span>${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
+  + `<span class="fkztext">${fokusTextHtml(task)}${wartet && !row.kids.length ? ' <small>wartet noch</small>' : ''}</span>${folgen ? fokusFolgeHtml(task, folgen) : ''}${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
+}
+// Kleiner Pfeil mit Anzahl hinter dem Text, wie .fcount auf den Karten: klappt die wartenden To-Dos dahinter zu und auf
+function fokusFolgeHtml(task, n) {
+ const zu = fokusFolgeZu.has(task.id);
+ const label = zu ? `${n} folgende${n > 1 ? '' : 's'} To-Do${pluralS(n)} zeigen` : 'Folgende To-Dos einklappen';
+ return `<button type="button" class="fkfolge${zu ? '' : ' offen'}" data-fk="folge" data-id="${task.id}" aria-expanded="${!zu}" aria-label="${label}" title="${label}">${ICON_CHEVRON}<small>${n}</small></button>`;
+}
+// Offene To-Dos einer Themenkarte im Fokus: { shown, followers }, siehe visibleTodos
+const fokusSichtbar = card => visibleTodos(openTodosOf(card), true, id => !fokusFolgeZu.has(id));
+// Klappt auf, worunter das To-Do id eingeklappt ist. Gibt zurück, was aufgeklappt wurde (oder undefined).
+function fokusFolgeAuf(card, id) {
+ const anker = [...fokusSichtbar(card).followers].find(([, folgen]) => folgen.some(t => t.id === id))?.[0];
+ return anker && fokusFolgeZu.delete(anker) ? anker : undefined;
 }
 function fokusZeilenHtml(card) {
- const rows = rowTree(openTodosOf(card).map(task => ({ task, key: '' })));
- return `<ul class="fkzeilen">${rows.map((row, i) => fokusZeileHtml(row, rows[i - 1])).join('')}</ul>`;
+ const { shown, followers } = fokusSichtbar(card);
+ const rows = rowTree(shown.map(task => ({ task, key: '' })));
+ return `<ul class="fkzeilen">${rows.map((row, i) => fokusZeileHtml(row, rows[i - 1], followers.get(row.task.id)?.length)).join('')}</ul>`;
 }
 function fokusKarteHtml(card) {
  return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${fokusTextHtml(card)}</h2>${fokusZeilenHtml(card)}`
@@ -209,7 +227,10 @@ function dragFokusZeile(event, item) {
   normalizeCards();
   if (getTask(id)?.in !== card.id) return null;
   const tpl = document.createElement('template');
+  // Landet es unter einem eingeklappten To-Do, ist dieses in der Vorschau aufgeklappt
+  const auf = fokusFolgeAuf(getTask(card.id), id);
   tpl.innerHTML = fokusZeilenHtml(getTask(card.id));
+  if (auf) fokusFolgeZu.add(auf);
   const zeile = tpl.content.querySelector(`.fkzeile[data-id="${CSS.escape(id)}"]`);
   zeile.classList.add('fkprobe');
   zeile.querySelector('.fkzkopf').insertAdjacentHTML('beforeend', `<em>${esc(dropLabel(t))}</em>`);
@@ -243,6 +264,7 @@ function dragFokusZeile(event, item) {
    if (snapshot() === before) return;
    undoSnapshot = before;
    fokusSchritte.push({ snap: before, id: card.id, grund: fokusGrund });
+   fokusFolgeAuf(getTask(card.id), id);
    if (document.activeElement?.closest('#fokus')) document.activeElement.blur();
    save();
    render();
@@ -466,11 +488,12 @@ function fokusClick(event) {
  else if (act === 'uhr') togglePauseUhr();
  else if (act === 'pauseende') fokusZeige(getTask(fokusId));
  else if (act === 'lcheck') { fokusSchritte.push({ snap: snapshot(), id: fokusId }); toggleListItem(button.dataset.id, button.dataset.i); }
- else if (act === 'lfold') {
+ else if (act === 'lfold' || act === 'folge') {
   const id = button.dataset.id;
-  if (!fokusListenZu.delete(id)) fokusListenZu.add(id);
+  const zu = act === 'lfold' ? fokusListenZu : fokusFolgeZu;
+  if (!zu.delete(id)) zu.add(id);
   renderFokus();
-  $(`#fokus [data-fk="lfold"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  $(`#fokus [data-fk="${act}"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
  }
  else if (act === 'kette') {
   fokusKetteOffen = !fokusKetteOffen;

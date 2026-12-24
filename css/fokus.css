@@ -195,6 +195,12 @@ body.fokus-on{overflow:hidden}
 .fkrund.an svg{opacity:1}
 .fkrund.klein{width:22px;height:22px;border-width:2px}
 .fkrund.klein svg{width:11px;height:11px}
+/* Pfeil mit Anzahl hinter dem Text: klappt die wartenden To-Dos dahinter zu und auf (wie .fcount auf den Karten) */
+.fkfolge{display:inline-flex;align-items:center;position:relative;flex:none;height:30px;margin-left:-8px;padding:0;border:0;border-radius:8px;background:none;color:var(--fton);font:inherit;font-size:13px;line-height:1;cursor:pointer;touch-action:manipulation}
+.fkfolge::after{content:'';position:absolute;inset:-10px}
+.fkfolge small{font-size:inherit;font-weight:600}
+.fkfolge svg{width:16px;height:16px;transition:transform .2s}
+.fkfolge.offen svg{transform:rotate(90deg)}
 /* Listen im Fokus: alle Punkte, ganz */
 .fklchip{display:inline-flex;align-items:center;gap:1px;vertical-align:middle;height:26px;margin-left:8px;padding:0 5px 0 10px;border:0;border-radius:13px;
  background:var(--fsoft);color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1;cursor:pointer;position:relative;
