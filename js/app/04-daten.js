@@ -387,7 +387,10 @@ function normalizeCards() {
  allCards().forEach(card => {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
-  if (todos.length > 1 || hasHead(card)) card.theme = true;
+  // Ab zwei To-Dos ist eine Karte eine Themenkarte. Ausnahme: ein Paar, das im Tagesplan mit „To-Do davor“ entstanden ist
+  // (card.paar, siehe openTodoInsert), bleibt eine Karte ohne Kopf, solange nichts Drittes dazukommt.
+  if (card.paar && (todos.length !== 2 || isTheme(card))) delete card.paar;
+  if ((todos.length > 1 && !card.paar) || hasHead(card)) card.theme = true;
   if (card.done && todos.some(t => !t.done)) { card.done = false; card.doneAt = null; }
   card.needs = [];
   card.soft = [];
