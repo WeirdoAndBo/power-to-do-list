@@ -504,7 +504,7 @@ function anleitungHtml() {
   + '<p>Ohne Planungsmodus: Rechtsklick auf das To-Do → Für heute. Oder To-Do ansteuern und T drücken.</p>')
   + ANL_FIGS.planen()
   + `<ul>
-   <li><b>Ganze Themen:</b> Der Planungsschalter am Kopf einer Themenkarte nimmt alle ihre offenen To-Dos mit.</li>
+   <li><b>Ganze Themen:</b> Der Planungsschalter am Kopf einer Themenkarte nimmt alle ihre offenen To-Dos mit. Im Tagesplan stehen die startklaren zusammen auf einer Karte, was noch wartet, klappt der kleine Pfeil auf. Der Play-Knopf rechts nimmt die ganze Karte in den Fokus.</li>
    <li><b>Ketten kommen mit:</b> Planst du ein To-Do, das noch auf etwas wartet, kommt das davor mit.</li>
   </ul>`),
 

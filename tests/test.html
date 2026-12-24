@@ -2659,7 +2659,7 @@ test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
  await click('header [data-act="menu"]');
  expect(!$('.ctxmenu'), 'Menü oben geht beim zweiten Tippen nicht zu');
 });
-test('1.1.2: Kopf einer Karte hat einen Planungsschalter (in „Heute“ steht dann die ganze Karte als Päckchen)', async () => {
+test('1.1.2: Kopf einer Karte hat einen Planungsschalter (in „Heute“ steht dann die ganze Karte als eine Karte)', async () => {
  await freshApp();
  await zeige(false);
  const cardId = cardIdOf('c');
@@ -2669,7 +2669,7 @@ test('1.1.2: Kopf einer Karte hat einen Planungsschalter (in „Heute“ steht d
  await click(sw);
  expect(saved().tasks[cardId].today === true, 'Schalter im Kopf speichert nicht');
  await click('[data-view="heute"]');
- expect($(`#daylist .card.pack[data-id="${cardId}"] .pkhead`), 'Die Karte steht nicht als Päckchen mit Kopf in „Heute“');
+ expect($(`#daylist .card.pack[data-id="${cardId}"] .hlabel`)?.textContent === 'Thema', 'Die Karte steht nicht mit ihrem Namen in „Heute“');
 });
 test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Spalte, keine Hinweise nach Änderungen', async () => {
  await freshApp();
@@ -3737,7 +3737,9 @@ test('1.12.0: Mehrtagesplanung: spätere Tage gestrichelt, Wiederholungen mit Sc
  const prev = now[2].querySelector('.rnext[data-id="g8"]');
  expect(prev && prev.classList.contains('dlater') && prev.querySelector('.today[data-act="repskip"][aria-checked="true"]'), 'Wiederholung ohne Schalter oder nicht gestrichelt');
  const cardPrev = now[2].querySelector('.rnext[data-id="K5"]');
- expect(cardPrev && cardPrev.querySelector('.titem[data-id="r1"]') && cardPrev.querySelector('.titem[data-id="g5"]'), 'Wiederholte Themenkarte steht nicht mit ihren To-Dos da');
+ expect(cardPrev && cardPrev.querySelector('.titem[data-id="r1"]'), 'Wiederholte Themenkarte steht nicht mit ihren To-Dos da');
+ // g5 wartet noch und ist deshalb eingeklappt
+ expect(!cardPrev.querySelector('.titem[data-id="g5"]') && cardPrev.querySelector('.fcount'), 'Wartendes ist auf der wiederholten Themenkarte nicht eingeklappt');
  expect(cardPrev.querySelectorAll('[data-act="repskip"]').length === 1, 'Themenkarte hat nicht genau einen Schalter');
  const day = now[2].dataset.day;
  await click(prev.querySelector('[data-act="repskip"]'));
