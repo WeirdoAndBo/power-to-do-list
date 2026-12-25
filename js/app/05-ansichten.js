@@ -1111,8 +1111,9 @@ addEventListener('scroll', () => {
  scrollAnchorFrame = requestAnimationFrame(() => { scrollAnchorFrame = 0; rememberScrollAnchor(); });
 }, { passive: true });
 // Baut die ganze Seite aus state neu auf. Nach jeder Änderung an state aufrufen (nach save()).
-function render() {
- closeKatMenu();
+// keepKindMenu: siehe renderInBackground
+function render(keepKindMenu = false) {
+ if (!keepKindMenu) closeKatMenu();
  // Fokusmodus (js/app/16-fokus.js) liegt über allem und zeichnet sich bei jeder Änderung mit neu
  if (fokusOpen()) renderFokus();
  document.body.classList.toggle('noanim', !state.anim);
@@ -1209,6 +1210,16 @@ function render() {
  updateQuickBar();
  markQuickTarget();
  syncKindButtons();
+}
+// Neu zeichnen, ohne dass jemand etwas angetippt hat (Abgleich mit einem anderen Gerät, neuer Tag): Das Menü am „+“
+// einer Eingabe bleibt dabei offen. Es geht nur zu, wenn es sein „+“ nicht mehr gibt.
+function renderInBackground() {
+ const menu = document.querySelector('.kindmenu');
+ render(!!menu);
+ if (!menu) return;
+ const anchor = kindAnchorOf(menu.dataset.key);
+ if (anchor) placeKindMenu(menu, anchor);
+ else closeKatMenu();
 }
 /* Handy (ohne Maus, kein Drüberfahren): Statt aller „+“-Linien ist pro Spalten-Liste nur die unterste
    zu sehen (Klasse .tvis). */
