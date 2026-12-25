@@ -16,12 +16,6 @@ applyTheme();
 state = load();
 resetBeforeBaseline();
 const neuLink = takeNeuLink(); // Kurzbefehl ?neu=<Bereich>
-// Am Handy lässt sich die Sammlung nicht mehr ausblenden. Wer sie dort ausgeblendet hatte, sieht sie wieder.
-if (isNarrow()) {
- let shown = false;
- state.cats.forEach(b => (b.subs || []).forEach(k => { if (k.inbox && k.hidden) { k.hidden = false; shown = true; } }));
- if (shown) save();
-}
 const hadOpenToday = startNewDayIfNeeded();
 render();
 armExitGuard();

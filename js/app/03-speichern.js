@@ -40,9 +40,10 @@ function seed() {
  };
 }
 /* „Sammlung“ = voreingestellte Kategorie in jedem Bereich zum schnellen Notieren, ohne Zeitnah und
-   Backlog (kategorie.inbox). Sie lässt sich umbenennen und löschen und mit dem Auge im Kategorie-Knopf ein- und
-   ausblenden (kategorie.hidden). bereich.sammlung merkt sich, dass sie schon einmal angelegt wurde, damit sie
-   nach dem Löschen nicht wiederkommt. */
+   Backlog (kategorie.inbox). Hier landet, was woanders eingetragen wird (eingangOf). Deshalb lässt sie sich
+   umbenennen und im Menü des Bereichs ein- und ausblenden (kategorie.hidden, setSammlungShown), aber nicht löschen.
+   bereich.sammlung merkt sich, dass sie schon einmal angelegt wurde: Wer sie früher gelöscht hat, bekommt sie nicht
+   ungefragt zurück, sondern über „Sammlung einblenden“. */
 const newSammlung = () => ({ id: uid(), name: 'Sammlung', icon: 'inbox', inbox: true });
 function addSammlung(bereich) {
  if (bereich.sammlung) return;

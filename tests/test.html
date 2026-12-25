@@ -320,12 +320,6 @@ test('Jeder Bereich hat eine „Sammlung“ ohne Zeitnah und Backlog, mit Auge z
  expect($('.subtabs .tab.off'), 'Ausgeblendeter Knopf fehlt');
  await click('.subtabs .tab.off');
  expect(!saved().cats[0].subs[0].hidden && $$('#cols > .col').length === columns, 'Sammlung kommt nicht wieder');
- // Gelöscht bleibt gelöscht
- await katActions(sammlungId);
- await ovSec('del');
- await ovAct('delall');
- await loadApp();
- expect(!saved().cats[0].subs.some(k => k.inbox), 'Gelöschte Sammlung ist wieder da');
 });
 test('Testliste laden', async () => {
  await freshApp();

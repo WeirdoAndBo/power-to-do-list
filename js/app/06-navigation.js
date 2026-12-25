@@ -2,7 +2,7 @@
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
 /* ---------- Handy: Pfeile neben den Spalten und Menü mit allen Kategorien ----------
    Kurz tippen auf ‹ oder › = eine Spalte weiter (am Ende geht es vorne wieder los).
-   Lange drücken (oder Rechtsklick) = kleines Menü mit allen Kategorien, ausgeblendeten zum Einblenden
+   Lange drücken (oder Rechtsklick) = kleines Menü mit allen Kategorien (auch der ausgeblendeten Sammlung)
    und „+ Kategorie“. Die Einträge sind normale Knöpfe mit data-act und laufen durch den Klick-Verteiler unten. */
 const LONG_PRESS_MS = 450;
 let longPress = null;          // { timer, x, y, button } solange ein Pfeil gedrückt gehalten wird
@@ -83,8 +83,9 @@ function openKatMenu(anchor) {
  const columns = columnsOf(bereich);
  const items = bereich.subs.map(k => {
   const i = columns.indexOf(k);
-  return k.hidden
-   ? `<button role="menuitem" class="off" data-act="eye" data-id="${bereich.id}" data-s="${k.id}">${katLabelHtml(k)}<small>einblenden</small></button>`
+  // Ausgeblendet: antippen zeigt die Spalte, ohne die Einstellung zu ändern
+  return i < 0
+   ? `<button role="menuitem" class="off" data-act="peekcol" data-id="${bereich.id}" data-s="${k.id}">${katLabelHtml(k)}<small>ausgeblendet</small></button>`
    : `<button role="menuitem" data-act="gocol" data-i="${i}" data-cat="${bereich.id}"${i === currentColumn ? ' aria-current="true"' : ''}>${katLabelHtml(k)}</button>`;
  }).join('') + `<hr><button role="menuitem" class="new" data-act="newsub" data-id="${bereich.id}">+ Kategorie</button>`;
  openPopMenu(anchor, items, `Kategorien von ${bereich.name}`);
@@ -444,7 +445,8 @@ function quickInputKeys(event) {
 /* ---------- Desktop: runder „+“-Knopf rechts unten ----------
    Ersetzt in der Übersicht die Schnelleingabe unten, auch im Tagesplan mit mehreren Tagen (nur heute: Leiste). Ein Klick öffnet für jeden Bereich eine
    Eingabezeile (wie die Schnelleingabe am Handy: dunkle Pille, links „+“ in der Bereichsfarbe, beim Tippen rechts
-   ein Haken = Enter). Was man dort einträgt, landet in der Sammlung des Bereichs (ohne Sammlung: erste Spalte).
+   ein Haken = Enter). Was man dort einträgt, landet in der Sammlung des Bereichs (auch wenn sie
+   ausgeblendet ist; ohne Sammlung: erste Spalte).
    Das „+“ des Knopfs dreht sich dabei zum „×“, das schließt die Zeilen wieder (ebenso Escape). */
 let fabOpen = false;
 let fabView = null;  // Ansicht beim letzten Zeichnen (render schließt die Zeilen beim Wechsel der Ansicht)

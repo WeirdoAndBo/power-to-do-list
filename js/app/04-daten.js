@@ -890,20 +890,27 @@ function isIn(task, bereichId, kategorieId = '') {
  if (!bereichId) return !bereicheOf(task).length;
  return bereicheOf(task).includes(bereichId) && (!kategorieId || kategorieIn(task, bereichId) === kategorieId);
 }
-// Die Spalten eines Bereichs: seine Kategorien, oder eine einzige Spalte, wenn er keine hat
+// Die Sammlung eines Bereichs (undefined, wenn sie früher einmal gelöscht wurde)
+const sammlungOf = bereich => bereich && (bereich.subs || []).find(k => k.inbox);
+// Ausgeblendete Kategorien, die man über das Menü am Pfeil gerade trotzdem ansieht (IDs). Nur auf diesem Gerät und nur,
+// bis der Bereich zugeklappt wird oder man in den Tagesplan wechselt (endPeeks).
+const peekedColumns = new Set();
+// Die sichtbaren Spalten eines Bereichs: seine Kategorien ohne die ausgeblendeten (ist nur Ausgeblendetes da, dann
+// dieses), oder eine einzige Spalte, wenn er keine hat
 function columnsOf(bereich) {
- const shown = bereich && bereich.subs ? bereich.subs.filter(k => !k.hidden) : [];
+ const subs = bereich && bereich.subs ? bereich.subs : [];
+ const shown = subs.filter(k => !k.hidden || peekedColumns.has(k.id));
  if (shown.length) return shown;
+ if (subs.length) return [...subs];
  return [{ id: '', name: bereich ? bereich.name : '' }];
 }
 // Eingangsort eines Bereichs. Die eine Regel für alles, was ohne genaue Kategorie in einen Bereich kommt
 // (Schnelleingabe mit Bereichswahl, runder „+“-Knopf, Eingabe im Tagesplan, Karte oder To-Do auf eine Bereich-Leiste
-// ziehen): die Sammlung, wenn sie zu sehen ist, sonst die erste sichtbare Spalte. Gibt die Kategorie-ID zurück
+// ziehen): die Sammlung, auch wenn sie ausgeblendet ist, sonst die erste sichtbare Spalte. Gibt die Kategorie-ID zurück
 // ('' = Bereich ohne Kategorien).
 function eingangOf(bereich) {
  if (!bereich) return '';
- const sammlung = (bereich.subs || []).find(k => k.inbox && !k.hidden);
- return (sammlung || columnsOf(bereich)[0]).id || '';
+ return (sammlungOf(bereich) || columnsOf(bereich)[0]).id || '';
 }
 // Alle Bereiche, dazu „Ohne Bereich“, falls es To-Dos ohne Bereich gibt
 function visibleBereiche() {
@@ -1044,7 +1051,7 @@ function placeName(bereichId, kategorieId) {
 function currentPlace() {
  // Desktop: zuletzt angeklickte Spalte eines anderen offenen Bereichs (deskTarget)
  if (deskTarget && !isNarrow() && openBereichIds().includes(deskTarget.cat)
-  && getBereich(deskTarget.cat)?.subs.some(k => k.id === deskTarget.area && !k.hidden)) return deskTarget.cat + '|' + deskTarget.area;
+  && columnsOf(getBereich(deskTarget.cat)).some(k => k.id && k.id === deskTarget.area)) return deskTarget.cat + '|' + deskTarget.area;
  const bereichId = state.openCat ?? (state.cats[0] ? state.cats[0].id : '');
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.length

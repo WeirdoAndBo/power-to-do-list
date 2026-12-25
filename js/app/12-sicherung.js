@@ -44,6 +44,8 @@ function openNeuFromLink(value) {
  if (state.view === 'heute') state.view = state.machbar ? 'jetzt' : 'baum';
  if (bereich && isNarrow()) {
   state.openCat = bereich.id;
+  // Ist die Sammlung ausgeblendet, wird sie dafür kurz gezeigt
+  if (sammlungOf(bereich)?.hidden) peekedColumns.add(sammlungOf(bereich).id);
   const columns = columnsOf(bereich);
   currentColumn = Math.max(0, columns.findIndex(k => k.inbox));
  }

@@ -454,7 +454,8 @@ document.addEventListener('click', event => {
   case 'fabok': fabAdd(button.parentElement.querySelector('.fabin')); break;
   case 'bren': startBereichRename(id); break;
   case 'bdel': deleteBereich(id); break;
-  case 'eye': toggleKategorieHidden(id, button.dataset.s); break;
+  case 'eye': closeKatMenu(); toggleSammlung(id); break;
+  case 'peekcol': closeKatMenu(); peekColumn(id, button.dataset.s); break;
   case 'newcat': bereichDialog(); break;
   case 'editcat': bereichActions(id); break;
   case 'bdup': bereichActions(id, 'dup'); break;
@@ -511,7 +512,7 @@ function titleKeys(event) {
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.eye[data-act="eye"]')) {
   event.preventDefault();
   event.stopPropagation();
-  toggleKategorieHidden(event.target.dataset.id, event.target.dataset.s);
+  toggleSammlung(event.target.dataset.id);
   return;
  }
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.lt[data-act="lren"]')) {
