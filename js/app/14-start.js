@@ -26,8 +26,9 @@ const hadOpenToday = startNewDayIfNeeded();
 render();
 armExitGuard();
 // Synchronisation (js/sync.js). Ohne Einrichtung passiert dort nichts, die App bleibt rein lokal.
-// Gerade beschäftigt = Popup offen, es wird gezogen oder getippt. Dann wartet der Abgleich mit dem Anzeigen.
-const isBusy = () => !$('#modal').hidden || !!activeDrag
+// Gerade beschäftigt = Popup oder Menü offen, es wird gezogen oder getippt. Dann warten der Abgleich mit dem Anzeigen
+// und das Neuladen nach einem Update.
+const isBusy = () => !$('#modal').hidden || !!activeDrag || !!document.querySelector('.ctxmenu')
  || !!(document.activeElement && document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]'));
 PowerSync.init({
  format: FORMAT,
@@ -40,7 +41,7 @@ PowerSync.init({
   if ($('#undo')) $('#toast').hidden = true;
   startNewDayIfNeeded();
   save();
-  render();
+  renderInBackground();
  },
  isBusy, modal, buttonHtml, esc, exportData,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
@@ -53,9 +54,9 @@ if (hadOpenToday) toast('Guten Morgen. Der Tagesplan ist wieder leer – Offenes
 document.addEventListener('visibilitychange', () => {
  if (document.visibilityState !== 'visible') return;
  if (startNewDayIfNeeded()) {
-  render();
+  renderInBackground();
   toast('Neuer Tag. Der Tagesplan ist wieder leer.', false, true);
- } else if (repeatedOnNewDay) render();
+ } else if (repeatedOnNewDay) renderInBackground();
 });
 // Offline-Betrieb und Updates: Der Service Worker legt alle Dateien der App lokal ab. Er greift nur über http(s), nicht bei file://.
 // Updates: Beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt, fragt sie nach einer neuen Fassung.

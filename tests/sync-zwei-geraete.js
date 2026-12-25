@@ -238,7 +238,21 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  await syncNow(A.page); await syncNow(B.page);
  check(JSON.stringify(await titles(B.page)) === JSON.stringify(['Aus der Sicherung']), 'B zeigt nur noch die geladene Sicherung');
 
- console.log('12. Trennen');
+ console.log('12. Offenes Menü am „+“ bleibt beim Abgleich stehen');
+ await addTask(B.page, 'Während das Menü offen ist');
+ await syncNow(B.page);
+ await A.page.click('#qbar .qadd');
+ const abgleich = syncNow(A.page);
+ await sleep(1500);
+ check(await A.page.$('.kindmenu') !== null, 'Menü ist nach dem Abgleich noch offen');
+ if (await A.page.$('.kindmenu')) await A.page.click('#qbar .qadd');
+ check(await A.page.$('.kindmenu') === null, 'Tipp aufs „+“ schließt es');
+ await abgleich;
+ check((await titles(A.page)).includes('Während das Menü offen ist'), 'danach kommt die Änderung an');
+ await A.page.evaluate(() => { const t = Object.values(state.tasks).find(x => x.t === 'Während das Menü offen ist'); delete state.tasks[t.id]; save(); render(); });
+ await syncNow(A.page); await syncNow(B.page);
+
+ console.log('13. Trennen');
  await openSync(B.page);
  await B.page.click('#modal [data-v="off"]'); await sleep(100);
  await B.page.click('#modal [data-v="off"]'); await sleep(100);
@@ -246,7 +260,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  check(!(await B.page.evaluate(() => localStorage.getItem('powerliste-sync'))), 'Token und Schlüssel auf B gelöscht');
  check((await titles(B.page)).length === 1, 'Liste bleibt auf B');
 
- console.log('13. Öffentliches Repo wird abgelehnt');
+ console.log('14. Öffentliches Repo wird abgelehnt');
  const C = await device(browser, 'C');
  gh.private = false;
  r = await connect(C.page, { choice: 'take' });
