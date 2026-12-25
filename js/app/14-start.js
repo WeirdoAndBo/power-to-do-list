@@ -19,6 +19,23 @@ state = load();
 resetBeforeBaseline();
 const neuLink = takeNeuLink(); // Kurzbefehl ?neu=<Bereich>
 const hadOpenToday = startNewDayIfNeeded();
+// Merker rund um ein Update (siehe unten): Neuladen läuft, schon versuchte Version, Spalte davor, zuletzt gemeldete Version
+const UPDATE_FLAG = 'powerliste-update-geladen';
+const UPDATE_TRIED = 'powerliste-update-versucht';
+const UPDATE_COLUMN = 'powerliste-update-spalte';
+const UPDATE_SHOWN = 'powerliste-update-gemeldet';
+// Ist Version a höher als b? Verglichen werden die Zahlen („1.10.0-d“ ist höher als „1.9.3-d“).
+function isNewerVersion(a, b) {
+ const [x, y] = [a, b].map(version => version.split('-')[0].split('.').map(Number));
+ for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+ return false;
+}
+// Nach dem Neuladen wegen eines Updates wieder die Kategorie zeigen, bei der man war
+try {
+ const before = JSON.parse(sessionStorage.getItem(UPDATE_COLUMN) || 'null');
+ sessionStorage.removeItem(UPDATE_COLUMN);
+ if (before && before.cat === state.openCat) currentColumn = before.column;
+} catch (e) {}
 render();
 armExitGuard();
 // Synchronisation (js/sync.js). Ohne Einrichtung passiert dort nichts, die App bleibt rein lokal.
@@ -55,69 +72,68 @@ document.addEventListener('visibilitychange', () => {
  } else if (repeatedOnNewDay) renderInBackground();
 });
 // Offline-Betrieb und Updates: Der Service Worker legt alle Dateien der App lokal ab. Er greift nur über http(s), nicht bei file://.
-// Updates: Beim Start und jedes Mal, wenn die App wieder in den Vordergrund kommt, fragt sie nach einer neuen Fassung.
-// Ist eine da, lädt sich die App einmal neu. Die Liste bleibt dabei erhalten, denn sie liegt im localStorage
-// und ist schon gespeichert (save() nach jeder Änderung). Ist gerade ein Popup offen (oder wird gezogen), wartet das Neuladen,
-// bis die App das nächste Mal im Hintergrund ist, damit nichts Halbgetipptes verloren geht.
+// Updates: Wenn die App wieder in den Vordergrund kommt oder ein neuer Service Worker übernimmt, liest sie die
+// VERSION aus sw.js auf dem Server. Nur wenn die höher ist als die laufende APP_VERSION, lädt sich die App neu, und das
+// höchstens einmal pro Version. ETag oder Datum der Dateien taugen dafür nicht: GitHub Pages liefert
+// für dieselbe Datei je nach Server verschiedene Werte.
+// Die Liste bleibt beim Neuladen erhalten, denn sie liegt im localStorage und ist schon gespeichert (save() nach jeder
+// Änderung). Ist gerade ein Popup offen (oder wird gezogen), wartet das Neuladen, bis die App das nächste Mal im
+// Hintergrund ist, damit nichts Halbgetipptes verloren geht.
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
- const UPDATE_FLAG = 'powerliste-update-geladen';
  const hadController = !!navigator.serviceWorker.controller;
- let reloadPending = false;
+ let pendingVersion = null;
  let reloading = false;
- const reloadNow = () => {
+ let lastCheck = 0;
+ const reloadFor = version => {
   if (reloading) return;
+  try {
+   if (sessionStorage.getItem(UPDATE_TRIED) === version) return; // schon versucht, der Server lieferte noch alte Dateien
+   sessionStorage.setItem(UPDATE_TRIED, version);
+   sessionStorage.setItem(UPDATE_FLAG, '1');
+   sessionStorage.setItem(UPDATE_COLUMN, JSON.stringify({ cat: state.openCat, column: currentColumn }));
+  } catch (e) { return; } // ohne Merker lieber nicht neu laden, sonst könnte es sich wiederholen
   reloading = true;
   // Ein gerade bearbeitetes Textfeld zuerst verlassen: Das speichert den Text (blur → save).
   try { document.activeElement?.blur?.(); } catch (e) {}
-  try { sessionStorage.setItem(UPDATE_FLAG, '1'); } catch (e) {}
   location.reload();
  };
- navigator.serviceWorker.addEventListener('controllerchange', () => {
-  if (!hadController) return; // allererste Installation: nichts neu zu laden
-  if (isBusy()) reloadPending = true;
-  else reloadNow();
- });
- document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && reloadPending) reloadNow();
- });
- // Zweiter Weg, unabhängig von der Versionsnummer: Eine installierte App am Handy bleibt oft im Hintergrund
- // „wach“ und lädt beim Öffnen nichts neu. Deshalb fragt sie beim Zurückkommen nur kurz (HEAD, ohne Inhalt) nach dem
- // Stand ihrer Dateien auf dem Server (ETag bzw. Datum). Hat sich eine Datei geändert, lädt sie sich einmal neu,
- // auch wenn jemand vergessen hat, VERSION zu erhöhen.
- const APP_FILES = ['./', ...[...document.querySelectorAll('link[rel=stylesheet][href], script[src]')].map(el => el.getAttribute('href') || el.getAttribute('src'))];
- const readFingerprint = () => Promise.all(APP_FILES.map(file =>
-  fetch(file, { method: 'HEAD', cache: 'no-store' })
-   .then(response => response.ok ? (response.headers.get('etag') || response.headers.get('last-modified') || '') : null)
-   .catch(() => null)
- )).then(parts => parts.includes(null) ? null : parts.join('|'));
- let fingerprint = null;
- let lastCheck = 0;
- readFingerprint().then(value => { fingerprint = value; });
- const checkFiles = () => {
-  if (reloading || Date.now() - lastCheck < 20000) return;
+ const checkVersion = () => {
   lastCheck = Date.now();
-  readFingerprint().then(value => {
-   if (!value) return; // kein Netz: nichts tun
-   if (!fingerprint) { fingerprint = value; return; }
-   if (value === fingerprint) return;
-   if (isBusy()) reloadPending = true;
-   else reloadNow();
-  });
+  return fetch('sw.js', { cache: 'no-store' })
+   .then(response => response.ok ? response.text() : '')
+   .then(text => {
+    const version = text.match(/const VERSION = '([^']+)'/)?.[1];
+    if (!version || !isNewerVersion(version, APP_VERSION)) return;
+    if (isBusy()) pendingVersion = version;
+    else reloadFor(version);
+   })
+   .catch(() => {}); // kein Netz: nichts tun
  };
+ const checkOnReturn = () => {
+  if (!reloading && Date.now() - lastCheck >= 20000) checkVersion();
+ };
+ navigator.serviceWorker.addEventListener('controllerchange', () => {
+  if (hadController) checkVersion(); // sonst allererste Installation: nichts neu zu laden
+ });
  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
   document.addEventListener('visibilitychange', () => {
    if (document.visibilityState === 'visible') registration.update().catch(() => {});
   });
  }).catch(() => {});
  document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') checkFiles();
+  if (document.visibilityState === 'visible') checkOnReturn();
+  else if (pendingVersion) reloadFor(pendingVersion);
  });
- window.addEventListener('focus', checkFiles);
- window.addEventListener('pageshow', event => { if (event.persisted) checkFiles(); });
+ window.addEventListener('focus', checkOnReturn);
+ window.addEventListener('pageshow', event => { if (event.persisted) checkOnReturn(); });
+ // Hinweis nach dem Neuladen: je Version nur einmal auf diesem Gerät
  try {
   if (sessionStorage.getItem(UPDATE_FLAG)) {
    sessionStorage.removeItem(UPDATE_FLAG);
-   if (!hadOpenToday) toast(`Neue Version ${APP_VERSION} geladen. Deine Liste ist unverändert.`, false, true);
+   if (isNewerVersion(APP_VERSION, localStorage.getItem(UPDATE_SHOWN) || '0')) {
+    localStorage.setItem(UPDATE_SHOWN, APP_VERSION);
+    if (!hadOpenToday) toast(`Neue Version ${APP_VERSION} geladen. Deine Liste ist unverändert.`, false, true);
+   }
   }
  } catch (e) {}
  // Den Browser bitten, die gespeicherte Liste nicht bei Platzmangel von selbst zu löschen.
