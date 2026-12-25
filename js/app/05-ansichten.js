@@ -754,12 +754,10 @@ function heuteViewHtml() {
  const entries = today.filter(t => !heads.get(t.id));
  const followers = new Map(entries.map(t => [t.id, []]));
  today.forEach(t => { const head = heads.get(t.id); if (head) followers.get(head.id).push(t); });
- // Ein leeres Päckchen (Themenkarte ohne offene To-Dos) wartet auf nichts
- const packWaits = card => packs.get(card.id).todos.length > 0 && !packs.get(card.id).todos.some(t => !isWaiting(t));
+ const packWaits = card => !packs.get(card.id).todos.some(t => !isWaiting(t));
  const free = [...entries.filter(t => !isWaiting(t)), ...[...packs.values()].map(p => p.card).filter(c => !packWaits(c))];
  const orphans = [...entries.filter(isWaiting), ...[...packs.values()].map(p => p.card).filter(packWaits)];
- // Dazu abgehakte Themenkarten ohne To-Dos (sie standen als leeres Päckchen im Plan)
- const doneToday = [...allTasks(), ...allCards().filter(c => !todosOf(c).length)].filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
+ const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
  // Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
  const numbers = state.heuteNumbers === true;
@@ -803,14 +801,18 @@ function heuteViewHtml() {
  // eingeplant hat, sieht nur die echte Karte.
  // Sie sehen aus wie die anderen Karten späterer Tage (gestrichelt, .dlater), mit Tagesschalter. Ihn
  // ausschalten = an diesem Tag nicht von selbst einplanen (task.repSkip), die Karte bleibt blass stehen (.rskip),
- // einschalten = doch. Wiederholte Themenkarten stehen dort mit allen To-Dos, die an dem Tag mitkämen.
+ // einschalten = doch. Wiederholte Themenkarten stehen dort mit allen To-Dos, die an dem Tag mitkämen (repeatRows),
+ // ohne solche To-Dos gar nicht.
  const repeating = multi ? [...allTasks(), ...allCards()].filter(isRepeating) : [];
  const dueCards = key => repeating.filter(t => isCard(t) && isRepDay(t, key));
+ // Offen an dem Tag: noch nicht erledigt oder wiederholt und bis dahin wieder dran (wie in applyRepeats)
+ const openOn = (t, key) => !t.done || (isRepeating(t) && (t.repDone || '') < (lastRepDayOnOrBefore(t, key) || ''));
+ const repeatRows = (task, key) => isCard(task) ? todosOf(task).filter(t => openOn(t, key)) : [task];
  const repeatsOn = key => {
   if (key <= todayKey() || !planWindow().includes(key)) return [];
   const cardsDue = new Set(dueCards(key));
   return repeating.filter(t => isRepDay(t, key) && !(t.today && !t.done && shownDayOf(t) === key) && !repWaitsOnNormal(t)
-   && !(!isCard(t) && cardsDue.has(cardOf(t))));
+   && !(!isCard(t) && cardsDue.has(cardOf(t))) && repeatRows(t, key).length);
  };
  const repeatCard = (task, key, n) => {
   const color = colorOf(task);
@@ -818,21 +820,15 @@ function heuteViewHtml() {
   const skipped = (task.repSkip || []).includes(key);
   // Heute abgehakt gilt nur für heute. An einem späteren fälligen Tag steht die Wiederholung offen da
   // (gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt).
-  const fresh = t => t.done && isRepeating(t) && isRepDay(t, key) ? { ...t, done: false, doneAt: null } : t;
-  const rows = (isCard(task) ? todosOf(task).filter(t => !t.done || isRepeating(t)) : [task]).map(fresh);
+  const rows = repeatRows(task, key).map(t => t.done ? { ...t, done: false, doneAt: null } : t);
   previewDay = { key, id: task.id, on: !skipped };
   let html;
   try {
    if (!isCard(task)) html = `<div class="tlist">${todoItemHtml(rows[0], color, { headLabel: headLabelHtml(task, null), num })}</div>`;
-   else if (rows.length) {
+   else {
     // Ganze Themenkarte: sieht aus wie eine geplante (packageCardHtml)
     const { shown, followers } = visibleTodos(rows, true);
     html = `<div class="tlist">${todoRowsHtml(shown, followers, color, true, '', null, false, num, task)}</div>${packSideHtml(task)}`;
-   } else {
-    // Themenkarte ohne To-Dos: nur ihr Name
-    html = `<div class="tlist"><div class="titem rhead" data-id="${task.id}" style="--c:${color}"><div class="trow">${num}${repeatMarkHtml(task, color)}`
-     + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${task.id}" title="Doppelt tippen: Einstellungen">${esc(shownTitle(task) || cardLabel(task))}</span></h3>`
-     + `<small class="hlabel">Themenkarte · ${esc(repText(task.rep))}</small></div>${todaySwitchHtml(task)}</div></div></div>`;
    }
   } finally { previewDay = null; }
   // Griff wie bei den anderen Karten: Kommende Wiederholungen lassen sich innerhalb ihres Tages umsortieren
@@ -910,31 +906,26 @@ function dayHeadHtml(head) {
   + `<span class="dht${head.t ? '' : ' dhempty'}" data-act="dhren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: bearbeiten oder löschen" aria-label="Abschnitt ${esc(text)} – bearbeiten oder löschen (doppelt tippen)">${esc(text)}</span></div>`;
 }
 // Päckchen im Tagesplan: offene Themenkarten, die selbst eingeplant sind (Schalter am Kopf, oder sie wiederholen sich),
-// mit allen ihren offenen To-Dos, die am selben Tag im Tagesplan stehen. Hat die Karte gar keine offenen To-Dos, steht
-// sie als leeres Päckchen da (nur ihr Name, mit Abhak-Knopf). Stehen ihre To-Dos nur an anderen Tagen, gibt es kein Päckchen.
+// mit allen ihren offenen To-Dos, die am selben Tag im Tagesplan stehen. Ohne solche To-Dos gibt es kein Päckchen:
+// Eine leere Themenkarte steht nicht im Tagesplan. Sie bleibt aber eingeplant, neue To-Dos darauf kommen gleich dazu (insertTodo).
 function dayPackages() {
  return allCards().filter(card => card.today && !card.done && isTheme(card)).map(card => {
   const day = shownDayOf(card);
   const todos = openTodosOf(card).filter(t => t.today && shownDayOf(t) === day);
-  return { card, todos, empty: !openTodosOf(card).length };
- }).filter(pack => pack.todos.length || pack.empty);
+  return { card, todos };
+ }).filter(pack => pack.todos.length);
 }
 // Das Päckchen einer Themenkarte im Tagesplan: ihre startklaren To-Dos auf einer Karte, ohne Kopf. Unter jedem steht klein
 // der Name der Karte. Was noch wartet, hängt eingeklappt unter dem Startklaren davor (Pfeil daneben klappt es auf).
 // Rechts Planungsschalter und Play-Knopf für die ganze Karte. Gezogen wird das Päckchen nur als Ganzes.
-function packageCardHtml({ card, todos, empty }, waiting, n, later) {
+function packageCardHtml({ card, todos }, waiting, n, later) {
  const color = colorOf(card);
  const num = n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
  const { shown, followers } = visibleTodos(todos, true);
  const title = shownTitle(card) || cardLabel(card);
- const inner = empty
-  ? `<div class="titem pkhead" data-id="${card.id}" style="--c:${color}"><div class="trow">${num}${checkButtonHtml(card, color)}`
-   + `<div class="ttext"><h3><span class="t" data-act="dren" data-id="${card.id}" title="Doppelt tippen: Einstellungen">${esc(title)}</span></h3>`
-   + `<small class="hlabel">Themenkarte</small></div>${todaySwitchHtml(card)}</div></div>`
-  : `<div class="tlist">${todoRowsHtml(shown, followers, color, true, '', null, false, num, card)}</div>${packSideHtml(card)}`;
  return `<article class="card tc hc pack${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${card.id}" style="--c:${color}" aria-label="Themenkarte ${esc(title)}">`
   + `<button class="cgrip" data-act="grip" data-id="${card.id}" aria-label="${esc(title)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-  + `${inner}</article>`;
+  + `<div class="tlist">${todoRowsHtml(shown, followers, color, true, '', null, false, num, card)}</div>${packSideHtml(card)}</article>`;
 }
 // Desktop: Unter jeder Tagesspalte ein eigenes Eingabefeld, wie „+ Neues To-Do“ in den Spalten der
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
