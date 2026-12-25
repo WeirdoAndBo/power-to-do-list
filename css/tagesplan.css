@@ -228,6 +228,5 @@ body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflo
 .dcards>.tc.hc.dlater{border:2px dashed color-mix(in srgb,var(--c) 45%,transparent);border-left:4px dashed color-mix(in srgb,var(--c) 70%,transparent);box-shadow:none;background:color-mix(in srgb,var(--card) 70%,transparent)}
 .dcards>.rnext{display:block;padding:0;border-radius:16px;position:relative;overflow:hidden}
 .rnext.rskip .trow>:not(.today){opacity:.4}
-.rnext .rhead .hlabel{display:block}
 /* Desktop: Zugeklappte Themenkarte schneidet an ihren runden Ecken ab */
 .card.tc.cclosed:not(.hc){overflow:hidden;overflow:clip}
