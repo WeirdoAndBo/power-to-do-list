@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Eingabe ohne Outline, ab 1.41.1**: Wenn du in eine Eingabe für neue To-Dos tippst, erscheint kein farbiger Rand mehr um das Feld.
 - **Eingabe klappt beim Tippen auf, ab 1.41.0**: Sobald der Cursor in einer Eingabe steht, liegt der Text oben und darunter links das „+“ und rechts der Haken. So kannst du die Art (Einzel-To-Do, Liste, Themenkarte, Wiederkehrend, Getimt) auch noch ändern, wenn du schon tippst.
 - **Menü am „+“ bleibt offen, ab 1.40.3**: Das Menü am „+“ einer Eingabe (Einzel-To-Do, Liste, Themenkarte, Wiederkehrend, Getimt) verschwindet nicht mehr von selbst, wenn im Hintergrund die Synchronisation oder ein Update läuft. Es schließt erst, wenn du wieder auf das „+“, in das Eingabefeld oder daneben tippst.
 - **Leere Themenkarten nicht mehr im Tagesplan, ab 1.40.2**: Eine Themenkarte ohne offene To-Dos steht nicht mehr im Tagesplan, auch nicht, wenn sie sich wiederholt. Sobald etwas darauf steht, kommt es an ihrem Tag wie bisher in den Tagesplan. Ein wiederholtes To-Do auf der Karte steht nach dem Abhaken an seinem nächsten Tag wieder da.
