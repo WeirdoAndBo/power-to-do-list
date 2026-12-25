@@ -343,7 +343,7 @@ function fitDayColumns() {
 // genau darüber. --kb = verdeckte Höhe. (Nicht overlays-content verwenden: Dann meldet Android die Tastatur gar
 // nicht, und sie liegt über dem Feld.)
 let lastCovered = 0;  // wie viel die Tastatur zuletzt verdeckt hat
-let typingSince = 0;  // wann zuletzt ein Textfeld den Fokus bekommen hat
+let typingSince = 0;  // wann zuletzt ein Textfeld den Fokus bekommen hat oder etwas eingetragen wurde
 document.addEventListener('focusin', () => { if (isTyping()) typingSince = Date.now(); }, true);
 const isTyping = () => !!document.activeElement && document.activeElement.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]');
 function placeDockAboveKeyboard() {
@@ -357,6 +357,7 @@ function placeDockAboveKeyboard() {
  // Das Feld verliert den Fokus (Text bearbeiten speichert dabei wie beim Wegtippen).
  // Nicht, wenn das Feld eben erst den Fokus bekommen hat. Sonst schloss sich die gerade geöffnete Bearbeitung
  // gleich wieder, wenn die Tastatur vom vorigen Feld noch am Zugehen war (kurzes Aufflackern).
+ // Auch nicht gleich nach dem Eintragen: Schließt die Eingabetaste die Tastatur, bleibt das Feld für das nächste offen.
  if (lastCovered > 80 && covered < 20 && isTyping() && Date.now() - typingSince > 1200) document.activeElement.blur();
  lastCovered = covered;
  const own = covered && dock.contains(document.activeElement);
@@ -380,15 +381,40 @@ function keepFocusOnFieldButtons(event) {
  // Freie Fläche im aufgeklappten Feld (neben „+“ und Haken) genauso
  else if (event.target.matches?.('.qfield, .fabfield')) event.preventDefault();
 }
-// Solange das Feld aktiv ist (oder Text darin steht), ist es zweizeilig: Text oben, darunter „+“ und Haken.
-// Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: wieder eine Zeile.
+/* Eingaben für neue To-Dos sind aufgeklappt (.fopen: Text oben, darunter „+“ und Haken), solange der Cursor darin
+   steht, und klappen zu, sobald man woanders hintippt, auch mit halb getipptem Text. Zugeklappt wird erst nach dem
+   Loslassen: Sonst rutscht beim Drücken weg, was unter dem Feld steht, und der Klick geht daneben. */
+const ENTRY_FIELDS = '#qin, .fabin, .colnewin, .daynewin';
+let pointerIsDown = false;
+function syncOpenFields() {
+ document.querySelectorAll(ENTRY_FIELDS).forEach(input => {
+  const on = document.activeElement === input;
+  if (on || !pointerIsDown) input.parentElement.classList.toggle('fopen', on);
+ });
+ syncDockHeight();
+ followKindMenu();
+}
+document.addEventListener('focusin', syncOpenFields);
+document.addEventListener('focusout', () => setTimeout(syncOpenFields, 0));
+function rememberPointerDown() { pointerIsDown = true; }
+['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, () => {
+ pointerIsDown = false;
+ setTimeout(syncOpenFields, 0);
+}, true));
+// Nicht jede Fläche nimmt dem Feld beim Antippen von selbst den Cursor (z. B. der Rand der Leiste unten)
+window.addEventListener('click', event => {
+ const input = document.activeElement;
+ if (!input?.matches(ENTRY_FIELDS) || event.target.closest?.('.ctxmenu') || input.parentElement.contains(event.target)) return;
+ input.blur();
+}, true);
+// Solange das Feld aktiv ist oder Text darin steht (.qtyping), steht rechts der Haken.
+// Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: nur das „+“.
 // Der Fokus auf einem Pfeil daneben zählt nicht.
 function syncQuickTyping() {
  const bar = $('#qbar');
  const input = $('#qin');
  if (!bar || !input) return;
  bar.classList.toggle('qtyping', document.activeElement === input || !!input.value);
- syncDockHeight();
  markQuickTarget();
 }
 // Der sichtbare der beiden Knöpfe (für das Menü „Zu welchem Bereich?“)
@@ -434,6 +460,8 @@ function quickAdd(bereichId, asTheme = false) {
   if (openTodoInsertIfShown(task)) return;
   if (!asks || heuteMode) toast(`Themenkarte „${esc(task.t)}“ liegt in ${placeName(cat, area)}.`);
  }
+ // Liste zu sehen: weiter im Feld für ihren ersten Punkt, wie bei der Themenkarte. Sonst bleibt die Eingabe offen.
+ if (isList(task) && focusListInput(task.id)) return;
  input.focus({ preventScroll: true });
 }
 function quickInputKeys(event) {
@@ -457,7 +485,7 @@ function fabRowsHtml() {
   const kategorie = bereich.subs.find(k => k.id === eingangOf(bereich));
   return `<div class="fabfield" style="--c:${bereich.color}">${kindButtonHtml('fabplus', 'fab:' + bereich.id)}`
    + `<input class="fabin" data-cat="${bereich.id}" data-area="${kategorie ? kategorie.id : ''}" placeholder="Neues To-Do ${esc(bereich.name)}"`
-   + ` aria-label="Neues To-Do in ${esc(bereich.name)}${kategorie && kategorie.name && kategorie.name !== bereich.name ? ' · ' + esc(kategorie.name) : ''}" autocomplete="off" enterkeyhint="done">`
+   + ` aria-label="Neues To-Do in ${esc(bereich.name)}${kategorie && kategorie.name && kategorie.name !== bereich.name ? ' · ' + esc(kategorie.name) : ''}" autocomplete="off" enterkeyhint="enter">`
    + `<button type="button" class="fabok" data-act="fabok" aria-label="In ${esc(bereich.name)} eintragen">${ICON_CHECK_SMALL}</button></div>`;
  }).join('');
 }
@@ -482,7 +510,7 @@ function setFabOpen(on, focus = true) {
  }
  syncFabTyping();
 }
-// Beim Tippen (oder mit Text im Feld) ist die Zeile aufgeklappt: Text oben, darunter „+“ und Haken
+// Beim Tippen (oder mit Text im Feld) steht rechts der Haken
 function syncFabTyping() {
  document.querySelectorAll('.fabfield').forEach(field => {
   const input = field.querySelector('.fabin');
@@ -498,7 +526,7 @@ function fabAdd(input, asTheme = false) {
  const theme = isCard(task) && task.theme;
  // Im Fokusmodus auch am Handy: kurze Bestätigung, dass der Einfall gespeichert ist
  toast(`${theme ? 'Themenkarte ' : ''}„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`, true, fokusOpen());
- if (theme && openTodoInsertIfShown(task)) { syncFabTyping(); return; }
+ if (theme ? openTodoInsertIfShown(task) : isList(task) && !fokusOpen() && focusListInput(task.id)) { syncFabTyping(); return; }
  input.focus({ preventScroll: true });
  syncFabTyping();
 }

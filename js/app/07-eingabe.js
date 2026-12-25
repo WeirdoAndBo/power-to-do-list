@@ -28,6 +28,7 @@ function enterEntry(input, place, asTheme = false) {
  if (place.today) Object.assign(extra, { today: true, todayDay: place.todayDay });
  const task = createEntry(text, extra, asTheme, input);
  input.value = '';
+ typingSince = Date.now();
  save();
  render();
  return task;
@@ -40,6 +41,7 @@ function enterDayHead(input, day) {
  undoSnapshot = snapshot();
  addDayHead(text, day);
  input.value = '';
+ typingSince = Date.now();
  save();
  render();
  return true;
@@ -215,15 +217,25 @@ function kindMenuHtml(key) {
   + `<button role="menuitemcheckbox" class="repitem dueitem" data-act="kinddue" aria-checked="${!!choice.due}">${ICON_CLOCK_SMALL}Getimt<i></i></button>`
   + (choice.due ? `<div class="krepset"><input class="field kdate" type="date" min="${todayKey()}" value="${choice.due}" aria-label="An welchem Tag"></div>` : '');
 }
-// Über dem „+“, linksbündig; passt es oben nicht hin, darunter. Bleibt beim Wachsen (Wiederholen) unten stehen.
+// Über dem „+“, linksbündig, und immer ganz im sichtbaren Teil: Eine offene Handytastatur verdeckt den unteren Teil
+// der Seite (visualViewport), dahinter wäre das Menü nicht zu sehen. Beim Tippen steht der Text über dem „+“, darum
+// zuerst über das ganze Feld. Reicht der Platz dort nicht: unter das „+“, sonst direkt darüber (dann verdeckt es den
+// Text) und notfalls niedriger, dann scrollt es. Bleibt beim Wachsen (Wiederholen) unten stehen.
 function placeKindMenu(menu, anchor) {
  if (!anchor) return;
+ menu.style.maxHeight = '';
  const r = anchor.getBoundingClientRect();
- // Beim Tippen steht der Text über dem „+“: Das Menü kommt über das ganze Feld, damit man ihn weiter sieht
- const fieldTop = anchor.parentElement.getBoundingClientRect().top;
+ const fieldTop = Math.min(r.top, anchor.parentElement.getBoundingClientRect().top);
  const height = menu.offsetHeight, width = menu.offsetWidth;
- let top = Math.min(r.top, fieldTop) - height - 8;
- if (top < 8) top = Math.max(8, Math.min(r.bottom + 8, innerHeight - height - 8));
+ const view = window.visualViewport;
+ const first = (view ? view.offsetTop : 0) + 8;
+ const last = (view ? view.offsetTop + view.height : innerHeight) - 8;
+ let top = fieldTop - height - 8;
+ if (top < first && r.bottom + 8 + height <= last) top = r.bottom + 8;
+ else if (top < first) {
+  menu.style.maxHeight = Math.max(120, r.top - 8 - first) + 'px';
+  top = Math.max(first, r.top - 8 - menu.offsetHeight);
+ }
  menu.style.top = top + 'px';
  menu.style.left = Math.max(8, Math.min(r.left - 6, innerWidth - width - 8)) + 'px';
 }
@@ -234,7 +246,7 @@ function followKindMenu() {
 }
 function openKindMenu(button) {
  const key = button.dataset.id;
- const typing = !!document.activeElement?.matches('#qin, .fabin, .colnewin, .daynewin');
+ const typing = !!document.activeElement?.matches(ENTRY_FIELDS);
  openPopMenu(button, kindMenuHtml(key), 'Art des neuen Eintrags', !typing);
  const menu = document.querySelector('.ctxmenu');
  if (!menu || popMenuKey !== menuKey(button)) return;  // war offen: der Tipp hat es geschlossen

@@ -228,13 +228,13 @@ body.fokus-on #fab .fabpanel{position:absolute;right:0;bottom:62px;width:min(420
  opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .16s,transform .16s}
 body.fokus-on #fab.open .fabpanel{opacity:1;transform:none;pointer-events:auto}
 body.fokus-on #fab .fabfield{display:flex;align-items:center;height:46px;border-radius:23px}
-body.fokus-on #fab .fabfield.typing{height:auto}
+body.fokus-on #fab .fabfield.fopen{height:auto}
 body.fokus-on #fab .fabplus,body.fokus-on #fab .fabok{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
 body.fokus-on #fab .fabplus{margin-left:5px}
 body.fokus-on #fab .fabok{display:none;margin-right:5px}
 body.fokus-on #fab .fabin{flex:1;min-width:0;height:44px;padding:0 16px 0 12px;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:600;outline:none}
 body.fokus-on #fab .fabfield.typing .fabok{display:flex}
-body.fokus-on #fab .fabfield.typing .fabin{padding:0 16px}
+body.fokus-on #fab .fabfield.fopen .fabin{padding:0 16px}
 body.fokus-on .dock{display:none}
 @media(max-width:840px){
  .fkweiter{position:static;transform:none;justify-self:center;width:50px;height:50px}

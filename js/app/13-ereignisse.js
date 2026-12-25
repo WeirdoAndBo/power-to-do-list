@@ -15,6 +15,7 @@
 const VERTEILER = {
  pointerdown: {
   vorher: [
+   rememberPointerDown,   // 06: Finger bzw. Maustaste ist unten (Eingaben klappen erst nach dem Loslassen zu)
    closeMenuOnOutsideTap, // 06: Tippen außerhalb eines kleinen Menüs schließt es
    holdBereichHead,       // 06: Finger: Bereichskopf lange drücken = anheben (ziehen oder „Bereich bearbeiten“)
    rememberTappedColumn,  // 06: Handy: angetippte Spalte merken (Ziel der Schnelleingabe)

@@ -1302,10 +1302,10 @@ test('Listenpunkt erst beim Doppeltippen bearbeiten, Tasten-Hinweis „Fertig“
 test('Alle Eingabefelder zeigen auf der Tastatur „Fertig“ (auch in Popups)', async () => {
  await freshApp();
  const fields = () => $$('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea');
- expect(fields().every(f => f.getAttribute('enterkeyhint') === 'done'), 'Ein Feld der Seite zeigt nicht „Fertig“');
+ expect(fields().every(f => f.getAttribute('enterkeyhint') === (f.matches('#qin, .fabin, .colnewin, .daynewin') ? 'enter' : 'done')), 'Ein Feld der Seite zeigt nicht „Fertig“');
  await bereichActions('arbeit');
  await sleep(60);
- expect(modalOpen() && $$('#modal input.field').length && fields().every(f => f.getAttribute('enterkeyhint') === 'done'), 'Ein Feld im Popup zeigt nicht „Fertig“');
+ expect(modalOpen() && $$('#modal input.field').length && fields().every(f => f.getAttribute('enterkeyhint') === (f.matches('#qin, .fabin, .colnewin, .daynewin') ? 'enter' : 'done')), 'Ein Feld im Popup zeigt nicht „Fertig“');
  await closeModal();
 });
 test('Listenpunkte per Ziehen umsortieren', async () => {

@@ -270,7 +270,7 @@ const listItem = (task, itemId) => (task && task.list || []).find(item => item.i
 function focusListInput(taskId) {
  const input = document.querySelector(`.linput[data-id="${taskId}"]`);
  if (input) input.focus();
- return !!input;
+ return !!input && document.activeElement === input;
 }
 function addListItem(task, text) {
  ensureList(task);
@@ -689,7 +689,7 @@ function cardColumnHtml(bereich, kategorie) {
 // der Text oben, darunter das „+“ und rechts ein Haken (macht dasselbe wie Enter), wie bei der Schnelleingabe.
 function colNewHtml(bereich, kategorie) {
  return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
-  + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done"`
+  + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
@@ -932,7 +932,7 @@ function packageCardHtml({ card, todos }, waiting, n, later) {
 // ausgeblendet (CSS), dort schreibt die Schnelleingabe unten in den Tag, der gerade zu sehen ist (shownPlanDay).
 function dayNewHtml(key, title) {
  return `<label class="colnew daynew" style="--c:${GRAY}">${kindButtonHtml('cnplus', 'day:' + key)}`
-  + `<input class="daynewin" data-day="${key}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done"`
+  + `<input class="daynewin" data-day="${key}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="Neues To-Do im Tagesplan für ${esc(title)}">`
   + `<button type="button" class="cnok" data-act="dnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
