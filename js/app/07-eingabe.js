@@ -219,15 +219,23 @@ function kindMenuHtml(key) {
 function placeKindMenu(menu, anchor) {
  if (!anchor) return;
  const r = anchor.getBoundingClientRect();
+ // Beim Tippen steht der Text über dem „+“: Das Menü kommt über das ganze Feld, damit man ihn weiter sieht
+ const fieldTop = anchor.parentElement.getBoundingClientRect().top;
  const height = menu.offsetHeight, width = menu.offsetWidth;
- let top = r.top - height - 8;
+ let top = Math.min(r.top, fieldTop) - height - 8;
  if (top < 8) top = Math.max(8, Math.min(r.bottom + 8, innerHeight - height - 8));
  menu.style.top = top + 'px';
  menu.style.left = Math.max(8, Math.min(r.left - 6, innerWidth - width - 8)) + 'px';
 }
+// Das Feld ist auf- oder zugeklappt oder mit der Tastatur verrutscht: offenes Menü mitnehmen
+function followKindMenu() {
+ const menu = document.querySelector('.kindmenu');
+ if (menu) placeKindMenu(menu, kindAnchorOf(menu.dataset.key));
+}
 function openKindMenu(button) {
  const key = button.dataset.id;
- openPopMenu(button, kindMenuHtml(key), 'Art des neuen Eintrags');
+ const typing = !!document.activeElement?.matches('#qin, .fabin, .colnewin, .daynewin');
+ openPopMenu(button, kindMenuHtml(key), 'Art des neuen Eintrags', !typing);
  const menu = document.querySelector('.ctxmenu');
  if (!menu || popMenuKey !== menuKey(button)) return;  // war offen: der Tipp hat es geschlossen
  menu.classList.add('thmenu', 'kindmenu');
@@ -321,6 +329,10 @@ function shiftEnterAsTheme(event) {
  themeSource = input;
  addAsTheme();
 }
+// Feld am Spaltenende: Beim Aufklappen auch die Zeile mit „+“ und Haken in den sichtbaren Teil der Spalte holen
+document.addEventListener('focusin', event => {
+ if (event.target.matches?.('.colnewin, .daynewin')) event.target.parentElement.scrollIntoView({ block: 'nearest' });
+});
 function colNewAdd(input, asTheme = false) {
  const { cat, area } = input.dataset;
  const task = enterEntry(input, { cat, area }, asTheme);

@@ -6,7 +6,7 @@
    ============================================================================ */
 
 /* ---------- Schnelleingabe unten (Handy) ----------
-   Leiste unten am Handy: rundes Feld, links das „+“ (Symbol und Knopf zugleich), beim Tippen weicht es dem Haken rechts
+   Leiste unten am Handy: rundes Feld, links das „+“ (Symbol und Knopf zugleich), beim Tippen zweizeilig mit Haken rechts
    (.qtyping). Mit Tastatur rutscht die Leiste
    per transform darüber (js/app/06-navigation.js). */
 /* Leiste unten (Grundform; am Desktop mit Knopf „+ Neues To-Do“, der nicht mehr gezeigt wird) */
@@ -52,15 +52,12 @@
 @media(max-width:600px){
  .qbar.qheute .qarrow{display:none}
 }
-/* Beim Tippen weicht das „+“ links einem Haken rechts (.qtyping, solange das Feld aktiv ist oder Text darin steht) */
+/* Haken rechts: nur beim Tippen (.qtyping, solange das Feld aktiv ist oder Text darin steht), siehe „Beim Tippen aufgeklappt“ */
 .qok{display:none}
 @media(max-width:600px){
  .qok{flex:none;width:36px;height:36px;margin-right:4px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff);touch-action:manipulation}
  .qok svg{display:block}
  .qok:active{transform:scale(.92)}
- .qbar.qtyping .qadd{display:none}
- .qbar.qtyping .qok{display:flex}
- .qbar.qtyping .qin{padding:0 8px 0 16px}
 }
 /* Desktop: Schnelleingabe unten; Kategorie wechseln über die Knöpfe, deshalb ohne runde Pfeile */
 @media(min-width:601px){
@@ -83,10 +80,17 @@
 @media(min-width:601px){
  .qok{flex:none;width:36px;height:36px;margin-right:5px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .qok svg{display:block}
- .qbar.qtyping .qadd{display:none}
- .qbar.qtyping .qok{display:flex}
- .qbar.qtyping .qin{padding:0 8px 0 20px}
 }
+/* ---------- Beim Tippen aufgeklappt ----------
+   Alle Eingaben (Schnelleingabe, Zeilen am runden „+“, Feld am Spaltenende) werden zweizeilig, solange der Cursor darin
+   steht oder Text drin ist: oben der Text über die ganze Breite, darunter links das „+“ (Art wählen) und rechts der Haken. */
+.qbar.qtyping .qfield,.fabfield.typing,.colnew:has(input:focus),.colnew:has(input:not(:placeholder-shown)){flex-wrap:wrap;height:auto}
+.qbar.qtyping .qfield,.fabfield.typing{padding:2px 0 5px}
+.qbar.qtyping .qin,.fabfield.typing .fabin,.colnew:has(input:focus) input,.colnew input:not(:placeholder-shown){order:-1;flex:1 0 100%}
+.qbar.qtyping .qin,.fabfield.typing .fabin{padding:0 16px}
+.qbar.qtyping .qok,.fabfield.typing .fabok,.colnew:has(input:focus) .cnok,.colnew:has(input:not(:placeholder-shown)) .cnok{display:flex;margin-left:auto}
+/* Pfeile daneben bleiben unten neben „+“ und Haken */
+.qbar.qtyping .qrow{align-items:flex-end}
 .qok,.fabok,.cnok{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 
 /* ---------- Runder „+“-Knopf mit den Eingabezeilen (Desktop) ----------
@@ -106,7 +110,7 @@
  .fab.open .fabpanel{opacity:1;transform:none;pointer-events:auto}
  body.noanim .fabpanel{transition:none}
  /* Eine Zeile wie die Schnelleingabe am Handy: dunkle Pille, links das „+“ in der Bereichsfarbe,
-    beim Tippen weicht es dem Haken rechts (der macht dasselbe wie Enter) */
+    beim Tippen zweizeilig mit Haken rechts (der macht dasselbe wie Enter) */
  .fabfield{display:flex;align-items:center;height:46px;border-radius:23px}
  .fabplus,.fabok{flex:none;width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .fabplus{margin-left:5px}
@@ -114,9 +118,6 @@
  .fabplus svg,.fabok svg{display:block}
  .fabin{flex:1;min-width:0;height:44px;padding:0 16px 0 12px;border:0;background:transparent;color:inherit;font:inherit;font-size:15px;font-weight:600;outline:none}
  .fabin::placeholder{font-weight:500}
- .fabfield.typing .fabplus{display:none}
- .fabfield.typing .fabok{display:flex}
- .fabfield.typing .fabin{padding:0 8px 0 20px}
 }
 /* Eingabefelder unten (Schnelleingabe .qfield, am Desktop die Eingabezeilen hinter dem runden „+“ .fabfield)
    sind im hellen Modus hell. Die Zeilen am runden „+“ schweben über den Karten und haben deshalb eine feine Umrandung
@@ -160,7 +161,7 @@
 /* ---------- Feld „Neues To-Do“ am Ende einer Spalte (Übersicht und Tagesplan) ----------
    Desktop: Feld am Ende jeder Spalte der Übersicht (.colnew) und unter jeder Tagesspalte (.colnew.daynew).
    Ein gestricheltes Feld, so breit wie die To-Dos, links das „+“ im Feld. Beim Tippen weiß mit Rand in der
-   Bereichsfarbe, das „+“ weicht dem Haken rechts. Beide Felder teilen sich die Regeln, nur die Farbe ist anders:
+   Bereichsfarbe, zweizeilig mit Haken rechts. Beide Felder teilen sich die Regeln, nur die Farbe ist anders:
    --nf = Schrift, Rand und Tönung beim Drüberfahren, --nfb = wie kräftig der gestrichelte Rand ist. */
 .colnew,.colins{display:none}
 /* Feld „+ Neues To-Do“ am Ende jeder Spalte */
@@ -185,21 +186,17 @@
  .colnew.daynew:focus-within .cnplus{color:var(--ink)}
  /* Die Liste reicht 10px unter die letzte Karte (dort kann man noch etwas ablegen), der Rest ist Abstand zum Feld */
  #acc .cat.open .col>.colnew{margin:calc(var(--colgap) - 10px) 0 12px}
- /* Feld am Spaltenende: Klick auch aufs „+“ setzt den Cursor (label); beim Tippen Haken rechts statt „+“ links */
+ /* Feld am Spaltenende: Klick auch aufs „+“ setzt den Cursor (label); der Haken rechts kommt beim Tippen dazu */
  .colnew .cnok{display:none;flex:none;width:32px;height:32px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--on,#fff);color:var(--c);margin-right:-2px}
  .colnew .cnok svg{display:block}
- .colnew:focus-within .cnplus,.colnew:has(.colnewin:not(:placeholder-shown)) .cnplus{display:none}
- .colnew:focus-within .cnok,.colnew:has(.colnewin:not(:placeholder-shown)) .cnok,.colnew:has(.daynewin:not(:placeholder-shown)) .cnok{display:flex}
  /* Desktop: das „+“ am Spaltenende ist ein dezenter Knopf, gestrichelt wie das Feld */
  .colnew .cnplus{flex:none;width:30px;height:30px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px dashed currentColor;background:transparent;color:inherit;opacity:.85;cursor:pointer;margin-left:0}
  .colnew .cnplus svg{width:16px;height:16px}
  .colnew .cnplus:hover{opacity:1;background:color-mix(in srgb,var(--on,#fff) 18%,transparent)}
  .colnew.daynew .cnplus:hover,.colnew.daynew .cnplus.kchosen{background:color-mix(in srgb,var(--mute) 15%,transparent)}
  .colnew .cnplus.kchosen{border-style:solid;opacity:1;background:color-mix(in srgb,var(--on,#fff) 22%,transparent)}
- /* Fokus im Feld (nicht auf dem „+“ selbst) lässt das „+“ dem Haken weichen */
- .colnew:has(.cnplus:focus) .cnplus{display:flex;color:inherit}
+ .colnew:has(.cnplus:focus) .cnplus{color:inherit}
  .colnew:focus-within:has(.cnplus:focus){background:color-mix(in srgb,var(--on,#fff) 20%,transparent);color:var(--on,#fff);border:1.5px dashed color-mix(in srgb,var(--on,#fff) 50%,transparent);box-shadow:none}
- .colnew:focus-within:has(.cnplus:focus) .cnok{display:none}
 }
 body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 @media(min-width:601px){
@@ -224,7 +221,8 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
   padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--nf) var(--nfb),transparent);
   background:transparent;box-shadow:none;color:var(--nf);cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
  .colnew.colnew.colnew:hover{background:color-mix(in srgb,var(--nf) 8%,transparent)}
- .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid}
+ .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid;padding-bottom:6px}
+ .colnew.colnew.colnew:has(input:focus){padding-bottom:6px}
  .colnew.colnew.colnew:has(input:focus){background:var(--card);color:var(--ink);border:1.5px solid var(--c);box-shadow:var(--shadow)}
  .colnew.colnew.colnew.daynew:has(input:focus){border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
  .colnew .colnewin.colnewin,.colnew .daynewin.daynewin{height:40px;padding:0 4px;border:0;border-radius:0;
