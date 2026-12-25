@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Update-Hinweis nur noch einmal, ab 1.42.1**: Die Meldung „Neue Version geladen“ kommt pro Version nur noch einmal. Bisher lud sich die App beim Zurückkommen oft neu, obwohl es gar nichts Neues gab. Kommt wirklich eine neue Version, bleibst du danach bei der Kategorie, bei der du warst, statt auf der ersten Spalte zu landen.
 - **Artenmenü auch mit offener Tastatur, ab 1.42.0**: Am Handy öffnete sich das Menü am „+“ beim Tippen manchmal hinter der Tastatur und war nicht zu sehen. Es steht jetzt immer im sichtbaren Bereich.
 - **Eingabe bleibt nach dem Eintragen offen, ab 1.42.0**: Nach einem Einzel-To-Do bleibt die aufgeklappte Eingabe am Handy stehen und der Cursor im Feld, damit du gleich das nächste eintragen kannst. Nach einer Liste springt er in ihren ersten Punkt, wie bei der Themenkarte in ihr erstes To-Do.
 - **Eingabe klappt wieder zu, ab 1.42.0**: Tippst du woanders hin, wird die aufgeklappte Eingabe wieder einzeilig, auch wenn schon Text darin steht. Der Text bleibt erhalten.
