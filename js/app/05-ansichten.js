@@ -1042,10 +1042,8 @@ function bereichOpenHtml(bereich, primary = true) {
   const columnGrip = columnsOf(bereich).length > 1
    ? `<button class="colgrip" data-cat="${bereich.id}" data-s="${kategorie.id}" aria-label="Kategorie ${esc(kategorie.name)} verschieben, mit Pfeil links oder rechts">${ICON_GRIP}</button>`
    : '';
-  // Das Auge oben in der Sammlung ist wieder weg. Am Handy ist die Sammlung immer zu sehen.
-  const hideEye = '';
   const columnHead = bereich.subs.length
-   ? `<div class="colhead">${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2>${hideEye}</div>`
+   ? `<div class="colhead">${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2></div>`
    : '';
   const content = cardColumnHtml(bereich, kategorie);
   return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
@@ -1113,6 +1111,7 @@ addEventListener('scroll', () => {
 // Baut die ganze Seite aus state neu auf. Nach jeder Änderung an state aufrufen (nach save()).
 // keepKindMenu: siehe renderInBackground
 function render(keepKindMenu = false) {
+ endPeeks();
  if (!keepKindMenu) closeKatMenu();
  // Fokusmodus (js/app/16-fokus.js) liegt über allem und zeichnet sich bei jeder Änderung mit neu
  if (fokusOpen()) renderFokus();

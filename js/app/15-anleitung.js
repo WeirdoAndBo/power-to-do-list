@@ -189,7 +189,7 @@ function anleitungHtml() {
   <p><b>Bereiche</b> liegen untereinander wie Schubladen. Zugeklappt ist jeder eine Leiste in seiner Farbe. Aufgeklappt zeigt er seine Kategorien. ${anlDev('Handy')}Es ist immer nur ein Bereich offen. ${anlDev('Desktop')}Mehrere können gleichzeitig offen sein.</p>
   ${ANL_FIGS.bereiche()}
   <p><b>Kategorien</b> sind die Spalten in einem Bereich. ${anlDev('Handy')}Eine Spalte füllt den Bildschirm, zur nächsten wischst du. ${anlDev('Desktop')}Mehrere Spalten stehen nebeneinander.</p>
-  <p>Die erste Spalte jedes Bereichs ist die <b>Sammlung</b>. Hier notierst du schnell etwas, ohne zu überlegen, wohin es gehört. Einsortieren kannst du später.</p>
+  <p>Die erste Spalte jedes Bereichs ist die <b>Sammlung</b>. Hier notierst du schnell etwas, ohne zu überlegen, wohin es gehört. Einsortieren kannst du später. Auch was du woanders einträgst, zum Beispiel im Tagesplan, landet hier. Darum lässt sie sich nicht löschen, nur ausblenden.</p>
   <h3>Die Abschnitte unten in jeder Spalte</h3>
   <p>Unter den Karten stehen kleine aufklappbare Abschnitte. So bleibt oben nur, was zeitnah dran ist.</p>
   <ul>
@@ -493,6 +493,11 @@ function anleitungHtml() {
  anlQ('Wie kopiere oder lösche ich eine Kategorie?', anlFor(
   anlSteps('Spaltenkopf doppelt antippen.', 'Zum Löschen den Papierkorb antippen. Zum Kopieren ⋯ und dann „Kategorie duplizieren“.'),
   anlSteps('Rechtsklick auf den Spaltenkopf.', '„Kategorie duplizieren …“ oder „Kategorie löschen …“ wählen.'))),
+
+ anlQ('Wie blende ich die Sammlung aus oder wieder ein?', anlFor(
+  anlSteps('Den Namen des Bereichs doppelt antippen, dann ⋯.', '„Sammlung ausblenden“ oder „Sammlung einblenden“ antippen.'),
+  anlSteps('Rechtsklick auf den Bereichskopf.', '„Sammlung ausblenden“ oder „Sammlung einblenden“ wählen.'))
+  + `<p>Ausgeblendet sammelt sie weiter alles, was du woanders einträgst. Zum Nachsehen einen Pfeil ‹ › lange drücken und die Sammlung wählen. ${anlDev('Desktop')}Die Pfeile gibt es dort nur, wenn nicht alle Spalten nebeneinander passen. Sonst blendest du die Sammlung kurz ein.</p>`),
 
  anlQ('Wie räume ich Erledigtes weg?', anlSteps('Unten in der Spalte „Erledigt“ aufklappen.', 'Ganz unten darin „Erledigt leeren“ wählen und bestätigen.')
   + '<p>Das löscht alles Erledigte dieser einen Spalte. Andere Spalten bleiben, wie sie sind.</p>'))

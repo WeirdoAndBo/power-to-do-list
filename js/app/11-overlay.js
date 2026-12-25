@@ -682,7 +682,8 @@ const doneActions = id => itemOverlay(id);
 /* ---- Overlay einer Kategorie ----
    In: Bereich (Auswahl) · Position (Liste mit Nummern, eigene Zeile ziehen). Symbol (antippen = Auswahl) und Name,
    Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Neue Kategorie, Löschen
-   (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos in die Sammlung). */
+   (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos in die Sammlung). Die Sammlung hat
+   statt Löschen „Sammlung ausblenden“. */
 async function kategorieActions(bereichId, kategorieId, openSec = '') {
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
@@ -699,6 +700,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
   + ovPosRowHtml(posList(bereichId), kategorie.id, kategorie.name);
  const inAfter = `<ol class="ovpos" hidden aria-label="Reihenfolge der Kategorien">${ovPosHtml(posList(bereichId), kategorie.id)}</ol>`
   + (kategorie.inbox ? '<p class="ovhint">Die Sammlung gehört fest zu ihrem Bereich.</p>' : '');
+ const isSammlung = kategorie === sammlungOf(bereich);  // lässt sich nicht löschen, nur ausblenden
  const mainHtml = `<label class="lbl" for="k-name">Name</label><div class="ovnamerow" style="--c:${bereich.color}"><button type="button" class="ovsym" data-ov="sym" aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">${symbolHtml(iconKey(kategorie))}</button>`
   + `<input class="field ovname" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off"></div>`
   + `<div class="ovsyms" hidden>${iconPickerHtml(kategorie.icon, bereich.color)}</div>`
@@ -707,15 +709,16 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  const accHtml = ovAccHtml('dup', 'Kategorie duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diese Kategorie.</p><div class="ovqbtns">`
    + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup' })
   + ovActHtml('new', 'Neue Kategorie erstellen', ICON_PLUS_ROW)
-  + ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
-   count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ...(kategorie.inbox ? [] : [['delkeep', 'Löschen und To-Dos in die Sammlung', '']])] : [['delall', 'Löschen', 'danger']],
-   openSec === 'del');
+  + (isSammlung ? (sammlungToggleLabel(bereich) ? ovActHtml('sammlung', sammlungToggleLabel(bereich), kategorie.hidden ? ICON_EYE : ICON_EYE_OFF) : '')
+   : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
+   count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos in die Sammlung', '']] : [['delall', 'Löschen', 'danger']],
+   openSec === 'del'));
  const html = ovShellHtml({ kind: 'kategorie', inHtml, inAfter, mainHtml, accHtml });
  const handlers = {
   ...ovPosHandlers,
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
   dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
-  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep')
+  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), sammlung: () => ovClose('sammlung')
  };
  const onChange = (event, box) => {
   if (event.target.name === 'icon') {
@@ -739,7 +742,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
   ['pointerup', 'click', 'change'].forEach(type => box.addEventListener(type, () => { index = ovPosIndex(box); }, only));
  });
  if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeKategorie(bereichId, kategorie.id, r.v === 'delkeep'); return; }
- if (!r.v || (r.v !== 'ok' && r.v !== 'new' && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
+ if (!r.v || (!['ok', 'new', 'sammlung'].includes(r.v) && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
  const v = r.vals;
  if (v.name) kategorie.name = v.name;
  setIcon(kategorie, v.icon);
@@ -757,15 +760,16 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  save();
  render();
  if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Kategorie dupliziert.' : 'Gespeichert.', true); }
+ if (r.v === 'sammlung') { toggleSammlung(bereichId); undoSnapshot = before; }
  if (r.v === 'new') kategorieDialog(target.id, null, kategorie.id);
 }
 // Kategorie löschen (nach der Rückfrage im Overlay). keep = To-Dos in die Sammlung des Bereichs, sonst mit weg.
 function removeKategorie(bereichId, kategorieId, keep) {
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
- if (!kategorie) return;
+ if (!kategorie || kategorie === sammlungOf(bereich)) return;  // Die Sammlung lässt sich nur ausblenden
  undoSnapshot = snapshot();
- let sammlung = bereich.subs.find(k => k.inbox && k !== kategorie);
+ let sammlung = sammlungOf(bereich);
  if (keep && !sammlung) {
   // Sammlung wurde früher gelöscht: neu anlegen, damit die To-Dos einen Platz haben
   sammlung = newSammlung();
@@ -789,7 +793,7 @@ const deleteKategorie = (bereichId, kategorieId) => kategorieActions(bereichId, 
 
 /* ---- Overlay eines Bereichs ----
    Position (Liste mit Nummern, eigene Zeile ziehen). Farbe (antippen = Auswahl: kräftige, blasse, bunte und pastellige Reihe) und
-   Name, Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Neuer Bereich, Löschen
+   Name, Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Sammlung ein- oder ausblenden, Neuer Bereich, Löschen
    (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos ohne Bereich behalten). */
 async function bereichActions(id, openSec = '') {
  const bereich = getBereich(id);
@@ -808,6 +812,7 @@ async function bereichActions(id, openSec = '') {
  const count = allTasks().filter(t => isIn(t, id)).length;
  const accHtml = ovAccHtml('dup', 'Bereich duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diesen Bereich, mit allen Kategorien.</p><div class="ovqbtns">`
    + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup' })
+  + (sammlungToggleLabel(bereich) ? ovActHtml('sammlung', sammlungToggleLabel(bereich), isSammlungShown(bereich) ? ICON_EYE_OFF : ICON_EYE) : '')
   + ovActHtml('new', 'Neuen Bereich erstellen', ICON_PLUS_ROW)
   + ovDeleteHtml('Bereich löschen', `Bist du sicher? Der Bereich „${esc(bereich.name)}“ wird mit allen ${bereich.subs.length} Kategorien komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ''}`,
    count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos ohne Bereich behalten', '']] : [['delall', 'Löschen', 'danger']],
@@ -817,7 +822,7 @@ async function bereichActions(id, openSec = '') {
   ...ovPosHandlers,
   col: (button, box) => { const p = box.querySelector('.ovcols'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
   dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
-  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep')
+  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), sammlung: () => ovClose('sammlung')
  };
  const onChange = (event, box) => {
   if (event.target.name === 'color') {
@@ -833,7 +838,7 @@ async function bereichActions(id, openSec = '') {
   ['pointerup', 'click', 'change'].forEach(type => box.addEventListener(type, () => { index = ovPosIndex(box); }, only));
  });
  if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeBereich(id, r.v === 'delkeep'); return; }
- if (!r.v || (r.v !== 'ok' && r.v !== 'new' && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
+ if (!r.v || (!['ok', 'new', 'sammlung'].includes(r.v) && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
  const v = r.vals;
  if (v.name) bereich.name = v.name;
  if (v.color) bereich.color = v.color;
@@ -846,6 +851,7 @@ async function bereichActions(id, openSec = '') {
  save();
  render();
  if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Bereich dupliziert.' : 'Gespeichert.', true); }
+ if (r.v === 'sammlung') { toggleSammlung(id); undoSnapshot = before; }
  if (r.v === 'new') bereichDialog();
 }
 // Bereich löschen (nach der Rückfrage im Overlay). keep = To-Dos bleiben und stehen unter „Ohne Bereich“.
@@ -1038,6 +1044,7 @@ function bereichMenuItemsHtml(bereich, withToggle = false) {
  return `<button role="menuitem" data-act="editcat" data-id="${bereich.id}">Einstellungen …</button>`
   + `<button role="menuitem" data-act="bren" data-id="${bereich.id}">Umbenennen</button>`
   + (withToggle ? `<button role="menuitem" data-act="opencat" data-cat="${bereich.id}">${open ? 'Zuklappen' : 'Aufklappen'}</button>` : '')
+  + (sammlungToggleLabel(bereich) ? `<button role="menuitem" data-act="eye" data-id="${bereich.id}">${sammlungToggleLabel(bereich)}</button>` : '')
   + `<hr><button role="menuitem" data-act="bdup" data-id="${bereich.id}">Bereich duplizieren …</button>`
   + `<button role="menuitem" data-act="newcat">Neuen Bereich erstellen …</button>`
   + `<hr><button role="menuitem" class="danger" data-act="bdel" data-id="${bereich.id}">Bereich löschen …</button>`;
@@ -1099,19 +1106,58 @@ function copyCardsInto(fromBereichId, kategorieId, toBereichId, toKategorieId) {
   state.tasks[c.id] = c;
  });
 }
-// Auge im Kategorie-Knopf: Sammlung ein- und ausblenden
-function toggleKategorieHidden(bereichId, kategorieId) {
+/* ---- Sammlung ein- und ausblenden ----
+   Ausgeblendet bleibt sie der Eingangsort des Bereichs (eingangOf) und ist über das Menü am Pfeil erreichbar
+   (peekColumn). Eingestellt wird es im Menü des Bereichs (Overlay und Rechtsklick) oder an der Sammlung selbst. */
+// Verändert die sichtbaren Spalten und bleibt dabei auf der Spalte, die gerade zu sehen ist
+function keepCurrentColumn(change) {
+ const here = columnsOf(getBereich(state.openCat))[currentColumn];
+ change();
+ currentColumn = Math.max(0, columnsOf(getBereich(state.openCat)).indexOf(here));
+}
+function setSammlungShown(bereichId, shown) {
  const bereich = getBereich(bereichId);
- const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
- if (!kategorie) return;
- if (kategorie.hidden) delete kategorie.hidden;
- else kategorie.hidden = true;
- state.openCat = bereichId;
- const index = columnsOf(bereich).indexOf(kategorie);
- currentColumn = Math.max(0, index);
+ if (!bereich) return;
+ undoSnapshot = snapshot();
+ keepCurrentColumn(() => {
+  let sammlung = sammlungOf(bereich);
+  if (!sammlung) {
+   // wurde früher gelöscht: neu anlegen
+   sammlung = newSammlung();
+   bereich.subs.unshift(sammlung);
+   bereich.sammlung = true;
+  }
+  peekedColumns.delete(sammlung.id);
+  if (shown) delete sammlung.hidden; else sammlung.hidden = true;
+ });
  save();
  render();
- if (index >= 0) goToColumn(index, true);
+ const name = esc(sammlungOf(bereich).name);
+ if (state.openCat === bereichId && state.view !== 'heute') goToColumn(shown ? columnsOf(bereich).indexOf(sammlungOf(bereich)) : currentColumn);
+ toast(shown ? `„${name}“ ist eingeblendet.` : `„${name}“ ist ausgeblendet. Neues landet weiter darin.`, true, true);
+}
+const isSammlungShown = bereich => !!sammlungOf(bereich) && !sammlungOf(bereich).hidden;
+const toggleSammlung = bereichId => setSammlungShown(bereichId, !isSammlungShown(getBereich(bereichId)));
+// Beschriftung des Schalters im Menü. '' = nichts umzuschalten, weil die Sammlung die einzige Kategorie ist
+function sammlungToggleLabel(bereich) {
+ const sammlung = sammlungOf(bereich);
+ if (isSammlungShown(bereich) && bereich.subs.length < 2) return '';
+ return `${sammlung ? esc(sammlung.name) : 'Sammlung'} ${isSammlungShown(bereich) ? 'ausblenden' : 'einblenden'}`;
+}
+// Menü am Pfeil: eine ausgeblendete Kategorie ansehen, ohne sie einzublenden
+function peekColumn(bereichId, kategorieId) {
+ const bereich = getBereich(bereichId);
+ if (!bereich) return;
+ keepCurrentColumn(() => peekedColumns.add(kategorieId));
+ render();
+ const index = columnsOf(bereich).findIndex(k => k.id === kategorieId);
+ if (isNarrow()) goToColumn(index, true); else deskGoColumn(bereichId, index);
+}
+// Angesehene, eigentlich ausgeblendete Spalten verschwinden wieder, sobald ihr Bereich nicht mehr zu sehen ist
+function endPeeks() {
+ const visible = state.view === 'heute' ? [] : openBereichIds().flatMap(id => (getBereich(id)?.subs || []).map(k => k.id));
+ const gone = [...peekedColumns].filter(id => !visible.includes(id));
+ if (gone.length) keepCurrentColumn(() => gone.forEach(id => peekedColumns.delete(id)));
 }
 function setIcon(kategorie, icon) {
  if (icon) kategorie.icon = icon;
@@ -1155,7 +1201,8 @@ function kategorieMenuItemsHtml(bereich, kategorie, withNew = false) {
  return item('editsub', 'Einstellungen …') + item('kren', 'Umbenennen')
   + '<hr>' + item('kdup', 'Kategorie duplizieren …')
   + (withNew ? `<button role="menuitem" data-act="newsubat" data-id="${bereich.id}" data-after="${kategorie.id}">Neue Kategorie erstellen …</button>` : '')
-  + '<hr>' + item('kdel', 'Kategorie löschen …', 'danger');
+  + (kategorie !== sammlungOf(bereich) ? '<hr>' + item('kdel', 'Kategorie löschen …', 'danger')
+   : sammlungToggleLabel(bereich) ? '<hr>' + item('eye', sammlungToggleLabel(bereich)) : '');
 }
 // Setzt eine Kategorie an Stelle `to` (0 = ganz links). Die Reihenfolge der Spalten ist einfach die
 // Reihenfolge in bereich.subs und wird damit gespeichert und in der Sicherung mitgenommen.
@@ -1172,7 +1219,8 @@ function moveKategorie(bereichId, kategorieId, to, hasSnapshot) {
  const [kategorie] = visible.splice(from, 1);
  visible.splice(to, 0, kategorie);
  let next = 0;
- bereich.subs = bereich.subs.map(k => k.hidden ? k : visible[next++]);
+ const isVisible = new Set(visible);
+ bereich.subs = bereich.subs.map(k => isVisible.has(k) ? visible[next++] : k);
  state.openCat = bereichId;
  currentColumn = to;
  save();

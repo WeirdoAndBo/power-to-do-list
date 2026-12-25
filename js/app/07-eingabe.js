@@ -553,7 +553,8 @@ function startKategorieRename(bereichId, kategorieId) {
  if (!kategorie) return;
  const head = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"] .col[data-area="${CSS.escape(kategorieId)}"] > .colhead h2`);
  renameInPlace(head, kategorie.name, 'Name der Kategorie', text => { kategorie.name = text; },
-  { onMenu: () => kategorieActions(bereichId, kategorieId), onDelete: () => deleteKategorie(bereichId, kategorieId) });
+  { onMenu: () => kategorieActions(bereichId, kategorieId),
+   onDelete: kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });
 }
 // Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace). Daneben ⋯ (Overlay todoActions) und Mülleimer.
 // Auf der Karte zusätzlich „+ To-Do davor“ (über dem To-Do), „+ To-Do danach“ und „+ To-Do parallel“
