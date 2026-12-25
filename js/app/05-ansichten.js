@@ -685,8 +685,8 @@ function cardColumnHtml(bereich, kategorie) {
 }
 // Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).
-// Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen weicht das
-// „+“ links einem Haken rechts (der macht dasselbe wie Enter), wie bei der Schnelleingabe.
+// Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen steht
+// der Text oben, darunter das „+“ und rechts ein Haken (macht dasselbe wie Enter), wie bei der Schnelleingabe.
 function colNewHtml(bereich, kategorie) {
  return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
   + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="done"`

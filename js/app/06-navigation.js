@@ -26,7 +26,8 @@ const menuKey = el => el && el.dataset ? `${el.dataset.act || ''}:${el.dataset.i
 // Ist der Knopf ein ⋯ (drei Punkte), geht das Menü von den Punkten aus auf: Die Punkte liegen dann rechts oben
 // im Menü, genau an ihrer alten Stelle (passt es unten nicht hin, rechts unten und das Menü geht nach oben auf).
 const isDotsButton = el => !!el && el.querySelectorAll(':scope > svg circle').length === 3;
-function openPopMenu(anchor, html, label) {
+// takeFocus = false: der Cursor bleibt, wo er ist (Menü am „+“ beim Tippen, sonst ginge die Tastatur zu)
+function openPopMenu(anchor, html, label, takeFocus = true) {
  const key = menuKey(anchor);
  const wasOpen = !!document.querySelector('.ctxmenu') && popMenuKey === key;
  closeKatMenu();
@@ -47,7 +48,7 @@ function openPopMenu(anchor, html, label) {
  menu.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px';
  const top = Math.max(8, Math.min(r.top, innerHeight - menu.offsetHeight - 8));
  menu.style.top = top + 'px';
- menu.querySelector('button')?.focus({ preventScroll: true });
+ if (takeFocus) menu.querySelector('button')?.focus({ preventScroll: true });
 }
 function placeDotsMenu(menu, anchor, r) {
  const pad = 6;
@@ -364,6 +365,7 @@ function placeDockAboveKeyboard() {
  document.documentElement.style.setProperty('--kb', covered + 'px');
  // Fokusmodus: Frage und Linie stehen in der Mitte, die mit der Tastatur schrumpft. Beim Tippen sichtbar halten
  if (covered && document.activeElement?.matches('#fokus .fkdavorin')) document.activeElement.scrollIntoView({ block: 'nearest' });
+ followKindMenu();
 }
 window.visualViewport?.addEventListener('resize', placeDockAboveKeyboard);
 window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
@@ -375,15 +377,18 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 // die Tastatur bleibt offen. Läuft über die Verteilerstelle in 13-ereignisse.js.
 function keepFocusOnFieldButtons(event) {
  if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu, .fabok, .cnok, .cnplus, .fabplus, .kindmenu')) event.preventDefault();
+ // Freie Fläche im aufgeklappten Feld (neben „+“ und Haken) genauso
+ else if (event.target.matches?.('.qfield, .fabfield')) event.preventDefault();
 }
-// Solange das Feld aktiv ist (oder Text darin steht), weicht das „+“ links einem Haken rechts.
-// Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: das „+“ ist zurück.
+// Solange das Feld aktiv ist (oder Text darin steht), ist es zweizeilig: Text oben, darunter „+“ und Haken.
+// Der Haken macht dasselbe wie die Fertig-Taste der Tastatur. Leeres Feld und Fokus weg: wieder eine Zeile.
 // Der Fokus auf einem Pfeil daneben zählt nicht.
 function syncQuickTyping() {
  const bar = $('#qbar');
  const input = $('#qin');
  if (!bar || !input) return;
  bar.classList.toggle('qtyping', document.activeElement === input || !!input.value);
+ syncDockHeight();
  markQuickTarget();
 }
 // Der sichtbare der beiden Knöpfe (für das Menü „Zu welchem Bereich?“)
@@ -477,7 +482,7 @@ function setFabOpen(on, focus = true) {
  }
  syncFabTyping();
 }
-// Beim Tippen (oder mit Text im Feld) weicht das „+“ links dem Haken rechts
+// Beim Tippen (oder mit Text im Feld) ist die Zeile aufgeklappt: Text oben, darunter „+“ und Haken
 function syncFabTyping() {
  document.querySelectorAll('.fabfield').forEach(field => {
   const input = field.querySelector('.fabin');

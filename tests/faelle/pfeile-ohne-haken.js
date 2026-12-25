@@ -1,4 +1,4 @@
-// Handy: Links in der Eingabezeile steht das „+“. Der Haken rechts kommt erst, wenn das Feld selbst aktiv ist oder
+// Handy: Links in der Eingabe steht immer das „+“. Der Haken rechts kommt erst, wenn das Feld selbst aktiv ist oder
 // Text darin steht, nicht schon, weil ein Pfeil daneben angetippt wurde (er hat danach den Fokus).
 test('Pfeile neben der Eingabezeile zeigen nicht den Haken statt des Plus', async () => {
  const visible = sel => $(sel).offsetParent !== null;
