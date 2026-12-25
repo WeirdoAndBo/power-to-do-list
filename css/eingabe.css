@@ -83,14 +83,15 @@
 }
 /* ---------- Beim Tippen aufgeklappt (ohne Outline: der Cursor und die zweite Zeile zeigen, dass das Feld aktiv ist) ----------
    Alle Eingaben (Schnelleingabe, Zeilen am runden „+“, Feld am Spaltenende) werden zweizeilig, solange der Cursor darin
-   steht oder Text drin ist: oben der Text über die ganze Breite, darunter links das „+“ (Art wählen) und rechts der Haken. */
-.qbar.qtyping .qfield,.fabfield.typing,.colnew:has(input:focus),.colnew:has(input:not(:placeholder-shown)){flex-wrap:wrap;height:auto}
-.qbar.qtyping .qfield,.fabfield.typing{padding:2px 0 5px}
-.qbar.qtyping .qin,.fabfield.typing .fabin,.colnew:has(input:focus) input,.colnew input:not(:placeholder-shown){order:-1;flex:1 0 100%}
-.qbar.qtyping .qin,.fabfield.typing .fabin{padding:0 16px}
+   steht (.fopen, syncOpenFields in js/app/06-navigation.js): oben der Text über die ganze Breite, darunter links das „+“
+   (Art wählen) und rechts der Haken. Sonst sind sie einzeilig; steht noch Text darin, bleibt der Haken rechts. */
+.fopen.fopen.fopen{flex-wrap:wrap;height:auto}
+.fopen:is(.qfield,.fabfield){padding:2px 0 5px}
+.fopen.fopen>input{order:-1;flex:1 0 100%}
+.fopen.fopen:is(.qfield,.fabfield)>input{padding:0 16px}
 .qbar.qtyping .qok,.fabfield.typing .fabok,.colnew:has(input:focus) .cnok,.colnew:has(input:not(:placeholder-shown)) .cnok{display:flex;margin-left:auto}
 /* Pfeile daneben bleiben unten neben „+“ und Haken */
-.qbar.qtyping .qrow{align-items:flex-end}
+.qrow:has(.fopen){align-items:flex-end}
 .qok,.fabok,.cnok{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 
 /* ---------- Runder „+“-Knopf mit den Eingabezeilen (Desktop) ----------
@@ -220,8 +221,8 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
   padding:0 6px;min-height:42px;gap:6px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--nf) var(--nfb),transparent);
   background:transparent;box-shadow:none;color:var(--nf);cursor:text;transition:background .15s,border-color .15s,box-shadow .15s}
  .colnew.colnew.colnew:hover{background:color-mix(in srgb,var(--nf) 8%,transparent)}
- .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid;padding-bottom:6px}
- .colnew.colnew.colnew:has(input:focus){padding-bottom:6px}
+ .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid}
+ .colnew.colnew.colnew.fopen{padding-bottom:6px}
  .colnew.colnew.colnew:has(input:focus){background:var(--card);color:var(--ink);border:1.5px solid transparent;box-shadow:var(--shadow)}
  .colnew .colnewin.colnewin,.colnew .daynewin.daynewin{height:40px;padding:0 4px;border:0;border-radius:0;
   background:none;color:inherit;box-shadow:none;cursor:text}

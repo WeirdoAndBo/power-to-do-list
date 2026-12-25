@@ -2,12 +2,14 @@
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
 /* ---------- Start: Daten laden, ggf. neuen Tag beginnen, anzeigen ---------- */
 // version-d: Die Eingabetaste der Handy-Tastatur heißt überall gleich („Fertig“ bzw. Haken), nie „Senden“ oder
-// „Öffnen“. Ein freies Wort wie „OK“ erlaubt der Browser nicht. Neue Felder bekommen es auch ohne eigenes Attribut.
+// „Öffnen“. Nur die Eingaben für neue To-Dos haben die normale Eingabetaste: „Fertig“ schließt am Handy die Tastatur,
+// dort soll man aber gleich das nächste To-Do tippen können. Ein freies Wort wie „OK“ erlaubt der Browser nicht. Neue Felder bekommen es auch ohne eigenes Attribut.
 const TEXT_FIELDS = 'input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=number],textarea';
 function setDoneKeys(root) {
  if (!root.querySelectorAll) return;
- if (root.matches(TEXT_FIELDS)) root.setAttribute('enterkeyhint', 'done');
- root.querySelectorAll(TEXT_FIELDS).forEach(field => field.setAttribute('enterkeyhint', 'done'));
+ const mark = field => field.setAttribute('enterkeyhint', field.matches(ENTRY_FIELDS) ? 'enter' : 'done');
+ if (root.matches(TEXT_FIELDS)) mark(root);
+ root.querySelectorAll(TEXT_FIELDS).forEach(mark);
 }
 setDoneKeys(document.body);
 new MutationObserver(changes => changes.forEach(change => change.addedNodes.forEach(setDoneKeys)))
