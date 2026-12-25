@@ -81,7 +81,7 @@
  .qok{flex:none;width:36px;height:36px;margin-right:5px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
  .qok svg{display:block}
 }
-/* ---------- Beim Tippen aufgeklappt ----------
+/* ---------- Beim Tippen aufgeklappt (ohne Outline: der Cursor und die zweite Zeile zeigen, dass das Feld aktiv ist) ----------
    Alle Eingaben (Schnelleingabe, Zeilen am runden „+“, Feld am Spaltenende) werden zweizeilig, solange der Cursor darin
    steht oder Text drin ist: oben der Text über die ganze Breite, darunter links das „+“ (Art wählen) und rechts der Haken. */
 .qbar.qtyping .qfield,.fabfield.typing,.colnew:has(input:focus),.colnew:has(input:not(:placeholder-shown)){flex-wrap:wrap;height:auto}
@@ -131,7 +131,6 @@
  --fshadow:0 0 0 1px light-dark(rgb(20 25 30/.14),transparent),0 1px 3px light-dark(rgb(20 25 30/.08),transparent),0 6px 18px light-dark(rgb(20 25 30/.12),var(--fsd));
  box-shadow:var(--fshadow)}
 .qfield{--fshadow:0 1px 4px light-dark(rgb(20 25 30/.1),transparent),0 6px 18px light-dark(transparent,var(--fsd))}
-.qfield:focus-within,.fabfield:focus-within{box-shadow:var(--fshadow),0 0 0 3px color-mix(in srgb,var(--c) 60%,transparent)}
 .qin::placeholder{color:light-dark(color-mix(in srgb,var(--mute) 70%,transparent),color-mix(in srgb,var(--accInk) 45%,transparent))}
 .fabin::placeholder{color:light-dark(var(--mute),color-mix(in srgb,var(--accInk) 50%,transparent))}
 
@@ -160,8 +159,8 @@
 
 /* ---------- Feld „Neues To-Do“ am Ende einer Spalte (Übersicht und Tagesplan) ----------
    Desktop: Feld am Ende jeder Spalte der Übersicht (.colnew) und unter jeder Tagesspalte (.colnew.daynew).
-   Ein gestricheltes Feld, so breit wie die To-Dos, links das „+“ im Feld. Beim Tippen weiß mit Rand in der
-   Bereichsfarbe, zweizeilig mit Haken rechts. Beide Felder teilen sich die Regeln, nur die Farbe ist anders:
+   Ein gestricheltes Feld, so breit wie die To-Dos, links das „+“ im Feld. Beim Tippen weiß ohne Rand,
+   zweizeilig mit Haken rechts. Beide Felder teilen sich die Regeln, nur die Farbe ist anders:
    --nf = Schrift, Rand und Tönung beim Drüberfahren, --nfb = wie kräftig der gestrichelte Rand ist. */
 .colnew,.colins{display:none}
 /* Feld „+ Neues To-Do“ am Ende jeder Spalte */
@@ -223,8 +222,7 @@ body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
  .colnew.colnew.colnew:hover{background:color-mix(in srgb,var(--nf) 8%,transparent)}
  .colnew.colnew.colnew:has(input:not(:placeholder-shown)){border-style:solid;padding-bottom:6px}
  .colnew.colnew.colnew:has(input:focus){padding-bottom:6px}
- .colnew.colnew.colnew:has(input:focus){background:var(--card);color:var(--ink);border:1.5px solid var(--c);box-shadow:var(--shadow)}
- .colnew.colnew.colnew.daynew:has(input:focus){border-color:color-mix(in srgb,var(--mute) 80%,var(--ink))}
+ .colnew.colnew.colnew:has(input:focus){background:var(--card);color:var(--ink);border:1.5px solid transparent;box-shadow:var(--shadow)}
  .colnew .colnewin.colnewin,.colnew .daynewin.daynewin{height:40px;padding:0 4px;border:0;border-radius:0;
   background:none;color:inherit;box-shadow:none;cursor:text}
  .colnew .colnewin.colnewin:focus::placeholder,.colnew .daynewin.daynewin:focus::placeholder{color:var(--mute)}
