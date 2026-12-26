@@ -418,17 +418,18 @@ body.dnd .ins,body.treedrag .ins,body.dnd .insroot.last .ins,body.treedrag .insr
 /* Beide Symbole in der Schriftfarbe mit einem Hauch Bereichsfarbe: auch bei hellen Farben gut zu sehen */
 :is(.t,.chd).editing>:is(.editpen,.editdel){color:color-mix(in srgb,var(--c,var(--ink)) 30%,var(--ink));opacity:1}
 .card h3 .t.editing>.editpen+.editdel,.tc .chd.editing .editdel{margin-left:0}
-.eline{display:flex;align-items:center;gap:8px;width:calc(100% - 58px);margin:3px 12px 3px 46px;font-size:13px;font-weight:600;text-align:left;color:color-mix(in srgb,var(--c) 75%,var(--ink));position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0;--lc:color-mix(in srgb,var(--c) 40%,var(--card))}
+.eline{display:flex;align-items:center;gap:8px;width:calc(100% - 58px);margin:3px 12px 3px 46px;font-size:13px;font-weight:500;text-align:left;color:color-mix(in srgb,var(--c) 75%,var(--ink));position:relative;justify-content:flex-start;min-height:32px;padding:0;background:none;border-radius:0;--lc:color-mix(in srgb,var(--c) 40%,var(--card))}
 .eline.eparallel{width:calc(100% - 24px);margin-left:12px}
 .eline span{flex:none;border-radius:50%;display:grid;place-items:center;line-height:1;width:16px;height:16px;font-size:14px;color:inherit}
 .tinsrow{padding:4px 12px 4px 46px}
 .tins{height:12px;margin:-6px 0}
 .linkbtn.editdots svg{width:18px;height:18px}
 /* Linie und Rand der Pille in der Farbe des Kartenkopfs. Die Pille ist nicht ausgefüllt, nur gestrichelt umrandet; ihr
-   Hintergrund ist der der Karte, damit die Linie nicht durch die Schrift läuft. (.rowins schwebt über anderem und bleibt gefüllt.) */
+   Hintergrund ist der der Karte, damit die Linie nicht durch die Schrift läuft. Schrift dünner und blasser als der Text des To-Dos, damit sie
+   sich davon abhebt. (.rowins schwebt über anderem und bleibt gefüllt.) */
 .eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed var(--lc)}
-.eline em{position:relative;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;font-style:normal;
- color:var(--ink);background:var(--card);border:1.5px dashed var(--lc);box-shadow:0 0 0 3px var(--card)}
+.eline em{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px 0 6px;border-radius:999px;font-style:normal;
+ color:color-mix(in srgb,var(--ink) 68%,var(--card));background:var(--card);border:1.5px dashed var(--lc);box-shadow:0 0 0 3px var(--card)}
 /* Beim Ziehen unsichtbar, der Platz bleibt, damit nichts unter dem Finger wegrutscht */
 body:is(.dnd,.treedrag) .eline{visibility:hidden}
 .eline:hover,.eline:focus-visible{background:none}

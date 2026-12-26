@@ -23,6 +23,10 @@ test('„+“-Linien nach einem Tipp und beim Drüberfahren in der Farbe des Kar
    const pills = $$('.tc[data-id="CQ"] .eline em');
    expect(pills.length >= 2, `Modus ${theme}: ein Tipp zeigt keine „+“-Linien`);
    pills.forEach(em => pruefe(em, `Modus ${theme}, Knopf nach einem Tipp`, head));
+   // Schrift dünner und blasser als der Text des To-Dos
+   const todo = win.getComputedStyle(titleOf('q1')), knopf = win.getComputedStyle(pills[0]);
+   expect(+knopf.fontWeight <= 500 && knopf.color !== todo.color, `Modus ${theme}: Schrift im Knopf hebt sich nicht vom To-Do ab (${knopf.fontWeight}, ${knopf.color})`);
+   expect(pills[0].getBoundingClientRect().height >= 27, `Modus ${theme}: Knopf zu niedrig`);
    const dash = win.getComputedStyle($('.tc[data-id="CQ"] .eline'), '::before').borderTopColor;
    expect(dash === head, `Modus ${theme}: Linie ${dash} statt Kopffarbe ${head}`);
    // Schwebende Linie am Desktop: gleiche Gestaltung (die App legt sie beim Drüberfahren in die Spalte)
