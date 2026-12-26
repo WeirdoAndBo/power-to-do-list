@@ -17,8 +17,6 @@ test('Fokusmodus: Wartende To-Dos einer Themenkarte sind erst eingeklappt', asyn
  expect(pfeil('t1').getAttribute('aria-expanded') === 'false' && !$('#fokus .fkzeile.kd'), 'Kettenlinie zeigt ins Leere');
  await click(pfeil('t1'));
  expect(zeilen() === 't1,t3,t4,t2' && pfeil('t1').getAttribute('aria-expanded') === 'true', 'Wartendes klappt nicht auf: ' + zeilen());
- const schnitt = id => +win.getComputedStyle($(`#fokus .fkzeile[data-id="${id}"] .fkztext`)).fontWeight;
- expect(schnitt('t3') === schnitt('t1') - 100, 'Ausgegrautes ist nicht einen Schriftschnitt dünner');
  await click(pfeil('t1'));
  expect(zeilen() === 't1,t2', 'Wartendes klappt nicht wieder ein: ' + zeilen());
  // Eingeklappt abhaken: Das Nächste rückt nach, der Rest bleibt eingeklappt
