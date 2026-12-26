@@ -54,6 +54,11 @@ async function dblclick(sel) {
  el.click();
  await sleep(60);
 }
+// Einmal auf den Text eines To-Dos tippen und warten, bis die „+“-Linien da sind (sie warten auf einen zweiten Tipp)
+async function plusLinien(sel) {
+ await click(sel);
+ await sleep(450);
+}
 // Übersicht mit aufgeklapptem Ziel g1 (Unter-To-Dos sichtbar)
 async function zeigeG1Offen() {
  await zeige(false);
@@ -995,7 +1000,7 @@ test('Karte am farbigen Rand oben an eine andere Stelle der Spalte ziehen', asyn
   expect(before.length === 2, 'Zweite Karte fehlt');
   // 1.1.7: Fortschrittslinie gibt es nur mit Themenkopf. 1.1.12: Ein paralleles To-Do macht die Karte zur Themenkarte.
   const single = $(`.card[data-id="${before[1]}"] .titem`).dataset.id;
-  await dblclick(titleOf(single));
+  await plusLinien(titleOf(single));
   await click('.eline.eparallel');
   $('.tinsrow .tinput').value = 'Nebenher';
   await pressKey($('.tinsrow .tinput'), 'Enter');
@@ -1901,15 +1906,11 @@ test('Alte Karten werden umgestellt: Unter-To-Dos oben, das Haupt-To-Do als letz
  expect($('.titem[data-id="g1"] .today'), 'Planungsschalter fehlt');
  await freshApp();
 });
-test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel', async () => {
+test('Einmal tippen: + davor / danach / parallel legt an der richtigen Stelle an', async () => {
  await zeige(false);
- await dblclick(titleOf('b'));
+ await plusLinien(titleOf('b'));
  expect($('.eline.ebefore') && $('.eline.eafter') && $('.eline.eparallel'), '„+“-Linien fehlen');
- expect($('.titem[data-id="b"] .editpen') && $('.titem[data-id="b"] .editdel'), 'Stift oder Mülleimer fehlt');
- // Text ändern und gleich auf „+ danach“: speichert und öffnet das Feld in einem Schritt
- $('.titem[data-id="b"] .tinput').value = 'Text gut überlegen';
  await click('.eline.eafter');
- expect(getTaskTitle('b') === 'Text gut überlegen', 'Geänderter Text wurde nicht gespeichert');
  let input = $('.tinsrow .tinput');
  expect(input && doc.activeElement === input, 'Feld für „danach“ ist nicht offen');
  input.value = 'Danach 1';
@@ -1923,7 +1924,7 @@ test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel', as
  expect(d1.needs.join() === 'b' && d2.needs.join() === d1.id && saved().tasks.g1.needs.includes(d2.id), 'Kette b → Danach 1 → Danach 2 → g1 stimmt nicht');
  expect($(`.titem[data-id="${d1.id}"]`).classList.contains('wait'), '„Danach 1“ ist nicht ausgegraut');
  // davor
- await dblclick(titleOf('b'));
+ await plusLinien(titleOf('b'));
  await click('.eline.ebefore');
  $('.tinsrow .tinput').value = 'Davor';
  await pressKey($('.tinsrow .tinput'), 'Enter');
@@ -1931,7 +1932,7 @@ test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel', as
  const v = todos().find(t => t.t === 'Davor');
  expect(saved().tasks.b.needs.includes(v.id) && v.ord < saved().tasks.b.ord, '„Davor“ steht nicht vor b in der Kette');
  // 1.8.5: parallel an einem Glied mitten in der Kette: zweiter Zweig, „Danach 1“ wartet auf b und auf das neue
- await dblclick(titleOf('b'));
+ await plusLinien(titleOf('b'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Nebenher';
  await pressKey($('.tinsrow .tinput'), 'Enter');
@@ -1942,7 +1943,7 @@ test('Doppeltipp: kleiner Bearbeitungsmodus mit + davor / danach / parallel', as
  const pEl = $(`.titem[data-id="${p.id}"]`);
  expect(!pEl.classList.contains('lku') && pEl.style.getPropertyValue('--d') === '1' && $(`.titem[data-id="${d1.id}"]`).classList.contains('lku'), 'Zusammenführung nicht eingerückt oder ohne Linie');
  // parallel am Ende der Kette: ganz unabhängig, darunter
- await dblclick(titleOf('g1'));
+ await plusLinien(titleOf('g1'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Ganz unabhängig';
  await pressKey($('.tinsrow .tinput'), 'Enter');
@@ -2076,7 +2077,7 @@ test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), 
  const cardId = cardIdOf('g8');
  const cardEl = () => $(`.tc[data-id="${cardId}"]`);
  expect(!$('.cmenu') && !cardEl().querySelector('.chd'), 'Einzelnes To-Do hat noch ein Kartenmenü oder einen Kopf');
- await dblclick(titleOf('g8'));
+ await plusLinien(titleOf('g8'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Posteingang sortieren';
  await pressKey($('.tinsrow .tinput'), 'Enter');
@@ -2316,7 +2317,7 @@ test('1.1.11: Alte helle Bereichsfarben werden ruhiger; Erledigtes steht auf Kar
  expect(row && row.querySelector('.hlabel') && row.querySelector('.hlabel').textContent === 'Thema', 'Erledigtes steht nicht auf einer Karte mit Thema darunter');
  expect(win.getComputedStyle(row.querySelector('.dt')).textDecorationLine.includes('line-through'), 'Text ist nicht durchgestrichen');
 });
-test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitungsmodus', async () => {
+test('Handy: kein „+“ zwischen den To-Dos, ein Tipp zeigt die „+“-Linien, Doppeltipp bearbeitet', async () => {
  await freshApp();
  frame.style.width = '360px';
  await sleep(200);
@@ -2324,8 +2325,9 @@ test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitun
   await zeige(false);
   expect(!$$('.tins').some(x => x.offsetParent !== null) || !win.matchMedia('(hover:none)').matches, '„+“ zwischen To-Dos ist am Handy sichtbar');
   expect(doc.documentElement.scrollWidth <= win.innerWidth + 1, 'Seite ist breiter als der Bildschirm');
-  await dblclick(titleOf('c'));
+  await plusLinien(titleOf('c'));
   expect($('.eline.eparallel') && $('.eline.eparallel').getBoundingClientRect().right <= win.innerWidth, '„+ To-Do parallel“ fehlt oder ragt heraus');
+  await dblclick(titleOf('c'));
   await pressKey($('.titem[data-id="c"] .tinput'), 'Escape');
  } finally {
   frame.style.width = '';
@@ -2336,7 +2338,7 @@ test('Handy: kein „+“ zwischen den To-Dos, Doppeltipp öffnet den Bearbeitun
 test('1.1.2: zweimal „davor“ hintereinander kommt jeweils vor das eben angelegte To-Do', async () => {
  await freshApp();
  await zeige(false);
- await dblclick(titleOf('b'));
+ await plusLinien(titleOf('b'));
  await click('.eline.ebefore');
  $('.tinsrow .tinput').value = 'Davor 1';
  await pressKey($('.tinsrow .tinput'), 'Enter');

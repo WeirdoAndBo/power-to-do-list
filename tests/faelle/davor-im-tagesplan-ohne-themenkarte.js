@@ -3,7 +3,7 @@
 test('To-Do davor im Tagesplan macht keine Themenkarte', async () => {
  localStorage.setItem(KEY, JSON.stringify(fokusData()));
  await loadApp();
- await dblclick('#daylist .titem[data-id="u"] .t');
+ await plusLinien('#daylist .titem[data-id="u"] .t');
  await click('.eline.ebefore');
  $('.tinsrow .tinput').value = 'Reisedaten klären';
  await pressKey($('.tinsrow .tinput'), 'Enter');
@@ -18,7 +18,7 @@ test('To-Do davor im Tagesplan macht keine Themenkarte', async () => {
  const karte = () => $('#acc .tc[data-id="FU"]');
  expect(karte() && !karte().querySelector('.chd') && karte().querySelectorAll('.titem').length === 2, 'In der Übersicht stehen die beiden nicht auf einer Karte ohne Kopf');
  // In der Übersicht etwas Drittes dazu: wie immer eine Themenkarte
- await dblclick(titleOf('u'));
+ await plusLinien(titleOf('u'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Koffer packen';
  await pressKey($('.tinsrow .tinput'), 'Enter');
@@ -30,7 +30,7 @@ test('To-Do davor im Tagesplan macht keine Themenkarte', async () => {
 test('Drittes To-Do davor im Tagesplan macht eine Themenkarte', async () => {
  localStorage.setItem(KEY, JSON.stringify(fokusData()));
  await loadApp();
- await dblclick('#daylist .titem[data-id="u"] .t');
+ await plusLinien('#daylist .titem[data-id="u"] .t');
  await click('.eline.ebefore');
  for (const text of ['Reisedaten klären', 'Kalender suchen']) {
   $('.tinsrow .tinput').value = text;

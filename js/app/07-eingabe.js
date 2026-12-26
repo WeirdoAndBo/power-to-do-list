@@ -586,13 +586,13 @@ function startKategorieRename(bereichId, kategorieId) {
    onDelete: kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });
 }
 // Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace). Daneben ⋯ (Overlay todoActions) und Mülleimer.
-// Auf der Karte zusätzlich „+ To-Do davor“ (über dem To-Do), „+ To-Do danach“ und „+ To-Do parallel“
-// (darunter). Antippen speichert den Text und öffnet dort ein Eingabefeld (openTodoInsert).
+// Die „+“-Linien gehören nicht dazu, die zeigt ein einfacher Tipp (tapTodoText).
 function startRename(titleEl) {
  const task = getTask(titleEl.dataset.id);
  if (!task || titleEl.querySelector('.tinput')) return;
+ hidePlusLines();
  let becameList = false;
- const edit = editInPlace(titleEl, {
+ editInPlace(titleEl, {
   value: task.t, label: 'Text bearbeiten', empty: 'keep',
   save: text => { becameList = !isList(task) && LIST_PATTERN.test(text); task.t = text; ensureList(task); },
   after: () => {
@@ -603,21 +603,56 @@ function startRename(titleEl) {
   trash: { run: () => deleteWithUndo(task.id), label: `${task.t} löschen` }
  });
  const item = titleEl.closest('.titem');
- const card = cardOf(task);
  // auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
- if (!item || !card || item.closest('.rnext')) return;
- item.classList.add('editing');
+ if (item && cardOf(task) && !item.closest('.rnext')) item.classList.add('editing');
+}
+/* ---------- „+“-Linien an einem To-Do ----------
+   Einmal auf den Text tippen zeigt nur die Linien „+ To-Do davor“ (darüber), „+ To-Do danach“ und „+ To-Do parallel“
+   (darunter), zweimal tippen bearbeitet den Text (startRename). Die Linien warten kurz, ob ein zweiter Tipp kommt.
+   Weg gehen sie mit noch einem Tipp auf den Text, einem Tipp woanders hin, Escape oder „Zurück“. */
+const PLUS_TAP_MS = 320;
+let plusTimer = null;
+let plusTapAt = 0;           // wann zuletzt einmal auf den Text eines To-Dos getippt wurde
+const plusLines = () => document.querySelectorAll('#acc .eline');
+// true = es waren Linien zu sehen
+function hidePlusLines() {
+ clearTimeout(plusTimer);
+ const lines = plusLines();
+ lines.forEach(line => line.remove());
+ return lines.length > 0;
+}
+function tapTodoText(titleEl) {
+ clearTimeout(plusTimer);
+ if (secondTap(titleEl)) { startRename(titleEl); return; }
+ plusTapAt = Date.now();
+ const id = titleEl.dataset.id;
+ plusTimer = setTimeout(() => {
+  if (!$('#modal').hidden || activeDrag || fokusOpen() || document.querySelector('#acc .titem.editing')) return;
+  // Wurde inzwischen neu angezeigt, steht der Text in einem neuen Element
+  const title = titleEl.isConnected ? titleEl : document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .t[data-act="rename"]`);
+  const item = title && title.closest('.titem');
+  if (!item) { hidePlusLines(); return; }
+  const wasOpen = !!item.previousElementSibling?.matches('.eline');
+  hidePlusLines();
+  if (!wasOpen) showPlusLines(item, title);
+ }, PLUS_TAP_MS);
+}
+function showPlusLines(item, titleEl) {
+ const task = getTask(item.dataset.id);
+ const card = task && cardOf(task);
+ // nicht an kommenden Wiederholungen, die nur Vorschau sind
+ if (!card || item.closest('.rnext')) return;
  const line = (kind, label) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'eline e' + kind;
   b.style.setProperty('--c', item.style.getPropertyValue('--c'));
   b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
-  b.addEventListener('mousedown', event => event.preventDefault());
   b.addEventListener('pointerdown', event => event.stopPropagation());
   b.addEventListener('click', event => {
    event.stopPropagation();
-   edit.commit();
+   // Langsamer Doppeltipp: Die Linie ist gerade erst unter den Finger gerutscht, gemeint war der Text
+   if (Date.now() - plusTapAt < DOUBLE_TAP_MS) { startRename(titleEl); return; }
    openTodoInsert(card.id, kind, task.id);
   });
   return b;
@@ -625,6 +660,12 @@ function startRename(titleEl) {
  item.before(line('before', 'To-Do davor'));
  item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
 }
+// Tipp woanders hin: Linien weg. Erst nach kurzer Wartezeit, damit beim Doppeltippen nichts unter dem Finger wegrutscht.
+document.addEventListener('click', event => {
+ if (event.target.closest?.('[data-act="rename"], .eline')) return;
+ clearTimeout(plusTimer);
+ if (plusLines().length) plusTimer = setTimeout(hidePlusLines, PLUS_TAP_MS);
+}, true);
 // Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
 // Daneben ⋯ (Overlay der Karte) und Mülleimer (ganze Karte löschen).
 function startHeadEdit(cardId) {
@@ -743,7 +784,7 @@ function openTodoInsert(cardId, kind, refId) {
  input.addEventListener('blur', () => finish(true));
  input.addEventListener('click', event => event.stopPropagation());
 }
-// Neues To-Do aus dem Bearbeitungsmodus im Tagesplan kommt an denselben Tag wie das To-Do, an dem es
+// Neues To-Do über die „+“-Linien im Tagesplan kommt an denselben Tag wie das To-Do, an dem es
 // angelegt wurde, und an dieselbe Stelle: davor = übernimmt den Platz der Tageskarte (das bisherige hängt jetzt
 // darunter), danach = hängt in derselben Tageskarte, parallel = eigene Tageskarte direkt hinter dieser (dayCardTask).
 function planInsertedLikeRef(task, ref, kind, dayCardTask) {

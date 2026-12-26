@@ -1,6 +1,6 @@
-// „+“-Linien im Bearbeitungsmodus (.eline) und die schwebende Linie am Desktop (.rowins) haben die Farbe des
+// „+“-Linien nach einem Tipp auf den Text (.eline) und die schwebende Linie am Desktop (.rowins) haben die Farbe des
 // Kartenkopfs; Schrift und Plus sind schwarz oder weiß. Im hellen und im dunklen Modus.
-test('„+“-Linien beim Bearbeiten und beim Drüberfahren in der Farbe des Kartenkopfs', async () => {
+test('„+“-Linien nach einem Tipp und beim Drüberfahren in der Farbe des Kartenkopfs', async () => {
  const own = localStorage.getItem('powerliste-theme');
  frame.style.width = '1100px';
  await sleep(200);
@@ -11,9 +11,9 @@ test('„+“-Linien beim Bearbeiten und beim Drüberfahren in der Farbe des Kar
    localStorage.setItem(KEY, JSON.stringify(gapData()));
    await loadApp();
    const head = win.getComputedStyle($('.tc[data-id="CQ"] .chd')).backgroundColor;
-   await dblclick(titleOf('q1'));
+   await plusLinien(titleOf('q1'));
    const pills = $$('.tc[data-id="CQ"] .eline em');
-   expect(pills.length >= 2, `Modus ${theme}: Bearbeitungsmodus zeigt keine „+“-Linien`);
+   expect(pills.length >= 2, `Modus ${theme}: ein Tipp zeigt keine „+“-Linien`);
    pills.forEach(em => {
     const cs = win.getComputedStyle(em);
     expect(cs.backgroundColor === head, `Modus ${theme}: Pille ${cs.backgroundColor} statt Kopffarbe ${head}`);

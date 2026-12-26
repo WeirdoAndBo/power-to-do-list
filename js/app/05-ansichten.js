@@ -621,7 +621,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // Leere Themenkarte: eine „+“-Linie für das nächste To-Do, am Handy und am Desktop. Leer heißt: kein To-Do, das
  // in der Karte zu sehen wäre (noch keins angelegt oder alle abgehakt und unter „Erledigt“). Kommt ein erledigtes
  // To-Do zurück, ist die Linie wieder weg.
- // Karten mit To-Dos bekommen neue To-Dos wie gewohnt über den Bearbeitungsmodus („+ davor/danach/parallel“).
+ // Karten mit To-Dos bekommen neue To-Dos über einen Tipp auf den Text („+ davor/danach/parallel“).
  const addLine = theme && !closed && !card.done && !all.some(t => !t.done || doneUntilNext(t))
   // Aussehen wie die schwebende „+“-Linie am Desktop (.rowins): gestrichelt, „+“ im Kreis, Farbe wie der Kartenkopf
   ? `<button type="button" class="tadd" data-act="tins" data-card="${card.id}" data-after="" style="--c:${color}"`

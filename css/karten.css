@@ -395,8 +395,8 @@ body.dnd .ins,body.treedrag .ins,body.dnd .insroot.last .ins,body.treedrag .insr
 .tc:has(.tinsrow)>.tadd,body.dnd .tc>.tadd,body.treedrag .tc>.tadd{display:none}
 
 /* ---------- Bearbeitungsmodus ----------
-   Doppeltipp auf einen Text: Feld an Ort und Stelle, daneben Stift (⋯, öffnet das Overlay) und Mülleimer;
-   darüber und darunter „+ davor / danach / parallel“ als gestrichelte Linie (.eline). */
+   Doppeltipp auf einen Text: Feld an Ort und Stelle, daneben Stift (⋯, öffnet das Overlay) und Mülleimer.
+   Ein einzelner Tipp auf ein To-Do: nur die gestrichelten Linien „+ davor / danach / parallel“ (.eline). */
 /* Mülleimer im Bearbeitungsfeld, ganz rechts neben 🔗 */
 .editdel{flex:none;width:30px;height:30px;margin-left:auto;opacity:.75}
 .card h3 .t.editing>.tinput,.titem.editing .t.editing>.tinput{flex:1 1 auto}
@@ -419,6 +419,8 @@ body.dnd .ins,body.treedrag .ins,body.dnd .insroot.last .ins,body.treedrag .insr
 .eline::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed var(--lc)}
 .eline em{position:relative;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 10px 0 3px;border-radius:999px;font-style:normal;
  color:#fff;color:oklch(from var(--lc) clamp(0,(.565 - l) * 1000,1) 0 0 / 1);background:var(--lc);box-shadow:0 0 0 3px var(--card)}
+/* Beim Ziehen unsichtbar, der Platz bleibt, damit nichts unter dem Finger wegrutscht */
+body:is(.dnd,.treedrag) .eline{visibility:hidden}
 .eline:hover,.eline:focus-visible{background:none}
 .eline:hover em,.eline:focus-visible em{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--lc)}
 

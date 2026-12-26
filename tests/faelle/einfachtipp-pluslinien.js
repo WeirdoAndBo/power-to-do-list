@@ -1,0 +1,75 @@
+// Ein Tipp auf den Text eines To-Dos zeigt nur die „+“-Linien (davor, danach, parallel). Doppeltipp öffnet den
+// Bearbeitungsmodus mit Textfeld, ⋯ und Mülleimer, ohne die Linien. Übersicht und Tagesplan, Handy und Desktop.
+test('Ein Tipp zeigt nur die „+“-Linien, Doppeltipp nur das Bearbeiten', async () => {
+ const breite = frame.style.width;
+ await freshApp();
+ try {
+  for (const width of ['390px', '1200px']) {
+   frame.style.width = width;
+   frame.style.maxWidth = 'none';
+   await sleep(150);
+   await zeige(false);
+   for (const ansicht of ['Übersicht', 'Tagesplan']) {
+    if (ansicht === 'Tagesplan') {
+     win.eval(`setToday('b', true); save(); setView('heute')`);
+     await sleep(100);
+    }
+    const wo = `${ansicht}, ${width}`;
+    const item = () => $('#acc .titem[data-id="b"]:not(.mirror)');
+    const text = () => item().querySelector('.t');
+    const vorher = win.eval('snapshot()');
+    await plusLinien(text());
+    expect($$('.eline').length === 3 && item().previousElementSibling.matches('.ebefore') && item().nextElementSibling.matches('.eafter'), `Die drei Linien stehen nicht um das To-Do (${wo})`);
+    expect(!$('.tinput:not(.linput)') && !$('.editdots, .editdel') && !modalOpen(), `Ein Tipp zeigt mehr als die Linien (${wo})`);
+    // Tipp auf ein anderes To-Do: Linien ziehen um
+    const anderes = $$('#acc .titem:not(.mirror)').find(x => x.dataset.id !== 'b');
+    if (anderes) {
+     const id = anderes.dataset.id;
+     await plusLinien(anderes.querySelector('.t'));
+     expect($$('.eline').length === 3 && $('.ebefore').nextElementSibling.dataset.id === id, `Linien ziehen nicht zum anderen To-Do um (${wo})`);
+     await plusLinien(text());
+    }
+    // Doppeltipp bei offenen Linien: nur noch der Bearbeitungsmodus
+    await sleep(100);
+    await dblclick(text());
+    expect(!$('.eline'), `Beim Bearbeiten stehen noch „+“-Linien da (${wo})`);
+    expect(item().querySelector('.tinput') && item().querySelector('.editdots') && item().querySelector('.editdel'), `Textfeld, ⋯ oder Mülleimer fehlt (${wo})`);
+    await sleep(450);
+    expect(!$('.eline') && item().querySelector('.tinput'), `Nach dem Doppeltipp kommen doch noch Linien (${wo})`);
+    await pressKey(item().querySelector('.tinput'), 'Escape');
+    expect(win.eval('snapshot()') === vorher, `Tippen allein ändert etwas (${wo})`);
+   }
+  }
+ } finally {
+  frame.style.width = breite;
+  frame.style.maxWidth = '';
+  await freshApp();
+ }
+});
+test('„+“-Linien gehen weg: noch ein Tipp, Tipp daneben, Escape', async () => {
+ await freshApp();
+ await zeige(false);
+ const text = () => titleOf('b');
+ await plusLinien(text());
+ await plusLinien(text());
+ expect(!$('.eline'), 'Zweiter langsamer Tipp auf den Text schließt die Linien nicht');
+ await plusLinien(text());
+ expect($('.eline'), 'Linien gehen danach nicht wieder auf');
+ await plusLinien($('header') || doc.body);
+ expect(!$('.eline'), 'Tipp daneben schließt die Linien nicht');
+ await plusLinien(text());
+ await pressKey(text(), 'Escape');
+ expect(!$('.eline'), 'Escape schließt die Linien nicht');
+ await freshApp();
+});
+test('Langsamer Doppeltipp, der auf einer eben erschienenen Linie landet, bearbeitet', async () => {
+ await freshApp();
+ await zeige(false);
+ titleOf('b').click();
+ while (!$('.eline')) await sleep(5);
+ $('.eline.ebefore').click();
+ await sleep(30);
+ expect(!$('.tinsrow') && $('.titem[data-id="b"] .tinput'), 'Statt zu bearbeiten wird ein To-Do davor angelegt');
+ await pressKey($('.titem[data-id="b"] .tinput'), 'Escape');
+ await freshApp();
+});

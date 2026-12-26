@@ -113,13 +113,19 @@ const ANL_FIGS = {
   + `<div class="ad-q"><b class="ad-qplus">+</b><span class="ad-qin"><i class="h0">in „Verwaltung“</i><i class="h2">Brief an Vermieter</i></span><b class="ad-qok">✓${AD_TAP}</b></div>`,
   'Handy: Unten tippen, mit dem Haken eintragen. Es landet in der Kategorie, die gerade zu sehen ist.'),
 
+ // „+“-Linien nach einem Tipp auf den Text
+ pluslinien: () => anlFig('ad-bearb',
+  adCol('Verwaltung', adCard(
+   `<div class="ad-ins e1"><b>+</b>To-Do davor</div>`
+   + `<div class="ad-row">${adCk()}<span>Steuererklärung abgeben${AD_TAP}</span></div>`
+   + `<div class="ad-ins e1"><b>+</b>To-Do danach</div><div class="ad-ins e1 par"><b>+</b>To-Do parallel</div>`)),
+  'Einmal auf den Text tippen: Die Linien erscheinen. Eine antippen und das neue To-Do eintragen.'),
+
  // Bearbeitungsmodus nach einem Doppeltipp auf den Text
  bearbeiten: () => anlFig('ad-bearb',
   adCol('Verwaltung', adCard(
-   `<div class="ad-ins e1"><b>+</b>To-Do davor</div>`
-   + `<div class="ad-row e0">${adCk()}<span class="ad-fld">Steuererklärung abgeben${AD_TAP}</span><i class="ad-dots">⋯</i><i class="ad-bin">${AD_BIN}</i></div>`
-   + `<div class="ad-ins e1"><b>+</b>To-Do danach</div><div class="ad-ins e1 par"><b>+</b>To-Do parallel</div>`)),
-  'Doppelt auf den Text tippen: Jetzt kannst du ihn ändern, mit ⋯ einstellen, löschen oder ein To-Do davor, danach oder parallel anlegen.'),
+   `<div class="ad-row e0">${adCk()}<span class="ad-fld">Steuererklärung abgeben${AD_TAP}</span><i class="ad-dots">⋯</i><i class="ad-bin">${AD_BIN}</i></div>`)),
+  'Doppelt auf den Text tippen: Jetzt kannst du ihn ändern, mit ⋯ einstellen oder löschen.'),
 
  // Ziehen: Karte anheben und an eine andere Stelle legen
  ziehen: () => anlFig('ad-ziehen',
@@ -247,7 +253,7 @@ function anleitungHtml() {
 
  anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
   <ul>
-   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf einem Text passiert nichts.</li>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, ein Tipp daneben blendet sie wieder aus. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
    <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ der Eingabe, als was du den Text eintragen kannst. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
@@ -399,15 +405,16 @@ function anleitungHtml() {
 
  + anlGrp('Fragen: Ketten und Reihenfolge',
  anlQ('Wie lege ich fest, dass ein To-Do erst nach einem anderen dran ist?', anlFor(
-  anlWay('Neues To-Do davor oder danach', 'Doppelt auf den Text eines To-Dos tippen.', 'Darüber „+ To-Do davor“ oder darunter „+ To-Do danach“ antippen.', 'Text eintippen, Haken.')
+  anlWay('Neues To-Do davor oder danach', 'Einmal auf den Text eines To-Dos tippen.', 'Darüber „+ To-Do davor“ oder darunter „+ To-Do danach“ antippen.', 'Text eintippen, Haken.')
   + anlWay('Ein bestehendes To-Do anhängen', 'Festhalten, bis es sich anhebt.', 'Über das andere To-Do ziehen, etwas nach rechts eingerückt. Eine Linie zeigt, dass es ein Kettenglied wird.', 'Loslassen.'),
-  anlWay('Neues To-Do davor oder danach', 'Rechtsklick auf das To-Do → „+ To-Do davor“ oder „+ To-Do danach“.', 'Oder: doppelt auf den Text klicken und die Zeilen darüber und darunter nutzen. Mit der Tastatur: Umschalt + Enter (davor), Strg + Enter (danach).')
-  + anlWay('Ein bestehendes To-Do anhängen', 'Über das andere To-Do ziehen, etwas nach rechts eingerückt.', 'Loslassen.'))),
+  anlWay('Neues To-Do davor oder danach', 'Rechtsklick auf das To-Do → „+ To-Do davor“ oder „+ To-Do danach“.', 'Oder: einmal auf den Text klicken und die Zeilen darüber und darunter nutzen. Mit der Tastatur: Umschalt + Enter (davor), Strg + Enter (danach).')
+  + anlWay('Ein bestehendes To-Do anhängen', 'Über das andere To-Do ziehen, etwas nach rechts eingerückt.', 'Loslassen.'))
+  + ANL_FIGS.pluslinien()),
 
  anlQ('Wie lasse ich ein To-Do auf mehrere andere warten (Zusammenführung)?',
   `<p>Beispiel: „Bewerbung abschicken“ soll erst gehen, wenn das Anschreiben fertig ist <b>und</b> das Foto gedruckt ist.</p>`
   + anlFor(
-  anlSteps('Das erste davon (Anschreiben) steht schon direkt über „Bewerbung abschicken“, mit Linie.', 'Doppelt auf den Text von „Anschreiben“ tippen.', '„+ To-Do parallel“ antippen und „Foto drucken“ eintippen. Es wird ein zweiter Zweig, und „Bewerbung abschicken“ wartet auf beide.'),
+  anlSteps('Das erste davon (Anschreiben) steht schon direkt über „Bewerbung abschicken“, mit Linie.', 'Einmal auf den Text von „Anschreiben“ tippen.', '„+ To-Do parallel“ antippen und „Foto drucken“ eintippen. Es wird ein zweiter Zweig, und „Bewerbung abschicken“ wartet auf beide.'),
   anlSteps('Das erste davon (Anschreiben) steht schon direkt über „Bewerbung abschicken“, mit Linie.', 'Rechtsklick auf „Anschreiben“ → „+ To-Do parallel“ (oder Alt + Enter).', '„Foto drucken“ eintippen. Es wird ein zweiter Zweig, und „Bewerbung abschicken“ wartet auf beide.'))
   + '<p>Jeder Zweig kann wieder eine Kette werden: einfach im Zweig „+ To-Do davor“ nutzen. Was worauf wartet, siehst und änderst du auch in den Einstellungen unter „Freischaltung und Abhängigkeit“.</p>'
   + ANL_FIGS.zusammen()),
