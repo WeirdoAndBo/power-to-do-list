@@ -1,0 +1,2 @@
+stufe: neu
+- **Weblinks antippbar, ab {version}**: Steht in einem To-Do, einem Listenpunkt, einem Kartenthema oder einer Notiz eine Webadresse (zum Beispiel https://…, www.… oder ikea.de), öffnet einmal Antippen die Seite, auch im Tagesplan und im Fokusmodus. Doppelt antippen bearbeitet den Text wie gewohnt, auch direkt auf dem Link. Lange Adressen stehen gekürzt da, beim Bearbeiten siehst du sie ganz.

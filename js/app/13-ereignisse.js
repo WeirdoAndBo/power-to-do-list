@@ -31,6 +31,7 @@ const VERTEILER = {
  },
  keydown: {
   ganzVorher: [
+   noteViewKeys,      // 13: Notiz mit Links: Enter bearbeitet
    shiftEnterAsTheme, // 07: Umschalt+Enter in einem Eingabefeld = als Themenkarte eintragen
   ],
   vorher: [
@@ -86,6 +87,59 @@ document.addEventListener('click', event => {
  event.preventDefault();
  event.stopImmediatePropagation();
 }, true);
+
+// Weblink im Text (linkText): einmal tippen öffnet ihn, Doppeltipp bearbeitet den Text wie überall. Darum wartet das
+// Öffnen kurz auf einen zweiten Tipp (HEAD_TAP_MS). Wo sich der Text nicht bearbeiten lässt (z. B. Listenpunkte im Fokus),
+// geht der Link sofort auf. Mit Strg, Umschalt oder ⌘ ebenso. Direkt nach dem Ziehen oder langen Drücken öffnet nichts.
+const LINK_EDITABLE = '[data-act=rename], [data-act=lren], [data-act=hren], [data-act=dren], [data-fk=text], .noteview';
+let linkTap = null;  // { place, timer } nach dem ersten Tipp auf einen Link
+const openLink = url => window.open(url, '_blank', 'noopener,noreferrer');
+document.addEventListener('click', event => {
+ const link = event.target.closest?.('a.weblink');
+ if (!link) return;
+ if (Date.now() < ignoreClicksUntil) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+ const place = link.closest(LINK_EDITABLE);
+ if (!place || event.ctrlKey || event.metaKey || event.shiftKey) { event.stopImmediatePropagation(); return; }
+ event.preventDefault();
+ const second = linkTap && linkTap.place === place;
+ clearTimeout(linkTap?.timer);
+ linkTap = null;
+ if (second) {
+  if (place.matches('.noteview')) { event.stopImmediatePropagation(); editNote(place); }
+  return;  // sonst bearbeitet der gewöhnliche Doppeltipp (secondTap)
+ }
+ const url = link.href;
+ linkTap = { place, timer: setTimeout(() => { linkTap = null; lastTap = { key: '', at: 0 }; openLink(url); }, HEAD_TAP_MS) };
+ if (place.matches('.noteview')) event.stopImmediatePropagation();
+}, true);
+// Notiz mit Links (noteFieldHtml): Tipp neben einen Link oder Doppeltipp auf ihn öffnet das Textfeld
+function editNote(view) {
+ const field = view.parentElement.querySelector('textarea');
+ view.parentElement.classList.remove('shown');
+ if (field.matches('.fknotiz')) fitFokusNote();
+ field.focus();
+ field.setSelectionRange(field.value.length, field.value.length);
+}
+document.addEventListener('click', event => {
+ const view = event.target.closest?.('.noteview');
+ if (view && !event.target.closest('a')) editNote(view);
+}, true);
+// Fertig geschrieben: wieder mit Links zeigen. Erst nach einem Moment, damit nichts unter dem Finger wegrutscht.
+document.addEventListener('focusout', event => {
+ const field = event.target;
+ const box = field.matches?.('.notebox > textarea') && field.parentElement;
+ if (box) setTimeout(() => { if (document.activeElement !== field) showNoteLinks(box, field.value); }, 300);
+});
+function showNoteLinks(box, text) {
+ box.querySelector('.noteview').innerHTML = linkText(text);
+ box.classList.toggle('shown', hasLink(text));
+}
+function noteViewKeys(event) {
+ if (event.key !== 'Enter' || !event.target.matches?.('.noteview')) return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ editNote(event.target);
+}
 
 /* ---------- Ereignisse ---------- */
 // Im Popup: Art „Neues Ziel“/„Unter-To-Do“ gewechselt → anderer Platzhalter im Titelfeld.
@@ -721,6 +775,7 @@ function shortcutKeys(event) {
  if (!$('#modal').hidden || event.defaultPrevented || document.querySelector('.ctxmenu')) return;
  const target = event.target;
  if (target.matches && target.matches('input, textarea, select, [contenteditable="true"]')) return;
+ if (event.key === 'Enter' && target.closest?.('a.weblink')) return;  // öffnet den Link
  const mod = event.ctrlKey || event.metaKey;
  if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
   if (undoSnapshot) { event.preventDefault(); undoLast(); }

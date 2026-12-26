@@ -479,7 +479,7 @@ async function itemOverlay(id, openSec = '') {
  const text = asCard ? (item.t || '') : shownTitle(item);
  const mainHtml = `<p class="ovhint ovkhint" role="status" hidden></p>`
   + `<label class="lbl" for="o-text">${asCard ? 'Thema' : 'Text'}</label><input class="field ovname" id="o-text" name="text" value="${esc(text)}" autocomplete="off"${asCard ? ' placeholder="Kartenthema"' : ''}>`
-  + `<label class="lbl" for="o-note">Notizen</label><textarea class="field ovnote" id="o-note" name="note" rows="3" placeholder="Details, Links, Gedanken …">${esc(item.note || '')}</textarea>`;
+  + `<label class="lbl" for="o-note">Notizen</label>` + noteFieldHtml(`<textarea class="field ovnote" id="o-note" name="note" rows="3" placeholder="Details, Links, Gedanken …">${esc(item.note || '')}</textarea>`, 'field ovnote', item.note || '');
  const checked = new Set([...(item.important ? ['imp'] : []), ...tagsOf(item).map(g => g.id)]);
  const rep = validRep(item.rep) ? item.rep : null;
  const accHtml = ovAccHtml('mark', 'Markierung setzen', markBodyHtml(checked), { value: esc(markValueText(checked)), open: openSec === 'mark', icon: ICON_TAG_SMALL })
