@@ -447,7 +447,8 @@ function normalizeCards() {
    karte.regel = true und stehen dort (nie im Backlog). Ein wiederholtes To-Do, das auf seiner Karte bleiben soll, ist
    frei: Das gilt für alles, was auf einer Karte mit anderen wiederkehrend gestellt (keepOnCard) oder von Hand dorthin
    gezogen wurde (placeTodo). Ohne frei kommt es beim Speichern auf eine eigene Karte in derselben Spalte.
-   Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah.
+   Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah. Auf einer
+   Themenkarte bleibt es: Sie steht mit allem, was darauf liegt, weiter in „Regelmäßig“.
    Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale.
    Ausnahme: Wartet ein wiederholtes To-Do noch auf ein normales To-Do davor (repWaitsOnNormal), bleibt es an seiner
    Stelle auf der Karte (ausgegraut, nicht im Tagesplan) und zählt wie ein normales To-Do. Erst wenn alles davor
@@ -482,14 +483,14 @@ function sortRegular() {
   const others = todos.filter(t => !reps.includes(t) && (!t.done || isRepeating(t)));
   if (!reps.length) { if (card.regel) delete card.regel; return; }
   if (!others.length) { card.regel = true; card.backlog = false; return; }
-  if (card.regel) split(card, others.filter(t => !t.frei), { backlog: false });
+  if (card.regel) { if (!isTheme(card)) split(card, others.filter(t => !t.frei), { backlog: false }); }
   else split(card, reps, { regel: true, backlog: false });
  });
 }
 /* Abschnitt „Getimt“ (zwischen Regelmäßig und Backlog), genauso wie „Regelmäßig“: Karten, auf denen nur offene
    getimte To-Dos stehen (isTimed), haben karte.zeit = true und stehen dort (nie im Backlog). Steht ein getimtes To-Do
    ohne frei auf einer Karte mit anderen offenen To-Dos, kommt es auf eine eigene Karte in derselben Spalte; ein normales To-Do
-   auf einer Getimt-Karte rutscht auf eine eigene Karte in Zeitnah. Eine getimte Themenkarte (card.due) steht als
+   auf einer Getimt-Karte rutscht auf eine eigene Karte in Zeitnah (außer auf einer Themenkarte). Eine getimte Themenkarte (card.due) steht als
    Ganzes dort. Erledigt oder ohne Datum wird die Karte wieder eine normale. Läuft nach sortRegular.
    Auf einer Karte mit anderen eingestellt (task.frei, siehe keepOnCard) oder von Hand woanders hingezogen
    (placeInSection und placeTodo), bleibt ein wiederholtes oder getimtes
@@ -508,7 +509,7 @@ function sortTimed() {
   const others = todos.filter(t => !timed.includes(t) && !t.done);
   if (!timed.length) { if (card.zeit) delete card.zeit; return; }
   if (!others.length) { card.zeit = true; card.backlog = false; return; }
-  if (card.zeit) split(card, others.filter(t => !t.frei), { backlog: false });
+  if (card.zeit) { if (!isTheme(card)) split(card, others.filter(t => !t.frei), { backlog: false }); }
   else split(card, timed, { zeit: true, backlog: false });
  });
 }
