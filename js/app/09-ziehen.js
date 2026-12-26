@@ -1095,10 +1095,10 @@ function dragTodo(event, item) {
 
 // 6) Gezogen wird, wo man anfasst – keine Griffe mehr.
 //    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
-//    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen. Doppeltipp auf den Text bearbeitet ihn.
+//    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen, Weblinks im Text schon. Doppeltipp auf den Text bearbeitet ihn.
 // .titem.mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon).
 // Im Tagesplan zieht man am Spiegel die ganze Karte (dort wird nie ein einzelnes To-Do gezogen).
-const NO_DRAG = 'button, input, select, textarea, summary, a, label, details.chain, .tinput, .eline, .tc:not(.hc) .titem.mirror';
+const NO_DRAG = 'button, input, select, textarea, summary, a:not(.weblink), label, details.chain, .tinput, .eline, .tc:not(.hc) .titem.mirror';
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
 function dragTargetAt(target) {

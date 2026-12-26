@@ -87,6 +87,14 @@ document.addEventListener('click', event => {
  event.stopImmediatePropagation();
 }, true);
 
+// Weblink im Text (linkText) angetippt: Der Browser öffnet ihn, sonst passiert nichts (kein Bearbeiten, Abhaken oder
+// Zuklappen). Direkt nach dem Ziehen oder langen Drücken ist das Loslassen kein Klick und öffnet nichts.
+document.addEventListener('click', event => {
+ if (!event.target.closest?.('a.weblink')) return;
+ if (Date.now() < ignoreClicksUntil) event.preventDefault();
+ event.stopImmediatePropagation();
+}, true);
+
 /* ---------- Ereignisse ---------- */
 // Im Popup: Art „Neues Ziel“/„Unter-To-Do“ gewechselt → anderer Platzhalter im Titelfeld.
 // Bereich gewählt → passende Kategorien anzeigen. Ergebnis landet im Feld name="place".
@@ -721,6 +729,7 @@ function shortcutKeys(event) {
  if (!$('#modal').hidden || event.defaultPrevented || document.querySelector('.ctxmenu')) return;
  const target = event.target;
  if (target.matches && target.matches('input, textarea, select, [contenteditable="true"]')) return;
+ if (event.key === 'Enter' && target.closest?.('a.weblink')) return;  // öffnet den Link
  const mod = event.ctrlKey || event.metaKey;
  if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
   if (undoSnapshot) { event.preventDefault(); undoLast(); }

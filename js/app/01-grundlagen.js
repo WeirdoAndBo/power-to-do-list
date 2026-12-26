@@ -98,6 +98,39 @@ const $ = selector => document.querySelector(selector);
 // esc = Text sicher in HTML einsetzen (macht aus < ein &lt; usw.)
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => HTML_ESCAPES[ch]);
+// linkText = wie esc, dazu werden Weblinks im Text antippbar (öffnen in einem neuen Tab). Erkannt werden https://…,
+// http://…, www.… und Adressen ohne Anfang mit einer üblichen Endung (ikea.de/regale). E-Mail-Adressen nicht.
+// Satzzeichen am Ende gehören nicht dazu. Gezeigt wird die Adresse kurz, gespeichert und bearbeitet immer ganz.
+const LINK_PATTERN = /(?<![\p{L}\p{N}@._\/-])(?:https?:\/\/[^\s<>"„“”«»]+|www\.[^\s<>"„“”«»]+|(?:[\p{L}\p{N}-]+\.)+(?:de|com|org|net|at|ch|eu|info|io)(?![\p{L}\p{N}@_-]|\.[\p{L}\p{N}])(?::\d+)?(?:[\/?#][^\s<>"„“”«»]*)?)/giu;
+const LINK_SHOWN_CHARS = 30;
+// Satzzeichen am Ende abtrennen; eine schließende Klammer nur, wenn sie in der Adresse nicht geöffnet wurde
+function trimLink(link) {
+ for (;;) {
+  const last = link.at(-1);
+  const open = { ')': '(', ']': '[' }[last];
+  if (open ? link.split(open).length >= link.split(last).length : !/[.,;:!?'’‘*…]/.test(last)) return link;
+  link = link.slice(0, -1);
+ }
+}
+function shortLink(link) {
+ const text = link.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+ const chars = [...text];
+ return chars.length > LINK_SHOWN_CHARS ? chars.slice(0, LINK_SHOWN_CHARS - 1).join('') + '…' : text;
+}
+function linkText(text) {
+ text = String(text ?? '');
+ let html = '', end = 0;
+ for (const match of text.matchAll(LINK_PATTERN)) {
+  const link = trimLink(match[0]);
+  const url = /^https?:\/\//i.test(link) ? link : 'https://' + link;
+  if (!URL.canParse(url)) continue;
+  html += esc(text.slice(end, match.index))
+   + `<a class="weblink" href="${esc(url)}" target="_blank" rel="noopener noreferrer" draggable="false" title="${esc(url)}">${esc(shortLink(link))}</a>`;
+  end = match.index + link.length;
+ }
+ return html + esc(text.slice(end));
+}
+const hasLink = text => linkText(text) !== esc(text);
 // uid = neue zufällige ID, z. B. „k3j9x0a“
 const uid = () => Math.random().toString(36).slice(2, 9);
 // pluralS(3) = 's', pluralS(1) = '' – für „1 Vorher-To-Do“ / „3 Vorher-To-Dos“

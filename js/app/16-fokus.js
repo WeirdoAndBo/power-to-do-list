@@ -143,7 +143,7 @@ function fabPreferredCat() {
 
 // Text eines To-Dos oder Thema der Karte im Fokus. Doppeltipp bearbeitet ihn wie überall in der App (editInPlace),
 // Rückgängig im Fokus nimmt die Änderung zurück.
-const fokusTextHtml = task => `<span class="fktext" data-fk="text" data-id="${task.id}" title="Doppelt tippen: Text bearbeiten">${esc(isCard(task) ? task.t : shownTitle(task))}</span>`;
+const fokusTextHtml = task => `<span class="fktext" data-fk="text" data-id="${task.id}" title="Doppelt tippen: Text bearbeiten">${linkText(isCard(task) ? task.t : shownTitle(task))}</span>`;
 function startFokusTextEdit(el) {
  const task = getTask(el.dataset.id);
  if (!task || fokusBusy || el.querySelector('.tinput')) return;
@@ -167,6 +167,15 @@ function fokusListChipHtml(task) {
   + ` aria-label="${esc(shownTitle(task))}: Punkte ${zu ? 'aufklappen' : 'zuklappen'}" title="${zu ? 'Punkte zeigen' : 'Punkte zuklappen'}">`
   + `<small>${points.filter(item => item.done).length}/${points.length}</small>${ICON_CHEVRON}</button>`;
 }
+// Ein Punkt zum Abhaken. Die ganze Zeile ist der Knopf. Steht ein Weblink darin, ist nur der Kreis der Knopf (ein Link
+// in einem Knopf lässt sich nicht überall öffnen), ein Tipp auf den übrigen Text hakt trotzdem ab.
+function fokusPunktHtml(task, item) {
+ const act = `data-fk="lcheck" data-id="${task.id}" data-i="${item.id}"`;
+ const box = `type="button" role="checkbox" aria-checked="${!!item.done}"`;
+ return hasLink(item.t)
+  ? `<div class="fklpunkt" ${act}><button ${box} class="fkrund klein" aria-label="${esc(item.t)}">${ICON_TICK}</button><span>${linkText(item.t)}</span></div>`
+  : `<button ${box} class="fklpunkt" ${act}><span class="fkrund klein" aria-hidden="true">${ICON_TICK}</span><span>${esc(item.t)}</span></button>`;
+}
 // Punkte einer Liste zum Abhaken (außer eingeklappt)
 function fokusListeHtml(task) {
  if (!isList(task) || fokusListenZu.has(task.id)) return '';
@@ -174,9 +183,8 @@ function fokusListeHtml(task) {
  const items = listShownOrder(task);
  if (!items.length) return '';
  return `<ul class="fkliste">${items.map(item => isListHeading(item)
-  ? `<li class="fklkopf">${esc(headingText(item))}</li>`
-  : `<li class="${item.done ? (pick ? 'an' : 'erledigt') : ''}"><button type="button" class="fklpunkt" role="checkbox" aria-checked="${!!item.done}" data-fk="lcheck" data-id="${task.id}" data-i="${item.id}">`
-   + `<span class="fkrund klein" aria-hidden="true">${ICON_TICK}</span><span>${esc(item.t)}</span></button></li>`).join('')}</ul>`;
+  ? `<li class="fklkopf">${linkText(headingText(item))}</li>`
+  : `<li class="${item.done ? (pick ? 'an' : 'erledigt') : ''}">${fokusPunktHtml(task, item)}</li>`).join('')}</ul>`;
 }
 // Eine schlichte Zeile auf einer Themenkarte im Fokus (Kreis, Text, bei Listen die Punkte). row = ihr Platz im Baum
 // (rowTree): .ku / .kd = Linie nach oben / unten, .neu = hier beginnt etwas Unabhängiges, .fkrl = Linien der Zweige
@@ -273,13 +281,13 @@ function dragFokusZeile(event, item) {
 }
 function fokusToDoHtml(task) {
  const card = cardOf(task);
- const theme = card && hasHead(card) ? `<p class="fkthema">${esc(card.t)}</p>` : '';
+ const theme = card && hasHead(card) ? `<p class="fkthema">${linkText(card.t)}</p>` : '';
  const kette = fokusKette(task);
  const pos = kette.indexOf(task);
  const ketteHtml = kette.length < 2 ? '' :
   `<div class="fkkette"><button type="button" class="fkketteknopf" data-fk="kette" aria-expanded="${fokusKetteOffen}">`
   + `<span>Schritt ${pos + 1} von ${kette.length}</span>${ICON_CHEVRON}</button>`
-  + (fokusKetteOffen ? `<ol class="fkglieder">${kette.map(t => `<li class="${t === task ? 'jetzt' : t.done ? 'erledigt' : isWaiting(t) ? 'wartet' : ''}"${t.done ? ' aria-label="Erledigt: ' + esc(shownTitle(t)) + '"' : ''}>${esc(shownTitle(t))}</li>`).join('')}</ol>` : '')
+  + (fokusKetteOffen ? `<ol class="fkglieder">${kette.map(t => `<li class="${t === task ? 'jetzt' : t.done ? 'erledigt' : isWaiting(t) ? 'wartet' : ''}"${t.done ? ' aria-label="Erledigt: ' + esc(shownTitle(t)) + '"' : ''}>${linkText(shownTitle(t))}</li>`).join('')}</ol>` : '')
   + '</div>';
  const waiting = isWaiting(task) ? '<p class="fkhinweis">Wartet noch auf etwas davor.</p>' : '';
  return `<div class="fkmitte">`

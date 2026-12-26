@@ -109,6 +109,11 @@
 /* 🔗 rechts im Bearbeitungsfeld */
 .t.editing{background:none;display:inline-flex;align-items:center;gap:4px;width:100%}
 .card h3 .t.editing,.titem.editing .t.editing{display:flex;align-items:center;gap:4px;width:100%}
+/* Weblink im Text eines To-Dos oder Listenpunkts, auch im Fokusmodus */
+.weblink{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}
+@media(hover:hover) and (pointer:fine){
+ .weblink:hover{text-decoration-thickness:2px}
+}
 /* Doppelt tippen bearbeitet, der Browser soll dabei nicht zoomen */
 [data-act=rename],[data-act=lren],[data-act=hren],[data-act=dren],.colhead,.cathead,.catbar{touch-action:manipulation}
 .titem{position:relative;transition:opacity .25s}
