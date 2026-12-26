@@ -417,6 +417,8 @@ function fokusFertigHtml() {
 function renderFokus() {
  let el = $('#fokus');
  let task = fokusId && getTask(fokusId);
+ // Themenkarte ohne Namen, die inzwischen wieder ein normales To-Do ist (shrinkUnnamedThemes): weiter mit diesem
+ if (fokusIsCard(task) && !isTheme(task) && openTodosOf(task).length) { task = openTodosOf(task)[0]; fokusId = task.id; }
  // Von außen erledigt (anderes Gerät, Rückgängig im Tagesplan …): weiter mit dem Obersten im Tagesplan
  if (fokusId && !fokusOffen(task)) {
   task = fokusQueue()[0] || null;

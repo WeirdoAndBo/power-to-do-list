@@ -279,7 +279,7 @@ function deleteTask(id) {
  const task = getTask(id);
  if (!task) return;
  const ids = new Set(isCard(task) ? [id, ...todosOf(task).map(t => t.id)] : [id]);
- if (!isCard(task)) unhook(task);
+ if (!isCard(task)) { markLeaving(task); unhook(task); }
  ids.forEach(x => { delete state.tasks[x]; });
  allTasks().forEach(t => {
   t.needs = t.needs.filter(x => !ids.has(x));
@@ -343,6 +343,26 @@ function passKindFields(from, to) {
  to.todayBy = null;
  if (!to.today) { to.today = false; to.todayDay = null; }
 }
+// Themenkarte → einzelnes To-Do only: Der Kopf fällt weg, only bleibt allein auf der Karte. Alle anderen To-Dos (erledigte)
+// kommen je auf eine eigene Karte am selben Ort.
+function cardToSingle(card, only) {
+ todosOf(card).filter(t => t !== only).forEach(t => {
+  unhook(t);
+  t.in = newCard({ cat: card.cat, area: card.area, backlog: !!card.backlog, prio: card.prio }).id;
+  t.ord = 0;
+ });
+ // Wiederholung, Wichtig, Tagesplan der Karte gehen auf das To-Do, wenn es selbst keine eigenen hat.
+ // Wiederholung und Datum schließen sich aus: Hat das To-Do eins davon, gilt nur das eigene.
+ if (validRep(only.rep) || hasDue(only)) ['rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'].forEach(key => { delete card[key]; });
+ KIND_FIELDS.forEach(key => {
+  if (card[key] !== undefined && card[key] !== null && card[key] !== false && (only[key] === undefined || only[key] === null || only[key] === false)) only[key] = card[key];
+  delete card[key];
+ });
+ if (only.today && only.todayBy === card.id) only.todayBy = null;
+ card.t = '';
+ delete card.theme;
+ delete card.closed;
+}
 function changeKind(id, kind) {
  const task = getTask(id);
  if (!task || task.done || kindOf(task) === kind) return null;
@@ -386,20 +406,7 @@ function changeKind(id, kind) {
  }
  if (kind === 'single' && openOnCard.length === 1) {
   const only = openOnCard[0];
-  todos.filter(t => t.done).forEach(t => {
-   unhook(t);
-   t.in = newCard({ cat: task.cat, area: task.area, backlog: !!task.backlog, prio: task.prio, done: true, doneAt: t.doneAt }).id;
-   t.ord = 0;
-  });
-  // Wiederholung, Wichtig, Tagesplan der Karte gehen auf das To-Do, wenn es selbst keine eigenen hat
-  KIND_FIELDS.forEach(key => {
-   if (task[key] !== undefined && task[key] !== null && task[key] !== false && (only[key] === undefined || only[key] === null || only[key] === false)) only[key] = task[key];
-   delete task[key];
-  });
-  if (only.today && only.todayBy === task.id) only.todayBy = null;
-  task.t = '';
-  delete task.theme;
-  delete task.closed;
+  cardToSingle(task, only);
   delete task.regel;
   return only;
  }
