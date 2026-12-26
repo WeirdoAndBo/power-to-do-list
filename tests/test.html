@@ -2070,7 +2070,7 @@ test('1.4.1, Handy: halten, ziehen und einrücken = Kette, nur hinhalten = paral
   expect(!s.tasks.b.needs.length && g1Order().startsWith('c,b,'), 'b steht nicht parallel unter c: ' + g1Order());
  } finally { frame.style.width = ''; await sleep(250); }
 });
-test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), sie bleibt es; Kopf: verschieben, löschen', async () => {
+test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), mit Namen bleibt sie es; Kopf: verschieben, löschen', async () => {
  await freshApp();
  await zeige(false);
  const cardId = cardIdOf('g8');
@@ -2093,24 +2093,27 @@ test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), 
  await pressKey(input, 'Enter');
  expect(saved().tasks[cardId].t === 'Postfach', 'Kopf wurde nicht gespeichert');
  expect(cardEl().querySelector('.chd .ht') && !cardEl().querySelector('.chd .check'), 'Kopf hat ein Kästchen, obwohl noch To-Dos offen sind');
- // Ein To-Do weg: bleibt Themenkarte, auch mit leerem Kopf
+ // Ein To-Do weg: bleibt mit Namen Themenkarte. Ohne Namen wird sie wieder ein normales To-Do.
  await dblclick(titleOf(other.id));
  await click(`.titem[data-id="${other.id}"] .editdel`);
+ expect(cardEl().querySelector('.chd') && saved().tasks[cardId].theme, 'Themenkarte mit Namen und einem To-Do ist keine Themenkarte mehr');
  await dblclick(cardEl().querySelector('.chd .t'));
  cardEl().querySelector('.chd .tinput').value = '';
  await pressKey(cardEl().querySelector('.chd .tinput'), 'Enter');
- expect(cardEl().querySelector('.chd .t.tph') && saved().tasks[cardId].theme, 'Themenkarte mit einem To-Do und leerem Kopf ist keine Themenkarte mehr');
+ expect(!cardEl().querySelector('.chd') && !saved().tasks[cardId].theme, 'Themenkarte ohne Namen mit einem To-Do ist noch eine Themenkarte');
+ await click('#undo');
+ expect(cardEl().querySelector('.chd') && saved().tasks[cardId].t === 'Postfach', 'Rückgängig holt den Namen nicht zurück');
  // Kästchen am Kopf erst ohne offene To-Dos
  await click('.titem[data-id="g8"] .check');
  expect(cardEl() && cardEl().querySelector('.chd .check'), 'Ohne offene To-Dos bekommt der Kopf kein Kästchen');
  await click('.drow [data-act="check"][data-id="g8"]');
  // Kopf bearbeiten: ⋯ = Overlay der Themenkarte (Ort oben), Mülleimer = ganze Karte löschen
- await click(cardEl().querySelector('.chd .t.tph'));
+ await dblclick(cardEl().querySelector('.chd .t'));
  await click(cardEl().querySelector('.chd .editdots'));
  expect($('#modal .ovkbtn') && $('#modal .ovkbtn').textContent.includes('Themenkarte') && $('#modal [name=ob]') && !$('#modal [name=oc]'), 'Overlay der Themenkarte mit Ort fehlt');
  expect(!$('#modal [data-sec="dep"]'), 'Themenkarte hat einen Punkt „Freischaltung“');
  await ovCancel();
- await click(cardEl().querySelector('.chd .t.tph'));
+ await dblclick(cardEl().querySelector('.chd .t'));
  await click(cardEl().querySelector('.chd .editdel'));
  expect(!saved().tasks[cardId] && !saved().tasks.g8, 'Karte wurde nicht gelöscht');
  await click('#undo');

@@ -202,7 +202,8 @@ const todosOf = card => card ? allTasks().filter(t => t.in === card.id).sort(byO
 const openTodosOf = card => todosOf(card).filter(t => !t.done);
 const hasHead = card => !!(card && typeof card.t === 'string' && card.t.trim());
 // Themenkarte = Karte mit Kopf (der Kopf darf leer sein). Aus einem einzelnen To-Do wird eine, sobald ein
-// zweites To-Do dazukommt (Kette oder parallel). Sie bleibt Themenkarte, auch wenn nur noch ein To-Do darauf steht.
+// zweites To-Do dazukommt (Kette oder parallel). Mit Namen bleibt sie Themenkarte, auch wenn nur noch ein To-Do darauf
+// steht. Ohne Namen wird sie dann wieder ein normales To-Do (shrinkUnnamedThemes).
 const isTheme = card => !!(card && (card.theme || hasHead(card)));
 // Lesbarer Name einer Karte: Kopf, sonst das erste offene To-Do
 const cardLabel = card => hasHead(card) ? card.t : ((openTodosOf(card)[0] || todosOf(card)[0] || {}).t || 'Karte');
@@ -321,6 +322,7 @@ function moveTodo(id, cardId, afterId) {
  const task = getTask(id);
  const card = getTask(cardId);
  if (!task || !isCard(card) || afterId === id) return false;
+ markLeaving(task);
  unhook(task);
  hookTodo(task, card, 'at', afterId || '');
  return true;
@@ -333,12 +335,14 @@ function placeTodo(id, cardId, refId, side, chain) {
  const task = getTask(id);
  const card = getTask(cardId);
  const ref = refId ? getTask(refId) : null;
+ const oldCard = cardOf(task);
  if (!task || !isCard(card) || refId === id || (refId && !ref)) return false;
  unhook(task);
  if (!ref) hookTodo(task, card, 'at', '');
  else if (chain) hookTodo(task, card, side === 'before' ? 'before' : 'after', ref.id);
  else hookTodo(task, card, side === 'before' ? 'parbefore' : 'parallel', ref.id);
  if ([...task.needs, ...task.soft].some(x => x !== task.id && taskAndAllBefore(x).has(task.id))) return 'cycle';
+ if (oldCard && oldCard !== card) leftCards.add(oldCard.id);
  // Ein wiederholtes oder getimtes To-Do auf eine normale Karte gezogen: bleibt dort (frei, siehe sortTimed).
  // Auf eine Karte in „Regelmäßig“ oder „Getimt“ gezogen: wird wieder einsortiert.
  if (isRepeating(task) || hasDue(task)) { if (card.regel || card.zeit) delete task.frei; else task.frei = true; }
@@ -371,19 +375,44 @@ function todoToNewCard(id, { cat, area, bl }, order) {
  const task = getTask(id);
  const oldCard = cardOf(task);
  if (!task) return null;
+ markLeaving(task);
  unhook(task);
  const card = newCard({ cat: cat || null, area: area || null, backlog: bl === undefined ? !!(oldCard && oldCard.backlog) : !!bl });
  hookTodo(task, card, 'at', '');
  if (order) setListOrder(order.map(x => x === id ? card.id : x));
  return card;
 }
+/* Eine Themenkarte ohne Namen, auf der nur noch ein To-Do steht, wird wieder ein normales To-Do. Erledigte To-Dos liegen
+   weiter auf der Karte (Fortschritt), Abhaken allein löst sie deshalb nicht auf. Wurde aber gerade ein To-Do gelöscht
+   oder heruntergezogen (leftCards, gilt bis zum nächsten Speichern), zählt nur, was noch zu sehen ist.
+   Was an der Karte eingestellt war (Wiederholung, Datum, Markierungen …), geht auf das To-Do über. */
+const leftCards = new Set();
+const markLeaving = task => { const card = cardOf(task); if (card && !task.done) leftCards.add(card.id); };
+function shrinkUnnamedThemes() {
+ allCards().forEach(card => {
+  if (!card.theme || hasHead(card) || card.done) return;
+  const todos = todosOf(card);
+  const visible = todos.filter(t => !t.done || doneUntilNext(t));
+  const only = todos.length === 1 ? todos[0] : leftCards.has(card.id) && visible.length === 1 ? visible[0] : null;
+  // Heute schon abgehakt, und die Karte selbst kommt wieder: erst auflösen, wenn das To-Do wieder offen ist
+  if (!only || (only.done && (isRepeating(card) || hasDue(card)))) return;
+  // Einzeln aus dem Tagesplan genommen: bleibt draußen
+  if (!only.today) ['today', 'todayDay', 'todayOrder'].forEach(key => { delete card[key]; });
+  if (card.frei) { only.frei = true; delete card.frei; }
+  cardToSingle(card, only);
+ });
+}
 // Bringt Karten und To-Dos in Ordnung. Läuft bei jedem Speichern und beim Laden alter Daten:
 // To-Dos ohne Karte bekommen eine (adoptLoose), leere Karten ohne Kopf verschwinden, Plätze werden durchgezählt.
 function normalizeCards() {
  adoptLoose();
  migrateFree();
+ shrinkUnnamedThemes();
+ leftCards.clear();
  sortRegular();
  sortTimed();
+ // Nochmal: Wiederholtes und Getimtes ist eben vielleicht auf eigene Karten gerutscht
+ shrinkUnnamedThemes();
  allCards().forEach(card => {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }

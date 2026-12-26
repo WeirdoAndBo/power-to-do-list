@@ -1,0 +1,2 @@
+stufe: neu
+- **Themenkarte ohne Namen wird wieder ein normales To-Do, ab {version}**: Kommt zu einem To-Do ein zweites dazu, entsteht eine Themenkarte. Löschst du die anderen To-Dos wieder oder ziehst sie von der Karte herunter, bis nur noch eins darauf steht, wird daraus von selbst wieder ein normales To-Do ohne Kopf. Das gilt nur für Karten ohne Namen. Hat die Karte ein Kartenthema, bleibt sie eine Themenkarte. Abhaken allein löst eine Karte nicht auf. Wiederholung, Datum und Markierungen der Karte gehen auf das To-Do über.
