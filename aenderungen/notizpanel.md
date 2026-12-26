@@ -1,0 +1,2 @@
+stufe: neu
+- **Notizpanel zum Ausprobieren, ab {version}**: Ein Tipp auf den Text eines To-Dos zeigt neben den „+“-Linien jetzt auch seine Notiz in einem Panel am unteren Bildschirmrand, ohne Tastatur. Hat das To-Do noch keine Notiz, steht dort nur eine schmale Zeile „Notiz hinzufügen“. Beim Doppeltipp steht das Panel direkt über der Tastatur, ein Tipp hinein und du schreibst die Notiz. Die Liste scrollt so, dass das To-Do sichtbar bleibt.
