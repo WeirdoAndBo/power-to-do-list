@@ -4059,7 +4059,7 @@ test('1.16.4: Wiederholtes To-Do mit Vorher-To-Do wartet ausgegraut auf der Kart
  win.eval("toggleDone('desk')");
  await sleep(500);
  s = saved();
- expect(s.tasks.a.in !== 'K1' && s.tasks[s.tasks.a.in].regel, 'Nach dem Erledigen ist es nicht in „Regelmäßig“');
+ expect(s.tasks.a.in === 'K1' && !s.tasks.K1.regel, 'Nach dem Erledigen ist es aus seiner Karte gerutscht');
  expect(s.tasks.a.today, 'Nach dem Erledigen steht es nicht im Tagesplan');
 });
 test('1.16.4: Wiederholung jeden zweiten und dritten Tag', async () => {

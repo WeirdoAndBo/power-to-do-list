@@ -220,7 +220,8 @@ function dueText(key) {
 }
 // Neues Datum setzen (null = nicht mehr getimt). War es für das alte Datum schon von selbst eingeplant,
 // kommt es dort wieder heraus; applyTimed plant es dann für das neue Datum ein.
-// Neu getimt kommt es erst einmal in den Abschnitt „Getimt“ (frei fällt weg). Nur das Datum ändern lässt es dort,
+// Neu getimt kommt es erst einmal in den Abschnitt „Getimt“ (frei fällt weg), außer der Aufrufer lässt es auf seiner
+// Karte (keepOnCard). Nur das Datum ändern lässt es dort,
 // wo es von Hand hingezogen wurde.
 function setDue(task, key) {
  const old = hasDue(task) ? task.due : null;
