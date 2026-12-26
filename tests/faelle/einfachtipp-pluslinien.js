@@ -86,6 +86,43 @@ test('„+“-Linien bleiben stehen, wenn sich die Ansicht von allein neu baut',
  expect(!$('.eline'), 'Linien kommen nach einem Tipp daneben wieder');
  await freshApp();
 });
+test('„+“-Knöpfe bündig: davor und danach mit dem Text, parallel mit dem Kreis', async () => {
+ const breite = frame.style.width;
+ await freshApp();
+ try {
+  for (const width of ['390px', '1200px']) {
+   frame.style.width = width;
+   frame.style.maxWidth = 'none';
+   await sleep(150);
+   await zeige(false);
+   for (const ansicht of ['Übersicht', 'Tagesplan']) {
+    if (ansicht === 'Tagesplan') {
+     win.eval(`setToday('b', true); save(); setView('heute')`);
+     await sleep(100);
+    }
+    // b und das nächste To-Do derselben Ansicht, in der Übersicht auch ein eingerücktes, falls es eines gibt
+    const ids = new Set(['b', $('#acc .titem[style*="--d"]:not(.mirror)')?.dataset.id].filter(Boolean));
+    for (const id of ids) {
+     const item = $(`#acc .titem[data-id="${id}"]:not(.mirror)`);
+     await plusLinien(item.querySelector('.t'));
+     const x = el => el.getBoundingClientRect().left;
+     const schrift = doc.createRange();
+     schrift.selectNodeContents(item.querySelector('.t'));
+     const textX = x(schrift);
+     const soll = { before: textX, after: textX, parallel: x(item.querySelector('.check')) };
+     for (const [art, wert] of Object.entries(soll)) {
+      const ist = x($(`.eline.e${art} em`));
+      expect(Math.abs(ist - wert) < 1, `${art} steht bei ${ist} statt ${wert} (${id}, ${ansicht}, ${width})`);
+     }
+    }
+   }
+  }
+ } finally {
+  frame.style.width = breite;
+  frame.style.maxWidth = '';
+  await freshApp();
+ }
+});
 test('Tipp auf einen Weblink im Text öffnet nur den Link, daneben kommen die „+“-Linien', async () => {
  await freshApp();
  await zeige(false);
