@@ -1,5 +1,5 @@
-// Doppeltipp (Doppelklick) auf den Text = bearbeiten, ein einzelner Tipp darauf tut nichts. Übersicht und Tagesplan.
-test('Text eines To-Dos: ein Tipp tut nichts, Doppeltipp bearbeitet (Handy und Desktop, Übersicht und Tagesplan)', async () => {
+// Doppeltipp (Doppelklick) auf den Text = bearbeiten, ein einzelner Tipp darauf ändert nichts (er zeigt nur die „+“-Linien, siehe einfachtipp-pluslinien.js). Übersicht und Tagesplan.
+test('Text eines To-Dos: ein Tipp ändert nichts, Doppeltipp bearbeitet (Handy und Desktop, Übersicht und Tagesplan)', async () => {
  const frame = document.getElementById('app');
  const breite = frame.style.width;
  await freshApp();

@@ -372,7 +372,7 @@ function arrowTap(bereichId) {
 }
 const HEAD_TAP_MS = 320;
 // Gesten, überall gleich: Doppeltipp (Doppelklick) auf einen Text = bearbeiten. Einmal tippen wirkt nur auf sichtbare
-// Knöpfe, Felder und Menüpunkte. Lange drücken = anheben und ziehen, auf Pfeil-Knöpfen die Übersicht aller Spalten.
+// Knöpfe, Felder und Menüpunkte, auf dem Text eines To-Dos zeigt es die „+“-Linien (tapTodoText). Lange drücken = anheben und ziehen, auf Pfeil-Knöpfen die Übersicht aller Spalten.
 // secondTap: true beim zweiten Antippen desselben Textes (To-Do, Listenpunkt, Kopf …) kurz hintereinander.
 const DOUBLE_TAP_MS = 450;
 let lastTap = { key: '', at: 0 };
@@ -445,9 +445,9 @@ document.addEventListener('click', event => {
   case 'cleardone': clearDone(button.dataset.cat, button.dataset.area); break;
   case 'add': addTask(); break;
   case 'rename':
-   // Doppeltipp (Doppelklick) auf den Text öffnet den Bearbeitungsmodus, einmal tippen tut nichts.
+   // Einmal tippen zeigt nur die „+“-Linien, Doppeltipp (Doppelklick) öffnet den Bearbeitungsmodus.
    // Listen und Ketten klappen nur über den Pfeil daneben (.lfold bzw. .fcount) auf und zu.
-   if (secondTap(button)) startRename(button.matches('.t') ? button : button.querySelector('.t'));
+   tapTodoText(button.matches('.t') ? button : button.querySelector('.t'));
    break;
   case 'lcopy': copyList(id); break;
   // Erledigte To-Dos (Kasten „Erledigt“, „Heute geschafft“): ⋯ oder Doppeltipp auf den Text = Einstellungen
@@ -786,6 +786,7 @@ function shortcutKeys(event) {
  if (mod || event.altKey) return;
  const pressView = view => document.querySelector(`.wrap>.switch [data-view="${view}"]`)?.click();
  switch (event.key) {
+  case 'Escape': if (hidePlusLines()) event.preventDefault(); break;
   case 'n': case 'N': {
    // Desktop-Übersicht: öffnet die Eingaben des runden „+“-Knopfs
    if ($('#fab') && getComputedStyle($('#fab')).display !== 'none') { event.preventDefault(); setFabOpen(true); break; }
