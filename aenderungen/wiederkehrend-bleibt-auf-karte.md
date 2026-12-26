@@ -1,2 +1,0 @@
-stufe: fix
-- **Wiederkehrendes und Getimtes bleibt auf seiner Karte, ab {version}**: Stellt man ein To-Do auf einer Themenkarte auf wiederkehrend oder getimt, bleibt es dort stehen und rutscht nicht mehr von selbst nach „Regelmäßig“ bzw. „Getimt“. In den Tagesplan kommt es weiterhin von selbst an seinem Tag. Wer es im Abschnitt haben will, zieht es dorthin. Einzelne To-Dos ohne Themenkarte und ganze Themenkarten kommen wie bisher in ihren Abschnitt.
