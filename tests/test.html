@@ -3679,7 +3679,7 @@ test('1.12.0: Wiederholte Themenkarte landet mit allen offenen To-Dos im Tagespl
  expect(s.tasks.old.done && !s.tasks.old.today, 'Erledigtes Einzel-To-Do kam wieder');
  expect(s.tasks.r1.in === 'K5' && s.tasks.inv.in === 'K5', 'To-Dos sind von der wiederholten Karte gerutscht');
  await zeige(false);
- expect($('.regsec .tc[data-id="K5"] .chd .rmark'), 'Kopf der Karte zeigt die Pfeile nicht');
+ expect($('.regsec .tc[data-id="K5"] .chd .replbl'), 'Kopf der Karte zeigt die kleinen Pfeile nicht');
 });
 test('1.12.0: Mehrtagesplanung: spätere Tage gestrichelt, Wiederholungen mit Schalter (auslassen)', async () => {
  const d = testData();
