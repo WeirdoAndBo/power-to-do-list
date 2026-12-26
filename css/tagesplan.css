@@ -72,11 +72,11 @@ body.vheute .dayview{position:sticky;z-index:20}
  body.vheute .dayview{top:var(--swh,0px)}
 }
 body.vheute:has(.daywrap.multi) #acc{padding-bottom:0}
-body.vheute .daywrap.multi{padding-bottom:var(--dockh,96px)}
+body.vheute .daywrap.multi{padding-bottom:var(--dockzu,96px)}
 /* Handy: Die Spalten reichen 22px unter die Leiste unten (DOCK_OVERLAP in js/app/06-navigation.js). So viel weniger
    Platz bleibt darunter frei, sonst ließe sich die ganze Seite schieben statt nur die Spalten. */
 @media(max-width:600px){
- body.vheute .daywrap.multi{padding-bottom:calc(var(--dockh,96px) - 22px)}
+ body.vheute .daywrap.multi{padding-bottom:calc(var(--dockzu,96px) - 22px)}
 }
 @media(min-width:601px){
  body.vheute:has(.daywrap.multi) .foot{display:none}
