@@ -17,7 +17,6 @@
 .box p{margin:6px 0;color:var(--mute);font-size:15px}
 .box .prehint{font-size:13px;margin:2px 0 0}
 .pkat[hidden]{display:none}
-#modal select[size]{height:auto;padding:4px}
 /* Überschrift im Popup nicht markierbar */
 #modal h2{user-select:none;-webkit-user-select:none}
 .box .syncerr{color:#b8392e;font-weight:600}

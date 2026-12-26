@@ -309,7 +309,6 @@ function dayNewInputKeys(event) {
  event.preventDefault();
  dayNewAdd(input);
 }
-// Punkt direkt bearbeiten: Enter speichert, Escape bricht ab, leer = löschen
 // Bearbeitungsfeld für Titel und Listenpunkte. Ein Textfeld (textarea), das so viele Zeilen hoch ist wie
 // der Text (wächst beim Tippen mit). Zeilenumbrüche gibt es nicht: Enter speichert, eingefügte Umbrüche werden Leerzeichen.
 function editField(value, label) {
@@ -328,19 +327,21 @@ function editField(value, label) {
   measuredWidth = field.clientWidth;
   fitEditField(field);
  }).observe(field);
- field.addEventListener('input', () => {
-  if (/[\r\n]/.test(field.value)) {
-   const at = field.selectionStart;
-   field.value = field.value.replace(/\r?\n/g, ' ');
-   field.setSelectionRange(at, at);
-  }
-  fitEditField(field);
- });
+ field.addEventListener('input', () => growWithoutBreaks(field));
  return field;
 }
 function fitEditField(field) {
  field.style.height = 'auto';
  field.style.height = field.scrollHeight + 'px';
+}
+// Nach jeder Eingabe: Zeilenumbrüche werden Leerzeichen, die Höhe folgt dem Text
+function growWithoutBreaks(field) {
+ if (/[\r\n]/.test(field.value)) {
+  const at = field.selectionStart;
+  field.value = field.value.replace(/\r?\n/g, ' ');
+  field.setSelectionRange(at, at);
+ }
+ fitEditField(field);
 }
 /* ---------- Text an Ort und Stelle bearbeiten (gemeinsamer Kern) ----------
    editInPlace gilt für To-Do-Text, Listenpunkt, Kartenthema sowie Bereichs- und Kategorienamen. Überall gleich:
@@ -503,7 +504,7 @@ function startKategorieRename(bereichId, kategorieId) {
   { onMenu: () => kategorieActions(bereichId, kategorieId),
    onDelete: kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });
 }
-// Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace). Daneben ⋯ (Overlay todoActions) und Mülleimer.
+// Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace). Daneben ⋯ (itemOverlay) und Mülleimer.
 // Die „+“-Linien gehören nicht dazu, die zeigt ein einfacher Tipp (tapTodoText).
 function startRename(titleEl) {
  const task = getTask(titleEl.dataset.id);
@@ -517,7 +518,7 @@ function startRename(titleEl) {
    toast(becameList ? 'Jetzt eine Liste. Punkte unten eintippen.' : 'Gespeichert.', true);
    if (becameList) focusListInput(task.id);
   },
-  menu: { run: () => todoActions(task.id), title: 'Verschieben, Abhängigkeit', label: 'Menü: Verschieben, Abhängigkeit' },
+  menu: { run: () => itemOverlay(task.id), title: 'Verschieben, Abhängigkeit', label: 'Menü: Verschieben, Abhängigkeit' },
   trash: { run: () => deleteWithUndo(task.id), label: `${task.t} löschen` }
  });
  const item = titleEl.closest('.titem');
@@ -629,7 +630,7 @@ function startHeadEdit(cardId) {
  editInPlace(head, {
   value: card.t || '', label: 'Kartenthema', placeholder: 'Kartenthema', empty: 'allow',
   save: text => { card.t = text; card.theme = true; },
-  menu: { run: () => cardActions(cardId), title: 'Menü der Karte' },
+  menu: { run: () => itemOverlay(cardId), title: 'Menü der Karte' },
   trash: { run: () => deleteWithUndo(cardId), title: 'Ganze Karte löschen' }
  });
  hideCardNotiz();
@@ -638,6 +639,16 @@ function startHeadEdit(cardId) {
 // Meine Power-Liste, Teil 10: Abläufe: Abhaken, Löschen, Verschieben, Art eines To-Dos.
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
 /* ---------- Abläufe (Dialoge) ---------- */
+// Eingabefeld, das an Ort und Stelle aufgeht: Enter oder Verlassen = finish(true), Escape = finish(false)
+function finishOnKeys(input, finish) {
+ input.addEventListener('keydown', event => {
+  event.stopPropagation();
+  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+ });
+ input.addEventListener('blur', () => finish(true));
+ input.addEventListener('click', event => event.stopPropagation());
+}
 // „+“ zwischen den Karten einer Spalte: neues To-Do (eigene Karte) genau an dieser Stelle der Spalte.
 function startInsertRoot(button) {
  const { cat, area, bl } = button.dataset;
@@ -668,13 +679,7 @@ function startInsertRoot(button) {
   const cardId = (getTask(task.id) || {}).in || task.id;
   document.querySelector(`.ins[data-act="insroot"][data-cat="${cat}"][data-area="${area}"][data-bl="${bl}"][data-after="${cardId}"]`)?.click();
  };
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
- });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
+ finishOnKeys(input, finish);
 }
 // Eingabefeld für ein neues To-Do auf der Karte cardId. kind/refId wie bei hookTodo.
 // Enter legt an und öffnet gleich das nächste Feld (davor: wieder davor, sonst hinter dem neuen).
@@ -698,7 +703,6 @@ function openTodoInsert(cardId, kind, refId) {
  box.style.setProperty('--c', cardEl.style.getPropertyValue('--c'));
  const label = { before: 'To-Do davor', after: 'To-Do danach', parallel: 'To-Do parallel' }[kind] || 'Neues To-Do';
  box.innerHTML = `<input class="tinput" placeholder="${label}" aria-label="${label}" autocomplete="off" enterkeyhint="done">`;
- const ref = getTask(refId);
  if (kind === 'before' && itemOf(refId)) itemOf(refId).before(box);
  else if (itemOf(refId)) itemOf(refId).after(box);
  // Ohne Bezug (leere Karte, Feld fürs erste To-Do) oben; ist der Bezug gerade nicht zu sehen (z. B. die „+“-Linie
@@ -726,13 +730,7 @@ function openTodoInsert(cardId, kind, refId) {
   if (kind === 'before') openTodoInsert(cardId, 'before', task.id);
   else openTodoInsert(cardId, kind === 'at' ? 'at' : kind, task.id);
  };
- input.addEventListener('keydown', event => {
-  event.stopPropagation();
-  if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-  if (event.key === 'Escape') { event.preventDefault(); finish(false); }
- });
- input.addEventListener('blur', () => finish(true));
- input.addEventListener('click', event => event.stopPropagation());
+ finishOnKeys(input, finish);
 }
 // Neues To-Do über die „+“-Linien im Tagesplan kommt an denselben Tag wie das To-Do, an dem es
 // angelegt wurde, und an dieselbe Stelle: davor = übernimmt den Platz der Tageskarte (das bisherige hängt jetzt

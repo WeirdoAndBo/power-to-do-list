@@ -11,16 +11,12 @@ const isCard = task => !!task && task.kind === 'card';
 const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
 const allCards = () => Object.values(state.tasks).filter(isCard);
 // Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
-// „Direkt machbar“ (task.free) gibt es nicht mehr, daraus sind Zusammenführungen geworden (migrateFree).
 const isOpen = id => getTask(id) && !getTask(id).done;
 const openNeeds = task => task.needs.filter(isOpen);
 // Machbar von Hand (optionales Feld task.ready, im ⋯ eines To-Dos): 'yes' = direkt machbar, auch wenn es
 // noch auf etwas wartet; 'no' = noch nicht machbar, auch ohne Abhängigkeit; fehlt = automatisch (nach den Linien).
 // Gilt nur fürs Ausgrauen, „Nur Startklares“ und den Tagesplan. Die Linien (openNeeds) bleiben, wie sie sind.
 const isWaiting = task => !task.done && (task.ready === 'no' || (task.ready !== 'yes' && openNeeds(task).length > 0));
-// Alle noch offenen Unter-To-Dos (needs und soft). Für „Nur Startklares“ und das Ausgrauen in der
-// Übersicht: Ein To-Do ist erst startklar, wenn keines seiner Unter-To-Dos mehr offen ist.
-const openBefore = task => isWaiting(task) ? openNeeds(task) : [];
 // Alle To-Dos, vor denen id kommt (needs und soft)
 const parentsOf = id => allTasks().filter(parent => parent.needs.includes(id) || parent.soft.includes(id));
 
@@ -50,26 +46,13 @@ function taskAndAllBefore(id) {
  }
  return seen;
 }
-// Alle Wege vom To-Do hoch bis zu einem Ziel (bei geteilten Schritten mehrere).
-// Jeder Weg ist eine Liste von IDs, beginnend mit dem To-Do selbst.
-function pathsToGoals(id, seen = new Set()) {
- if (seen.has(id)) return [];
- const isStart = seen.size === 0;
- const seenWithMe = new Set(seen).add(id);
- const task = getTask(id);
- const parents = parentsOf(id);
- if (!parents.length || (task.goal && !isStart)) return [[id]];
- return parents.flatMap(parent => pathsToGoals(parent.id, seenWithMe).map(path => [id, ...path]));
-}
 // Welche To-Dos als Vorher-To-Do verknüpft werden dürfen, ohne dass ein Kreis entsteht
 function canPrecede(parentId) {
  const parent = getTask(parentId);
  return allTasks().filter(t => !t.done && t.id !== parentId && !taskAndAllBefore(t.id).has(parentId)
   && !parent.needs.includes(t.id) && !parent.soft.includes(t.id));
 }
-// Macht task zum Vorher-To-Do von parent. kind: 'hard' = geht sonst nicht, 'help' = würde nur helfen.
-// Bei „geht sonst nicht“ rutscht task in der Sortierung über parent.
-// „Würde nur helfen“ gibt es nicht mehr, kind wird nicht mehr beachtet.
+// Macht task zum Vorher-To-Do von parent. task rutscht dabei in der Sortierung über parent.
 function linkBefore(parent, task) {
  parent.needs.push(task.id);
  task.prio = Math.max(task.prio, parent.prio + 1);
@@ -468,11 +451,12 @@ function repWaitsOnNormal(task) {
  }
  return false;
 }
+// Nimmt die To-Dos aus list von card herunter: jedes kommt auf eine eigene Karte in derselben Spalte
+function splitOffCard(card, list, extra) {
+ list.forEach(t => { unhook(t); });
+ list.forEach(t => { t.in = newCard({ cat: card.cat, area: card.area, prio: card.prio, ...extra }).id; t.ord = 0; });
+}
 function sortRegular() {
- const split = (card, list, extra) => {
-  list.forEach(t => { unhook(t); });
-  list.forEach(t => { t.in = newCard({ cat: card.cat, area: card.area, prio: card.prio, ...extra }).id; t.ord = 0; });
- };
  allCards().forEach(card => {
   const todos = todosOf(card);
   // Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
@@ -483,8 +467,8 @@ function sortRegular() {
   const others = todos.filter(t => !reps.includes(t) && (!t.done || isRepeating(t)));
   if (!reps.length) { if (card.regel) delete card.regel; return; }
   if (!others.length) { card.regel = true; card.backlog = false; return; }
-  if (card.regel) { if (!isTheme(card)) split(card, others.filter(t => !t.frei), { backlog: false }); }
-  else split(card, reps, { regel: true, backlog: false });
+  if (card.regel) { if (!isTheme(card)) splitOffCard(card, others.filter(t => !t.frei), { backlog: false }); }
+  else splitOffCard(card, reps, { regel: true, backlog: false });
  });
 }
 /* Abschnitt „Getimt“ (zwischen Regelmäßig und Backlog), genauso wie „Regelmäßig“: Karten, auf denen nur offene
@@ -497,10 +481,6 @@ function sortRegular() {
    To-Do bzw. eine solche Karte an dieser Stelle (Zeitnah, Backlog oder eine andere Karte) und zählt dort wie ein
    normales. In den Tagesplan kommt es trotzdem an seinem Tag. Zurück in den Abschnitt gezogen, fällt frei weg. */
 function sortTimed() {
- const split = (card, list, extra) => {
-  list.forEach(t => { unhook(t); });
-  list.forEach(t => { t.in = newCard({ cat: card.cat, area: card.area, prio: card.prio, ...extra }).id; t.ord = 0; });
- };
  allCards().forEach(card => {
   if (card.regel) { if (card.zeit) delete card.zeit; return; }
   if (isTimed(card) && !card.frei) { card.zeit = true; card.backlog = false; return; }
@@ -509,8 +489,8 @@ function sortTimed() {
   const others = todos.filter(t => !timed.includes(t) && !t.done);
   if (!timed.length) { if (card.zeit) delete card.zeit; return; }
   if (!others.length) { card.zeit = true; card.backlog = false; return; }
-  if (card.zeit) { if (!isTheme(card)) split(card, others.filter(t => !t.frei), { backlog: false }); }
-  else split(card, timed, { zeit: true, backlog: false });
+  if (card.zeit) { if (!isTheme(card)) splitOffCard(card, others.filter(t => !t.frei), { backlog: false }); }
+  else splitOffCard(card, timed, { zeit: true, backlog: false });
  });
 }
 /* „Direkt machbar“ (task.free, aus älteren Ständen) wird zur Zusammenführung. Ein freies Glied F wartete nicht

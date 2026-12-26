@@ -58,8 +58,7 @@ function migrate(data) {
  // alte, helle Bereichsfarben auf die ruhigeren umstellen
  data.cats.forEach(bereich => { const c = String(bereich.color || '').toLowerCase(); if (OLD_COLORS[c]) bereich.color = OLD_COLORS[c]; });
  if (data.openCat === undefined) data.openCat = data.cats[0] ? data.cats[0].id : null;
- // „Machbar“ ist kein eigener Tab mehr, sondern ein Schalter in der Übersicht.
- // Wer bisher im Tab „Machbar“ war (view 'jetzt'), landet in der Übersicht mit Schalter an.
+ // Alte Daten ohne machbar: view 'jetzt' heißt, der Filter „Nur Startklares“ ist an.
  if (typeof data.machbar !== 'boolean') data.machbar = data.view === 'jetzt';
  Object.values(data.tasks).forEach(task => {
   task.needs = task.needs || [];

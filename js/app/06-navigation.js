@@ -150,7 +150,6 @@ function holdBereichHead(event) {
  if (event.pointerType === 'mouse' || (!isNarrow() && event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
  const head = bereichHeadAt(event.target);
  if (!head) return;
- const id = bereichIdOf(head);
  head.classList.add('pressing');
  const startX = event.clientX, startY = event.clientY;
  headPress = {
@@ -260,7 +259,7 @@ function updateQuickBar() {
  const heute = state.view === 'heute';
  const [bereichId, kategorieId] = currentPlace().split('|');
  const bereich = getBereich(bereichId);
- // Wohin es geht, steht im Hinweistext des Felds (kein Schild mehr darüber)
+ // Wohin es geht, steht im Hinweistext des Felds
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  const where = kategorie ? kategorie.name : placeName(bereichId, kategorieId);
  // kurz halten, das Feld ist schmal. Für Vorlesehilfen steht es ausführlich im aria-label.
@@ -577,7 +576,7 @@ document.addEventListener('scroll', event => {
  const index = Math.round(cols.scrollLeft / (columnWidth + 14));
  if (index !== currentColumn) {
   currentColumn = index;
-  markCurrentTab(index);
+  markCurrentTab();
  }
 }, { capture: true, passive: true });
 // Handy: Die zuletzt angetippte Spalte gilt als aktuelle Kategorie (Ziel der Schnelleingabe unten, Vorbelegung
@@ -828,8 +827,6 @@ function deskHover(event) {
  setHot(card ? rowSpot(col, card, event) : gapSpot(col, target, event));
  lastHoverY = event.clientY;
 }
-// Kein Einrasten an den Bereichen mehr. Die Seite scrollt ganz normal; links und rechts bleibt ein
-// fingerbreiter Rand frei, über dem das Mausrad immer die Seite (und nicht eine Spalte) bewegt.
 // Feld „+ Neues To-Do“ am Ende einer Spalte: Enter = neue Karte ganz unten, Escape = leeren
 function colNewInputKeys(event) {
  const input = event.target;

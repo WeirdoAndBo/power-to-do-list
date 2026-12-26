@@ -403,7 +403,7 @@ window.PowerSync = (() => {
    ${hasBackup ? `<p class="synchint">Die Liste, die vor dem Verbinden auf diesem Gerät war, ist noch aufgehoben.</p>
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('oldbackup', 'Alte Liste als Datei speichern')}</div>` : ''}
    <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', 'pri')}</div>`);
-  // 1.6.0: Kein „Fertig“ mehr: Ein neu eingetragener Schlüssel gilt auch, wenn das Overlay mit dem X schließt
+  // Ein neu eingetragener Schlüssel gilt auch, wenn das Overlay mit dem X schließt
   if (r.vals.token && (r.v === null || r.v === 'ok' || r.v === 'now')) {
    config.token = r.vals.token.trim();
    saveConfig();
@@ -469,7 +469,7 @@ window.PowerSync = (() => {
  }, SYNC_EVERY_MS);
 
  return {
-  init, openSettings, run, renderStatus,
+  init, openSettings, run,
   get status() { return { ...status, connected: connected(), lastSync: config && config.lastSync } },
   // Nur für Tests
   _test: { deriveKey, seal, unseal, setFetch(fn, base) { fetchFn = fn; if (base) apiBase = base; }, FILE_PATH }

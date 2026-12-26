@@ -111,7 +111,7 @@
 .ctm{display:none}
 /* Kopf: Punkt = Farbe, Name = bearbeiten. Kein Stift, kein Zuklapp-Knopf auf dem Namen. */
 @media(max-width:600px){
- .cathead .ct:not(.keep),.cathead .iconbtn[data-act=editcat]{display:none}
+ .cathead .ct:not(.keep){display:none}
  .ctm{display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:2px}
  /* Handy: statt farbigem Kreis ein etwas dickerer Pfeil in der Farbe des Bereichs; Name, Pfeil und Schalter
    stehen auf einer Höhe */
@@ -121,8 +121,6 @@
  /* Bereichsname darf zweizeilig werden */
  .cname{min-width:0;max-width:100%;margin-left:-2px;border-radius:10px;font-weight:700;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;font-size:17px;overflow-wrap:anywhere;padding:0 4px;pointer-events:none;display:flex;align-items:center}
  .cdot:active,.cname:active{background:color-mix(in srgb,var(--c) 18%,transparent)}
- /* Name bearbeiten: Feld, dann abgesetzt „Bereich löschen“ (betrifft den ganzen Bereich, nicht nur den Text) */
- .cathead.editing{padding-right:10px}
 }
 @media(max-width:380px){
  .cathead{flex-wrap:nowrap}
@@ -142,7 +140,7 @@
 }
 @media(min-width:601px){
  .cat.open>.cathead{grid-column:1/-1;padding:0 10px 0 8px;gap:8px;border-radius:18px 18px 0 0;background:var(--c);user-select:none;flex:none;margin:0 -8px 8px;min-height:50px}
- .cathead .ct:not(.keep),.cathead .iconbtn[data-act=editcat],.cathead .cattog{display:none}
+ .cathead .ct:not(.keep),.cathead .cattog{display:none}
  .cathead .ct.keep{color:var(--on,#fff)}
  .cathead .ct.keep small{color:color-mix(in srgb,var(--on,#fff) 80%,transparent)}
  .ctm{display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:2px;cursor:pointer}
@@ -190,7 +188,7 @@
 
 /* ---------- Kategorie-Navigation ---------- */
 /* Kategorie-Navigation: kleine Knöpfe über den Spalten, immer alle sichtbar (brechen in mehrere Zeilen um).
-   Klick springt zur Spalte, die kurz aufleuchtet (Klasse .jump, setzt app.js). */
+   Klick springt zur Spalte, die kurz aufleuchtet (Klasse .jump, setzt goToColumn). */
 .subtabs{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 12px}
 .tab{flex:none;display:flex;align-items:center;gap:6px;min-height:32px;max-width:100%;padding:4px 12px;line-height:1.2;text-align:left;border-radius:20px;background:var(--card);box-shadow:var(--shadow);font-size:14px;color:var(--mute)}
 /* Rahmen zeigt die aktive Spalte */
@@ -256,7 +254,6 @@
 .coladd:hover{background:color-mix(in srgb,var(--card) 60%,transparent);color:var(--ink)}
 /* Randpfeile neben den Spalten (Grundform) */
 .next{text-align:center;padding:6px 0 0}
-.next h2{margin:0 0 22px;font-size:clamp(26px,7vw,34px);line-height:1.15;text-wrap:balance;color:color-mix(in srgb,var(--c) 78%,var(--ink))}
 .sammlung{min-height:60px}
 .colarrow{display:none}
 .colwrap{position:relative}
@@ -293,11 +290,7 @@
  .cat .col:not(.coladd){padding-top:0}
  .cat .col>.colhead{position:sticky;top:0;margin:0 -10px 8px;padding:9px 10px 7px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--c) 45%,transparent);padding-top:13px;padding-bottom:11px;border-bottom-color:color-mix(in srgb,var(--on,#fff) 35%,transparent)}
  .cat .col>.colhead h2{font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;font-size:12.5px;color:var(--on,#fff)}
- .cat .col>.colhead .iconbtn{position:absolute;right:4px;top:50%;width:32px;height:32px;margin:-16px 0 0;opacity:.55}
- .cat .col>.colhead .iconbtn svg{width:15px;height:15px}
 }
-.colhead [data-act="editsub"],.cat .col>.colhead [data-act="editsub"]{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;margin:0}
-.colhead [data-act="editsub"]:focus-visible,.cat .col>.colhead [data-act="editsub"]:focus-visible{position:static;width:32px;height:32px;opacity:1;overflow:visible;pointer-events:auto}
 @media(max-width:600px){
  .cat .col{background:var(--c)}
 }
@@ -366,15 +359,13 @@ body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink)
 .colsec .dht{color:inherit}
 .colsec .dht.editing .mini{color:inherit}
 .colsec.dragghost{padding:4px 10px;border-radius:10px;background:var(--c)}
-/* Aufklappbare Kästen: „Erledigt“ (details.done) und „Backlog“ (details.bl) */
+/* Aufklappbarer Kasten „Erledigt“ (details.done) */
 details.done{margin-top:18px}
-details.bl{margin-top:14px;border-radius:16px;background:color-mix(in srgb,var(--card) 55%,transparent);box-shadow:inset 0 0 0 1.5px var(--line)}
-details.done summary,details.bl summary{list-style:none;cursor:pointer;color:var(--mute);font-size:15px;display:flex;align-items:center}
+details.done summary{list-style:none;cursor:pointer;color:var(--mute);font-size:15px;display:flex;align-items:center}
 details.done summary{padding:8px 4px;gap:6px}
-details.bl summary{font-weight:600;padding:0 14px;min-height:48px;gap:8px}
-details.done summary::-webkit-details-marker,details.bl summary::-webkit-details-marker{display:none}
-details.done summary::before,details.bl summary::before{content:'›';display:inline-block;transition:transform .2s;font-size:20px;line-height:1}
-details.done[open] summary::before,details.bl[open] summary::before{transform:rotate(90deg)}
+details.done summary::-webkit-details-marker{display:none}
+details.done summary::before{content:'›';display:inline-block;transition:transform .2s;font-size:20px;line-height:1}
+details.done[open] summary::before{transform:rotate(90deg)}
 /* Backlog-Abschnitt: Überschrift wie „Zeitnah“, einklappbar; Karten wie in Zeitnah */
 details.blsec{margin-top:18px;border-radius:18px}
 details.blsec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:32px;margin:0 6px 4px}
@@ -396,8 +387,7 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 }
 /* „Noch nichts in …“ in farbigen Spalten: weiße Schrift auf leicht abgedunkelter Fläche (Kontrast über 5:1) */
 .cat .col .empty{background:rgb(0 0 0/.12)}
-/* Abschnitt „Regelmäßig“ über dem Backlog */
-.zlabel.zreg{margin-top:16px}
+/* Abschnitte unter Zeitnah: Regelmäßig, Getimt, Backlog, Erledigt */
 .zsecs{display:grid;gap:0;margin-top:14px}
 .zsecs>details.blsec{margin-top:0}
 .zsecs>details.blsec>summary{min-height:30px;margin-bottom:0}

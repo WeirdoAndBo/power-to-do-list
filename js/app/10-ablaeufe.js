@@ -34,7 +34,7 @@ function toggleFold(id) {
  else foldOpen.add(id);
  render();
 }
-// Abhaken oder wieder öffnen. kein Popup mehr danach. Das To-Do, das in der Kette darunter wartet,
+// Abhaken oder wieder öffnen. Das To-Do, das in der Kette darunter wartet,
 // ist danach von selbst nicht mehr ausgegraut. Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
 // mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
 async function toggleDone(id, mirrorEl = null) {
@@ -118,53 +118,23 @@ function spliceOutOfChain(task) {
  task.needs = task.needs.filter(id => !hard.includes(id));
  task.soft = task.soft.filter(id => !soft.includes(id));
 }
-// Popup „Muss etwas anderes vorher passieren?“ (Knopf „+ Vorher-To-Do“ auf Karten)
-async function askBefore(id) {
- const task = getTask(id);
- const existing = canPrecede(id);
- const pickExisting = existing.length
-  ? `<details style="margin-top:10px"><summary class="link" style="cursor:pointer">Oder ein To-Do wählen, das schon da ist</summary>`
-   + `<select class="field" name="link" style="margin-top:8px"><option value="">–</option>${taskOptionsHtml(existing)}</select></details>`
-  : '';
- const r = await modal(`<h2>${task.goal ? 'Was gehört noch dazu?' : 'Muss etwas anderes vorher passieren?'}</h2><p>${task.goal ? 'Ziel' : 'Für'}: ${esc(task.t)}</p>
-  <input class="field" name="text" placeholder="z. B. Erst klären, wer zuständig ist" autocomplete="off" aria-label="Muss etwas anderes vorher passieren?">
-  ${pickExisting}
-  ${kindChoiceHtml()}<div class="btns">${buttonHtml('', 'Nichts, ich kann loslegen', 'ghost')}${buttonHtml('ok', 'Hinzufügen', 'pri')}</div>`);
- if (r.v !== 'ok') return;
- const before = snapshot();
- // Entweder ein vorhandenes To-Do verknüpfen oder ein neues anlegen
- const other = r.vals.link ? getTask(r.vals.link) : r.vals.text ? createTask(r.vals.text) : null;
- if (!other) return;
- linkBefore(task, other, r.vals.kind);
- if (!r.vals.link) other.backlog = !!task.backlog;
- if (task.today && r.vals.kind !== 'help' && !other.today) { other.today = true; other.todayDay = task.todayDay || null; }
- undoSnapshot = before;
- save();
- render();
-}
-// Popup „Neues Ziel / Neues To-Do“ (Knopf + unten und + in jeder Spalte).
-//   text = Vorbelegung des Titels, parent = To-Do, vor das das neue kommen soll,
-//   mode = 'sub' öffnet direkt „Unter-To-Do“, place = vorbelegter Ort „bereichId|kategorieId“
-//   (ohne: der gerade sichtbare Ort). Gibt true zurück, wenn etwas angelegt wurde.
-async function addTask({ text = '', parent = null, mode = null, place = currentPlace() } = {}) {
- const openBereichId = place.split('|')[0];
- const context = parent;
+// Popup „Neues Ziel / Neues To-Do“ für „Später einsortieren“ (sortInbox).
+//   text = Vorbelegung des Titels, parent = To-Do, vor das das neue kommen soll (ohne: Popup wie eine Karte).
+//   Gibt true zurück, wenn etwas angelegt wurde.
+async function addTask(text, parent) {
+ const place = currentPlace();
+ if (!parent) return newTaskDialog(text, place);
  const candidates = allTasks().filter(t => !t.done);
- const asSub = mode ? mode === 'sub' : !!context;
- // Neues To-Do ohne Zusammenhang (weißer Knopf unten, „Später einsortieren“) = Popup wie eine Karte
- if (!asSub) return newTaskDialog(text, place);
- // Vorauswahl bei „Kommt vor“: das To-Do aus dem Zusammenhang, sonst das erste Ziel im offenen Bereich
- const preselected = context || (candidates.find(p => p.goal && isIn(p, openBereichId)) || {}).id;
- const parentTask = parent && getTask(parent);
+ const parentTask = getTask(parent);
  const betweenOption = parentTask && parentTask.needs.length
   ? `<label class="opt"><input type="checkbox" name="between"> Dazwischen einfügen – was bisher vor „${esc(parentTask.t)}“ kam, kommt dann vor das neue</label>`
   : '';
  // Die Klassen only-goal/only-sub blendet das CSS je nach gewählter Art aus
  const r = await modal(`<h2><span class="only-goal">Neues Ziel</span><span class="only-sub">Neues To-Do</span></h2>
-  <input class="field" name="text" value="${esc(text)}" placeholder="${asSub ? 'Was ist zu tun?' : 'Was willst du erreichen? z. B. Neue Kund*innen gewinnen'}" autocomplete="off" aria-label="Titel">
-  <div class="seg"><label><input type="radio" id="w-goal" name="what" value="goal"${asSub ? '' : ' checked'}>Neues Ziel</label><label><input type="radio" id="w-sub" name="what" value="sub"${asSub ? ' checked' : ''}>Unter-To-Do</label></div>
+  <input class="field" name="text" value="${esc(text)}" placeholder="Was ist zu tun?" autocomplete="off" aria-label="Titel">
+  <div class="seg"><label><input type="radio" id="w-goal" name="what" value="goal">Neues Ziel</label><label><input type="radio" id="w-sub" name="what" value="sub" checked>Unter-To-Do</label></div>
   <div class="only-goal">${placePickerHtml(place)}<label class="opt"><input type="checkbox" name="bl"> Erst mal ins Backlog</label></div>
-  <div class="only-sub"><label class="lbl">Kommt vor</label><select class="field" name="parent">${taskOptionsHtml(candidates, preselected)}</select>
+  <div class="only-sub"><label class="lbl">Kommt vor</label><select class="field" name="parent">${taskOptionsHtml(candidates, parent)}</select>
   ${betweenOption}</div>
   ${preListHtml()}
   <div class="btns">${buttonHtml('ok', 'Hinzufügen', 'pri')}</div>`);
@@ -186,10 +156,9 @@ async function addTask({ text = '', parent = null, mode = null, place = currentP
    created.needs.push(...before.needs);
    before.needs = [];
   }
-  linkBefore(before, created, 'hard');
+  linkBefore(before, created);
  }
  createPreTasks(created, preEntries, today);
- const count = preEntries.length;
  save();
  render();
  return true;
@@ -216,7 +185,7 @@ async function sortInbox() {
    continue;
   }
   const before = snapshot();
-  if (await addTask({ text: item.t, parent: item.ctx && getTask(item.ctx) ? item.ctx : null })) {
+  if (await addTask(item.t, item.ctx && getTask(item.ctx) ? item.ctx : null)) {
    state.inbox = state.inbox.filter(i => i.id !== itemId);
    undoSnapshot = before;
    save();
@@ -291,12 +260,8 @@ function deleteTask(id) {
 // Gibt true zurück, wenn gelöscht wurde.
 const colorChoicesHtml = (currentColor, list = COLORS) => list.map((color, i) => `<label style="--c:${color}" aria-label="${list === PALE_COLORS ? 'Blasse ' : list === BRIGHT_COLORS ? 'Bunte ' : list === PASTEL_COLORS ? 'Pastell-' : ''}Farbe ${i + 1}">`
  + `<input type="radio" name="color" value="${color}"${currentColor === color ? ' checked' : ''}></label>`).join('');
-// Bereich anlegen (ohne id) oder seine Einstellungen (mit id): Name und Farbe.
-// Einstellungen gelten sofort (X schließt). Löschen steht im ⋯ des Bereichs (bereichMenuItemsHtml).
-async function bereichDialog(id) {
- const bereich = id ? getBereich(id) : null;
- if (id && !bereich) return;
- if (bereich) { await bereichActions(id); return; }  // Einstellungen = Overlay des Bereichs
+// Bereich anlegen: Name und Farbe. Die Einstellungen eines Bereichs stehen im Overlay (bereichActions).
+async function bereichDialog() {
  const r = await modal(`<h2>Neuer Bereich</h2>
   <label class="lbl" for="b-name">Name</label><input class="field" id="b-name" name="name" placeholder="z. B. Freund*innen" aria-label="Name" autocomplete="off">
   <label class="lbl">Farbe</label><div class="swatches">${colorChoicesHtml(COLORS[state.cats.length % COLORS.length])}</div>
