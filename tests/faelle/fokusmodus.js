@@ -97,7 +97,9 @@ test('Fokusmodus: Themenkarte ganz, Listen ganz, Planungsmodus im Tagesplan', as
  await sleep(100);
  expect($('#fokus .fktitel')?.textContent === 'Umzug', 'Themenkarte kommt nicht ganz in den Fokus');
  const zeilen = () => $$('#fokus .fkzeilen .fkztext').map(e => e.textContent).join();
- expect(zeilen() === 'Kartons holen,Möbel abbauen,Einpacken', 'Im Fokus stehen nicht alle offenen To-Dos der Karte: ' + zeilen());
+ expect(zeilen() === 'Kartons holen,Einpacken', 'Im Fokus stehen am Anfang nicht nur die startklaren To-Dos der Karte: ' + zeilen());
+ await click('#fokus [data-fk="folge"][data-id="t1"]');
+ expect(zeilen() === 'Kartons holen,Möbel abbauen,Einpacken', 'Aufgeklappt stehen nicht alle offenen To-Dos der Karte: ' + zeilen());
  expect($$('#fokus .fkliste .fklpunkt').length === 2, 'Liste wird im Fokus nicht ganz gezeigt');
  expect($('#fokus .fkzeile.kd').dataset.id === 't1' && $('#fokus .fkzeile.ku').dataset.id === 't3' && $('#fokus .fkzeile.wartet').dataset.id === 't3', 'Kettenlinien fehlen');
  await click('#fokus .fklpunkt');
