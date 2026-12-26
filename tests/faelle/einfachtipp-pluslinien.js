@@ -62,6 +62,19 @@ test('„+“-Linien gehen weg: noch ein Tipp, Tipp daneben, Escape', async () =
  expect(!$('.eline'), 'Escape schließt die Linien nicht');
  await freshApp();
 });
+test('Tipp auf einen Weblink im Text öffnet nur den Link, daneben kommen die „+“-Linien', async () => {
+ await freshApp();
+ await zeige(false);
+ win.eval(`getTask('b').t = 'Regal ansehen ikea.de'; save(); render()`);
+ const auf = [];
+ win.open = url => { auf.push(url); return null; };
+ await plusLinien($('.titem[data-id="b"]:not(.mirror) a.weblink'));
+ expect(auf.length === 1 && !$('.eline'), 'Tipp auf den Link öffnet ihn nicht oder zeigt auch die Linien');
+ await sleep(100);
+ await plusLinien(titleOf('b'));
+ expect(auf.length === 1 && $$('.eline').length === 3, 'Tipp neben den Link zeigt die Linien nicht');
+ await freshApp();
+});
 test('Langsamer Doppeltipp, der auf einer eben erschienenen Linie landet, bearbeitet', async () => {
  await freshApp();
  await zeige(false);

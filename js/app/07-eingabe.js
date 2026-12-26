@@ -624,6 +624,7 @@ function hidePlusLines() {
 function tapTodoText(titleEl) {
  clearTimeout(plusTimer);
  if (secondTap(titleEl)) { startRename(titleEl); return; }
+ if (linkTap) return;  // Tipp auf einen Weblink im Text öffnet nur ihn (13)
  plusTapAt = Date.now();
  const id = titleEl.dataset.id;
  plusTimer = setTimeout(() => {
