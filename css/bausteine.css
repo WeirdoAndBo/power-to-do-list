@@ -60,7 +60,7 @@ textarea.tinput{display:block;resize:none;overflow:hidden;line-height:inherit;mi
 /* ---------- Runder Abhak-Knopf ----------
    .check = runder Abhak-Knopf. Varianten: .imp = wichtig (signalrot), .rep = wiederholtes To-Do (zwei halbrunde
    Pfeile statt Kreislinie, abgehakt füllt sich der Kreis innen), .due = getimt (Kreis mit Uhrzeigern),
-   .replsvg = Listensymbol einer wiederholten Liste, .rmark = Pfeile am Kopf einer wiederholten Themenkarte. */
+   .replsvg = Listensymbol einer wiederholten Liste. */
 .check{flex:none;border-radius:50%;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 70%,var(--mute));display:grid;place-items:center;margin-top:0;transition:background .2s;width:22px;height:22px}
 .check svg{opacity:0;color:var(--on,#fff);width:12px;height:12px}
 .check:hover{background:color-mix(in srgb,var(--c) 15%,transparent)}
@@ -93,8 +93,6 @@ span.check.ring:hover{background:transparent}
 /* Wiederholte Liste: Listensymbol im Abhak-Knopf (.replsvg), Kontur = Pfeile wie bei .check.rep */
 .check.rep>svg.replsvg{position:absolute;inset:0;width:100%;height:100%;opacity:1;fill:none;stroke-linecap:round;transition:opacity .2s}
 .check.rep[aria-checked=true] .replsvg{opacity:0}
-span.check.rep.rmark,span.check.due.rmark{display:grid;place-items:center;cursor:default;flex:none}
-span.check.rep.rmark:hover{background:transparent}
 .rnext .check{pointer-events:none}
 .tagchip.imp{--tg:#e5261c}
 .tagchip.imp i{border-radius:50%}
@@ -102,7 +100,6 @@ span.check.rep.rmark:hover{background:transparent}
 .tagchip.imp:has(input:checked){color:#c7221a}
 .check.due{position:relative}
 .check.due>svg:not(.duesvg){position:relative}
-span.check.due.rmark:hover{background:transparent}
 
 /* ---------- Fortschrittsring einer Liste ----------
    .check.ring = Fortschrittsring einer Liste statt Abhak-Kreis: gestrichelte Kreislinie, ein Strich pro Punkt,

@@ -239,7 +239,7 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 
 /* ---------- Wiederholte und getimte To-Dos ----------
    Wiederholte To-Dos (.rep) und getimte To-Dos (.due): Datum klein unter dem Titel (.duelbl, .duenow = heute dran
-   oder überfällig). */
+   oder überfällig). Themenkarten zeigen es unter dem Namen, wiederholte dort kleine Pfeile (.replbl). */
 .hset .sgrp:not(:has(input[name=end][value=count]:checked)) .repn.rcount,
 .hset .sgrp:not(:has(input[name=end][value=date]:checked)) .repn.rdate,
 .hset .sgrp:not(:has(input[name=every][value=weekly]:checked)) .wdays{display:none}
