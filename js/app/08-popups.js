@@ -89,7 +89,7 @@ addEventListener('popstate', () => {
 });
 // „Zurück“ gedrückt, ohne dass ein Popup offen ist
 function backAtHome() {
- if (closeFokusOnBack() || hidePlusLines()) return;
+ if (closeFokusOnBack() || hidePlusLines() || hideCardNotiz()) return;
  const now = Date.now();
  if (now - lastHomeBack < EXIT_DOUBLE_MS) { lastHomeBack = 0; askLeave(); return; }
  lastHomeBack = now;

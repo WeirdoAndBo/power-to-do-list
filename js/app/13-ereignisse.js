@@ -371,7 +371,7 @@ function arrowTap(bereichId) {
 }
 const HEAD_TAP_MS = 320;
 // Gesten, überall gleich: Doppeltipp (Doppelklick) auf einen Text = bearbeiten. Einmal tippen wirkt nur auf sichtbare
-// Knöpfe, Felder und Menüpunkte, auf dem Text eines To-Dos zeigt es die „+“-Linien (tapTodoText). Lange drücken = anheben und ziehen, auf Pfeil-Knöpfen die Übersicht aller Spalten.
+// Knöpfe, Felder und Menüpunkte, auf dem Text eines To-Dos zeigt es die „+“-Linien (tapTodoText) und die Notiz, auf dem Kopf einer Themenkarte deren Notiz (tapCardHead). Lange drücken = anheben und ziehen, auf Pfeil-Knöpfen die Übersicht aller Spalten.
 // secondTap: true beim zweiten Antippen desselben Textes (To-Do, Listenpunkt, Kopf …) kurz hintereinander.
 const DOUBLE_TAP_MS = 450;
 let lastTap = { key: '', at: 0 };
@@ -431,7 +431,12 @@ document.addEventListener('click', event => {
   if (h2 && section && !h2.querySelector('.renin') && secondTap(h2) && getBereich(section.dataset.cat)?.subs.length) startKategorieRename(section.dataset.cat, colHead.closest('.col').dataset.area);
   return;
  }
- if (!button) return;
+ if (!button) {
+  // Kartenkopf neben dem Text wirkt wie ein Tipp auf den Text
+  const headText = cardHeadText(event.target);
+  if (headText) tapCardHead(headText);
+  return;
+ }
  const id = button.dataset.id;
  if (button.closest('.ctxmenu') && button.dataset.act !== 'anim' && !button.closest('.kindmenu')) closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
  switch (button.dataset.act) {
@@ -535,7 +540,8 @@ document.addEventListener('click', event => {
   case 'ttoday': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
   case 'todayday': toggleToday(id, document.querySelector(`#acc [data-act="today"][data-id="${CSS.escape(id)}"]`), button.dataset.day); break;
   case 'keys': closeKatMenu(); shortcutsDialog(); break;
-  case 'hren': if (button.classList.contains('tph') || secondTap(button)) startHeadEdit(id); break;
+  // Kopf einer Themenkarte: leer = gleich eingeben, sonst zeigt ein Tipp ihre Notiz und Doppeltipp bearbeitet
+  case 'hren': if (button.classList.contains('tph')) startHeadEdit(id); else tapCardHead(button); break;
   case 'carddel': deleteWithUndo(id); break;
   case 'tset': itemOverlay(id); break;
   case 'tmark': itemOverlay(id, 'mark'); break;
@@ -783,7 +789,7 @@ function shortcutKeys(event) {
  if (mod || event.altKey) return;
  const pressView = view => document.querySelector(`.wrap>.switch [data-view="${view}"]`)?.click();
  switch (event.key) {
-  case 'Escape': if (hidePlusLines()) event.preventDefault(); break;
+  case 'Escape': if (hidePlusLines() || hideCardNotiz()) event.preventDefault(); break;
   case 'n': case 'N': {
    // Desktop-Übersicht: öffnet die Eingaben des runden „+“-Knopfs
    if ($('#fab') && getComputedStyle($('#fab')).display !== 'none') { event.preventDefault(); setFabOpen(true); break; }

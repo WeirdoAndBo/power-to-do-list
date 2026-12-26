@@ -5,11 +5,14 @@
    wird (Doppeltipp). Ein Tipp zeigt die Notiz nur an, ohne Tastatur. Beim Bearbeiten steht das Panel direkt über der
    Tastatur, ein Tipp hinein schreibt die Notiz. Ohne Notiz ist es nur eine schmale Zeile „Notiz hinzufügen“.
    Zu welchem To-Do die Notiz gehört, zeigen sein Text oben im Panel und die Liste: Alles andere ist gedämpft (.npwahl).
+   Ein Tipp auf den Kopf einer Themenkarte (ein- oder aufgeklappt) zeigt genauso die Notiz der Karte (tapCardHead).
    Offen bleibt es, solange die Linien oder das Textfeld da sind oder man in der Notiz schreibt (syncNotizpanel).
    Zum Ausbauen: diese Datei, css/notizpanel.css, ihre Einträge in index.html und sw.js und die Aufrufe von
-   openNotizpanel, syncNotizpanel und „.npanel“ in 07-eingabe.js entfernen. */
+   openNotizpanel, syncNotizpanel, tapCardHead, hideCardNotiz und „.npanel“ in den anderen Dateien entfernen. */
 const NOTIZ_CLOSE_MS = 300;  // nach dem Schreiben kurz warten, damit unter dem Finger nichts wegrutscht
 let notizId = null;          // To-Do, dessen Notiz das Panel zeigt (null = zu)
+let notizCard = null;        // Themenkarte, deren Notiz nach einem Tipp auf ihren Kopf offen ist
+let notizCardTimer = null;
 let notizStart = null;       // { note, before } beim Hineintippen, für Escape und „Rückgängig“
 let notizSaveTimer = null;
 let notizSyncTimer = null;
@@ -19,8 +22,10 @@ let notizPads = [];          // Elemente, die unten Platz bekommen haben, damit 
 const notizPanel = () => $('#npanel');
 const notizField = () => $('#npanel textarea');
 const notizTyping = () => !!notizId && document.activeElement === notizField();
-// Das To-Do im Hauptbereich, zu dem das Panel gerade gehört
+// Das To-Do (oder der Kopf der Themenkarte) im Hauptbereich, zu dem das Panel gerade gehört
 const notizItem = () => {
+ const head = document.querySelector(`#acc .tc[data-id="${CSS.escape(notizId || '')}"] > .chd`);
+ if (head) return head;
  const sel = `#acc .titem[data-id="${CSS.escape(notizId || '')}"]`;
  return document.querySelector(`${sel}.editing`) || document.querySelector('#acc .eline.ebefore + .titem') || document.querySelector(sel);
 };
@@ -39,6 +44,7 @@ function buildNotizpanel() {
  panel.addEventListener('click', event => {
   if (lateTap) {
    lateTap = false;
+   if (notizCard) { startHeadEdit(notizCard); return; }
    const title = notizItem()?.querySelector('.t[data-act="rename"]');
    if (title) startRename(title);
   } else if (event.target.closest('.npok')) notizField().blur();
@@ -75,6 +81,7 @@ function openNotizpanel(id, color) {
  clearTimeout(notizSyncTimer);
  const panel = notizPanel() || buildNotizpanel();
  const same = notizId === id;
+ if (notizCard !== id) notizCard = null;
  if (!same || !notizTyping()) {
   if (!same) finishNotiz();
   notizId = id;
@@ -90,13 +97,58 @@ function openNotizpanel(id, color) {
  fitNotizpanel();
  showNotizItem();
 }
+/* Kopf einer Themenkarte: ein Tipp (auch neben den Text) zeigt ihre Notiz, noch einer schließt sie, Doppeltipp bearbeitet.
+   Knöpfe im Kopf (Kreis, Pfeil, Planungsschalter) und ein leerer Kopf gehören nicht dazu. */
+function cardHeadText(target) {
+ const head = target.closest?.('#acc .tc > .chd:not(.editing)');
+ if (!head || target.closest('button, input')) return null;
+ return head.querySelector('.t[data-act="hren"]:not(.tph)');
+}
+function tapCardHead(titleEl) {
+ clearTimeout(notizCardTimer);
+ const id = titleEl.dataset.id;
+ if (secondTap(titleEl)) { startHeadEdit(id); return; }
+ if (linkTap) return;  // Tipp auf einen Weblink im Text öffnet nur ihn (13)
+ plusTapAt = Date.now();
+ notizCardTimer = setTimeout(() => {
+  if (!$('#modal').hidden || activeDrag || fokusOpen() || document.querySelector('#acc .editing')) return;
+  if (notizCard === id) { hideCardNotiz(); return; }
+  const card = document.querySelector(`#acc .tc[data-id="${CSS.escape(id)}"]`);
+  if (!card) return;
+  notizCard = id;
+  openNotizpanel(id, card.style.getPropertyValue('--c'));
+ }, PLUS_TAP_MS);
+}
+// true = die Notiz einer Themenkarte war offen
+function hideCardNotiz() {
+ clearTimeout(notizCardTimer);
+ if (!notizCard) return false;
+ notizCard = null;
+ syncNotizpanel();
+ return true;
+}
+// Tipp woanders hin. Etwas später als ein Tipp auf ein anderes To-Do wirkt, dann wechselt das Panel nur den Inhalt.
+document.addEventListener('click', event => {
+ if (event.target.closest?.('.npanel') || cardHeadText(event.target)) return;
+ clearTimeout(notizCardTimer);
+ if (!notizCard) return;
+ notizCard = null;
+ syncNotizpanel(PLUS_TAP_MS + 60);
+}, true);
 // Text des To-Dos oben im Panel und die Markierung in der Liste, auch nach einem Neubau der Ansicht oder geändertem Text
 function markNotizItem() {
- const title = shownTitle(getTask(notizId));
+ const task = getTask(notizId);
+ const title = shownTitle(task) || (isCard(task) ? cardLabel(task) : '');
  notizPanel().setAttribute('aria-label', `Notiz zu „${title}“`);
  $('#npanel .nptitel').textContent = title;
  document.querySelectorAll('#acc .npwahl').forEach(el => el.classList.remove('npwahl'));
  notizItem()?.classList.add('npwahl');
+ // Notiz inzwischen geändert (Rückgängig, anderes Gerät)
+ const field = notizField();
+ if (notizTyping() || field.value.trim() === (task.note || '')) return;
+ field.value = task.note || '';
+ showNoteLinks(field.parentElement, field.value);
+ fitNotizpanel();
 }
 const NOTIZ_OK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Feld so hoch wie sein Text (Obergrenze in css/notizpanel.css). --nph = Höhe des Panels, der Hinweis (Toast) steht darüber.
@@ -135,14 +187,17 @@ function syncNotizpanel(wait = 0) {
  notizSyncTimer = setTimeout(() => {
   if (!notizId) return;
   const lines = plusOpen && plusOpen.id === notizId;
-  const editing = document.querySelector(`#acc .titem.editing[data-id="${CSS.escape(notizId)}"]`);
-  if (!getTask(notizId) || !(lines || editing || notizTyping())) closeNotizpanel();
+  const sel = `[data-id="${CSS.escape(notizId)}"]`;
+  const editing = document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
+  const card = notizCard === notizId && document.querySelector(`#acc .tc${sel} > .chd`);
+  if (!getTask(notizId) || !(lines || editing || card || notizTyping())) closeNotizpanel();
   else markNotizItem();
  }, wait);
 }
 function closeNotizpanel() {
  finishNotiz();
  notizId = null;
+ notizCard = null;
  notizScrollTimers.forEach(clearTimeout);
  clearNotizPads();
  const panel = notizPanel();

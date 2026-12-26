@@ -292,7 +292,7 @@ function anleitungHtml() {
   + `<p>In den Einstellungen findest du: oben die Art (Einzel-To-Do, Liste, Themenkarte), darunter <b>wo</b> es liegt (Bereich, Kategorie, Karte, Zeitnah, Backlog oder Erledigt), den Namen und Notizen. Darunter zum Aufklappen: Markierung, Wiederkehren, Getimt, Freischaltung und bei Listen die Listenart. Ganz unten: Löschen.</p>
   <p>Erst <b>Fertig</b> übernimmt die Änderungen. <b>Abbrechen</b> oder das X verwerfen sie.</p>`),
 
- anlQ('Wie schreibe ich eine Notiz zu einem To-Do?', anlWay('Schnell', 'Einmal auf den Text des To-Dos tippen. Unten erscheint seine Notiz oder „Notiz hinzufügen“.', 'Hineintippen, schreiben, Haken.') + anlFor(
+ anlQ('Wie schreibe ich eine Notiz zu einem To-Do?', anlWay('Schnell', 'Einmal auf den Text des To-Dos oder auf den Kopf einer Themenkarte tippen. Unten erscheint die Notiz oder „Notiz hinzufügen“.', 'Hineintippen, schreiben, Haken.') + anlFor(
   anlSteps(ANL_SET_HANDY, 'Ins Feld „Notizen“ schreiben.', 'Fertig.'),
   anlSteps(ANL_SET_DESK + ' Im Menü: Einstellungen …', 'Ins Feld „Notizen“ schreiben.', 'Fertig.'))),
 

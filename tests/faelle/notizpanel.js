@@ -140,3 +140,56 @@ test('Notizpanel zeigt, wozu die Notiz gehört: Text des To-Dos oben, alles ande
  pruefe('beim Schreiben der Notiz');
  await freshApp();
 });
+test('Notizpanel: Tipp auf den Kopf einer Themenkarte zeigt ihre Notiz, auf- und eingeklappt', async () => {
+ await freshApp();
+ await zeige(false);
+ win.eval(`getTask('K5').t = 'Buchhaltung'; getTask('K5').note = 'Belege im blauen Ordner'; save(); render()`);
+ const karte = () => $('#acc .tc[data-id="K5"]');
+ const text = () => karte().querySelector('.chd .t');
+ for (const zu of [false, true]) {
+  const wo = zu ? 'eingeklappt' : 'aufgeklappt';
+  win.eval(`getTask('K5').closed = ${zu}; save(); render()`);
+  expect(karte().classList.contains('cclosed') === zu, `Karte ist nicht ${wo}`);
+  const vorher = win.eval('snapshot()');
+  await plusLinien(text());
+  expect(panelOffen() && $('#npanel .nptitel').textContent === 'Buchhaltung' && $('#npanel textarea').value === 'Belege im blauen Ordner', `Notiz der Karte fehlt (${wo})`);
+  expect(!$('.eline') && !$('#npanel').contains(doc.activeElement), `Tipp zeigt Linien oder setzt den Cursor (${wo})`);
+  expect(karte().querySelector('.chd').matches('.npwahl') && +win.getComputedStyle(karte()).opacity === 1 && +win.getComputedStyle(karte().querySelector('.chd')).opacity === 1, `Kopf ist gedämpft (${wo})`);
+  win.eval('renderInBackground()');
+  await sleep(50);
+  expect(panelOffen(), `Panel verschwindet beim Neuaufbau (${wo})`);
+  await plusLinien(text());
+  expect(!panelOffen(), `Noch ein Tipp schließt nicht (${wo})`);
+  // Neben dem Text, dann daneben tippen
+  await plusLinien(karte().querySelector('.chd'));
+  expect(panelOffen(), `Tipp neben den Text öffnet nicht (${wo})`);
+  await click($('header') || doc.body);
+  await sleep(450);
+  expect(!panelOffen(), `Tipp woanders schließt nicht (${wo})`);
+  expect(win.eval('snapshot()') === vorher, `Tippen ändert etwas (${wo})`);
+ }
+ // Wechsel zwischen Kopf und To-Do
+ await plusLinien(text());
+ await plusLinien(titleOf('b'));
+ expect(panelOffen() && $('#npanel').getAttribute('aria-label').includes('Text überlegen') && $$('.eline').length === 3, 'Wechsel vom Kopf zum To-Do geht nicht');
+ await plusLinien(text());
+ expect(panelOffen() && $('#npanel .nptitel').textContent === 'Buchhaltung' && !$('.eline'), 'Wechsel vom To-Do zum Kopf geht nicht');
+ await pressKey(text(), 'Escape');
+ await sleep(50);
+ expect(!panelOffen(), 'Escape schließt nicht');
+ // Doppeltipp bearbeitet, das Panel ist dabei
+ await sleep(500);
+ await dblclick(text());
+ expect(karte().querySelector('.chd.editing .tinput') && panelOffen(), 'Doppeltipp öffnet Bearbeiten und Panel nicht');
+ $('#npanel textarea').focus();
+ $('#npanel textarea').value = 'Neue Notiz';
+ $('#npanel textarea').blur();
+ expect(saved().tasks.K5.note === 'Neue Notiz', 'Notiz der Karte nicht gespeichert');
+ await sleep(400);
+ expect(!panelOffen(), 'Panel bleibt nach dem Schreiben offen');
+ // Der Pfeil im Kopf klappt nur
+ await click(karte().querySelector('.cfold'));
+ await sleep(450);
+ expect(!panelOffen(), 'Der Pfeil öffnet das Panel');
+ await freshApp();
+});

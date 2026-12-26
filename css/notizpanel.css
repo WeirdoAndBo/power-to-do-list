@@ -22,11 +22,11 @@ body:is(.dnd,.treedrag) .npanel{visibility:hidden}
 .nptitel{flex:1 0 100%;margin:0;padding:2px 16px 0;font-size:14px;font-weight:600;line-height:20px;color:color-mix(in srgb,var(--ct,var(--c)) 65%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- Alles andere gedämpft ----------
-   Nur das gewählte To-Do (.npwahl) und seine „+“-Linien bleiben kräftig. Beim Ziehen ist alles wieder normal. */
+   Nur das gewählte To-Do bzw. der Kopf der gewählten Themenkarte (.npwahl) und seine „+“-Linien bleiben kräftig. Beim Ziehen ist alles wieder normal. */
 #acc :is(.card,.tc,.dhead,.zlabel,.chd,.colnew,details.done>summary){transition:opacity .2s}
 body.npopen:not(.dnd,.treedrag) #acc :is(
  :is(.card,.tc):not(:has(.npwahl)),
- .tc:has(.npwahl) :is(.titem:not(.npwahl,:has(.npwahl)),.chd),
+ .tc:has(.npwahl) :is(.titem:not(.npwahl,:has(.npwahl)),.chd:not(.npwahl)),
  .dhead,.zlabel,.colnew,details.done>summary){opacity:.5}
 
 /* ---------- Notiz ---------- */

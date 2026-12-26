@@ -632,6 +632,8 @@ function startHeadEdit(cardId) {
   menu: { run: () => cardActions(cardId), title: 'Menü der Karte' },
   trash: { run: () => deleteWithUndo(cardId), title: 'Ganze Karte löschen' }
  });
+ hideCardNotiz();
+ openNotizpanel(cardId, cardEl.style.getPropertyValue('--c'));
 }
 // Meine Power-Liste, Teil 10: Abläufe: Abhaken, Löschen, Verschieben, Art eines To-Dos.
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
