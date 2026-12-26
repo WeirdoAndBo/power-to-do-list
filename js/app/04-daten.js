@@ -374,7 +374,7 @@ function todoToNewCard(id, { cat, area, bl }, order) {
  unhook(task);
  const card = newCard({ cat: cat || null, area: area || null, backlog: bl === undefined ? !!(oldCard && oldCard.backlog) : !!bl });
  hookTodo(task, card, 'at', '');
- if (order) order.map(x => x === id ? card.id : x).forEach((x, i) => { if (getTask(x)) getTask(x).prio = order.length - i; });
+ if (order) setListOrder(order.map(x => x === id ? card.id : x));
  return card;
 }
 // Bringt Karten und To-Dos in Ordnung. Läuft bei jedem Speichern und beim Laden alter Daten:
@@ -675,6 +675,34 @@ function setToday(id, on, day = planDefaultDay()) {
  return count;
 }
 
+/* ---------- Zwischenüberschriften in den Spalten der Übersicht ----------
+   state.colHeads = [{ id, t, cat, area, backlog, prio, created }]: Entstehen, wenn man in einer Spalte einen Eintrag
+   mit „---“ beginnt. Sie stehen zwischen den Karten einer Liste (Zeitnah, Backlog, Sammlung), prio und created zählen
+   wie bei Karten. Sie sind keine To-Dos: nicht abhakbar, nicht einplanbar, ohne Einfluss auf Zähler. */
+const getColHead = id => (state.colHeads || []).find(h => h.id === id);
+// Zwischenüberschriften eines Orts, wie isIn für Karten: Gibt es die Kategorie nicht (mehr), zählt die erste des Bereichs
+const colHeadsIn = (bereichId, kategorieId = '') => (state.colHeads || []).filter(h => {
+ const bereich = getBereich(h.cat);
+ if (!bereichId || !bereich) return !bereichId && !bereich;
+ const subs = bereich.subs || [];
+ const area = subs.some(k => k.id === h.area) ? h.area : (subs.find(k => !k.inbox) || subs[0] || { id: '' }).id;
+ return h.cat === bereichId && (!kategorieId || area === kategorieId);
+});
+function addColHead(text, { cat, area, backlog = false, prio = 0 }) {
+ if (!Array.isArray(state.colHeads)) state.colHeads = [];
+ const head = { id: uid(), t: text.replace(HEADING_PATTERN, '').trim(), cat: cat || null, area: area || null, backlog: !!backlog, prio, created: Date.now() };
+ state.colHeads.push(head);
+ return head;
+}
+function dropColHeads(ids) {
+ state.colHeads = (state.colHeads || []).filter(h => !ids.includes(h.id));
+ if (!state.colHeads.length) delete state.colHeads;
+}
+// Reihenfolge einer Liste speichern: ids = Karten und Zwischenüberschriften von oben nach unten (höhere prio = weiter oben)
+function setListOrder(ids) {
+ ids.forEach((id, i) => { const entry = getTask(id) || getColHead(id); if (entry) entry.prio = ids.length - i; });
+}
+
 /* ---------- Abschnitte im Tagesplan ----------
    state.dayHeads = [{ id, t, day: 'JJJJ-MM-TT', order, set, gone }]: Zwischenüberschriften, die einen Tag des
    Tagesplans in Abschnitte teilen. Entstehen, wenn man im Tagesplan einen Eintrag mit „---“ beginnt, oder aus einem
@@ -912,10 +940,10 @@ function eingangOf(bereich) {
  if (!bereich) return '';
  return (sammlungOf(bereich) || columnsOf(bereich)[0]).id || '';
 }
-// Alle Bereiche, dazu „Ohne Bereich“, falls es To-Dos ohne Bereich gibt
+// Alle Bereiche, dazu „Ohne Bereich“, falls es To-Dos oder Zwischenüberschriften ohne Bereich gibt
 function visibleBereiche() {
  const list = state.cats.map(bereich => ({ ...bereich }));
- if (allTasks().some(task => !bereicheOf(task).length)) {
+ if (allTasks().some(task => !bereicheOf(task).length) || colHeadsIn('').length) {
   list.push({ id: '', name: 'Ohne Bereich', color: GRAY, subs: [] });
  }
  return list;

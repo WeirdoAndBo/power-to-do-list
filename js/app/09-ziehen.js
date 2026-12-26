@@ -574,8 +574,10 @@ function moveListItemTo(task, itemId, target, order, at) {
 // 3) Karte ziehen (Übersicht, Filter „Alles“ oder „Nur Startklares“).
 //    Ablageziele (data-drop im HTML): Listen einer Spalte (Zeitnah, Backlog, Sammlung), Knöpfe der
 //    Kategorie-Navigation, Bereich-Leisten. In den Listen öffnet sich eine Lücke an der Stelle, an der die Karte landet.
-// Karten, die direkt in dieser Ablagefläche liegen (ohne skip)
-const dropItems = (zone, skip) => [...zone.querySelectorAll('.card')]
+//    Zwischenüberschriften (.colsec) werden genauso gezogen und zählen in der Reihenfolge mit.
+const LIST_ITEMS = '.card, .colsec';
+// Karten und Zwischenüberschriften, die direkt in dieser Ablagefläche liegen (ohne skip)
+const dropItems = (zone, skip) => [...zone.querySelectorAll(LIST_ITEMS)]
  .filter(el => el !== skip && el.closest('[data-drop]') === zone);
 // Ablagefläche unter dem Zeiger. Steht er in einer Spalte, aber auf keiner Liste (Spaltenkopf, „Zeitnah“,
 // Feld „+ Neues To-Do“, Freiraum unten), zählt die nächstgelegene Liste dieser Spalte: So kommt man leicht an
@@ -607,7 +609,7 @@ function dropGap(d, { height, important, hide = null }) {
  const el = document.createElement('div');
  el.className = 'dropgap';
  el.style.height = height + 'px';
- const cardsAround = () => [...document.querySelectorAll('#acc .cat.open .col .card')];
+ const cardsAround = () => [...document.querySelectorAll('#acc .cat.open .col :is(.card, .colsec)')];
  const isImportant = cardEl => hasImportant(getTask(cardEl.dataset.id));
  let started = false;
  const gap = {
@@ -656,7 +658,7 @@ function dropGap(d, { height, important, hide = null }) {
   },
   // IDs der Karten der Liste von oben nach unten, an der Stelle der Lücke steht id
   order(id) {
-   return [...gap.zone.querySelectorAll('.card, .dropgap')]
+   return [...gap.zone.querySelectorAll(LIST_ITEMS + ', .dropgap')]
     .filter(x => x === el || (x !== hide && x.closest('[data-drop]') === gap.zone))
     .map(x => x === el ? id : x.dataset.id);
   },
@@ -683,14 +685,16 @@ const DROP_EDGE = 10;
 function cardInZoneAt(zone, y, skip) {
  if (!gapList(zone)) return null;
  return dropItems(zone, skip).find(el => {
+  if (!el.matches('.card')) return false;   // in eine Zwischenüberschrift lässt sich nichts hineinziehen
   const box = naturalBox(el);
   return y >= box.top + DROP_EDGE && y <= box.bottom - DROP_EDGE;
  }) || null;
 }
 function dragCard(event, grip) {
  const id = grip.dataset.id;
- const source = grip.closest('.card');
+ const source = grip.closest(LIST_ITEMS);
  const card = getTask(id);
+ const head = getColHead(id);   // gezogen wird eine Zwischenüberschrift
  // Schwebebild: eine Kopie der Karte (ohne aufgeklappte Unterlisten)
  const ghost = source.cloneNode(true);
  ghost.classList.add('dragghost');
@@ -712,8 +716,10 @@ function dragCard(event, grip) {
   bodyClass: 'dnd',
   scrollX: () => colsAt(event.clientY),
   move(d) {
-   gap ||= dropGap(d, { height: source.offsetHeight, important: hasImportant(card), hide: source });
+   gap ||= dropGap(d, { height: source.offsetHeight, important: !!card && hasImportant(card), hide: source });
    zone = dropZoneAt(document.elementFromPoint(d.x, d.y), d.y);
+   // Regelmäßig und Getimt sortieren sich selbst, dort hat eine Zwischenüberschrift keinen Platz
+   if (head && zone?.dataset.sec) zone = null;
    setOver(gap.place(zone, d.y) ? null : zone);
   },
   end() {
@@ -723,7 +729,11 @@ function dragCard(event, grip) {
   drop() {
    if (!zone) return;
    const drop = zone.dataset;
-   if (drop.drop === 'cat') {
+   if (head) {
+    const order = drop.bl !== undefined ? dropOrder(gap, zone, id, source) : null;
+    if (order && sameOrder(zone, order, id, id)) return;
+    dropColHead(id, { cat: drop.cat, area: drop.drop === 'cat' ? eingangOf(getBereich(drop.cat)) : drop.area, bl: drop.bl === '1' }, order);
+   } else if (drop.drop === 'cat') {
     // Auf eine Bereich-Leiste: an den Eingangsort des Bereichs (eingangOf)
     moveToPlace(id, { cat: drop.cat, area: eingangOf(getBereich(drop.cat)) });
    } else if (drop.bl !== undefined) {
@@ -1105,7 +1115,7 @@ function dragTargetAt(target) {
  if (todoItem && !todoItem.classList.contains('editing')) return [dragTodo, todoItem];
  const dayCard = target.closest('#daylist .card, #daylist .rnext, #daylist .dhead');
  if (dayCard) return [dragDayCard, dayCard];
- const card = target.closest('.card');
+ const card = target.closest(LIST_ITEMS);
  if (card) return [dragCard, card];
  const head = target.closest('.colhead');
  if (head && head.querySelector('.colgrip')) return [dragColumn, head.querySelector('.colgrip')];

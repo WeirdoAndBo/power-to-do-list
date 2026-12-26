@@ -173,16 +173,12 @@ body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflo
 
 /* ---------- Abschnitte im Tagesplan ----------
    Zwischenüberschrift eines Tages (.dhead), mit „---“ eingetragen oder aus einem Abschnittsset: ohne Kästchen, in
-   Großbuchstaben wie in Listen, mit einer Linie darunter. Lässt sich ziehen wie eine Karte. */
+   Großbuchstaben wie in Listen, mit einer Linie darunter. Lässt sich ziehen wie eine Karte. Der Text (.dht) steht in
+   karten.css, weil er in den Spalten der Übersicht gleich aussieht. */
 #daylist .dhead{position:relative;display:flex;align-items:center;gap:4px;margin:18px 4px 6px;padding:0 0 3px;border-bottom:2px solid color-mix(in srgb,var(--ink) 20%,transparent);cursor:grab}
 #daylist>.dhead:first-child,#daylist .dsec+.dhead{margin-top:4px}
 #daylist .dcards>.dhead{margin:6px 4px 0}
 #daylist .dcards>.dhead:first-child{margin-top:0}
-.dht{flex:1;min-width:0;padding:6px 0 2px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:18px;color:var(--ink);overflow-wrap:break-word;touch-action:manipulation}
-.dht.dhempty{color:var(--mute)}
-.dht .tinput{text-transform:none;letter-spacing:0}
-.dht.editing{display:flex;align-items:center;gap:4px}
-.dht.editing .tinput{flex:1}
 .dcards:has(.dhead) .dempty{display:none}
 /* Pausenbalken (.dpause): zwei Linien in der Farbe aller Pausenbalken (--pause), so breit wie die Linie eines
    Abschnitts, mit dem Abstand einer einzeiligen Karte. Die Fläche dazwischen (--c, danach richtet sich die

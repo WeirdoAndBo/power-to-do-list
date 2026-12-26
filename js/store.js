@@ -32,7 +32,7 @@ window.PowerStore = (() => {
  // Sammlungen, die Eintrag für Eintrag abgeglichen werden.
  // 'map'  = Objekt { id: Ding }            (state.tasks)
  // 'list' = Liste [ {id, …}, … ] mit Reihenfolge (state.cats, state.inbox)
- const COLLECTIONS = { tasks: 'map', cats: 'list', inbox: 'list', tags: 'list', dayHeads: 'list', headSets: 'list' };  // tags = Markierungen, dayHeads/headSets = Abschnitte im Tagesplan
+ const COLLECTIONS = { tasks: 'map', cats: 'list', inbox: 'list', tags: 'list', dayHeads: 'list', headSets: 'list', colHeads: 'list' };  // tags = Markierungen, dayHeads/headSets = Abschnitte im Tagesplan, colHeads = Zwischenüberschriften in Spalten
  // Löschvermerke werden nach so vielen Tagen vergessen. Ein Gerät, das länger offline war,
  // könnte danach Gelöschtes zurückbringen.
  const KEEP_TOMBSTONES_DAYS = 400;

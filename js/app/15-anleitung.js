@@ -190,6 +190,7 @@ function anleitungHtml() {
   ${ANL_FIGS.bereiche()}
   <p><b>Kategorien</b> sind die Spalten in einem Bereich. ${anlDev('Handy')}Eine Spalte füllt den Bildschirm, zur nächsten wischst du. ${anlDev('Desktop')}Mehrere Spalten stehen nebeneinander.</p>
   <p>Die erste Spalte jedes Bereichs ist die <b>Sammlung</b>. Hier notierst du schnell etwas, ohne zu überlegen, wohin es gehört. Einsortieren kannst du später. Auch was du woanders einträgst, zum Beispiel im Tagesplan, landet hier. Darum lässt sie sich nicht löschen, nur ausblenden.</p>
+  <p><b>Zwischenüberschriften:</b> Beginne einen Eintrag in einer Spalte mit drei Bindestrichen, zum Beispiel „---Diese Woche“. Er wird kein To-Do, sondern eine Überschrift zwischen den Karten. Du ziehst sie wie eine Karte. Doppelt antippen öffnet das Bearbeiten, dort ist auch der Mülleimer.</p>
   <h3>Die Abschnitte unten in jeder Spalte</h3>
   <p>Unter den Karten stehen kleine aufklappbare Abschnitte. So bleibt oben nur, was zeitnah dran ist.</p>
   <ul>

@@ -281,6 +281,15 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .ctagl{position:absolute;left:0;top:0;bottom:0;display:flex;gap:2px;z-index:4;pointer-events:auto}
 .card.tc.cimp>.ctagl{left:6px}
 
+/* ---------- Text einer Zwischenüberschrift ----------
+   Mit „---“ eingetragen: Abschnitt im Tagesplan (.dhead, tagesplan.css) oder Zwischenüberschrift in einer Spalte
+   (.colsec, uebersicht.css). In Großbuchstaben, beim Bearbeiten normal geschrieben. */
+.dht{flex:1;min-width:0;padding:6px 0 2px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:18px;color:var(--ink);overflow-wrap:break-word;touch-action:manipulation}
+.dht.dhempty{color:var(--mute)}
+.dht .tinput{text-transform:none;letter-spacing:0}
+.dht.editing{display:flex;align-items:center;gap:4px}
+.dht.editing .tinput{flex:1}
+
 /* ---------- „+“-Linien ----------
    Stellen, an denen ein neues To-Do entsteht. Desktop: eine schwebende, gestrichelte Linie mit Pille (Plus und Wort)
    beim Drüberfahren zwischen To-Dos (.rowins). Leere Themenkarte: dieselbe Linie dauerhaft (.tadd).
