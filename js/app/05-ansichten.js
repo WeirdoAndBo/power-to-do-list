@@ -148,7 +148,7 @@ function titleHtml(task, noFold = false) {
   ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
    + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${listItems.length ? count : ''}${ICON_CHEVRON}</button>`
   : '';
- return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${esc(shownTitle(task))}</span>${chip}`;
+ return `<span class="t" data-act="rename" data-id="${task.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(task.t)} – Text bearbeiten (doppelt tippen)">${linkText(shownTitle(task))}</span>${chip}`;
 }
 // Themenkarte ein- oder ausklappen (Pfeil rechts im Kopf)
 function toggleCardFold(id) {
@@ -199,10 +199,10 @@ function listHtml(task, color) {
  const del = item => `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`;
  const itemsHtml = shownItems.map(item => isListHeading(item)
   ? `<div class="litem lhead" data-i="${item.id}">`
-   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Zwischenüberschrift ${esc(headingText(item))} – Text bearbeiten (doppelt tippen)">${esc(headingText(item))}</span>` + del(item)
+   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Zwischenüberschrift ${esc(headingText(item))} – Text bearbeiten (doppelt tippen)">${linkText(headingText(item))}</span>` + del(item)
   : `<div class="litem${item.done ? (pick ? ' lon' : ' ldone') : ''}${item === sepAfter ? ' lsep' : ''}${item === sepBefore ? ' lsepb' : ''}" data-i="${item.id}">`
    + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? (pick ? 'nicht mehr anhaken' : 'wieder öffnen') : (pick ? 'anhaken' : 'abhaken')}">${ICON_TICK}</button>`
-   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${esc(item.t)}</span>` + del(item)).join('');
+   + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${linkText(item.t)}</span>` + del(item)).join('');
  const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}. Mit --- davor wird er eine Zwischenüberschrift" autocomplete="off"></textarea>`;
  return `<div class="llist" data-act="none" data-list="${task.id}"${pick ? ' data-mode="pick"' : ''} style="--c:${color}">${itemsHtml}${add}</div>`;
 }
@@ -377,9 +377,9 @@ function deleteMiniHtml(task) {
 // ⋯ vor dem Mülleimer öffnet die Einstellungen (todoActions bzw. cardActions), auch Doppeltipp auf den Text
 function doneRowHtml(task, color) {
  const card = cardOf(task);
- const label = card && hasHead(card) && card !== task ? `<small class="hlabel">${esc(card.t)}</small>` : '';
+ const label = card && hasHead(card) && card !== task ? `<small class="hlabel">${linkText(card.t)}</small>` : '';
  const menu = `<button class="mini dmenu" data-act="dmenu" data-id="${task.id}" aria-haspopup="dialog" aria-label="${esc(task.t)}: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
- return `<div class="drow dcard" style="--c:${color}">${checkButtonHtml(task, color)}<div class="dtext"><span class="dt" data-act="dren" data-id="${task.id}">${esc(shownTitle(task))}</span>${label}</div>`
+ return `<div class="drow dcard" style="--c:${color}">${checkButtonHtml(task, color)}<div class="dtext"><span class="dt" data-act="dren" data-id="${task.id}">${linkText(shownTitle(task))}</span>${label}</div>`
   + `${menu}${deleteMiniHtml(task)}</div>`;
 }
 // In den Spalten (asSection) sieht „Erledigt“ aus wie Regelmäßig, Getimt und Backlog, nur ausgegraut,
@@ -569,12 +569,12 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
 function headLabelHtml(task, above) {
  const card = cardOf(task);
  if (!card || !hasHead(card) || (above && cardOf(above) === card)) return '';
- return `<small class="hlabel">${esc(card.t)}</small>`;
+ return `<small class="hlabel">${linkText(card.t)}</small>`;
 }
 // Name der Karte unter jedem To-Do einer ganzen Themenkarte im Tagesplan. Doppelt tippen öffnet die Einstellungen der Karte.
 function packLabelHtml(task, pack) {
  if (cardOf(task) !== pack) return headLabelHtml(task, null);
- return `<small class="hlabel" data-act="dren" data-id="${pack.id}" title="Doppelt tippen: Einstellungen der Karte">${esc(shownTitle(pack) || cardLabel(pack))}</small>`;
+ return `<small class="hlabel" data-act="dren" data-id="${pack.id}" title="Doppelt tippen: Einstellungen der Karte">${linkText(shownTitle(pack) || cardLabel(pack))}</small>`;
 }
 // Rechts an einer ganzen Themenkarte im Tagesplan, in der Mitte ihrer Höhe: Planungsschalter und Play-Knopf für die ganze Karte
 function packSideHtml(card) {
@@ -595,7 +595,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : isTimed(card) ? clockMarkHtml(card, color) : '';
  // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
-  ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${esc(shownTitle(card))}</span>`
+  ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${linkText(shownTitle(card))}</span>`
   : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
   // Desktop: Ein leerer Kopf ist gleich ein offenes Textfeld (ein Klick, tippen, Enter = Kartentitel)
   + `<input class="hin" data-id="${card.id}" placeholder="Kartenthema" autocomplete="off" enterkeyhint="done" aria-label="Kartenthema eingeben">`;

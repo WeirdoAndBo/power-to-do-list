@@ -286,6 +286,8 @@ function anleitungHtml() {
   anlSteps('Doppelt auf den Text klicken (oder Rechtsklick → Bearbeiten).', 'Ändern.', 'Enter oder daneben klicken. Das speichert.'))
   + ANL_FIGS.bearbeiten()),
 
+ anlQ('Wie füge ich einen Weblink ein?', '<p>Einfach die Adresse in den Text schreiben oder einfügen. Das geht in To-Dos, in den Punkten einer Liste, im Kartenthema und in Notizen. Einmal antippen öffnet die Seite. Lange Adressen stehen gekürzt da, gespeichert sind sie ganz.</p><p>Zum Bearbeiten doppelt auf den Link oder den Text tippen, dann siehst du wieder die ganze Adresse.</p>'),
+
  anlQ('Wie öffne ich die Einstellungen eines To-Dos?', anlFor(anlSteps(ANL_SET_HANDY), anlSteps(ANL_SET_DESK))
   + `<p>In den Einstellungen findest du: oben die Art (Einzel-To-Do, Liste, Themenkarte), darunter <b>wo</b> es liegt (Bereich, Kategorie, Karte, Zeitnah, Backlog oder Erledigt), den Namen und Notizen. Darunter zum Aufklappen: Markierung, Wiederkehren, Getimt, Freischaltung und bei Listen die Listenart. Ganz unten: Löschen.</p>
   <p>Erst <b>Fertig</b> übernimmt die Änderungen. <b>Abbrechen</b> oder das X verwerfen sie.</p>`),
