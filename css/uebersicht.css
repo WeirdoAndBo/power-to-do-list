@@ -276,7 +276,7 @@
 }
 /* Eine Kategorie-Spalte ist höchstens so hoch wie der Bildschirm (ohne Leiste unten) und scrollt in sich.
    render() merkt sich die senkrechte Position jeder Spalte, edgeScroll() scrollt sie beim Ziehen am Rand. */
-.cat .col{max-height:var(--colmax,calc(100dvh - var(--dockh,96px) - 16px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+.cat .col{max-height:var(--colmax,calc(100dvh - var(--dockzu,96px) - 16px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
 .cat .col.coladd{max-height:none;overflow:visible}
 /* Spalten kräftig hinterlegt (aber blasser als die Bereichsfarbe), damit sich die weißen Karten klar abheben.
    Nur die Fläche grenzt sie ab, ohne Umrandung. */

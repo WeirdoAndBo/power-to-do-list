@@ -293,10 +293,26 @@ function updateQuickBar() {
  });
  syncDockHeight();
 }
-// Höhe der Leiste unten als CSS-Variable --dockh: Der Hinweis (Toast) steht immer knapp darüber
+// Höhe der Leiste unten als CSS-Variable: --dockh so, wie sie gerade ist (der Hinweis (Toast) steht immer knapp
+// darüber), --dockzu mit zugeklapptem Feld (danach richten sich die Spalten: Das Feld klappt über sie, sie bleiben)
 function syncDockHeight() {
  const dock = document.querySelector('.dock');
- if (dock) document.documentElement.style.setProperty('--dockh', dock.offsetHeight + 'px');
+ if (!dock) return;
+ document.documentElement.style.setProperty('--dockh', dock.offsetHeight + 'px');
+ document.documentElement.style.setProperty('--dockzu', closedDockHeight(dock) + 'px');
+}
+// Zugeklappt ist das Feld so hoch wie die Textzeile darin
+function closedDockHeight(dock) {
+ const field = dock.querySelector('.qfield.fopen');
+ return dock.offsetHeight - (field ? field.offsetHeight - $('#qin').offsetHeight : 0);
+}
+// Höhe des Fensters für die Spalten. Manche Browser verkleinern mit der Tastatur das ganze Fenster: Solange man in der
+// Leiste unten tippt, gilt dann die Höhe von vorher weiter.
+let columnWindow = { w: 0, h: 0 };
+function columnWindowHeight() {
+ const shrunk = innerWidth === columnWindow.w && innerHeight < columnWindow.h;
+ if (!(shrunk && isNarrow() && document.activeElement?.id === 'qin')) columnWindow = { w: innerWidth, h: innerHeight };
+ return columnWindow.h;
 }
 addEventListener('resize', () => { syncDockHeight(); fitColumns(); fitDayColumns(); });
 /* Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
@@ -307,10 +323,10 @@ function fitColumns() {
  const col = document.querySelector('#cols > .col');
  if (!col) return;
  const dock = document.querySelector('.dock');
- const dockHeight = dock ? dock.offsetHeight : 96;
+ const dockHeight = dock ? closedDockHeight(dock) : 96;
  const top = col.getBoundingClientRect().top + window.scrollY;
  // Handy: Die Spalte reicht ohne Lücke bis an die Leiste unten, sogar etwas unter ihre runden Ecken
- const room = window.innerHeight - dockHeight - top + (isNarrow() ? DOCK_OVERLAP : -10);
+ const room = columnWindowHeight() - dockHeight - top + (isNarrow() ? DOCK_OVERLAP : -10);
  document.documentElement.style.setProperty('--colmax', Math.max(300, Math.round(room)) + 'px');
 }
 /* Tagesplan mit mehreren Tagen. Die beiden Leisten oben (Umschalter und Tageskopf) bleiben stehen
@@ -325,12 +341,12 @@ function fitDayColumns() {
  const list = $('#daylist.daycols');
  if (!list) return;
  const dock = document.querySelector('.dock');
- const dockHeight = dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight : 0;
+ const dockHeight = dock && getComputedStyle(dock).display !== 'none' ? closedDockHeight(dock) : 0;
  // Am Desktop steht statt der Leiste nur der runde „+“-Knopf rechts unten. Die Spalten reichen wie in der
  // Übersicht bis knapp an den unteren Rand (der Knopf liegt darüber) und lassen keinen leeren Streifen frei.
  const top = list.getBoundingClientRect().top + window.scrollY;
  const pad = 16;  // Innenabstand von #daylist unten (Schatten der Spalten)
- const room = window.innerHeight - dockHeight - top - pad + (isNarrow() ? DOCK_OVERLAP : 0);
+ const room = columnWindowHeight() - dockHeight - top - pad + (isNarrow() ? DOCK_OVERLAP : 0);
  const height = Math.max(240, Math.round(room));
  root.setProperty('--daymax', height + 'px');
  // Nur die letzte Spalte lässt unten Platz für den runden Knopf, damit ihr Feld „Neues To-Do“ nicht darunter liegt
@@ -347,10 +363,63 @@ let lastCovered = 0;  // wie viel die Tastatur zuletzt verdeckt hat
 let typingSince = 0;  // wann zuletzt ein Textfeld den Fokus bekommen hat oder etwas eingetragen wurde
 document.addEventListener('focusin', () => { if (isTyping()) typingSince = Date.now(); }, true);
 const isTyping = () => !!document.activeElement && document.activeElement.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]');
+/* Beim Tippen in der Leiste unten (und in den Zeilen am „+“ im Fokusmodus) bleibt der Hintergrund stehen. Der Browser
+   schiebt sonst die ganze Seite nach oben, wenn die Tastatur das Feld verdeckt, bevor es darüber gerutscht ist. Dagegen
+   hilft zweierlei: Die Leiste rutscht gleich beim Antippen so hoch wie die Tastatur beim letzten Mal war
+   (keyboardHeight), und schiebt der Browser trotzdem, wird es zurückgenommen (holdBackground).
+   Selbst scrollen geht weiter: Spalten immer, die Seite, sobald ein Finger oder das Mausrad sie bewegt. */
+const KEYBOARD_KEY = 'powerliste-tastatur';
+let keyboardHeight = { w: 0, h: 0 };  // Höhe der Tastatur beim letzten Mal, gilt nur für dieselbe Fensterbreite
+if (!PowerStore.isTest) try { keyboardHeight = JSON.parse(localStorage.getItem(KEYBOARD_KEY)) || keyboardHeight; } catch (e) {}
+let keyboardExpectedUntil = 0;  // so lange gilt die gemerkte Höhe, bis das Handy die Tastatur meldet
+let heldPage = null;            // { y, tries }: wo die Seite beim Antippen stand (y null = selbst gescrollt)
+let lastPress = { at: 0, y: 0, touch: false };
+let fingerOnScreen = false;
+const isBottomEntry = el => !!el?.matches && (el.id === 'qin' || (el.matches('.fabin') && fokusOpen()));
+document.addEventListener('focusin', event => {
+ if (!isBottomEntry(event.target)) { heldPage = null; return; }
+ const pressed = Date.now() - lastPress.at < 1000;
+ heldPage = { y: pressed ? lastPress.y : scrollY, tries: 0 };
+ if (event.target.id !== 'qin') return;
+ if (pressed && lastPress.touch && isNarrow() && keyboardHeight.w === innerWidth) {
+  keyboardExpectedUntil = Date.now() + 650;
+  // Erst nach dem Tippen selbst, sonst trifft der Klick nicht mehr das Feld
+  setTimeout(placeDockAboveKeyboard, 0);
+ }
+ setTimeout(rememberKeyboardHeight, 900);
+});
+document.addEventListener('focusout', () => { heldPage = null; keyboardExpectedUntil = 0; });
+function rememberKeyboardHeight() {
+ const view = window.visualViewport;
+ if (!view || view.scale > 1.01 || document.activeElement?.id !== 'qin') return;
+ const height = Math.round(innerHeight - view.height);
+ if (height <= 80 || (height === keyboardHeight.h && innerWidth === keyboardHeight.w)) return;
+ keyboardHeight = { w: innerWidth, h: height };
+ if (!PowerStore.isTest) try { localStorage.setItem(KEYBOARD_KEY, JSON.stringify(keyboardHeight)); } catch (e) {}
+}
+function holdBackground() {
+ const view = window.visualViewport;
+ // Mit zwei Fingern vergrößert: Dann soll sich der Ausschnitt verschieben lassen
+ if (!heldPage || !view || fingerOnScreen || view.scale > 1.01 || heldPage.tries > 20) return;
+ const pageMoved = heldPage.y !== null && Math.abs(scrollY - heldPage.y) >= 1;
+ if (!pageMoved && view.offsetTop < 1) return;
+ heldPage.tries++;
+ if (pageMoved) scrollTo({ top: heldPage.y, behavior: 'instant' });
+ // scrollTo bewegt nur die Seite, nicht den sichtbaren Ausschnitt. Den holt ein fester Punkt am oberen Rand zurück.
+ if (view.offsetTop >= 1) $('#vtop').scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+}
+window.addEventListener('scroll', holdBackground, { passive: true });
+window.addEventListener('touchstart', () => { fingerOnScreen = true; if (heldPage) heldPage.tries = 0; }, { passive: true, capture: true });
+['touchend', 'touchcancel'].forEach(type => window.addEventListener(type, event => {
+ fingerOnScreen = event.touches.length > 0;
+ placeDockAboveKeyboard();
+}, { passive: true, capture: true }));
+['touchmove', 'wheel'].forEach(type => window.addEventListener(type, () => { if (heldPage) heldPage.y = null; }, { passive: true, capture: true }));
 function placeDockAboveKeyboard() {
  const view = window.visualViewport;
  const dock = document.querySelector('.dock');
  if (!view || !dock) return;
+ holdBackground();
  const covered = Math.max(0, Math.round(innerHeight - view.height - view.offsetTop));
  // Nur wenn das eigene Feld (oder die Optionen) aktiv ist, rutscht die Leiste über die Tastatur.
  // Tippt man woanders (Titel, Popup …), bleibt sie unten und ist ausgeblendet.
@@ -361,8 +430,9 @@ function placeDockAboveKeyboard() {
  // Auch nicht gleich nach dem Eintragen: Schließt die Eingabetaste die Tastatur, bleibt das Feld für das nächste offen.
  if (lastCovered > 80 && covered < 20 && isTyping() && Date.now() - typingSince > 1200) document.activeElement.blur();
  lastCovered = covered;
- const own = covered && dock.contains(document.activeElement);
- dock.style.transform = own ? `translateY(${-covered}px)` : '';
+ const lift = covered < 80 && Date.now() < keyboardExpectedUntil ? keyboardHeight.h : covered;
+ const own = lift && dock.contains(document.activeElement);
+ dock.style.transform = own ? `translateY(${-lift}px)` : '';
  dock.classList.toggle('kbhide', !!covered && !own);
  document.documentElement.style.setProperty('--kb', covered + 'px');
  // Fokusmodus: Frage und Linie stehen in der Mitte, die mit der Tastatur schrumpft. Beim Tippen sichtbar halten
@@ -397,7 +467,10 @@ function syncOpenFields() {
 }
 document.addEventListener('focusin', syncOpenFields);
 document.addEventListener('focusout', () => setTimeout(syncOpenFields, 0));
-function rememberPointerDown() { pointerIsDown = true; }
+function rememberPointerDown(event) {
+ pointerIsDown = true;
+ lastPress = { at: Date.now(), y: scrollY, touch: event.pointerType === 'touch' };
+}
 ['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, () => {
  pointerIsDown = false;
  setTimeout(syncOpenFields, 0);
