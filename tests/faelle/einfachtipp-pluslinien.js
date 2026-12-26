@@ -62,6 +62,30 @@ test('„+“-Linien gehen weg: noch ein Tipp, Tipp daneben, Escape', async () =
  expect(!$('.eline'), 'Escape schließt die Linien nicht');
  await freshApp();
 });
+test('„+“-Linien bleiben stehen, wenn sich die Ansicht von allein neu baut', async () => {
+ await freshApp();
+ await zeige(false);
+ for (const ansicht of ['Übersicht', 'Tagesplan']) {
+  if (ansicht === 'Tagesplan') {
+   win.eval(`setToday('b', true); save(); setView('heute')`);
+   await sleep(100);
+  }
+  await plusLinien($('#acc .titem[data-id="b"]:not(.mirror) .t'));
+  win.eval('renderInBackground()');
+  expect($$('.eline').length === 3 && $('.ebefore').nextElementSibling.dataset.id === 'b', `Linien verschwinden beim Neuaufbau (${ansicht})`);
+  // Sie funktionieren danach noch, und das Feld bleibt allein stehen
+  await click('.eline.ebefore');
+  expect($('.tinsrow .tinput') && !$('.eline'), `Linie öffnet nach dem Neuaufbau kein Feld (${ansicht})`);
+  await pressKey($('.tinsrow .tinput'), 'Escape');
+  expect(!$('.eline'), `Linien kommen nach dem Eingabefeld wieder (${ansicht})`);
+ }
+ // Nach einem Tipp daneben kommen sie auch beim Neuaufbau nicht zurück
+ await plusLinien($('#acc .titem[data-id="b"]:not(.mirror) .t'));
+ await click($('header') || doc.body);
+ win.eval('renderInBackground()');
+ expect(!$('.eline'), 'Linien kommen nach einem Tipp daneben wieder');
+ await freshApp();
+});
 test('Tipp auf einen Weblink im Text öffnet nur den Link, daneben kommen die „+“-Linien', async () => {
  await freshApp();
  await zeige(false);

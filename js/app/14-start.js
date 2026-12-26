@@ -104,7 +104,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
    .then(text => {
     const version = text.match(/const VERSION = '([^']+)'/)?.[1];
     if (!version || !isNewerVersion(version, APP_VERSION)) return;
-    if (isBusy()) pendingVersion = version;
+    if (isBusy() || plusLines().length) pendingVersion = version;
     else reloadFor(version);
    })
    .catch(() => {}); // kein Netz: nichts tun

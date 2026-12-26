@@ -1158,6 +1158,7 @@ function render(keepKindMenu = false) {
   // Jede Tagesspalte scrollt in sich. Senkrechte Position jeder Spalte (nach Tag) merken
   const dayTops = new Map([...document.querySelectorAll('#daylist.daycols .dcards')].map(el => [el.dataset.day, el.scrollTop]));
   $('#acc').innerHTML = heuteViewHtml();
+  restorePlusLines();
   const dayCols = $('#daylist.daycols');
   if (dayCols && dayScroll) dayCols.scrollLeft = dayScroll;
   fitDayColumns();
@@ -1190,6 +1191,7 @@ function render(keepKindMenu = false) {
  $('#acc').innerHTML = bereiche.map(b => b === openBereich ? bereichOpenHtml(b, true)
   : openIds.includes(b.id) ? bereichOpenHtml(b, false) : bereichBarHtml(b)).join('')
   + `<button class="catbar new" data-act="newcat">+ Bereich</button>`;
+ restorePlusLines();
  document.querySelectorAll('#acc .cat.open[data-cat] .cols:not(#cols)').forEach(sectionCols => {
   const before = otherScroll.get(sectionCols.closest('.cat').dataset.cat);
   if (!before) return;
