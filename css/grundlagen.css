@@ -46,7 +46,6 @@ color-scheme:light dark;
 --grau:#69727e;                            /* „Bereichsfarbe“ für alles ohne Bereich (GRAY in js/app/01-grundlagen.js) */
 --shadow:0 1px 2px rgb(20 25 30/.05),0 4px 14px rgb(20 25 30/.05);
 --orange:light-dark(#e8892f,#f0a050);
---orangeInk:#fff;
 --placeholder:color-mix(in srgb,var(--mute) 9%,transparent);
 --placeholderLine:color-mix(in srgb,var(--mute) 38%,transparent)}
 :root[data-theme=light]{color-scheme:light}

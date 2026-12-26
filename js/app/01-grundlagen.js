@@ -1,5 +1,5 @@
 /* ============================================================================
-   Meine Power-Liste – App-Logik, Teil 01. Die Logik ist auf die Dateien js/app/01-… bis 14-… verteilt.
+   Meine Power-Liste – App-Logik, Teil 01. Die Logik ist auf die Dateien js/app/01-… bis 18-… verteilt.
    Eine Übersicht für Menschen, die hier etwas ändern wollen, steht in DEVELOPING.md.
 
    Grundprinzip: Der ganze Zustand liegt im Objekt `state`. Jede Änderung läuft so ab:
@@ -22,14 +22,15 @@
      state.planen         = Schalter „Planen“ an/aus: nur wenn an, stehen hinter To-Dos und Kartenköpfen die Planungsschalter
      state.openCat        = ID des aufgeklappten Bereichs
 
-   Die Teile (in dieser Reihenfolge geladen, siehe index.html):
+   Die Teile (Ladereihenfolge siehe index.html):
      01 Grundlagen (Einstellungen, Hilfen, state, Tag)   08 Popups, Hinweise, Zurück-Taste, „Neues To-Do“
      02 Wiederholte To-Dos                               09 Ziehen mit Maus oder Finger
      03 Laden, Speichern, migrate                        10 Abläufe (Abhaken, Löschen, Verschieben, Art)
      04 Daten: wer gehört zu wem, Karten, Ketten, Ort    11 Overlay hinter ⋯, App-Menü, Einstellungen
      05 Ansichten (HTML bauen, render)                   12 Kurzbefehle, Datensicherung
      06 Navigation und Leisten (Handy, Desktop)          13 Ereignisse (Klicks, Tasten, Tippen)
-     07 Eintragen und Bearbeiten (Felder, Menü am „+“)   14 Start
+     07 Eintragen und Bearbeiten (Felder, Menü am „+“)   14 Start (nach 16 bis 18 geladen)
+     15 Bedienungsanleitung   16 Fokusmodus   17 Pausenscreen   18 Notizpanel
    Alle Teile teilen sich einen Namensraum: Was in einem Teil steht, kennen die anderen. Beim Laden läuft nur Code,
    der Dinge anlegt (Funktionen, Werte, Ereignis-Empfänger); losgelegt wird erst in 14-start.js.
    ============================================================================ */
@@ -67,7 +68,7 @@ const BRIGHT_COLORS = [
  '#9ccc3c', // Lindengrün
  '#1f7a4a'  // Tannengrün
 ];
-// Pastellige Reihe (1.19.0): aus der bunten abgeleitet, heller und etwas weniger satt, aber deutlich farbiger als
+// Pastellige Reihe: aus der bunten abgeleitet, heller und etwas weniger satt, aber deutlich farbiger als
 // die blasse Reihe. Gleiche Reihenfolge wie BRIGHT_COLORS (in oklch: Helligkeit 0,5 × L + 0,44, Buntheit 62 %,
 // Farbton gleich). Alle sind hell genug für dunkle Schrift (--on) mit mindestens 6 : 1.
 const PASTEL_COLORS = ['#f1d17f', '#f9b07b', '#fd9f91', '#ee8189', '#fe93be', '#d1afe9',

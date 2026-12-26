@@ -5,7 +5,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Auf einen Blick
 
 - Keine Werkzeuge nötig: kein Build, kein npm, keine Bibliotheken. Datei ändern, Browser neu laden, fertig.
-- Die Logik steht in **`js/app/`**, aufgeteilt in 15 nummerierte Teile (siehe „Welche Datei enthält was“), die Gestaltung in **`css/`**, aufgeteilt nach Orten der App (siehe „Welche CSS-Datei enthält was“). Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
+- Die Logik steht in **`js/app/`**, aufgeteilt in 18 nummerierte Teile (siehe „Welche Datei enthält was“), die Gestaltung in **`css/`**, aufgeteilt nach Orten der App (siehe „Welche CSS-Datei enthält was“). Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
 - Der Zustand der App ist ein einziges Objekt `state`. Jede Änderung folgt demselben Muster:
   **`state` ändern → `save()` → `render()`**.
 - Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `todoCardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
@@ -15,7 +15,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ```
 index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
 css/                   Gestaltung, 12 Dateien nach Orten der App (Farben in css/grundlagen.css)
-js/app/01-… bis 15-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung (Teile in Ladereihenfolge)
+js/app/01-… bis 18-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung, Fokusmodus
 js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
 js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
 sw.js                  Service Worker: legt die Dateien für den Offline-Betrieb ab
@@ -29,7 +29,7 @@ aenderungen/           Notizen offener Pull Requests für die Änderungsliste in
 archiv/                ältere Prototypen, nur zum Nachschauen, werden von der App nicht geladen
 ```
 
-`index.html` enthält fast keinen Inhalt. Die Container `#acc` (Hauptbereich), `#modal` (Popups) und `#toast` (Hinweis unten) werden von `js/app/` gefüllt. Unten in `.dock` stehen der Knopf „+ Neues To-Do“ (Desktop) und die Schnelleingabe `#qbar` (Handy).
+`index.html` enthält fast keinen Inhalt. Die Container `#acc` (Hauptbereich), `#modal` (Popups) und `#toast` (Hinweis unten) werden von `js/app/` gefüllt. Unten in `.dock` steht die Schnelleingabe `#qbar`, am Desktop gibt es in der Übersicht dafür den runden „+“-Knopf `#fab`.
 
 ## Wörter im Code und in der App
 
@@ -126,7 +126,7 @@ To-Do = {
 
 ## Welche Datei enthält was
 
-Die Logik liegt in `js/app/`, in 15 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
+Die Logik liegt in `js/app/`, in 18 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern, nur 16 bis 18 kommen vor 14 und 15. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
 
 Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am schnellsten findet man etwas, indem man im Editor über alle Dateien nach dem Funktionsnamen oder einem sichtbaren Text sucht.
 

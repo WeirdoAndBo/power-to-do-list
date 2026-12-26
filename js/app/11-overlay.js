@@ -52,7 +52,7 @@ function cleanTagRefs() {
 const ovAccHtml = (sec, title, body, { value = '', open = false, cls = '', icon = '' } = {}) =>
  `<section class="acc${cls ? ' ' + cls : ''}" data-sec="${sec}"><button type="button" class="acch" data-ov="acc" aria-expanded="${open}">${icon}<span class="acctw"><span class="acct">${title}</span>`
  + `<small class="accv">${value}</small></span>${ICON_CHEVRON}</button><div class="accb"${open ? '' : ' hidden'}>${body}</div></section>`;
-const ovActHtml = (act, title, icon, cls = '') => `<button type="button" class="acch accact${cls ? ' ' + cls : ''}" data-ov="${act}">${icon}<span class="acct">${title}</span></button>`;
+const ovActHtml = (act, title, icon) => `<button type="button" class="acch accact" data-ov="${act}">${icon}<span class="acct">${title}</span></button>`;
 // Löschen: ganz unten, rot, Mülleimer. Aufgeklappt die Rückfrage mit den Knöpfen (buttons = [[act, label, cls]])
 const ovDeleteHtml = (title, question, buttons, open) => ovAccHtml('del', title,
  `<p class="ovq">${question}</p><div class="ovqbtns"><button type="button" class="btn ghost" data-ov="accclose">Abbrechen</button>`
@@ -682,10 +682,6 @@ async function applyPlace(item, d, ownC) {
  if (c && !wantDone && !c.done && !!c.backlog !== bl && !(d.c && d.c === c.id && d.c !== ownC)) await moveToPlace(c.id, { bl });
  if (wantDone && getTask(id) && !getTask(id).done && !(isCard(getTask(id)) && openTodosOf(getTask(id)).length)) await toggleDone(id);
 }
-// ⋯ und Doppeltipp auf Erledigtes öffnen direkt das Overlay
-const todoActions = (id, openSec) => itemOverlay(id, openSec);
-const cardActions = (id, openSec) => itemOverlay(id, openSec);
-const doneActions = id => itemOverlay(id);
 
 /* ---- Overlay einer Kategorie ----
    In: Bereich (Auswahl) · Position (Liste mit Nummern, eigene Zeile ziehen). Symbol (antippen = Auswahl) und Name,
@@ -1226,16 +1222,15 @@ function kategorieMenuItemsHtml(bereich, kategorie, withNew = false) {
 }
 // Setzt eine Kategorie an Stelle `to` (0 = ganz links). Die Reihenfolge der Spalten ist einfach die
 // Reihenfolge in bereich.subs und wird damit gespeichert und in der Sicherung mitgenommen.
-// hasSnapshot = true: undoSnapshot wurde schon gesetzt (aus dem Popup), dann auch ohne Bewegung speichern.
 // `to` zählt nur die sichtbaren Spalten; ausgeblendete Kategorien bleiben an ihrem Platz.
-function moveKategorie(bereichId, kategorieId, to, hasSnapshot) {
+function moveKategorie(bereichId, kategorieId, to) {
  const bereich = getBereich(bereichId);
  if (!bereich) return;
  const visible = columnsOf(bereich);
  const from = visible.findIndex(k => k.id === kategorieId);
  to = Math.max(0, Math.min(to, visible.length - 1));
- if (from < 0 || (from === to && !hasSnapshot)) return;
- if (!hasSnapshot) undoSnapshot = snapshot();
+ if (from < 0 || from === to) return;
+ undoSnapshot = snapshot();
  const [kategorie] = visible.splice(from, 1);
  visible.splice(to, 0, kategorie);
  let next = 0;

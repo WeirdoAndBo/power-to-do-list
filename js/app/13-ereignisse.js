@@ -442,12 +442,10 @@ document.addEventListener('click', event => {
  switch (button.dataset.act) {
   case 'check': toggleDone(id, button.closest('.mirror')); break;
   case 'closemenu': break;  // ⋯ im offenen Menü schließt es (schon oben erledigt)
-  case 'block': askBefore(id); break;
   case 'today': toggleToday(id, button); break;
   case 'repskip': toggleRepeatSkip(id, button.dataset.day); break;
   case 'del': deleteWithUndo(id); break;
   case 'cleardone': clearDone(button.dataset.cat, button.dataset.area); break;
-  case 'add': addTask(); break;
   case 'rename':
    // Einmal tippen zeigt nur die „+“-Linien, Doppeltipp (Doppelklick) öffnet den Bearbeitungsmodus.
    // Listen und Ketten klappen nur über den Pfeil daneben (.lfold bzw. .fcount) auf und zu.
@@ -455,8 +453,8 @@ document.addEventListener('click', event => {
    break;
   case 'lcopy': copyList(id); break;
   // Erledigte To-Dos (Kasten „Erledigt“, „Heute geschafft“): ⋯ oder Doppeltipp auf den Text = Einstellungen
-  case 'dmenu': doneActions(id); break;
-  case 'dren': if (secondTap(button)) doneActions(id); break;
+  case 'dmenu': itemOverlay(id); break;
+  case 'dren': if (secondTap(button)) itemOverlay(id); break;
   case 'lfold': event.stopPropagation(); toggleListFold(id); break;
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;
@@ -547,9 +545,7 @@ document.addEventListener('click', event => {
   case 'tmark': itemOverlay(id, 'mark'); break;
   case 'trep': itemOverlay(id, 'rep'); break;
   case 'tdue': itemOverlay(id, 'due'); break;
-  case 'tkind': itemOverlay(id); break;
   case 'tdep': itemOverlay(id, 'dep'); break;
-  case 'tlinks': itemOverlay(id, 'dep'); break;
  }
 });
 // Tastatur: Enter/Leertaste auf Titeln bearbeitet, Pfeiltasten wechseln die Kategorie
@@ -627,7 +623,7 @@ function todoContextMenuHtml(task, inHeute) {
   + '<hr>' + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …') + item('tdue', 'Getimt einstellen …')
   + (task.done ? '' : item('tdep', 'Freischaltung und Abhängigkeit …'))
   + (isList(task) ? item('lcopy', 'Liste kopieren') : '')
-  + '<hr>' + `<button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
+  + `<hr><button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
 }
 const bereichContextMenuHtml = bereich => bereichMenuItemsHtml(bereich, true);
 const kategorieContextMenuHtml = (bereich, kategorie) => kategorieMenuItemsHtml(bereich, kategorie, true);

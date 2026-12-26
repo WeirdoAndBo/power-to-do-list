@@ -1,4 +1,4 @@
-// Meine Power-Liste, Teil 05: Ansichten: alles, was HTML baut (Karten, Spalten, Tagesplan), dazu Text bearbeiten an Ort und Stelle und render().
+// Meine Power-Liste, Teil 05: Ansichten: alles, was HTML baut (Karten, Spalten, Tagesplan), und render().
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
 /* ---------- Bausteine für Auswahlfelder ---------- */
 // <option>-Liste von To-Dos, Ziele mit ◆ davor
@@ -25,12 +25,6 @@ function placePickerHtml(selected) {
   + `<label class="lbl">Bereich</label><select class="field" data-pick="cat">${bereichOptions}</select>
  <div class="pkat"${showKategorie ? '' : ' hidden'}><label class="lbl">Kategorie</label>`
   + `<select class="field" data-pick="kat">${kategorieOptionsHtml(bereichId, kategorieId)}</select></div></div>`;
-}
-// Auswahl „Geht sonst nicht“ (hard) / „Würde nur helfen“ (help)
-function kindChoiceHtml(preselected = 'hard') {
- return `<div class="seg" role="radiogroup" aria-label="Wie wichtig vorher?">`
-  + `<label><input type="radio" name="kind" value="hard"${preselected === 'hard' ? ' checked' : ''}>Geht sonst nicht</label>`
-  + `<label><input type="radio" name="kind" value="help"${preselected === 'help' ? ' checked' : ''}>Würde nur helfen</label></div>`;
 }
 
 /* ---------- Ansichten ----------
@@ -64,7 +58,8 @@ const clockMarkHtml = (card, color) => `<span class="check due rmark" role="img"
 const dueLabelHtml = task => isTimed(task) && state.view !== 'heute'
  ? `<small class="duelbl${task.due <= todayKey() ? ' duenow' : ''}">${ICON_CLOCK_TINY}${esc(dueText(task.due))}</small>` : '';
 const ICON_CLOCK_TINY = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>';
-const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
+const ICON_LIST_SMALL = '<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>';
+const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${ICON_LIST_SMALL}</g></svg>`;
 // Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist: die Pfeile als Anzeige (abhaken geht
 // erst, wenn nichts mehr offen ist, wie bei jeder Themenkarte)
 const repeatMarkHtml = (card, color) => `<span class="check rep rmark" role="img" style="--c:${color}" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${ICON_REPEAT_RING}</span>`;
@@ -75,7 +70,6 @@ const repeatMarkHtml = (card, color) => `<span class="check rep rmark" role="img
    Auch der Kopf einer Themenkarte „Liste: …“ zeigt ihn (Striche = To-Dos der Karte); solange dort noch etwas offen
    ist, ist er nur Anzeige (asButton = false). Wichtig = roter Ring wie beim Kreis. */
 const RING_MAX_DASHES = 24;
-const ICON_LIST_SMALL = '<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>';
 function ringArc(from, to, r = 10) {
  const point = deg => { const a = (deg - 90) * Math.PI / 180; return `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`; };
  if (to - from >= 359.9) return `M12 ${12 - r}a${r} ${r} 0 1 1 0 ${2 * r}a${r} ${r} 0 1 1 0 ${-2 * r}`;
@@ -113,7 +107,7 @@ function listRingHtml(task, color, total, done, asButton = true) {
 // previewDay = { key, id, on } solange eine kommende Wiederholung im Mehrtagesplan gezeichnet wird. Ihre
 // Schalter zeigen dann diesen Tag und schalten nur ihn (data-act="repskip", siehe toggleRepeatSkip).
 let previewDay = null;
-function todaySwitchHtml(task, mini) {
+function todaySwitchHtml(task) {
  if (previewDay) {
   if (!state.planen) return '';
   if (task.id !== previewDay.id) return '';  // To-Dos einer wiederholten Themenkarte: Schalter nur am Kopf
@@ -130,7 +124,7 @@ function todaySwitchHtml(task, mini) {
  const day = task.today ? shownDayOf(task) : extra;
  const showDay = planned && (planWindow().length > 1 || day !== todayKey());
  const what = planned ? dayLabel(day) : '';
- return `<button class="today${mini ? ' tmini' : ''}${showDay ? ' hasday' : ''}" role="switch" aria-checked="${planned}"`
+ return `<button class="today${showDay ? ' hasday' : ''}" role="switch" aria-checked="${planned}"`
   + ` data-act="today" data-id="${task.id}" aria-label="${esc(task.t)}: ${planned ? `geplant für ${what}` : 'planen'}"`
   + ` title="${planWindow().length > 1 ? 'Tag wählen' : 'Für heute'} – mit allen Vorher-To-Dos">`
   + `${showDay ? `<span>${esc(dayLabel(day, true))}</span>` : ''}<i></i></button>`;
@@ -138,8 +132,7 @@ function todaySwitchHtml(task, mini) {
 // Titel eines To-Dos. Doppeltipp = direkt hier bearbeiten (Enter speichert, Escape bricht ab),
 // siehe startRename. Einmal antippen tut nichts, so lässt sich die Karte auch am Text anfassen und ziehen.
 function titleHtml(task, noFold = false) {
- // Das Schild „Liste 1/4“ vor dem Titel ist weg. Den Stand zeigt der Fortschrittsring (listRingHtml),
- // „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
+ // Den Stand einer Liste zeigt der Fortschrittsring (listRingHtml), „Liste kopieren“ steht im Overlay ⋯ und im Rechtsklick-Menü. Hinter dem Titel steht ein kleiner Pfeil-Chip
  // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt.
  // Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
  const listItems = listPoints(task);
@@ -297,13 +290,7 @@ function deleteListItem(taskId, itemId) {
 // Punkt beim Tippen ganz lesbar. Zeilenumbrüche gibt es nicht (Enter fügt hinzu, eingefügte Umbrüche = Leerzeichen).
 document.addEventListener('input', event => {
  const field = event.target;
- if (!field.matches || !field.matches('textarea.linput')) return;
- if (/[\r\n]/.test(field.value)) {
-  const at = field.selectionStart;
-  field.value = field.value.replace(/\r?\n/g, ' ');
-  field.setSelectionRange(at, at);
- }
- fitEditField(field);
+ if (field.matches && field.matches('textarea.linput')) growWithoutBreaks(field);
 });
 // Feld „+ Punkt“: Enter fügt hinzu und bleibt im Feld, Escape oder Enter im leeren Feld beendet
 function fieldListItemKeys(event) {
@@ -362,10 +349,9 @@ const ROOT_QUESTION = 'Neues To-Do';
 const wideNarrow = (wide, narrow) => `<span class="wide">${wide}</span>` + (narrow ? `<span class="narrow">${narrow}</span>` : '');
 const BACK_FROM_BACKLOG = wideNarrow('in Zeitnah', 'aus dem Backlog');
 const insertLabelHtml = question => `<span aria-hidden="true">+</span><em aria-hidden="true">${esc(question)}</em>`;
-// last = Linie unter dem Hinweis einer leeren Liste (Zeitnah, Sammlung): immer sichtbar
-function insertRootHtml(bereich, kategorie, afterId, tag = 'div', backlog = false, last = false) {
- return `<${tag} class="insroot${last ? ' last' : ''}"><button class="ins" data-act="insroot" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="${backlog ? 1 : 0}" data-after="${afterId || ''}"`
-  + ` style="--c:${bereich.color}" aria-label="Hier ein neues To-Do in ${esc(kategorie.name || bereich.name)} anlegen">${insertLabelHtml(ROOT_QUESTION)}</button></${tag}>`;
+function insertRootHtml(bereich, kategorie, afterId, backlog = false) {
+ return `<div class="insroot"><button class="ins" data-act="insroot" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="${backlog ? 1 : 0}" data-after="${afterId || ''}"`
+  + ` style="--c:${bereich.color}" aria-label="Hier ein neues To-Do in ${esc(kategorie.name || bereich.name)} anlegen">${insertLabelHtml(ROOT_QUESTION)}</button></div>`;
 }
 // Kleiner Papierkorb-Knopf für Listenzeilen (Erledigt, Heute geschafft, Danach dran)
 function deleteMiniHtml(task) {
@@ -374,7 +360,7 @@ function deleteMiniHtml(task) {
 // Aufklappbarer Kasten „Erledigt · N“
 // Erledigte To-Dos stehen wie in „Heute“ auf eigenen Karten (das Häkchen ist so sichtbar), mit dem
 // Thema ihrer Karte klein darunter; der Text ist durchgestrichen und grau.
-// ⋯ vor dem Mülleimer öffnet die Einstellungen (todoActions bzw. cardActions), auch Doppeltipp auf den Text
+// ⋯ vor dem Mülleimer öffnet die Einstellungen (itemOverlay), auch Doppeltipp auf den Text
 function doneRowHtml(task, color) {
  const card = cardOf(task);
  const label = card && hasHead(card) && card !== task ? `<small class="hlabel">${linkText(card.t)}</small>` : '';
@@ -401,7 +387,7 @@ function doneBoxHtml(tasks, color, sectionKey = '', place = null) {
    „Nur Startklares“ (collapse): ausgegraute To-Dos sind eingeklappt; der Pfeil neben dem Planungsschalter des
    To-Dos davor klappt sie auf (foldOpen, gilt nur für diese Sitzung). */
 const foldOpen = new Set();
-// Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen, o.menu = ⋯ der Karte
+// Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen
 // o.depth = Einrückung (Zweig einer Zusammenführung), o.rails = Linien weiter links, die durch die Zeile laufen:
 // [Spalte, 'full' (senkrecht durch), 'tee' (durch, mit kurzer Linie zum eigenen Häkchen), 'corner' (oberster Zweig:
 // vom Häkchen nach links und dann nach unten)]
@@ -420,7 +406,7 @@ function todoItemHtml(task, color, o = {}) {
  const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
-  + `${task.done || o.pack ? '' : todaySwitchHtml(task)}${o.menu || ''}${o.pack ? '' : fokusPlayFor(task, o)}</div>${list}</div>`;
+  + `${task.done || o.pack ? '' : todaySwitchHtml(task)}${o.pack ? '' : fokusPlayFor(task, o)}</div>${list}</div>`;
 }
 // Play-Knopf für den Fokusmodus rechts an offenen To-Dos und Päckchen im Tagesplan, nur am heutigen Tag. An späteren
 // Tagen steht keiner, weder an Geplantem noch an kommenden Wiederholungen (previewDay).
@@ -459,9 +445,8 @@ function mirrorIds(task, aboveId, present = null) {
  openNeeds(task).filter(x => x !== aboveId).forEach(visit);
  return ids;
 }
-// Desktop: Die „+“-Linien davor/danach/parallel stehen nicht mehr im To-Do, sondern schweben (rowSpot, .rowins).
-// Kein Knopf mehr rechts neben dem Planungsschalter. Direkt hinter dem Text steht klein und grau ein Pfeil mit
-// der Anzahl der eingeklappten Glieder. Er klappt die Kette auf und zu (toggleFold), wie bei einer Liste.
+// Desktop: Die „+“-Linien davor/danach/parallel schweben über dem Zwischenraum (rowSpot, .rowins).
+// Direkt hinter dem Text steht klein und grau ein Pfeil mit der Anzahl der eingeklappten Glieder. Er klappt die Kette auf und zu (toggleFold), wie bei einer Liste.
 const foldButtonHtml = (task, count) => {
  const open = isList(task) ? listChainOpen(task) : foldOpen.has(task.id);
  return ` <span class="fcount${open ? ' fopen' : ''}" data-act="fold" data-id="${task.id}" role="button" tabindex="0" aria-expanded="${open}"`
@@ -469,8 +454,8 @@ const foldButtonHtml = (task, count) => {
   + ` title="${open ? 'Einklappen' : 'Was danach kommt'}">${ICON_CHEVRON}<small>${count}</small></span>`;
 };
 // Welche To-Dos stehen sichtbar auf der Karte? Jedes To-Do, das nicht wartet, ist ein „Anker“; wartende hängen
-// am Anker darüber und sind mit collapse eingeklappt, solange der Anker nicht aufgeklappt ist (isOpen).
-function visibleTodos(todos, collapse, isOpen = id => foldOpen.has(id)) {
+// am Anker darüber und sind mit collapse eingeklappt, solange der Anker nicht aufgeklappt ist (foldOpen).
+function visibleTodos(todos, collapse) {
  const followers = new Map();
  const shown = [];
  let anchor = null;
@@ -483,7 +468,7 @@ function visibleTodos(todos, collapse, isOpen = id => foldOpen.has(id)) {
    return;
   }
   followers.get(anchor.id).push(task);
-  if (!collapse || isOpen(anchor.id)) shown.push(task);
+  if (!collapse || foldOpen.has(anchor.id)) shown.push(task);
  });
  return { shown, followers };
 }
@@ -520,7 +505,7 @@ function rowTree(rows) {
 // firstNum (Tagesplan): Positionszahl vor der ersten Zeile
 // pack (Tagesplan): die ganze Themenkarte, deren To-Dos das sind. Ihr Name steht dann klein unter jedem To-Do, Schalter und
 // Play-Knopf gibt es nur einmal für die ganze Karte (packSideHtml)
-function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between = null, withHead = false, firstNum = '', pack = null) {
+function todoRowsHtml(shown, followers, color, collapse, between = null, withHead = false, firstNum = '', pack = null) {
  /* Vor jedes To-Do kommen seine gespiegelten Vorher-To-Dos (mirrorIds), als normale Zeilen.
     Die Zeilen bilden Bäume. Jede Zeile hängt an der ersten Zeile darunter, die auf sie wartet. Hängt an
     einer Zeile genau eine andere, ist das eine Kette (senkrechte Linie zwischen den Häkchen, gleiche Einrückung).
@@ -558,7 +543,6 @@ function todoRowsHtml(shown, followers, color, collapse, firstMenu = '', between
    rails: row.rails,
    mirror: row.mirror,
    fold: count ? foldButtonHtml(task, count) : '',
-   menu: row.i === 0 ? firstMenu : '',
    num: j === 0 ? firstNum : '',
    pack,
    headLabel: pack ? packLabelHtml(task, pack) : withHead ? headLabelHtml(task, prev) : ''
@@ -593,7 +577,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const listHead = theme && isList(card) && !card.done;
  const headCheck = listHead && !isRepeating(card) ? listRingHtml(card, color, all.length, doneCount, !open.length)
   : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : isTimed(card) ? clockMarkHtml(card, color) : '';
- // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
+ // Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${linkText(shownTitle(card))}</span>`
   : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
@@ -617,7 +601,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // Desktop: „+“ zwischen den To-Dos beim Drüberfahren (am Handy ausgeblendet)
  const between = above => `<button class="ins tins" data-act="tins" data-card="${card.id}" data-after="${above ? above.id : ''}" style="--c:${color}"`
   + ` aria-label="Hier ein To-Do einfügen">${insertLabelHtml('To-Do')}</button>`;
- const rows = todoRowsHtml(shown, followers, color, collapse, '', between);
+ const rows = todoRowsHtml(shown, followers, color, collapse, between);
  // Leere Themenkarte: eine „+“-Linie für das nächste To-Do, am Handy und am Desktop. Leer heißt: kein To-Do, das
  // in der Karte zu sehen wäre (noch keins angelegt oder alle abgehakt und unter „Erledigt“). Kommt ein erledigtes
  // To-Do zurück, ist die Linie wieder weg.
@@ -654,8 +638,8 @@ function cardColumnHtml(bereich, kategorie) {
  const heads = colHeadsIn(bereich.id, kategorie.id);
  // Karten und Zwischenüberschriften einer Liste, in gemeinsamer Reihenfolge
  const withHeads = (cards, bl) => [...cards, ...heads.filter(h => !!h.backlog === bl)].sort(byImportantThenPrio);
- const cardsHtml = (items, bl) => insertRootHtml(bereich, kategorie, '', 'div', bl)
-  + items.map(c => (isCard(c) ? todoCardHtml(c, bereich.color, { collapse }) : colHeadHtml(c, bereich.color)) + insertRootHtml(bereich, kategorie, c.id, 'div', bl)).join('');
+ const cardsHtml = (items, bl) => insertRootHtml(bereich, kategorie, '', bl)
+  + items.map(c => (isCard(c) ? todoCardHtml(c, bereich.color, { collapse }) : colHeadHtml(c, bereich.color)) + insertRootHtml(bereich, kategorie, c.id, bl)).join('');
  if (kategorie.inbox) {
   const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0"`;
   const items = [...shownCards, ...heads].sort(byImportantThenPrio);
@@ -674,7 +658,7 @@ function cardColumnHtml(bereich, kategorie) {
  const soonHtml = soonItems.length ? cardsHtml(soonItems, false)
   : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
  const backlogHtml = `<div class="list">${backlogItems.length ? cardsHtml(backlogItems, true)
-  : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
+  : insertRootHtml(bereich, kategorie, '', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
  // Unter Zeitnah: Regelmäßig, Getimt, Backlog, Erledigt (siehe sortRegular, sortTimed).
  // Regelmäßig und Getimt stehen nur da, wenn es in der Spalte etwas dafür gibt: Karten im Abschnitt oder
  // Wiederholtes bzw. Getimtes, das von Hand herausgezogen wurde (frei). So kann man es wieder zurückziehen.
@@ -785,7 +769,7 @@ function heuteViewHtml() {
   const later = multi && shownDayOf(task) > todayKey();
   return `<article class="card tc hc${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${task.id}" style="--c:${color}">`
    + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, '', null, true, num)}</div></article>`;
+   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, null, true, num)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
  // Innerhalb eines Tages gilt die eigene Reihenfolge des Tagesplans (todayOrder), auch für Wartende (hwait).
@@ -840,7 +824,7 @@ function heuteViewHtml() {
    else {
     // Ganze Themenkarte: sieht aus wie eine geplante (packageCardHtml)
     const { shown, followers } = visibleTodos(rows, true);
-    html = `<div class="tlist">${todoRowsHtml(shown, followers, color, true, '', null, false, num, task)}</div>${packSideHtml(task)}`;
+    html = `<div class="tlist">${todoRowsHtml(shown, followers, color, true, null, false, num, task)}</div>${packSideHtml(task)}`;
    }
   } finally { previewDay = null; }
   // Griff wie bei den anderen Karten: Kommende Wiederholungen lassen sich innerhalb ihres Tages umsortieren
@@ -887,7 +871,7 @@ function heuteViewHtml() {
   : days.map(key => `<p class="dsec">${esc(sectionTitle(key))}</p>`
    + numbered(cards.filter(([t]) => shownDayOf(t) === key), ([t, waiting], n) => dayCard(t, waiting, n))).join('');
  // Statt des Schalters „Jeden Tag leeren“ ein kleines ⋯ (ohne Kreis) mit dem Punkt „Morgens leeren“
- // Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog), kein kleines Menü mehr
+ // Das ⋯ öffnet die Einstellungen von „Heute“ (heuteSettingsDialog)
  // Davor der Hauptschalter „Planungsmodus“ wie im Bereichskopf der Übersicht: Nur wenn er an ist, stehen die
  // Planungsschalter an den To-Dos (sonst ist dort Platz für den Play-Knopf des Fokusmodus)
  const dayMenu = planenSwitchHtml(GRAY) + `<button class="daymenu" data-act="daymenu" aria-haspopup="dialog" aria-label="Tagesplan: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
@@ -937,7 +921,7 @@ function packageCardHtml({ card, todos }, waiting, n, later) {
  const title = shownTitle(card) || cardLabel(card);
  return `<article class="card tc hc pack${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${card.id}" style="--c:${color}" aria-label="Themenkarte ${esc(title)}">`
   + `<button class="cgrip" data-act="grip" data-id="${card.id}" aria-label="${esc(title)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-  + `<div class="tlist">${todoRowsHtml(shown, followers, color, true, '', null, false, num, card)}</div>${packSideHtml(card)}</article>`;
+  + `<div class="tlist">${todoRowsHtml(shown, followers, color, true, null, false, num, card)}</div>${packSideHtml(card)}</article>`;
 }
 // Desktop: Unter jeder Tagesspalte ein eigenes Eingabefeld, wie „+ Neues To-Do“ in den Spalten der
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
@@ -951,7 +935,8 @@ function dayNewHtml(key, title) {
 // Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
 // Lang (breite Fenster): „Samstag, 6. bis Montag, 8. Dezember“. Kurz (Handy, passt in den Kopf): „Sa 6. – Mo 8.12.“.
 // Beide stehen im HTML, CSS zeigt je nach Breite eine davon (.rlong / .rshort).
-function heuteRangeText(keys = planWindow()) {
+function heuteRangeText() {
+ const keys = planWindow();
  const from = dateOfKey(keys[0]);
  const to = dateOfKey(keys[keys.length - 1]);
  const weekday = (date, style) => date.toLocaleDateString('de-DE', { weekday: style }).replace('.', '');
@@ -1017,19 +1002,15 @@ function modesHtml() {
 // Bereich aufgeklappt: Kopf, Kategorie-Navigation (kleine Knöpfe) und die Spalten nebeneinander
 function bereichOpenHtml(bereich, primary = true) {
  const name = esc(bereich.name);
- const editButton = bereich.id
-  // Kein Stift mehr. Doppeltipp auf den Namen = Bearbeitungsmodus mit ⋯ (Overlay) und Mülleimer.
-  ? '' : '';
- // Handy : Der farbige Kreis links trägt den Pfeil und klappt den Bereich zu.
+ // Handy: Der farbige Kreis links trägt den Pfeil und klappt den Bereich zu.
  // Daneben Name und „Planen“. Doppeltipp auf den Namen = Bearbeitungsmodus (Textfeld, ⋯, Mülleimer).
- const editing = false;
  const mobileTitle = !bereich.id ? ''
   : `<div class="ctm"><button class="cdot" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen"><i>${ICON_CHEVRON}</i></button>`
    + `<span class="cname" title="Doppelt tippen: umbenennen">${name}</span></div>`;
- const head = `<div class="cathead${editing ? ' editing' : ''}"><button class="ct${bereich.id ? '' : ' keep'}" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" title="Zuklappen">`
-  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${editing ? '' : planenSwitchHtml(bereich.color) + filterButtonHtml() + editButton}`
+ const head = `<div class="cathead"><button class="ct${bereich.id ? '' : ' keep'}" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" title="Zuklappen">`
+  + `<i></i>${name} <small>${bereichCountsText(bereich)}</small></button>${mobileTitle}${planenSwitchHtml(bereich.color)}${filterButtonHtml()}`
   // Pfeil zum Auf- und Zuklappen ganz rechts außen
-  + (editing ? '' : `<button class="iconbtn cattog" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen">${ICON_CHEVRON}</button>`) + `</div>`;
+  + `<button class="iconbtn cattog" data-act="opencat" data-cat="${bereich.id}" aria-expanded="true" aria-label="Bereich ${name} zuklappen" title="Zuklappen">${ICON_CHEVRON}</button></div>`;
  const tabs = bereich.id
   ? `<nav class="subtabs" aria-label="Kategorien von ${name}">`
    + bereich.subs.map(k => {
@@ -1144,7 +1125,6 @@ function render(keepKindMenu = false) {
  const nameField = $('#name');
  if (document.activeElement !== nameField) nameField.value = state.name;
  document.title = state.name || 'Meine Liste';
- // drei Modi oben: Übersicht ('baum'), Startklares ('jetzt'), Heute ('heute')
  // oben nur Übersicht / Heute; „Übersicht“ ist gedrückt bei Alles und bei Nur Startklares
  document.querySelectorAll('.wrap>.switch [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (state.view === 'heute' ? 'heute' : 'baum')));
  document.body.classList.toggle('planen', !!state.planen);
@@ -1256,8 +1236,8 @@ function updateColumnEdges() {
   bereichEl.classList.toggle('ovf-l', overflows && cols.scrollLeft > 4);
  });
 }
-// Markiert den Knopf der Kategorie-Spalte Nr. index in der Kategorie-Navigation als aktuell
-function markCurrentTab(index) {
+// Markiert den Knopf der sichtbaren Kategorie-Spalte in der Kategorie-Navigation als aktuell
+function markCurrentTab() {
  // über den Ort (Bereich und Kategorie), damit es auch mit mehreren offenen Bereichen stimmt
  const [cat, area] = currentPlace().split('|');
  document.querySelectorAll('.tab[data-i]').forEach(b => b.setAttribute('aria-current', b.dataset.cat === cat && b.dataset.area === area));
@@ -1283,6 +1263,6 @@ function goToColumn(index, highlight = false) {
    setTimeout(() => column.classList.remove('jump'), 1100);
   }
  }
- markCurrentTab(index);
+ markCurrentTab();
 }
 addEventListener('resize', updateColumnEdges);

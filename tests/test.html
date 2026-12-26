@@ -478,7 +478,7 @@ test('Handy: nichts ragt seitlich heraus, Schnelleingabe statt Pfeilen an den Sp
   expect($('.cathead .mswitch.planen').offsetParent !== null, 'Schalter „Planen“ fehlt am Handy im Bereichskopf');
   expect(!$('.cathead [data-act="editcat"]'), 'Stift am Bereichsnamen ist noch da');
   expect(!$('.colarrow') || $('.colarrow').offsetParent === null, 'Pfeile neben den Spalten sind noch da');
-  expect($('.dock .plus').offsetParent === null && $('#qin').offsetParent !== null, 'Unten steht noch der Knopf statt der Eingabezeile');
+  expect($('#qin').offsetParent !== null, 'Eingabezeile unten fehlt');
   expect(!$$('#acc .insroot').some(x => x.offsetParent !== null), '„+“-Linie für neue Karten zwischen den Karten ist noch sichtbar');
   const cols = $('#cols');
   const prev = $('.qarrow.qprev'), next = $('.qarrow.qnext');
@@ -724,7 +724,7 @@ test('Handy: Popup „Neues To-Do“ – Enter legt ein weiteres To-Do an, „+ 
 });
 test('Popup „Neues To-Do“ wie eine Karte: Titel, Unter-To-Dos mit Enter und Tab', async () => {
  const before = todoCount();
- await click('.dock .plus');
+ win.eval('newTaskDialog()'); await sleep(60);
  expect(modalOpen(), 'Popup ging nicht auf');
  expect($('#modal [data-pick=cat]') && $('#modal [name=bl]'), 'Bereich/Kategorie oder „Erst mal ins Backlog“ fehlt');
  expect(!$('#modal [name=what]'), 'Auswahl Ziel/Unter-To-Do soll weg sein');
@@ -758,7 +758,7 @@ test('Anlegen lässt sich intern zurücknehmen', async () => {
 });
 test('Popup: Titel „Liste: …“ macht aus den Zeilen Listenpunkte', async () => {
  const before = todoCount();
- await click('.dock .plus');
+ win.eval('newTaskDialog()'); await sleep(60);
  await type('#modal [name=text]', 'Liste: Packen');
  await pressKey($('#modal [name=text]'), 'Enter');
  const rowInput = n => $$('#modal .nrow input')[n];

@@ -286,7 +286,7 @@ function createPreTasks(root, entries, today) {
  entries.forEach(({ t: title, l: level }) => {
   const depth = Math.min(level, stack.length - 1);
   const task = createTask(title, { today, backlog: !!root.backlog });
-  linkBefore(stack[depth], task, 'hard');
+  linkBefore(stack[depth], task);
   stack.length = depth + 1;
   stack.push(task);
  });
@@ -514,17 +514,14 @@ async function newTasksDialogMobile(text = '', place = currentPlace()) {
  const today = state.view === 'heute';
  const [cat, area] = r.vals.place.split('|');
  const now = Date.now();
- let subs = 0;
  result.forEach((entry, i) => {
   // created + i: die To-Dos stehen in der Spalte in der Reihenfolge, in der sie getippt wurden
   const created = createTask(entry.t, { goal: true, cat: cat || null, area: area || null, today, backlog: !!r.vals.bl && !today, created: now + i });
   if (isList(created)) entry.pre.forEach(e => addListItem(created, e.t));
   else createPreTasks(created, entry.pre, today);
-  subs += entry.pre.length;
  });
  save();
  render();
- const n = result.length;
  return true;
 }
 async function newTaskDialog(text = '', place = currentPlace()) {
@@ -606,7 +603,6 @@ async function newTaskDialog(text = '', place = currentPlace()) {
  const today = state.view === 'heute';
  const [cat, area] = r.vals.place.split('|');
  const created = createTask(r.vals.text, { goal: true, cat: cat || null, area: area || null, today, backlog: !!r.vals.bl && !today });
- const count = r.vals._pre.length;
  // Titel „Liste: …“: die Zeilen werden Punkte der Liste statt Unter-To-Dos
  if (isList(created)) r.vals._pre.forEach(entry => addListItem(created, entry.t));
  else createPreTasks(created, r.vals._pre, today);

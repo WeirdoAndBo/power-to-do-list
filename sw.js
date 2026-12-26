@@ -81,7 +81,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  // 1.8.6: Das Manifest bekommt die Kurzbefehle aus den eigenen Bereichen (siehe manifestWithShortcuts)
+  // Das Manifest bekommt die Kurzbefehle aus den eigenen Bereichen (siehe manifestWithShortcuts)
   if (new URL(request.url).pathname.endsWith('/manifest.webmanifest')) {
     event.respondWith(manifestWithShortcuts(request, event));
     return;
@@ -89,7 +89,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(networkFirst(request, event));
 });
 
-// 1.8.6: Kurzbefehle am App-Symbol (Android: lange drücken). manifest.webmanifest ist eine feste Datei, die Bereiche
+// Kurzbefehle am App-Symbol (Android: lange drücken). manifest.webmanifest ist eine feste Datei, die Bereiche
 // legt aber jeder selbst an. Deshalb legt die App (js/app/12-sicherung.js, syncShortcuts) die Liste ihrer Bereiche als kleine
 // JSON-Datei in einen eigenen Cache, und der Service Worker baut daraus beim Ausliefern des Manifests die
 // Kurzbefehle: je Bereich einer, der die App mit ?neu=<Bereich-ID> öffnet (Schnelleingabe in die Sammlung).

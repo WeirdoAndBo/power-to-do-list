@@ -22,22 +22,7 @@
 @media(hover:none){
  .cgrip::before{content:'';position:absolute;inset:-4px -6px}
 }
-/* Knöpfe Bearbeiten / Verschieben / Löschen */
 .card h3{margin:0 0 1px;font-size:16px;font-weight:600;line-height:1.3}
-.card .goal{margin:0;font-size:12.5px;color:var(--mute)}
-.card .ask{display:flex;align-items:center;gap:6px;width:fit-content;min-height:32px;margin:10px auto 0;padding:6px 12px;border-radius:14px;background:color-mix(in srgb,var(--c) 12%,var(--card));font-size:13px;line-height:1.25;text-align:left;color:var(--ink)}
-.card .ask:hover{background:color-mix(in srgb,var(--c) 22%,var(--card))}
-.card .ask b{font-size:17px;font-weight:500;line-height:1;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
-/* Ziel-Kette unter dem Titel („Ziel: …“, aufklappbar) */
-.chain{margin:2px 0 0;font-size:12.5px;color:var(--mute)}
-.chain summary{list-style:none;cursor:pointer;display:inline-flex;gap:4px;align-items:center;min-height:28px;border-radius:8px;padding-right:6px}
-.chain summary::-webkit-details-marker{display:none}
-.chain summary::after{content:'›';font-size:16px;line-height:1;transition:transform .2s;display:inline-block}
-.chain[open] summary::after{transform:rotate(90deg)}
-.chain ol{list-style:none;margin:4px 0 8px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--c) 7%,var(--bg))}
-.chain li{position:relative;padding:2px 0 2px 18px;color:var(--ink)}
-.chain li::before{content:'';position:absolute;left:4px;top:10px;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--c)}
-.chain li:not(:last-child)::after{content:'';position:absolute;left:7px;top:19px;bottom:-9px;width:1.5px;background:color-mix(in srgb,var(--c) 40%,transparent)}
 .card,.colhead{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* Handy: Karte als Flex-Zeile (ihre Teile stehen nebeneinander und brechen um) */
 @media(max-width:600px){
@@ -46,13 +31,11 @@
  /* Linien gibt es nur als Kette */
  .card::after{display:none}
 }
-/* Popup „Ordnen“ */
 /* Karte mit To-Dos: dicker farbiger Rand oben mit dem Fortschritt (zum Anfassen und Ziehen der ganzen Karte),
    optional ein Kopf (.chd), darunter die To-Dos (.titem). */
 .card.tc{display:block;padding:0 0 4px;overflow:hidden;overflow:clip}
 .card.tc::after{display:none}
 .card.tc:hover{transform:none}
-.ahint{align-self:center;margin-left:8px;font-size:12px;color:var(--mute)}
 /* Ganze Themenkarte wichtig: die linke Außenkante ist eine signalrote Linie (folgt den runden Ecken) */
 .card.tc.cimp::before{content:'';position:absolute;inset:0;border-left:4px solid #e5261c;border-radius:inherit;pointer-events:none;z-index:4}
 .card.tc:not(.cclosed){padding-bottom:0}
@@ -72,7 +55,7 @@
 /* Keine Linie (.cprog) zwischen Kartenkopf und To-Dos einer Themenkarte */
 @media(max-width:600px){
  .tc>.cprog{height:4px;display:none}
- /* Kopf der Karte: keine Trennlinie mehr, dafür etwas kräftiger getönt (hebt sich von Spalte und To-Dos ab) */
+ /* Kopf der Karte: keine Trennlinie, dafür etwas kräftiger getönt (hebt sich von Spalte und To-Dos ab) */
  .tc .chd{border-bottom:0;background:color-mix(in srgb,var(--c) 40%,var(--card));min-height:34px;padding-top:4px;padding-bottom:4px}
 }
 .tc>.chd+.cprog{height:4px}
@@ -125,14 +108,9 @@
 .ttext{flex:1 1 auto;min-width:0}
 /* Text der To-Dos in normaler Schrift, Themenköpfe fett */
 .ttext h3{margin:0;font-size:15.5px;line-height:1.3;overflow-wrap:anywhere;font-weight:400}
-.ttext .after{display:block;margin-top:1px;font-size:12px;color:var(--mute)}
 .titem.lku>.trow::before,.titem.lkd>.trow::after{content:'';position:absolute;left:23px;width:2px;border-radius:1px;background:color-mix(in srgb,var(--c) 60%,transparent)}
 .titem.lku>.trow::before{top:0;bottom:calc(50% + 12px)}
 .titem.lkd>.trow::after{top:calc(50% + 12px);bottom:0}
-.trow>.fold{width:auto;height:32px;padding:0 4px;border-radius:16px;display:flex;align-items:center;gap:1px;opacity:.75}
-.trow>.fold small{font-size:11.5px;font-weight:700}
-.trow>.fold svg{transform:rotate(90deg);transition:transform .2s}
-.trow>.fold[aria-expanded=true] svg{transform:rotate(-90deg)}
 /* Gespiegelte To-Dos (.mirror) sehen aus wie normale Kettenglieder. Nur das Verschwinden beim Abhaken braucht
    eine eigene Regel, weil das Original woanders steht. */
 .titem.leaving,.titem.mirror.leaving{opacity:0}
@@ -207,10 +185,6 @@
 .linput.tinput{margin:2px 0 0;padding:4px 0 4px 24px;font-size:14.5px;box-shadow:none;background:transparent;color:var(--ink)}
 .linput.tinput::placeholder{color:var(--mute)}
 .linput.tinput:focus{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--c) 60%,transparent)}
-/* 3. Liste: Abstand zwischen Titel und erstem Punkt */
-@media(max-width:600px){
- .card>.llist:not(.chead):not(.cbody){flex:1 1 calc(100% - 40px);min-width:0;margin-top:12px}
-}
 .litem .lcheck{margin-top:7px}
 .litem .lt>.tinput{margin:-3px -4px}
 .titem.lkd>.llist{position:relative}
@@ -311,7 +285,7 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
 .ins::before{content:'';position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:var(--c)}
 .ins span{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--c);color:var(--on,#fff);font-size:16px;line-height:20px;text-align:center;font-weight:600}
 .ins:hover,.ins:focus-visible{opacity:1}
-body.dnd .ins,body.treedrag .ins,body.dnd .insroot.last .ins,body.treedrag .insroot.last .ins{visibility:hidden}
+body.dnd .ins,body.treedrag .ins{visibility:hidden}
 .insrow{padding:4px 6px 4px 40px}
 .insrow .tinput{margin:0;padding:6px 8px}
 /* Ohne Maus (Handy): Streifen etwas höher und ganz leicht sichtbar */
@@ -334,16 +308,8 @@ body.dnd .ins,body.treedrag .ins,body.dnd .insroot.last .ins,body.treedrag .insr
 @media(hover:none){
  .ins em{display:none}
 }
-/* Die Linie unter dem Hinweis einer leeren Liste ist immer zu sehen, etwas zurückhaltender; die Frage daneben
-   erscheint erst beim Drüberfahren */
-.insroot.last{margin:8px 0 2px}
-.insroot.last .ins{opacity:.6}
-.insroot.last .ins::before{opacity:.5}
-.insroot.last .ins em{opacity:0;transition:opacity .12s}
-.insroot.last .ins:hover,.insroot.last .ins:focus-visible{opacity:1}
-.insroot.last .ins:hover em,.insroot.last .ins:focus-visible em{opacity:1}
 @media(hover:none){
- .ins.tvis,.insroot.tvis .ins,.insroot.last .ins,.nins{display:block}
+ .ins.tvis,.insroot.tvis .ins,.nins{display:block}
 }
 /* Handy: angetippte Zeile bekommt EINE Linie mit bis zu drei „+“ (davor / parallel / danach) */
 .mbar{display:flex;align-items:center;justify-content:space-around;gap:6px;margin:2px 4px 6px 30px;padding:2px 0;position:relative}
@@ -352,15 +318,15 @@ body.dnd .ins,body.treedrag .ins,body.dnd .insroot.last .ins,body.treedrag .insr
 .mbar button span{width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--on,#fff);display:grid;place-items:center;font-size:15px;line-height:1}
 /* „+“-Linien nur innerhalb der Karten. Neue Karten kommen über die Eingabe unten. */
 @media(max-width:600px){
- .insroot,.insroot.last{display:none}
+ .insroot{display:none}
 }
 /* Handy: kein „+“ zwischen To-Dos und Karten (neue Karten kommen über die Schnelleingabe unten) */
 @media(hover:none){
- .tins,.insroot,.insroot.last .ins,.insroot.tvis .ins{display:none !important}
+ .tins,.insroot,.insroot.tvis .ins{display:none !important}
 }
 /* Neue Karten kommen über die Schnelleingabe unten (wie am Handy), neue To-Dos über die „+“-Linien */
 @media(min-width:601px){
- .insroot,.insroot.last,.tins{display:none !important}
+ .insroot,.tins{display:none !important}
 }
 /* Desktop: Statt der Linien, die Platz wegnehmen, eine schwebende Linie (.rowins) im Zwischenraum */
 .rowins,.fab{display:none}

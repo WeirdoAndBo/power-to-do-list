@@ -237,5 +237,5 @@ window.PowerStore = (() => {
  }
  const onChange = fn => listeners.push(fn);
 
- return { STORAGE_KEY, LOCAL_ONLY, COLLECTIONS, isTest, read, write, onChange, docFrom, merge, sameDoc, adopt, split, join, track };
+ return { isTest, read, write, onChange, docFrom, merge, sameDoc, adopt, split, join };
 })();

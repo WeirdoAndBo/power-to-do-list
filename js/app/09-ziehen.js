@@ -1093,7 +1093,7 @@ function dragTodo(event, item) {
  });
 }
 
-// 6) Gezogen wird, wo man anfasst – keine Griffe mehr.
+// 6) Gezogen wird, wo man anfasst, ohne Griffe.
 //    Maus: drücken und bewegen. Finger: kurz halten (HOLD_MS), dann ziehen; wer gleich wischt, scrollt normal.
 //    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen, Weblinks im Text schon. Doppeltipp auf den Text bearbeitet ihn.
 // .titem.mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon).
@@ -1153,7 +1153,7 @@ function startDragAtPointer(event) {
   stop();
   try { navigator.vibrate?.(12); } catch (e) {}
   // Langes Drücken macht nur noch eins: anheben und ziehen. Verschieben und Abhängigkeiten: Doppeltipp
-  // auf den Text → ⋯ (todoActions).
+  // auf den Text → ⋯ (itemOverlay).
   noSelectUntil = Date.now() + 1500;
   dragHere(event, element);
  }, HOLD_MS);

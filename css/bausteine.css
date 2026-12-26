@@ -20,8 +20,6 @@
 .btn.pri{background:var(--acc);color:var(--accInk)}
 .btn.ghost{background:none;color:var(--mute);font-weight:500}
 .link{color:var(--mute);font-size:15px;min-height:40px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
-/* + und Mülleimer hinter dem Titel einer Karte */
-.mini.add{font-weight:500;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 /* Roter Knopf in der Sicherheitsfrage „… löschen?“ */
 .btn.pri.danger{background:#c8463b;color:#fff}
 .linkbtn{flex:none;width:30px;height:30px;border-radius:8px;font-size:15px;display:grid;place-items:center;background:var(--soft)}
@@ -33,7 +31,7 @@
 .field{width:100%;min-height:52px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);font-size:17px}
 .field:focus{outline:none;border-color:var(--ink)}
 .lbl{display:block;margin:16px 0 6px;font-size:14px;color:var(--mute)}
-/* Umschalter mit zwei Möglichkeiten (z. B. „Geht sonst nicht“ / „Würde nur helfen“) */
+/* Umschalter mit zwei Möglichkeiten (z. B. „Neues Ziel“ / „Unter-To-Do“) */
 .seg{display:flex;gap:6px;background:var(--soft);border-radius:14px;padding:4px;margin-top:14px}
 .seg label{flex:1;text-align:center;min-height:42px;display:grid;place-items:center;border-radius:10px;font-size:15px;cursor:pointer;color:var(--mute);padding:4px 6px;line-height:1.2}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -123,7 +121,7 @@ span.check.due.rmark:hover{background:transparent}
 
 /* ---------- Planungsschalter an To-Dos und Karten ----------
    Der kleine Schiebeschalter (i = Bahn, i::after = Knopf), mit dem ein To-Do oder eine ganze Karte in den
-   Tagesplan kommt. Nur zu sehen, wenn der Planungsmodus an ist. .tmini = klein, .hasday = mit Tag („Mo“) bei mehreren
+   Tagesplan kommt. Nur zu sehen, wenn der Planungsmodus an ist. .hasday = mit Tag („Mo“) bei mehreren
    Planungstagen, .daypick = Tagesschalter, der aus dem Planungsschalter aufklappt. */
 .today{display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px;min-height:30px;margin-top:8px;padding:0 10px 0 6px;border-radius:15px;background:var(--soft);font-size:13px;color:var(--mute)}
 .today i{width:30px;height:18px;border-radius:9px;background:color-mix(in srgb,var(--mute) 45%,transparent);position:relative;display:block;transition:background .2s}
@@ -131,12 +129,6 @@ span.check.due.rmark:hover{background:transparent}
 .today[aria-checked=true]{background:color-mix(in srgb,var(--c) 14%,var(--soft));color:var(--ink)}
 .today[aria-checked=true] i{background:var(--c)}
 .today[aria-checked=true] i::after{transform:translateX(12px)}
-.today.tmini{min-height:28px;padding:0 7px;flex:none;opacity:.55;background:transparent}
-.today.tmini span{display:none}
-.today.tmini i{width:26px;height:16px}
-.today.tmini i::after{width:12px;height:12px}
-.today.tmini[aria-checked=true] i::after{transform:translateX(10px)}
-.today.tmini[aria-checked=true]{opacity:1}
 .titem.wait>.trow>.today{opacity:.55}
 /* Planungsschalter auf der Karte: das Wort immer über dem Schalter, egal wie lang der Text ist */
 :is(.trow,.pkside)>.today,.chd>.today{flex:none;flex-direction:column-reverse;flex-wrap:nowrap;justify-content:center;gap:2px;margin:0;padding:2px 4px;min-height:0;background:transparent;font-size:11px;line-height:1}
@@ -144,7 +136,7 @@ span.check.due.rmark:hover{background:transparent}
 :is(.trow,.pkside)>.today i,.chd>.today i{width:28px;height:17px}
 :is(.trow,.pkside)>.today i::after,.chd>.today i::after{width:13px;height:13px}
 :is(.trow,.pkside)>.today[aria-checked=true] i::after,.chd>.today[aria-checked=true] i::after{transform:translateX(11px)}
-.titem.editing>.trow>.today,.titem.editing>.trow>.fold{display:none}
+.titem.editing>.trow>.today{display:none}
 /* Planungsschalter immer ganz rechts, das Menü ⋯ einer Karte steht davor (im Kartenkopf schon durch die Reihenfolge im HTML) */
 @media(max-width:600px){
  :is(.trow,.pkside)>.today{order:2}
@@ -152,7 +144,7 @@ span.check.due.rmark:hover{background:transparent}
  :is(.trow,.pkside)>.today{padding:6px 4px}
 }
 /* Planungsschalter mit Tag („Mo“) bei mehreren Planungstagen */
-.today.hasday span,:is(.trow,.pkside)>.today.hasday span,.today.tmini.hasday span{display:inline;font-size:10px;font-weight:600;color:var(--ink);line-height:1;white-space:nowrap}
+.today.hasday span,:is(.trow,.pkside)>.today.hasday span{display:inline;font-size:10px;font-weight:600;color:var(--ink);line-height:1;white-space:nowrap}
 :is(.trow,.pkside)>.today.hasday{gap:3px}
 .ctxmenu.daypick>.dpick{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;width:46px;min-width:0;min-height:0;padding:6px 0 7px;border-radius:13px;font-size:12px;color:var(--ink);background:transparent;justify-content:center}
 .daypick .dpick b{font-weight:600;line-height:1}

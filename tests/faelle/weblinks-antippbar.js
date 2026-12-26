@@ -57,7 +57,7 @@ test('Weblinks in Notizen: ein Tipp öffnet, Doppeltipp bearbeitet (Fokus und Ei
  const auf = [];
  win.eval(`getTask('b').note = 'Siehe ikea.de\\nZeile 2'; setToday('b', true); save(); setView('heute')`);
  win.open = url => { auf.push(url); return null; };
- for (const [wo, oeffnen] of [['#fokus', `startFokus('b')`], ['#modal', `closeFokus(); getTask('b').note = 'Siehe ikea.de\\nZeile 2'; save(); todoActions('b')`]]) {
+ for (const [wo, oeffnen] of [['#fokus', `startFokus('b')`], ['#modal', `closeFokus(); getTask('b').note = 'Siehe ikea.de\\nZeile 2'; save(); itemOverlay('b')`]]) {
   win.eval(oeffnen);
   await sleep(150);
   const feld = $(wo + ' .notebox textarea'), ansicht = () => $(wo + ' .noteview');
