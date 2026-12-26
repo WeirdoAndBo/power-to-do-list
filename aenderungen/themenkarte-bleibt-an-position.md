@@ -1,2 +1,0 @@
-stufe: fix
-- **Themenkarten bleiben an ihrer Position, ab {version}**: Wird ein To-Do auf einer Themenkarte wiederkehrend oder getimt, bleibt auch die Karte selbst, wo sie ist. Das gilt jetzt auch, wenn man das letzte offene To-Do einer Themenkarte im Fokus auf einen anderen Tag verschiebt. Liegt eine Themenkarte schon in „Regelmäßig“ oder „Getimt“, bleiben neue To-Dos darauf und rutschen nicht mehr auf eine eigene Karte.
