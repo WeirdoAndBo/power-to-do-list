@@ -156,6 +156,8 @@ function isValidBereich(bereich) {
 function isValidInbox(inbox) {
  return Array.isArray(inbox) && inbox.every(item => item && ID_PATTERN.test(item.id) && typeof item.t === 'string' && isOptionalId(item.ctx));
 }
+const isValidColHead = head => !!head && ID_PATTERN.test(head.id) && typeof head.t === 'string' && isOptionalId(head.cat) && isOptionalId(head.area)
+ && Number.isFinite(head.prio) && Number.isFinite(head.created);
 // Prüft eine Sicherung. Gibt {data, when} zurück oder einen Fehlertext.
 // Nimmt auch rohe Daten aus „Daten kopieren“ an (ohne die Hülle {app, format, data}).
 function readBackup(text) {
@@ -175,6 +177,8 @@ function readBackup(text) {
   if (!bereich || !isValidBereich(bereich)) return damaged;
  }
  if (data.inbox != null && !isValidInbox(data.inbox)) return damaged;
+ // Unbrauchbare Zwischenüberschriften einfach weglassen
+ if (data.colHeads !== undefined) data.colHeads = Array.isArray(data.colHeads) ? data.colHeads.filter(isValidColHead) : [];
  if (!isOptionalId(data.openCat) || !['heute', 'jetzt', 'baum', undefined].includes(data.view)) return damaged;
  // weitere offene Bereiche am Desktop (nur auf diesem Gerät); Unbrauchbares einfach weglassen
  if (data.openMore !== undefined && !(Array.isArray(data.openMore) && data.openMore.every(isOptionalId))) delete data.openMore;

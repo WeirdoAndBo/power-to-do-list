@@ -781,6 +781,8 @@ function removeKategorie(bereichId, kategorieId, keep) {
   if (!getTask(t.id)) return;
   if (keep) { t.cat = bereichId; t.area = sammlung.id; } else deleteTask(t.id);
  });
+ const heads = colHeadsIn(bereichId, kategorieId);
+ if (keep) heads.forEach(h => { h.area = sammlung.id; h.backlog = false; }); else dropColHeads(heads.map(h => h.id));
  bereich.subs.splice(bereich.subs.indexOf(kategorie), 1);
  Object.values(state.tasks).forEach(t => { if (t.area === kategorieId) t.area = null; });
  currentColumn = 0;
@@ -863,6 +865,8 @@ function removeBereich(id, keep) {
   if (!getTask(t.id)) return;
   if (keep) { t.cat = null; t.area = null; } else deleteTask(t.id);
  });
+ // Unter „Ohne Bereich“ liegt alles in einer Liste, dort würden die Zwischenüberschriften nichts mehr gliedern
+ dropColHeads(colHeadsIn(id).map(h => h.id));
  state.cats = state.cats.filter(b => b !== bereich);
  if (state.openCat === id) state.openCat = state.cats[0] ? state.cats[0].id : null;
  save();
@@ -1055,6 +1059,7 @@ function moveKategorieTo(fromBereichId, kategorieId, toBereichId, index) {
  const to = getBereich(toBereichId);
  const kategorie = from.subs.find(k => k.id === kategorieId);
  undoSnapshot = snapshot();
+ const heads = colHeadsIn(fromBereichId, kategorieId);
  from.subs.splice(from.subs.indexOf(kategorie), 1);
  if (to !== from) {
   // Gibt es die Kennung im Ziel-Bereich schon, bekommt die Kategorie eine neue
@@ -1063,6 +1068,7 @@ function moveKategorieTo(fromBereichId, kategorieId, toBereichId, index) {
   Object.values(state.tasks).forEach(t => {
    if (t.cat === fromBereichId && t.area === oldId) { t.cat = toBereichId; t.area = kategorie.id; }
   });
+  heads.forEach(h => { h.cat = toBereichId; h.area = kategorie.id; });
  }
  to.subs.splice(Math.min(index, to.subs.length), 0, kategorie);
  state.openCat = toBereichId;
@@ -1105,6 +1111,12 @@ function copyCardsInto(fromBereichId, kategorieId, toBereichId, toKategorieId) {
   else c.in = newIds.get(t.in);
   state.tasks[c.id] = c;
  });
+ // Zwischenüberschriften mitkopieren. Die Reihenfolge danach ausdrücklich setzen: Die Kopien sind alle gleich alt.
+ const heads = colHeadsIn(fromBereichId, kategorieId);
+ if (!heads.length) return;
+ const order = [...cards, ...heads].sort(byPrio);
+ heads.forEach(h => newIds.set(h.id, addColHead(h.t, { cat: toBereichId, area: toKategorieId, backlog: h.backlog }).id));
+ setListOrder(order.map(x => newIds.get(x.id)));
 }
 /* ---- Sammlung ein- und ausblenden ----
    Ausgeblendet bleibt sie der Eingangsort des Bereichs (eingangOf) und ist über das Menü am Pfeil erreichbar
@@ -1304,7 +1316,7 @@ async function dropCard(id, place, order) {
  if (isIn(card, place.cat, place.area)) place = { bl: place.bl };
  const moved = await moveToPlace(id, place);
  if (moved === null) { state = JSON.parse(before); render(); return; }
- if (order) order.forEach((otherId, i) => { if (getTask(otherId)) getTask(otherId).prio = order.length - i; });
+ if (order) setListOrder(order);
  if (snapshot() === before) return;
  undoSnapshot = before;
  save();
@@ -1312,6 +1324,22 @@ async function dropCard(id, place, order) {
  if (section === 'out') toast('Bleibt jetzt an dieser Stelle. Zurück in den Abschnitt geht per Ziehen.', true);
  else if (section === 'in') toast('Wieder einsortiert.', true);
  else if (!moved) toast('Reihenfolge geändert.', true);
+}
+// Zwischenüberschrift einer Spalte wurde abgelegt: neuer Ort { cat, area, bl } und Reihenfolge wie bei dropCard
+function dropColHead(id, { cat, area, bl }, order) {
+ const head = getColHead(id);
+ if (!head) return;
+ const before = snapshot();
+ head.cat = cat || null;
+ head.area = area || null;
+ head.backlog = !!bl;
+ if (order) setListOrder(order);
+ else head.prio = entryPrio(cat, area, !!bl);
+ if (snapshot() === before) return;
+ undoSnapshot = before;
+ save();
+ render();
+ toast(order ? 'Reihenfolge geändert.' : `Verschoben nach ${placeName(cat, area)}.`, true);
 }
 // Fragt, was mit ins Backlog kommt. Gibt die IDs zurück, oder null bei „Abbrechen“.
 async function askWhatGoesToBacklog(task) {

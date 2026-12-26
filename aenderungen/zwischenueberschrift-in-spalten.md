@@ -1,0 +1,2 @@
+stufe: neu
+- **Zwischenüberschriften in den Spalten, ab {version}**: Beginnt ein neuer Eintrag in einer Spalte der Übersicht mit „---“, zum Beispiel „---Diese Woche“, wird daraus eine Zwischenüberschrift statt eines To-Dos, wie im Tagesplan. Das geht in jeder Kategorie, im Backlog und in der Sammlung. Die Überschrift lässt sich ziehen wie eine Karte, auch in andere Spalten. Doppelt antippen öffnet das Bearbeiten mit dem Mülleimer.

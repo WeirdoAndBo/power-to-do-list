@@ -17,13 +17,25 @@
    - Rückgängig möglich, dann speichern und neu anzeigen
    Fehlt die Kategorie, gilt der Eingangsort des Bereichs (eingangOf). Fragt ein Feld nach dem Bereich, dann über
    askBereich, und das gewählte Feld trägt danach mit diesem Bereich ein (enterWithBereich). */
-// place = { cat, area, backlog, top, today, todayDay }. Gibt das neue To-Do bzw. die neue Karte zurück, null bei leerem Feld.
+// place = { cat, area, backlog, top, today, todayDay }. Gibt das neue To-Do, die neue Karte bzw. die neue
+// Zwischenüberschrift zurück, null bei leerem Feld.
 function enterEntry(input, place, asTheme = false) {
  const text = input.value.trim();
  if (!text) { input.focus({ preventScroll: true }); return null; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
  const cat = place.cat || '', area = place.area || '', backlog = !!place.backlog;
  undoSnapshot = snapshot();
+ // „---Text“ wird kein To-Do, sondern eine Zwischenüberschrift der Spalte
+ if (isDayHeadText(text) && !place.today) {
+  pendingEntry = null;
+  takeEntryChoice(input);
+  const head = addColHead(text, { cat, area, backlog, prio: entryPrio(cat, area, backlog, place.top) });
+  input.value = '';
+  typingSince = Date.now();
+  save();
+  render();
+  return head;
+ }
  const extra = { goal: true, cat: cat || null, area: area || null, backlog, prio: entryPrio(cat, area, backlog, place.top) };
  if (place.today) Object.assign(extra, { today: true, todayDay: place.todayDay });
  const task = createEntry(text, extra, asTheme, input);
@@ -49,7 +61,8 @@ function enterDayHead(input, day) {
 // Platz einer neuen Karte in ihrer Spalte: höhere prio steht weiter oben, bei gleicher prio das ältere zuerst.
 // Unten = kleinste prio (das Neue ist das jüngste), oben = eins mehr als die größte.
 function entryPrio(cat, area, backlog, top = false) {
- const prios = allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)).map(c => c.prio);
+ const prios = [...allCards().filter(c => !c.done && !!c.backlog === backlog && isIn(c, cat, area)),
+  ...colHeadsIn(cat, area).filter(h => !!h.backlog === backlog)].map(c => c.prio);
  return top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
 }
 // Nach dem Eintragen am Spaltenende bzw. unter einer Tagesspalte: Themenkarte → Feld für ihr erstes To-Do, Liste →
@@ -520,22 +533,26 @@ async function pauseDialog(id) {
  render();
  if (r.v === 'del') toast('Pausenbalken gelöscht.', true);
 }
-// Abschnitt im Tagesplan löschen (Mülleimer beim Bearbeiten)
-function removeDayHead(head) {
+// Abschnitt im Tagesplan oder Zwischenüberschrift einer Spalte (Übersicht): dieselbe Bearbeitung für beide
+const getHead = id => getDayHead(id) || getColHead(id);
+const deleteHead = id => getColHead(id) ? dropColHeads([id]) : deleteDayHead(id);
+// Löschen (Mülleimer beim Bearbeiten)
+function removeHead(head) {
+ const kind = getColHead(head.id) ? 'Zwischenüberschrift' : 'Abschnitt';
  undoSnapshot = snapshot();
- deleteDayHead(head.id);
+ deleteHead(head.id);
  save();
  render();
- toast(`Abschnitt „${esc(head.t || 'Abschnitt')}“ gelöscht.`, true);
+ toast(`${kind} „${esc(head.t || 'Abschnitt')}“ gelöscht.`, true);
 }
-// Abschnitt im Tagesplan bearbeiten (leer oder Mülleimer = löschen)
-function startDayHeadEdit(el) {
- const head = getDayHead(el.dataset.id);
+// Bearbeiten (leer oder Mülleimer = löschen)
+function startHeadingEdit(el) {
+ const head = getHead(el.dataset.id);
  if (!head || el.querySelector('.tinput')) return;
  editInPlace(el, {
   value: head.t, label: 'Abschnitt bearbeiten', empty: 'allow',
-  save: text => { if (text) head.t = text.replace(HEADING_PATTERN, ''); else deleteDayHead(head.id); },
-  trash: { run: () => removeDayHead(head), label: 'Abschnitt löschen' }
+  save: text => { if (text) head.t = text.replace(HEADING_PATTERN, ''); else deleteHead(head.id); },
+  trash: { run: () => removeHead(head), label: 'Abschnitt löschen' }
  });
 }
 /* ---------- Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
@@ -651,9 +668,10 @@ function startInsertRoot(button) {
   const text = input.value.trim();
   if (!keep || !text) { render(); return; }
   undoSnapshot = snapshot();
-  const task = createTask(text, { goal: true, cat: cat || null, area: area || null, backlog: bl === '1', today: state.view === 'heute' && bl !== '1' });
+  const task = isDayHeadText(text) ? addColHead(text, { cat, area, backlog: bl === '1' })
+   : createTask(text, { goal: true, cat: cat || null, area: area || null, backlog: bl === '1', today: state.view === 'heute' && bl !== '1' });
   order.splice(afterId ? order.indexOf(afterId) + 1 : 0, 0, task.id);
-  order.forEach((id, i) => { if (getTask(id)) getTask(id).prio = order.length - i; });
+  setListOrder(order);
   save();
   render();
   if (isList(task) && focusListInput(task.id)) return;
