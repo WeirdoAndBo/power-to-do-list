@@ -58,16 +58,14 @@ function checkButtonHtml(task, color) {
 }
 // Zeiger der Uhr im Abhak-Knopf eines getimten To-Dos (der Kreis ist die normale Kreislinie)
 const ICON_CLOCK_HANDS = '<svg class="duesvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.8V12l3.4 2.2"/></svg>';
-// Kopf einer getimten Themenkarte, auf der noch etwas offen ist: die Uhr als Anzeige
-const clockMarkHtml = (card, color) => `<span class="check due rmark" role="img" style="--c:${color}" aria-label="Getimt: ${esc(dueText(card.due))}" title="Getimt: ${esc(dueText(card.due))}">${ICON_CLOCK_HANDS}</span>`;
 // Datum klein unter dem Titel eines getimten To-Dos (nicht im Tagesplan, dort steht es schon in seiner Tagesspalte)
 const dueLabelHtml = task => isTimed(task) && state.view !== 'heute'
  ? `<small class="duelbl${task.due <= todayKey() ? ' duenow' : ''}">${ICON_CLOCK_TINY}${esc(dueText(task.due))}</small>` : '';
 const ICON_CLOCK_TINY = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>';
 const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
-// Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist: die Pfeile als Anzeige (abhaken geht
-// erst, wenn nichts mehr offen ist, wie bei jeder Themenkarte)
-const repeatMarkHtml = (card, color) => `<span class="check rep rmark" role="img" style="--c:${color}" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${ICON_REPEAT_RING}</span>`;
+// Wiederholte Themenkarte, auf der noch etwas offen ist: kleine Pfeile unter dem Namen (wie das Datum bei getimten).
+// Ist nichts mehr offen, steht dafür der Abhak-Knopf mit den Pfeilen vorn im Kopf.
+const repeatLabelHtml = card => `<small class="duelbl replbl" role="img" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${ICON_REPEAT_TINY}</small>`;
 /* Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
    Liste Punkte hat; abgehakte Punkte sind farbig gefüllt, im Uhrzeigersinn ab oben. In der Mitte steht leicht
    durchsichtig ein Listensymbol. Ab RING_MAX_DASHES Punkten wären die Striche zu kurz: dann ein durchgehender Ring,
@@ -591,8 +589,11 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
  // Abhaken lässt er sich erst, wenn nichts mehr offen ist (wie das Kästchen sonst).
  const listHead = theme && isList(card) && !card.done;
- const headCheck = listHead && !isRepeating(card) ? listRingHtml(card, color, all.length, doneCount, !open.length)
-  : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : isTimed(card) ? clockMarkHtml(card, color) : '';
+ // Sonst steht vorn nur dann ein Abhak-Knopf, wenn nichts mehr offen ist, auch bei wiederholten und getimten Karten.
+ // Solange noch etwas offen ist, zeigen die das klein unter dem Namen (repeatLabelHtml, dueLabelHtml).
+ const headCheck = listHead && (open.length || !isRepeating(card)) ? listRingHtml(card, color, all.length, doneCount, !open.length)
+  : !open.length ? checkButtonHtml(card, color) : '';
+ const headLabel = open.length && isRepeating(card) ? repeatLabelHtml(card) : dueLabelHtml(card);
  // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${linkText(shownTitle(card))}</span>`
@@ -610,7 +611,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
    + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} offen">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
  const head = theme
-  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${dueLabelHtml(card)}</h3>${fold}${card.done ? '' : todaySwitchHtml(card)}</div>`
+  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${headLabel}</h3>${fold}${card.done ? '' : todaySwitchHtml(card)}</div>`
   : '';
  // Abgehakte wiederholte To-Dos, die noch wiederkommen, bleiben (offen gezeichnet) auf der Karte stehen (looksOpen)
  const { shown, followers } = closed ? { shown: [], followers: new Map() } : visibleTodos(all.filter(t => !t.done || doneUntilNext(t)), collapse);
