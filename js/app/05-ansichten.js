@@ -58,8 +58,7 @@ const clockMarkHtml = (card, color) => `<span class="check due rmark" role="img"
 const dueLabelHtml = task => isTimed(task) && state.view !== 'heute'
  ? `<small class="duelbl${task.due <= todayKey() ? ' duenow' : ''}">${ICON_CLOCK_TINY}${esc(dueText(task.due))}</small>` : '';
 const ICON_CLOCK_TINY = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>';
-const ICON_LIST_SMALL = '<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>';
-const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${ICON_LIST_SMALL}</g></svg>`;
+const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
 // Kopf einer wiederholten Themenkarte, auf der noch etwas offen ist: die Pfeile als Anzeige (abhaken geht
 // erst, wenn nichts mehr offen ist, wie bei jeder Themenkarte)
 const repeatMarkHtml = (card, color) => `<span class="check rep rmark" role="img" style="--c:${color}" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${ICON_REPEAT_RING}</span>`;
@@ -70,6 +69,7 @@ const repeatMarkHtml = (card, color) => `<span class="check rep rmark" role="img
    Auch der Kopf einer Themenkarte „Liste: …“ zeigt ihn (Striche = To-Dos der Karte); solange dort noch etwas offen
    ist, ist er nur Anzeige (asButton = false). Wichtig = roter Ring wie beim Kreis. */
 const RING_MAX_DASHES = 24;
+const ICON_LIST_SMALL = '<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>';
 function ringArc(from, to, r = 10) {
  const point = deg => { const a = (deg - 90) * Math.PI / 180; return `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`; };
  if (to - from >= 359.9) return `M12 ${12 - r}a${r} ${r} 0 1 1 0 ${2 * r}a${r} ${r} 0 1 1 0 ${-2 * r}`;
@@ -577,7 +577,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const listHead = theme && isList(card) && !card.done;
  const headCheck = listHead && !isRepeating(card) ? listRingHtml(card, color, all.length, doneCount, !open.length)
   : !open.length ? checkButtonHtml(card, color) : isRepeating(card) ? repeatMarkHtml(card, color) : isTimed(card) ? clockMarkHtml(card, color) : '';
- // Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
+ // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${linkText(shownTitle(card))}</span>`
   : `<span class="t tph" data-act="hren" data-id="${card.id}" tabindex="0" role="button" aria-label="Kartenthema eingeben">Kartenthema</span>`
