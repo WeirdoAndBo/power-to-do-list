@@ -15,3 +15,14 @@ test('Handy: Text lässt sich nur in Feldern und Popups markieren', async () => 
  frame.style.width = breite;
  await freshApp();
 });
+test('Handy: Text eines To-Dos wird beim Antippen nicht hinterlegt', async () => {
+ await freshApp();
+ // :hover lässt sich hier nicht auslösen, darum an den Regeln prüfen: Tönung am Text nur für Geräte mit Maus
+ const offen = [];
+ const suche = (rules, maus) => [...rules].forEach(rule => {
+  if (rule.selectorText && /\.t\[data-act="?rename"?\]:hover/.test(rule.selectorText) && !maus) offen.push(rule.cssText);
+  if (rule.cssRules) suche(rule.cssRules, maus || /hover:\s*hover/.test(rule.conditionText || ''));
+ });
+ [...doc.styleSheets].forEach(sheet => suche(sheet.cssRules, false));
+ expect(!offen.length, 'Tönung beim Drüberfahren gilt auch am Handy: ' + offen);
+});

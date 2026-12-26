@@ -101,7 +101,10 @@
 .card .wait{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
 /* Titel: doppelt tippen = direkt bearbeiten */
 .t[data-act=rename]{cursor:text;border-radius:6px}
-.t[data-act=rename]:hover{background:var(--soft)}
+/* Nur mit Maus: Am Handy bliebe die Tönung nach dem Antippen oder langen Drücken stehen und sähe aus wie markierter Text */
+@media(hover:hover) and (pointer:fine){
+ .t[data-act=rename]:hover{background:var(--soft)}
+}
 .card h3 .t{display:inline;padding:1px 3px;margin:-1px -3px}
 /* 🔗 rechts im Bearbeitungsfeld */
 .t.editing{background:none;display:inline-flex;align-items:center;gap:4px;width:100%}
