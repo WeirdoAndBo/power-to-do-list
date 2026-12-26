@@ -255,7 +255,7 @@ function anleitungHtml() {
   <ul>
    <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, ein Tipp daneben blendet sie wieder aus. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
-   <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ der Eingabe, als was du den Text eintragen kannst. Auf dem Kreis passiert dabei nichts.</li>
+   <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
   <p>Mit der Maus ist es genauso: Klick, Doppelklick, und zum Ziehen gleich mit gedrückter Taste bewegen. Der Rechtsklick öffnet zusätzlich ein Menü.</p>`))
 
@@ -381,12 +381,11 @@ function anleitungHtml() {
 
  anlQ('Wie lege ich eine Themenkarte an?', anlFor(
   anlWay('Gleich als Themenkarte', 'Auf das „+“ vorne in der Eingabezeile tippen und „Themenkarte“ wählen.', 'Das Thema eintippen, Haken. Dann die To-Dos darunter eintragen.')
-  + anlWay('Kurzer Weg', 'Text eintippen.', 'Den Haken lange drücken und „Als Themenkarte erstellen“ wählen.')
   + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Dann wird es von selbst eine Themenkarte.')
   + '<p>Hat die Karte keinen Namen und bleibt nach dem Löschen oder Herunterziehen nur ein To-Do übrig, wird es wieder ein normales To-Do.</p>'
   + '<p>Ist die Karte noch leer, unten in der Karte auf die „+“-Linie tippen.</p>',
   anlWay('Gleich als Themenkarte', 'Auf das „+“ vorne im Eingabefeld klicken und „Themenkarte“ wählen.', 'Das Thema eintippen, Enter.')
-  + anlWay('Kurzer Weg', 'Text eintippen und Umschalt + Enter drücken.', '„Als Themenkarte erstellen“ wählen.')
+  + anlWay('Kurzer Weg', 'Text eintippen und Umschalt + Enter drücken.')
   + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Dann wird es von selbst eine Themenkarte.')
   + '<p>Hat die Karte keinen Namen und bleibt nach dem Löschen oder Herunterziehen nur ein To-Do übrig, wird es wieder ein normales To-Do.</p>'
   + '<p>Ist die Karte noch leer, unten in der Karte auf die „+“-Linie klicken.</p>')),

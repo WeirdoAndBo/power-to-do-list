@@ -19,7 +19,6 @@ const VERTEILER = {
    closeMenuOnOutsideTap, // 06: Tippen außerhalb eines kleinen Menüs schließt es
    holdBereichHead,       // 06: Finger: Bereichskopf lange drücken = anheben (ziehen oder „Bereich bearbeiten“)
    rememberTappedColumn,  // 06: Handy: angetippte Spalte merken (Ziel der Schnelleingabe)
-   holdSubmitTick,        // 07: Haken eines Eingabefelds lange drücken = Menü „Als …“
    rememberCirclePress,   // 13: Finger: Kreis lange drücken tut nichts (hakt beim Loslassen nicht ab)
   ],
   danach: [
@@ -470,8 +469,6 @@ document.addEventListener('click', event => {
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
   case 'qheute': { const source = bereichAskSource || $('#qin'); bereichAskSource = null; enterWithBereich(source, button.dataset.id, button.dataset.theme === '1'); break; }
-  case 'astheme': addAsTheme(); break;
-  case 'askind': addAsTheme(button.dataset.kind); break;
   case 'kindmenu': openKindMenu(button); break;
   case 'kindpick': case 'kindrep': case 'kinddue': case 'kindmode': case 'kindday': changeKindChoice(button); break;
   case 'planen': setPlanen(!state.planen); break;

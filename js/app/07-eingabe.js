@@ -1,18 +1,10 @@
 // Meine Power-Liste, Teil 07: Eintragen und Bearbeiten: gemeinsamer Kern aller Eingabefelder (enterEntry), Menü am „+“, neue To-Dos auf Karten (openTodoInsert) und Text an Ort und Stelle bearbeiten (editInPlace).
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
-/* ---------- Themenkarte direkt anlegen ----------
-   Langes Drücken (oder Rechtsklick) auf den Haken einer Eingabe (Schnelleingabe unten, Desktop-„+“, „+ Neues To-Do“
-   am Spaltenende) zeigt „Als Themenkarte erstellen“. Der getippte Text wird dann nicht zum To-Do, sondern zum Kopf
-   einer neuen, leeren Themenkarte; darin öffnet sich gleich das Feld für das erste To-Do.
-   Am Desktop geht dasselbe mit Umschalt+Enter im Feld. */
-/* Das Menü am Haken zeigt alle drei Arten (Einzel-To-Do, Liste, Themenkarte) und darunter den Schalter
-   „Wiederholen“. pendingEntry merkt sich die Wahl für den Text, der gerade eingetragen wird (auch über die Frage nach
-   dem Bereich hinweg). Liste = „Liste: “ vor dem Text. Mit „Wiederholen“ öffnet sich danach gleich „Wiederholen …“. */
 /* ---------- Gemeinsamer Kern aller Eingabefelder ----------
    Schnelleingabe, runder „+“-Knopf, Feld am Spaltenende und Feld unter einer Tagesspalte tragen alle über enterEntry
    ein. Jedes Feld sagt nur, wohin es geht (place); gleich ist überall:
    - leeres Feld: nichts eintragen, nur den Cursor hineinsetzen
-   - Art (Einzel-To-Do, Liste, Themenkarte, Wiederholung) aus dem Menü am „+“ bzw. am Haken (createEntry)
+   - Art (Einzel-To-Do, Liste, Themenkarte, Wiederholung) aus dem Menü am „+“ (createEntry)
    - Platz in der Spalte: unten, mit place.top oben (entryPrio)
    - Rückgängig möglich, dann speichern und neu anzeigen
    Fehlt die Kategorie, gilt der Eingangsort des Bereichs (eingangOf). Fragt ein Feld nach dem Bereich, dann über
@@ -27,7 +19,6 @@ function enterEntry(input, place, asTheme = false) {
  undoSnapshot = snapshot();
  // „---Text“ wird kein To-Do, sondern eine Zwischenüberschrift der Spalte
  if (isDayHeadText(text) && !place.today) {
-  pendingEntry = null;
   takeEntryChoice(input);
   const head = addColHead(text, { cat, area, backlog, prio: entryPrio(cat, area, backlog, place.top) });
   input.value = '';
@@ -95,14 +86,12 @@ function enterWithBereich(input, bereichId, asTheme) {
  if (input.id === 'qin') quickAdd(bereichId, asTheme);
  else if (input.matches('.daynewin')) dayNewAdd(input, bereichId, asTheme);
 }
-let pendingEntry = null;  // { text, kind: 'single' | 'list' | 'theme' }
-// source = Eingabefeld, aus dem eingetragen wird: Seine Wahl im Menü am „+“ (entryChoice) gilt, solange
-// nicht das Menü am Haken (pendingEntry) etwas anderes sagt, und ist danach verbraucht.
+// source = Eingabefeld, aus dem eingetragen wird: Seine Wahl im Menü am „+“ (entryChoice) gilt einmal und ist danach
+// verbraucht. asTheme (Umschalt+Enter) geht vor. Eine Themenkarte wird keine Aufgabe, sondern eine leere Karte mit dem
+// Text als Kopf; darin öffnet sich danach gleich das Feld für das erste To-Do.
 function createEntry(text, extra, asTheme, source) {
- const pick = pendingEntry && pendingEntry.text === text ? pendingEntry : null;
- pendingEntry = null;
  const choice = source ? takeEntryChoice(source) : null;
- const kind = pick ? pick.kind : asTheme ? 'theme' : choice && choice.kind || 'single';
+ const kind = asTheme ? 'theme' : choice && choice.kind || 'single';
  let entry;
  if (kind === 'theme') {
   entry = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
@@ -124,48 +113,12 @@ function openTodoInsertIfShown(card) {
  openTodoInsert(card.id, 'at', '');
  return true;
 }
-const SUBMIT_TICKS = '.qok, .fabok, .cnok';
-const tickInputOf = tick => tick.matches('.qok') ? $('#qin') : tick.parentElement.querySelector('.fabin, .colnewin, .daynewin');
-let themeSource = null;   // Feld, aus dem „Als Themenkarte erstellen“ eintragen soll
-let tickPress = null;     // { timer, x, y } solange ein Haken gedrückt gehalten wird
-function openThemeMenu(tick) {
- const input = tickInputOf(tick);
- if (!input) return;
- if (!input.value.trim()) { toast('Erst das Thema eintippen, dann den Haken lange drücken.'); input.focus({ preventScroll: true }); return; }
- themeSource = input;
- // ohne „Wiederholen“ (ein Tipp auf eine Art trägt sofort ein). Wiederholen geht im Menü am „+“.
- const kind = (k, label) => `<button role="menuitem" data-act="askind" data-kind="${k}">${KIND_ICONS[k]}${label}</button>`;
- openPopMenu(tick, `<p class="qhq">Eintragen als</p>` + kind('single', KIND_NAMES.single) + kind('list', KIND_NAMES.list) + kind('theme', KIND_NAMES.theme), 'Eintragen als');
- const menu = document.querySelector('.ctxmenu');
- if (!menu) return;
- menu.classList.add('thmenu');
- const color = tick.closest('[style*="--c"]')?.style.getPropertyValue('--c');
- if (color) menu.style.setProperty('--c', color);
- // Über dem Haken, rechtsbündig (wie die Bereichswahl der Schnelleingabe), auch wenn die Tastatur offen ist
- const r = tick.getBoundingClientRect();
- menu.style.top = Math.max(8, r.top - menu.offsetHeight - 8) + 'px';
- menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
- // Das Feld behält den Fokus (die Tastatur bleibt offen)
- input.focus({ preventScroll: true });
-}
-function addAsTheme(kind = 'theme') {
- const input = themeSource;
- themeSource = null;
- if (!input || !input.isConnected) return;
- const text = input.value.trim();
- pendingEntry = text ? { text, kind } : null;
- const asTheme = kind === 'theme';
- if (input.id === 'qin') quickAdd(undefined, asTheme);
- else if (input.matches('.fabin')) fabAdd(input, asTheme);
- else if (input.matches('.daynewin')) dayNewAdd(input, undefined, asTheme);
- else colNewAdd(input, asTheme);
-}
 const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
  + '<path d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M18.55 6.04L21.85 9.36L23.07 4.84M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M5.45 17.96L2.15 14.64L0.93 19.16"/></svg>';
 /* ---------- Menü am „+“ der Eingabe ----------
    Das „+“ links in einer Eingabe (Schnelleingabe unten am Handy, Feld am Spaltenende und unter den Tagesspalten am
    Desktop, Zeilen des runden „+“-Knopfs) öffnet die Wahl der Art (Einzel-To-Do, Liste, Themenkarte) und darunter
-   kompakt „Wiederholen“ mit Täglich, jedem 2. oder 3. Tag oder Wochentagen. Anders als am Haken trägt ein Tipp auf eine Art nichts ein:
+   kompakt „Wiederholen“ mit Täglich, jedem 2. oder 3. Tag oder Wochentagen. Ein Tipp auf eine Art trägt nichts ein:
    Er merkt sich die Wahl für das nächste Eintragen aus diesem Feld (entryChoice), und das Menü bleibt offen, damit
    man noch die Wiederholung einstellen kann. Zu geht es mit einem weiteren Tipp aufs „+“ (oder daneben, Escape).
    Solange eine Wahl gilt, steht statt des „+“ das Symbol der Art. createEntry verbraucht die Wahl. */
@@ -306,43 +259,6 @@ document.addEventListener('change', event => {
  choice.due = field.value < todayKey() ? todayKey() : field.value;
  syncKindButtons();
 });
-// Der Klick, der beim Loslassen nach dem langen Drücken auf den Haken noch kommt, trägt nichts ein
-let tickHeld = null;
-document.addEventListener('click', event => {
- if (!tickHeld) return;
- const held = tickHeld;
- tickHeld = null;
- if (held.contains(event.target)) { event.stopPropagation(); event.preventDefault(); }
-}, true);
-function holdSubmitTick(event) {
- clearTimeout(tickPress?.timer);
- tickPress = null;
- tickHeld = null;
- const tick = event.target.closest && event.target.closest(SUBMIT_TICKS);
- if (!tick || event.button > 0) return;
- tickPress = {
-  x: event.clientX, y: event.clientY,
-  timer: setTimeout(() => {
-   tickPress = null;
-   tickHeld = tick;
-   noSelectUntil = Date.now() + 1000;
-   if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
-   openThemeMenu(tick);
-  }, LONG_PRESS_MS)
- };
-}
-document.addEventListener('pointermove', event => {
- if (tickPress && Math.hypot(event.clientX - tickPress.x, event.clientY - tickPress.y) > 10) { clearTimeout(tickPress.timer); tickPress = null; }
-}, true);
-['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => {
- if (tickPress) { clearTimeout(tickPress.timer); tickPress = null; }
-}, true));
-document.addEventListener('contextmenu', event => {
- const tick = event.target.closest && event.target.closest(SUBMIT_TICKS);
- if (!tick) return;
- event.preventDefault();
- if (!tickPress && !document.querySelector('.thmenu')) openThemeMenu(tick);
-});
 // Umschalt+Enter in einem der Felder = gleich als Themenkarte eintragen (am window, damit es vor den Enter-Regeln
 // der einzelnen Felder drankommt)
 function shiftEnterAsTheme(event) {
@@ -351,8 +267,10 @@ function shiftEnterAsTheme(event) {
  event.preventDefault();
  event.stopImmediatePropagation();
  if (!input.value.trim()) return;
- themeSource = input;
- addAsTheme();
+ if (input.id === 'qin') quickAdd(undefined, true);
+ else if (input.matches('.fabin')) fabAdd(input, true);
+ else if (input.matches('.daynewin')) dayNewAdd(input, undefined, true);
+ else colNewAdd(input, true);
 }
 // Feld am Spaltenende: Beim Aufklappen auch die Zeile mit „+“ und Haken in den sichtbaren Teil der Spalte holen
 document.addEventListener('focusin', event => {
