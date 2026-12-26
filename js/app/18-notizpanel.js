@@ -4,6 +4,7 @@
    Fährt von unten herein, sobald an einem To-Do die „+“-Linien stehen (ein Tipp auf den Text) oder sein Text bearbeitet
    wird (Doppeltipp). Ein Tipp zeigt die Notiz nur an, ohne Tastatur. Beim Bearbeiten steht das Panel direkt über der
    Tastatur, ein Tipp hinein schreibt die Notiz. Ohne Notiz ist es nur eine schmale Zeile „Notiz hinzufügen“.
+   Zu welchem To-Do die Notiz gehört, zeigen sein Text oben im Panel und die Liste: Alles andere ist gedämpft (.npwahl).
    Offen bleibt es, solange die Linien oder das Textfeld da sind oder man in der Notiz schreibt (syncNotizpanel).
    Zum Ausbauen: diese Datei, css/notizpanel.css, ihre Einträge in index.html und sw.js und die Aufrufe von
    openNotizpanel, syncNotizpanel und „.npanel“ in 07-eingabe.js entfernen. */
@@ -33,7 +34,7 @@ function buildNotizpanel() {
  let lateTap = false;
  panel.addEventListener('mousedown', event => {
   lateTap = Date.now() - plusTapAt < DOUBLE_TAP_MS;
-  if (lateTap || event.target.closest('.npok')) event.preventDefault();
+  if (lateTap || event.target.closest('.npok, .nptitel')) event.preventDefault();
  });
  panel.addEventListener('click', event => {
   if (lateTap) {
@@ -79,15 +80,23 @@ function openNotizpanel(id, color) {
   notizId = id;
   const note = task.note || '';
   panel.style.setProperty('--c', color || GRAY);
-  panel.setAttribute('aria-label', `Notiz zu „${shownTitle(task)}“`);
-  panel.innerHTML = noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note)
+  panel.innerHTML = `<p class="nptitel"></p>` + noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note)
    + `<button type="button" class="npok" aria-label="Notiz fertig">${NOTIZ_OK_ICON}</button>`;
  }
  panel.inert = false;
  panel.classList.add('on');
  document.body.classList.add('npopen');
+ markNotizItem();
  fitNotizpanel();
  showNotizItem();
+}
+// Text des To-Dos oben im Panel und die Markierung in der Liste, auch nach einem Neubau der Ansicht oder geändertem Text
+function markNotizItem() {
+ const title = shownTitle(getTask(notizId));
+ notizPanel().setAttribute('aria-label', `Notiz zu „${title}“`);
+ $('#npanel .nptitel').textContent = title;
+ document.querySelectorAll('#acc .npwahl').forEach(el => el.classList.remove('npwahl'));
+ notizItem()?.classList.add('npwahl');
 }
 const NOTIZ_OK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Feld so hoch wie sein Text (Obergrenze in css/notizpanel.css). --nph = Höhe des Panels, der Hinweis (Toast) steht darüber.
@@ -128,6 +137,7 @@ function syncNotizpanel(wait = 0) {
   const lines = plusOpen && plusOpen.id === notizId;
   const editing = document.querySelector(`#acc .titem.editing[data-id="${CSS.escape(notizId)}"]`);
   if (!getTask(notizId) || !(lines || editing || notizTyping())) closeNotizpanel();
+  else markNotizItem();
  }, wait);
 }
 function closeNotizpanel() {
@@ -139,6 +149,7 @@ function closeNotizpanel() {
  panel.inert = true;
  panel.classList.remove('on');
  document.body.classList.remove('npopen');
+ document.querySelectorAll('#acc .npwahl').forEach(el => el.classList.remove('npwahl'));
 }
 /* Das To-Do mit seinen Linien über das Panel scrollen. Erst wenn kein zweiter Tipp mehr kommen kann, sonst rutscht der
    Text unter dem Finger weg, und noch einmal, wenn die Tastatur da ist (manche Handys melden sie spät). */

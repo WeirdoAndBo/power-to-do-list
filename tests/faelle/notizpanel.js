@@ -45,7 +45,7 @@ test('Notizpanel: ohne Notiz eine schmale Zeile, Schreiben speichert, Rückgäng
  await zeige(false);
  await plusLinien(titleOf('b'));
  const feld = () => $('#npanel textarea');
- expect(panelOffen() && feld().placeholder === 'Notiz hinzufügen' && $('#npanel').offsetHeight <= 64, 'Keine schmale Zeile: ' + $('#npanel').offsetHeight);
+ expect(panelOffen() && feld().placeholder === 'Notiz hinzufügen' && $('#npanel').offsetHeight <= 90, 'Keine schmale Zeile: ' + $('#npanel').offsetHeight);
  const schmal = $('#npanel').offsetHeight;
  feld().focus();
  await click(feld());
@@ -108,4 +108,35 @@ test('Notizpanel verdeckt das angetippte To-Do nicht', async () => {
   frame.style.width = breite;
   await freshApp();
  }
+});
+test('Notizpanel zeigt, wozu die Notiz gehört: Text des To-Dos oben, alles andere gedämpft', async () => {
+ await freshApp();
+ await zeige(false);
+ const deckkraft = el => +win.getComputedStyle(el).opacity;
+ const zeile = id => $(`#acc .titem[data-id="${id}"]:not(.mirror)`);
+ const lang = 'Sehr langer Text, der nicht in eine Zeile passt, '.repeat(6).trim();
+ win.eval(`getTask('b').t = ${JSON.stringify(lang)}; save(); render()`);
+ const vorher = deckkraft(zeile('ex'));
+ await plusLinien(titleOf('b'));
+ const titel = () => $('#npanel .nptitel');
+ expect(titel().textContent === lang && titel().offsetHeight <= 24 && titel().scrollWidth > titel().clientWidth, 'Text steht nicht abgeschnitten in einer Zeile');
+ const pruefe = wann => {
+  expect(deckkraft(zeile('b')) === 1 && deckkraft(zeile('b').closest('.card')) === 1, `Gewähltes To-Do ist gedämpft (${wann})`);
+  expect(deckkraft(zeile('ex')) < 0.7, `To-Do auf derselben Karte ist nicht gedämpft (${wann})`);
+  expect(deckkraft($('#acc .card[data-id="K5"]')) < 0.7, `Andere Karte ist nicht gedämpft (${wann})`);
+ };
+ pruefe('nach dem Tipp');
+ win.eval('renderInBackground()');
+ await sleep(50);
+ pruefe('nach dem Neuaufbau');
+ await plusLinien(titleOf('b'));
+ expect(deckkraft(zeile('ex')) === vorher && !$('.npwahl'), 'Nach dem Schließen bleibt etwas gedämpft');
+ // Text ändern und in die Notiz wechseln: oben steht der neue Text
+ await dblclick(titleOf('b'));
+ $('.titem[data-id="b"] .tinput').value = 'Neuer Text';
+ $('#npanel textarea').focus();
+ await sleep(400);
+ expect(titel().textContent === 'Neuer Text', 'Oben steht noch der alte Text');
+ pruefe('beim Schreiben der Notiz');
+ await freshApp();
 });
