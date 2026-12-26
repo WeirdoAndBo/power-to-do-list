@@ -1,2 +1,0 @@
-stufe: fix
-- **Ruhigerer Kopf bei getimten und wiederkehrenden Themenkarten, ab {version}**: Solange noch To-Dos offen sind, steht vorne im Kopf kein Kreis mehr. Bei getimten Themenkarten zeigt nur das Datum mit der kleinen Uhr unter dem Namen, wann sie dran sind, bei wiederkehrenden ein kleines Wiederholungssymbol. Der Kreis zum Abhaken (als Uhr oder mit den Pfeilen) kommt erst, wenn die Karte leer ist, wie bei allen anderen Themenkarten.
