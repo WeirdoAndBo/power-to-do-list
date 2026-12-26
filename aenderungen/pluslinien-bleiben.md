@@ -1,2 +1,0 @@
-stufe: fix
-- **Pluslinien bleiben stehen und sind ruhiger, ab {version}**: Die Linien „+ To-Do davor“, „danach“ und „parallel“ verschwinden nicht mehr von allein, zum Beispiel nach einem Abgleich mit einem anderen Gerät. Sie gehen erst weg, wenn du wieder auf das To-Do oder woanders hin tippst. Die Knöpfe auf den Linien sind nicht mehr ausgefüllt, sondern nur gestrichelt umrandet. Beim Drüberfahren mit der Maus bleiben sie gefüllt, weil sie dort über anderem schweben.
