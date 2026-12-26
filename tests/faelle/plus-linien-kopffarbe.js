@@ -1,10 +1,18 @@
 // „+“-Linien nach einem Tipp auf den Text (.eline) und die schwebende Linie am Desktop (.rowins) haben die Farbe des
-// Kartenkopfs; Schrift und Plus sind schwarz oder weiß. Im hellen und im dunklen Modus.
+// Kartenkopfs. Nach einem Tipp sind die Knöpfe nicht ausgefüllt, nur gestrichelt umrandet; schwebend sind
+// sie gefüllt (sie liegen über anderem), mit Schrift in Schwarz oder Weiß. Im hellen und im dunklen Modus.
 test('„+“-Linien nach einem Tipp und beim Drüberfahren in der Farbe des Kartenkopfs', async () => {
  const own = localStorage.getItem('powerliste-theme');
  frame.style.width = '1100px';
  await sleep(200);
  const bw = ['oklch(0 0 0)', 'oklch(1 0 0)', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'];
+ const pruefe = (el, was, head) => {
+  const cs = win.getComputedStyle(el);
+  const karte = win.getComputedStyle($('.tc[data-id="CQ"]')).backgroundColor;
+  expect(cs.borderTopStyle === 'dashed' && cs.borderTopColor === head, `${was}: Rand ${cs.borderTopStyle} ${cs.borderTopColor} statt gestrichelt in Kopffarbe ${head}`);
+  expect(cs.backgroundColor === karte, `${was}: ausgefüllt mit ${cs.backgroundColor} statt wie die Karte ${karte}`);
+  expect(win.getComputedStyle(el.querySelector('span')).backgroundColor === 'rgba(0, 0, 0, 0)', `${was}: Plus ist hinterlegt`);
+ };
  try {
   for (const theme of ['light', 'dark']) {
    localStorage.setItem('powerliste-theme', theme);
@@ -14,11 +22,7 @@ test('„+“-Linien nach einem Tipp und beim Drüberfahren in der Farbe des Kar
    await plusLinien(titleOf('q1'));
    const pills = $$('.tc[data-id="CQ"] .eline em');
    expect(pills.length >= 2, `Modus ${theme}: ein Tipp zeigt keine „+“-Linien`);
-   pills.forEach(em => {
-    const cs = win.getComputedStyle(em);
-    expect(cs.backgroundColor === head, `Modus ${theme}: Pille ${cs.backgroundColor} statt Kopffarbe ${head}`);
-    expect(bw.includes(cs.color), `Modus ${theme}: Schrift der Pille nicht schwarz oder weiß: ${cs.color}`);
-   });
+   pills.forEach(em => pruefe(em, `Modus ${theme}, Knopf nach einem Tipp`, head));
    const dash = win.getComputedStyle($('.tc[data-id="CQ"] .eline'), '::before').borderTopColor;
    expect(dash === head, `Modus ${theme}: Linie ${dash} statt Kopffarbe ${head}`);
    // Schwebende Linie am Desktop: gleiche Gestaltung (die App legt sie beim Drüberfahren in die Spalte)

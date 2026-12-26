@@ -609,14 +609,17 @@ function startRename(titleEl) {
 /* ---------- „+“-Linien an einem To-Do ----------
    Einmal auf den Text tippen zeigt nur die Linien „+ To-Do davor“ (darüber), „+ To-Do danach“ und „+ To-Do parallel“
    (darunter), zweimal tippen bearbeitet den Text (startRename). Die Linien warten kurz, ob ein zweiter Tipp kommt.
-   Weg gehen sie mit noch einem Tipp auf den Text, einem Tipp woanders hin, Escape oder „Zurück“. */
+   Weg gehen sie nur mit noch einem Tipp auf den Text, einem Tipp woanders hin, Escape oder „Zurück“, nie von allein:
+   Wird die Ansicht neu gebaut (z. B. nach einem Abgleich), setzt render() sie wieder ein (restorePlusLines). */
 const PLUS_TAP_MS = 320;
 let plusTimer = null;
 let plusTapAt = 0;           // wann zuletzt einmal auf den Text eines To-Dos getippt wurde
+let plusOpen = null;         // { id, mirror, view }: an welchem To-Do die Linien stehen
 const plusLines = () => document.querySelectorAll('#acc .eline');
 // true = es waren Linien zu sehen
 function hidePlusLines() {
  clearTimeout(plusTimer);
+ plusOpen = null;
  const lines = plusLines();
  lines.forEach(line => line.remove());
  return lines.length > 0;
@@ -638,11 +641,21 @@ function tapTodoText(titleEl) {
   if (!wasOpen) showPlusLines(item, title);
  }, PLUS_TAP_MS);
 }
+// Nach dem Neubau der Ansicht (render): Linien wieder an dasselbe To-Do
+function restorePlusLines() {
+ if (!plusOpen) return;
+ const { id, mirror, view } = plusOpen;
+ plusOpen = null;
+ const item = view === state.view && document.querySelector(`#acc .titem${mirror ? '.mirror' : ':not(.mirror)'}[data-id="${CSS.escape(id)}"]`);
+ const title = item && item.querySelector('.t[data-act="rename"]');
+ if (title) showPlusLines(item, title);
+}
 function showPlusLines(item, titleEl) {
  const task = getTask(item.dataset.id);
  const card = task && cardOf(task);
  // nicht an kommenden Wiederholungen, die nur Vorschau sind
  if (!card || item.closest('.rnext')) return;
+ plusOpen = { id: task.id, mirror: item.classList.contains('mirror'), view: state.view };
  const line = (kind, label) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -665,6 +678,7 @@ function showPlusLines(item, titleEl) {
 document.addEventListener('click', event => {
  if (event.target.closest?.('[data-act="rename"], .eline')) return;
  clearTimeout(plusTimer);
+ plusOpen = null;
  if (plusLines().length) plusTimer = setTimeout(hidePlusLines, PLUS_TAP_MS);
 }, true);
 // Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
@@ -731,6 +745,7 @@ function startInsertRoot(button) {
 // Eingabefeld für ein neues To-Do auf der Karte cardId. kind/refId wie bei hookTodo.
 // Enter legt an und öffnet gleich das nächste Feld (davor: wieder davor, sonst hinter dem neuen).
 function openTodoInsert(cardId, kind, refId) {
+ hidePlusLines();
  const card = getTask(cardId);
  if (!isCard(card)) { render(); return; }
  // Mit „Nur Startklares“ die Karte ganz aufklappen, sonst wäre das neue To-Do gleich wieder eingeklappt
