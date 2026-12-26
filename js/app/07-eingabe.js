@@ -655,12 +655,20 @@ function showPlusLines(item, titleEl) {
  const card = task && cardOf(task);
  // nicht an kommenden Wiederholungen, die nur Vorschau sind
  if (!card || item.closest('.rnext')) return;
+ // Knöpfe bündig ausrichten: davor und danach mit dem Text, parallel mit dem Kreis. Gemessen, weil Text und Kreis je
+ // nach Einrückung und Ort (Tagesplan) woanders stehen.
+ const edge = item.parentElement.getBoundingClientRect().left;
+ const text = document.createRange();  // die Schrift selbst, ohne den Innenabstand des Titels
+ text.selectNodeContents(titleEl);
+ const textX = text.getBoundingClientRect().left - edge;
+ const circleX = item.querySelector('.check').getBoundingClientRect().left - edge;
  plusOpen = { id: task.id, mirror: item.classList.contains('mirror'), view: state.view };
  const line = (kind, label) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'eline e' + kind;
   b.style.setProperty('--c', item.style.getPropertyValue('--c'));
+  b.style.setProperty('--x', `${kind === 'parallel' ? circleX : textX}px`);
   b.innerHTML = `<em><span aria-hidden="true">+</span>${label}</em>`;
   b.addEventListener('pointerdown', event => event.stopPropagation());
   b.addEventListener('click', event => {
