@@ -20,35 +20,68 @@ test('Weblinks: Adressen werden erkannt, alles andere bleibt Text', async () => 
  const boese = win.eval('linkText')('https://a.de/"onclick=x <img src=x>');
  expect(!/<img/.test(boese) && !/"onclick/.test(boese), 'Text wird nicht maskiert: ' + boese);
 });
-test('Weblinks: Antippen öffnet nur den Link, daneben bearbeitet der Doppeltipp (Übersicht, Tagesplan, Liste)', async () => {
+test('Weblinks: ein Tipp öffnet, Doppeltipp auf den Link bearbeitet (Übersicht, Tagesplan, Liste)', async () => {
  await freshApp();
  await zeige(false);
  const adresse = 'https://www.example.org/eine/sehr/lange/adresse/mit/vielen/teilen';
  win.eval(`getTask('b').t = 'Liste: ${adresse}'; getTask('b').list = [{ id: 'l1', t: 'Schrank ikea.de', done: false }]; setToday('b', true); save(); render()`);
- // Nicht wirklich öffnen: hier ankommende Klicks merken und anhalten
- let auf = [];
- const merken = event => { const a = event.target.closest('a.weblink'); if (a) { if (!event.defaultPrevented) auf.push(a.href); event.preventDefault(); } };
- win.addEventListener('click', merken, true);
+ const auf = [];
+ win.open = url => { auf.push(url); return null; };
  for (const ansicht of ['baum', 'heute']) {
   win.eval(`setView('${ansicht}')`);
   await sleep(100);
   const zeile = () => $('#acc .titem[data-id="b"]:not(.mirror)');
+  const offen = () => zeile().querySelector('.tinput:not(.linput)');
   const vorher = win.eval('snapshot()');
-  auf = [];
-  const link = zeile().querySelector('.t a.weblink');
-  expect(link && link.href === adresse && link.target === '_blank', 'Link im To-Do fehlt: ' + ansicht);
-  expect(link.textContent.length <= 30 && link.textContent.startsWith('example.org/'), 'Lange Adresse nicht gekürzt: ' + link.textContent);
-  await dblclick(link);
-  await dblclick(zeile().querySelector('.lt a.weblink'));
-  expect(auf.includes(adresse) && auf.includes('https://ikea.de/'), 'Links gehen nicht auf: ' + auf);
-  expect(!$('.tinput:not(.linput)') && win.eval('snapshot()') === vorher, 'Antippen des Links bearbeitet oder ändert etwas: ' + ansicht);
-  await sleep(500);
-  await dblclick(zeile().querySelector('.ttext'));
-  const feld = zeile().querySelector('.tinput:not(.linput)');
-  expect(feld && feld.value === 'Liste: ' + adresse, 'Beim Bearbeiten steht nicht die ganze Adresse da: ' + feld?.value);
-  await pressKey(feld, 'Escape');
+  for (const [wo, url, text] of [['.t', adresse, 'Liste: ' + adresse], ['.lt', 'https://ikea.de/', 'Schrank ikea.de']]) {
+   const link = () => zeile().querySelector(wo + ' a.weblink');
+   expect(link() && link().href === url, `Link fehlt: ${wo}, ${ansicht}`);
+   expect(link().textContent.length <= 30, 'Lange Adresse nicht gekürzt: ' + link().textContent);
+   auf.length = 0;
+   await click(link());
+   await sleep(500);
+   expect(auf.join() === url && !offen(), `Ein Tipp öffnet nicht genau den Link: ${auf} (${wo}, ${ansicht})`);
+   auf.length = 0;
+   await dblclick(link());
+   expect(offen() && offen().value === text, `Doppeltipp auf den Link bearbeitet nicht: ${wo}, ${ansicht}`);
+   await sleep(500);
+   expect(!auf.length, 'Doppeltipp öffnet den Link trotzdem');
+   await pressKey(offen(), 'Escape');
+  }
+  expect(win.eval('snapshot()') === vorher, 'Antippen des Links ändert etwas: ' + ansicht);
  }
- win.removeEventListener('click', merken, true);
+ await freshApp();
+});
+test('Weblinks in Notizen: ein Tipp öffnet, Doppeltipp bearbeitet (Fokus und Einstellungen)', async () => {
+ await freshApp();
+ const auf = [];
+ win.eval(`getTask('b').note = 'Siehe ikea.de\\nZeile 2'; setToday('b', true); save(); setView('heute')`);
+ win.open = url => { auf.push(url); return null; };
+ for (const [wo, oeffnen] of [['#fokus', `startFokus('b')`], ['#modal', `closeFokus(); getTask('b').note = 'Siehe ikea.de\\nZeile 2'; save(); todoActions('b')`]]) {
+  win.eval(oeffnen);
+  await sleep(150);
+  const feld = $(wo + ' .notebox textarea'), ansicht = () => $(wo + ' .noteview');
+  const zu = el => win.getComputedStyle(el).display === 'none';
+  expect(zu(feld) && !zu(ansicht()), 'Notiz mit Link wird nicht mit Link gezeigt: ' + wo);
+  auf.length = 0;
+  await click(ansicht().querySelector('a'));
+  await sleep(500);
+  expect(auf.join() === 'https://ikea.de/' && zu(feld), `Ein Tipp öffnet nicht: ${auf} (${wo})`);
+  await dblclick(ansicht().querySelector('a'));
+  await sleep(500);
+  expect(auf.length === 1 && !zu(feld) && doc.activeElement === feld, 'Doppeltipp bearbeitet die Notiz nicht: ' + wo);
+  expect(feld.value.trim() === 'Siehe ikea.de\nZeile 2', 'Notiz steht nicht ganz im Feld: ' + feld.value);
+  feld.blur();
+  await sleep(400);
+  expect(zu(feld), 'Nach dem Schreiben fehlt der Link: ' + wo);
+  await click(ansicht());
+  expect(doc.activeElement === feld, 'Tipp neben den Link öffnet das Feld nicht: ' + wo);
+  await setField(wo + ' .notebox textarea', 'Ohne Adresse');
+  feld.blur();
+  await sleep(700);
+  expect(!zu(feld) && zu(ansicht()), 'Notiz ohne Link ist kein gewöhnliches Feld: ' + wo);
+  if (wo === '#fokus') expect(saved().tasks.b.note === 'Ohne Adresse', 'Notiz nicht gespeichert');
+ }
  await freshApp();
 });
 test('Weblinks: nach dem Ziehen öffnet das Loslassen keinen Link', async () => {

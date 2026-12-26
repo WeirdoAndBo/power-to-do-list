@@ -215,9 +215,10 @@ function fokusZeilenHtml(card) {
  const rows = rowTree(shown.map(task => ({ task, key: '' })));
  return `<ul class="fkzeilen">${rows.map((row, i) => fokusZeileHtml(row, rows[i - 1], followers.get(row.task.id)?.length)).join('')}</ul>`;
 }
+const fokusNotizHtml = (item, label) => noteFieldHtml(`<textarea class="fknotiz" data-id="${item.id}" rows="2" placeholder="Notiz …" aria-label="${label}">${esc(item.note || '')}</textarea>`, 'fknotiz', item.note || '');
 function fokusKarteHtml(card) {
  return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${fokusTextHtml(card)}</h2>${fokusZeilenHtml(card)}`
-  + `<textarea class="fknotiz" data-id="${card.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu dieser Themenkarte">${esc(card.note || '')}</textarea>${fokusFrageHtml(card)}</div>`;
+  + `${fokusNotizHtml(card, 'Notiz zu dieser Themenkarte')}${fokusFrageHtml(card)}</div>`;
 }
 /* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): Hinhalten = parallel, ein
    Stück nach rechts = in die Kette. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
@@ -293,7 +294,7 @@ function fokusToDoHtml(task) {
  return `<div class="fkmitte">`
   + `<button type="button" class="fkcheck" data-fk="done" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_FOKUS_CHECK}</button>`
   + `<h2 class="fktitel">${fokusTextHtml(task)}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
-  + `<textarea class="fknotiz" data-id="${task.id}" rows="2" placeholder="Notiz …" aria-label="Notiz zu diesem To-Do">${esc(task.note || '')}</textarea>${fokusFrageHtml(task)}</div>`;
+  + `${fokusNotizHtml(task, 'Notiz zu diesem To-Do')}${fokusFrageHtml(task)}</div>`;
 }
 // Die Fragen unter der Notiz: frage = steht in der ausgeklappten Liste, dann = Satz dahinter, sobald die
 // Frage gewählt und die Liste zu ist, knopf = Pfeil im Feld

@@ -131,6 +131,11 @@ function linkText(text) {
  return html + esc(text.slice(end));
 }
 const hasLink = text => linkText(text) !== esc(text);
+// Notizfeld, in dem sich Weblinks antippen lassen. field = HTML des Textfelds (textarea), cls = seine Klassen. In einem
+// Textfeld kann kein Link stehen, darum zeigt .noteview den Text mit Links, solange welche darin sind und man nicht
+// schreibt (Klasse .shown). Bedienung in 13-ereignisse.js (editNote, showNoteLinks).
+const noteFieldHtml = (field, cls, text) => `<div class="notebox${hasLink(text) ? ' shown' : ''}">${field}`
+ + `<div class="${cls} noteview" tabindex="0" role="group" aria-label="Notiz mit Links, Enter bearbeitet">${linkText(text)}</div></div>`;
 // uid = neue zufällige ID, z. B. „k3j9x0a“
 const uid = () => Math.random().toString(36).slice(2, 9);
 // pluralS(3) = 's', pluralS(1) = '' – für „1 Vorher-To-Do“ / „3 Vorher-To-Dos“

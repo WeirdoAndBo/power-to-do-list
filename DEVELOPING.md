@@ -168,7 +168,7 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 
 **Löschen:** geht überall mit dem Papierkorb (`data-act="del"` → `deleteWithUndo`): auf Karten, in „Erledigt“, in „Heute geschafft“ und „Danach dran“. In der Übersicht ist dafür in den Zeilen kein Platz; dort über Tippen auf den Titel → „Bearbeiten“ → „Löschen“. Vorher-To-Dos, die danach zu nichts mehr gehören, verschwinden mit (`deleteTask`).
 
-**Sicherheit:** Texte, die Nutzer*innen eingeben, immer mit `esc(...)` ins HTML einsetzen, nie direkt. Wo Weblinks im Text antippbar sein sollen (To-Dos, Listenpunkte, Kartenthema), stattdessen `linkText(...)`: maskiert genauso und macht Adressen zu Links.
+**Sicherheit:** Texte, die Nutzer*innen eingeben, immer mit `esc(...)` ins HTML einsetzen, nie direkt. Wo Weblinks im Text antippbar sein sollen (To-Dos, Listenpunkte, Kartenthema, Notizen über `noteFieldHtml`), stattdessen `linkText(...)`: maskiert genauso und macht Adressen zu Links.
 
 ## Was ändere ich wo?
 
