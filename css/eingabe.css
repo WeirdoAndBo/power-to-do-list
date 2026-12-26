@@ -44,9 +44,6 @@
  /* Leiste unten ausblenden, solange die Tastatur für ein anderes Feld offen ist */
  .dock.kbhide{visibility:hidden}
 }
-/* Unsichtbarer Punkt am oberen Rand: Daran holt holdBackground (js/app/06-navigation.js) die Seite zurück, wenn der
-   Browser sie beim Tippen nach oben schiebt */
-#vtop{position:fixed;top:0;left:0;width:1px;height:0;pointer-events:none}
 /* Bereich wählen beim Eintragen in „Heute“ */
 .qhmenu .qhq{margin:4px 12px 6px;font-size:13px;color:var(--mute)}
 .qhmenu [data-act=qheute]{display:flex;align-items:center;gap:10px}

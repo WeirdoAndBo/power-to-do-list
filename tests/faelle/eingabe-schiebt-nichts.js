@@ -1,5 +1,5 @@
 // Handy: Die Eingabe unten klappt über die Spalte, dahinter bewegt sich nichts, auch wenn dabei etwas eingetragen wird
-// oder der Browser die Seite wegen der Tastatur nach oben schiebt. Scrollen lässt sich die Spalte trotzdem.
+// oder die Tastatur aufgeht.
 test('Eingabe unten verschiebt die Spalte nicht', async () => {
  const box = el => { const r = el.getBoundingClientRect(); return `${Math.round(r.top)}/${Math.round(r.height)}`; };
  try {
@@ -21,22 +21,32 @@ test('Eingabe unten verschiebt die Spalte nicht', async () => {
    win.render();
    win.dispatchEvent(new win.Event('resize'));
    expect(box(column()) === before, `${view}: Neu zeichnen beim Tippen ändert die Spalte (${box(column())} statt ${before})`);
-   // Seite von selbst verschoben: zurück. Mit dem Finger verschoben: bleibt.
-   doc.body.style.minHeight = '3000px';
-   win.scrollTo(0, 60);
-   await sleep(80);
-   expect(win.scrollY === 0, `${view}: verschobene Seite kommt nicht zurück (${win.scrollY})`);
-   win.dispatchEvent(new win.Event('touchmove'));
-   win.scrollTo(0, 60);
-   await sleep(80);
-   expect(win.scrollY === 60, `${view}: Seite lässt sich beim Tippen nicht mehr selbst scrollen`);
-   win.scrollTo(0, 0);
-   doc.body.style.minHeight = '';
+   // Tastatur: Sie verkleinert das Fenster. Die Leiste steht direkt darüber, die Spalte bleibt.
+   const full = frame.style.height;
+   const height = win.innerHeight;
+   frame.style.height = height - 300 + 'px';
+   await sleep(150);
+   const keyboardThere = win.innerHeight < height - 200;
+   const gap = win.innerHeight - $('.dock').getBoundingClientRect().bottom;
+   const during = box(column());
+   win.render();
+   const redrawn = box(column());
+   const scrolled = win.scrollY;
+   $('#qin').blur();
+   win.render();
+   const closing = box(column());
+   frame.style.height = full;
+   await sleep(150);
+   expect(keyboardThere, `${view}: Fenster wird im Test nicht kleiner`);
+   expect(Math.abs(gap) < 1, `${view}: Leiste steht nicht direkt über der Tastatur (Lücke ${gap})`);
+   expect(during === before && redrawn === before && !scrolled, `${view}: Tastatur verschiebt die Spalte (${during}, ${redrawn}, ${scrolled} statt ${before})`);
+   expect(closing === before, `${view}: Spalte ändert sich, während die Tastatur zugeht (${closing})`);
    doc.activeElement.blur();
    await sleep(60);
    expect(box(column()) === before, `${view}: Zuklappen ändert die Spalte`);
   }
  } finally {
+  frame.style.height = '';
   frame.style.width = '';
   await sleep(200);
   await freshApp();

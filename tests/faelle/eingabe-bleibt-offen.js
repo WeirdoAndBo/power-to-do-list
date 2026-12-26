@@ -1,14 +1,12 @@
 // Handy: Nach dem Eintragen bleibt die Eingabe aufgeklappt und der Cursor im Feld, auch wenn die Eingabetaste die
-// Tastatur schließt (nachgestellt über visualViewport). Schließt man die Tastatur später selbst, klappt sie zu.
+// Tastatur schließt (nachgestellt durch ein kleineres Fenster). Schließt man die Tastatur später selbst, klappt sie zu.
 test('Eingabe bleibt nach dem Eintragen für das nächste To-Do offen', async () => {
  try {
   frame.style.width = '390px';
   await sleep(200);
   await freshApp();
-  let keyboard = 300;
-  const view = win.visualViewport;
-  Object.defineProperty(view, 'height', { configurable: true, get: () => win.innerHeight - keyboard });
-  const setKeyboard = async height => { keyboard = height; view.dispatchEvent(new win.Event('resize')); await sleep(60); };
+  // Die Tastatur verkleinert das Fenster (interactive-widget=resizes-content)
+  const setKeyboard = async height => { frame.style.height = height ? 700 - height + 'px' : ''; await sleep(100); };
   const open = () => doc.activeElement === $('#qin') && $('.qfield').classList.contains('fopen') && !$('.dock').classList.contains('kbhide');
   $('#qin').focus();
   await setKeyboard(300);
@@ -29,6 +27,7 @@ test('Eingabe bleibt nach dem Eintragen für das nächste To-Do offen', async ()
   await sleep(60);
   expect(!open(), 'Tastatur schließen lässt die Eingabe offen');
  } finally {
+  frame.style.height = '';
   frame.style.width = '';
   await sleep(200);
   await freshApp();

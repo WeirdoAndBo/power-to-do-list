@@ -48,7 +48,7 @@
 /* Offener Bereich */
 /* Offener Bereich: Kopf, darunter die Spalten bis unten */
 @media(min-width:601px){
- .cat.open{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;background:color-mix(in srgb,var(--c) 12%,var(--bg));box-shadow:none;display:flex;flex-direction:column;align-items:stretch;position:relative;height:calc(100dvh - var(--topbar) - 8px - var(--teaser));min-height:340px;padding:0 8px 8px;border-radius:18px}
+ .cat.open{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;background:color-mix(in srgb,var(--c) 12%,var(--bg));box-shadow:none;display:flex;flex-direction:column;align-items:stretch;position:relative;height:calc(var(--fensterh,100dvh) - var(--topbar) - 8px - var(--teaser));min-height:340px;padding:0 8px 8px;border-radius:18px}
  /* Zugeklappte Bereiche: getönte Leiste mit farbigem Pfeil, ohne Zahlen (wie am Handy) */
  .catbar:not(.new){min-height:50px;padding:0 16px 0 8px;gap:6px;box-shadow:none;background:var(--c)}
  .catbar:not(.new)::before,.catbar:not(.new)>svg,.catbar:not(.new) small{display:none}
@@ -276,7 +276,7 @@
 }
 /* Eine Kategorie-Spalte ist höchstens so hoch wie der Bildschirm (ohne Leiste unten) und scrollt in sich.
    render() merkt sich die senkrechte Position jeder Spalte, edgeScroll() scrollt sie beim Ziehen am Rand. */
-.cat .col{max-height:var(--colmax,calc(100dvh - var(--dockzu,96px) - 16px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
+.cat .col{max-height:var(--colmax,calc(var(--fensterh,100dvh) - var(--dockzu,96px) - 16px));overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin}
 .cat .col.coladd{max-height:none;overflow:visible}
 /* Spalten kräftig hinterlegt (aber blasser als die Bereichsfarbe), damit sich die weißen Karten klar abheben.
    Nur die Fläche grenzt sie ab, ohne Umrandung. */
