@@ -392,8 +392,10 @@ body.dnd .ins,body.treedrag .ins,body.dnd .insroot.last .ins,body.treedrag .insr
    Stift und Mülleimer als gleich große, ruhige Symbole neben dem Feld. */
 .t.editing>.tinput,.lt>.tinput{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c,var(--ink)) 45%,transparent);background:color-mix(in srgb,var(--c,var(--ink)) 7%,var(--card));border-radius:8px;caret-color:var(--c,var(--ink))}
 .t.editing>.tinput{padding:4px 6px;margin:-4px -2px}
-.linkbtn.editpen{width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);color:var(--c,var(--acc));font-size:inherit}
+.linkbtn.editpen{width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);font-size:inherit}
 .linkbtn.editpen svg{width:17px;height:17px}
+/* Beide Symbole in der Schriftfarbe mit einem Hauch Bereichsfarbe: auch bei hellen Farben gut zu sehen */
+:is(.t,.chd).editing>:is(.editpen,.editdel){color:color-mix(in srgb,var(--c,var(--ink)) 30%,var(--ink));opacity:1}
 .card h3 .t.editing>.editpen+.editdel,.tc .chd.editing .editdel{margin-left:0}
 .eline{display:flex;align-items:center;gap:8px;width:calc(100% - 58px);margin:3px 12px 3px 46px;font-size:13px;font-weight:600;text-align:left;color:color-mix(in srgb,var(--c) 75%,var(--ink));position:relative;justify-content:flex-start;min-height:26px;padding:0;background:none;border-radius:0;--lc:color-mix(in srgb,var(--c) 40%,var(--card))}
 .eline.eparallel{width:calc(100% - 24px);margin-left:12px}

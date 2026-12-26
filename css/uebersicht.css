@@ -416,6 +416,7 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 .colhead h2.renaming{flex:1;min-width:0}
 .renaming>.mini{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:none;color:var(--on,#fff);opacity:.95;margin:0}
 .renaming>.mini svg{width:18px;height:18px}
-.catbar .renaming>.mini{color:var(--ink)}
+/* Auf der Leiste sind Symbole sonst grau (.catbar svg), hier wie der Name */
+.catbar .renaming>.mini svg{color:inherit}
 .cat .col>.colhead h2.renaming{flex:1;width:100%;min-width:0;font-size:14px;letter-spacing:0;text-transform:none}
 .renaming>.renin{flex:1;width:auto}

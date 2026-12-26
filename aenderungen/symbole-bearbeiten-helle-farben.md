@@ -1,0 +1,2 @@
+stufe: fix
+- **⋯ und Papierkorb bei hellen Farben gut zu sehen, ab {version}**: Wer einen Bereich, ein Kartenthema oder ein To-Do doppelt antippt, sieht die beiden Symbole neben dem Textfeld jetzt auch bei hellen Bereichsfarben deutlich. Auf der Leiste eines zugeklappten Bereichs haben sie dieselbe Farbe wie der Name (dunkel auf hellen, weiß auf dunklen Farben), auf den Karten sind sie dunkel mit einem Hauch der Bereichsfarbe (im dunklen Modus hell).
