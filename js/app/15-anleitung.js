@@ -323,14 +323,14 @@ function anleitungHtml() {
   + anlWay('Später', ANL_SET_HANDY, '„Wiederkehren einstellen“ aufklappen, Tage wählen, Fertig.'),
   anlWay('Beim Anlegen', 'Auf das „+“ vorne im Eingabefeld klicken.', '„Wiederkehrend“ einschalten und die Tage wählen.', 'Text eintippen, Enter.')
   + anlWay('Später', 'Rechtsklick auf das To-Do → Wiederkehren einstellen …', 'Tage wählen, Fertig.'))
-  + '<p>Es steht dann unten in der Spalte unter „Regelmäßig“ und kommt an seinen Tagen von selbst in den Tagesplan.</p>'),
+  + '<p>Es steht dann unten in der Spalte unter „Regelmäßig“ und kommt an seinen Tagen von selbst in den Tagesplan. Auf einer Karte mit anderen To-Dos bleibt es dort stehen. Willst du es im Abschnitt haben, zieh es dorthin.</p>'),
 
  anlQ('Wie gebe ich einem To-Do ein Datum?', anlFor(
   anlWay('Beim Anlegen', 'Auf das „+“ vorne in der Eingabezeile tippen.', '„Getimt“ einschalten und den Tag wählen.', 'Text eintippen, Haken.')
   + anlWay('Später', ANL_SET_HANDY, '„Getimt“ aufklappen, Tag wählen, Fertig.'),
   anlWay('Beim Anlegen', 'Auf das „+“ vorne im Eingabefeld klicken.', '„Getimt“ einschalten und den Tag wählen.', 'Text eintippen, Enter.')
   + anlWay('Später', 'Rechtsklick auf das To-Do → Getimt einstellen …', 'Tag wählen, Fertig.'))
-  + '<p>Es steht dann unten in der Spalte unter „Getimt“ und kommt an dem Tag von selbst in den Tagesplan.</p>'))
+  + '<p>Es steht dann unten in der Spalte unter „Getimt“ und kommt an dem Tag von selbst in den Tagesplan. Auf einer Karte mit anderen To-Dos bleibt es dort stehen. Willst du es im Abschnitt haben, zieh es dorthin.</p>'))
 
  + anlGrp('Fragen: Verschieben und Einsortieren',
  anlQ('Wie verschiebe ich ein To-Do oder eine Karte?', anlFor(
