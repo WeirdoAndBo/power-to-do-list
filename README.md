@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Notizfeld auch für Themenkarten, ab 1.48.0**: Ein Tipp auf den Kopf einer Themenkarte öffnet unten ihre Notiz, egal ob die Karte auf- oder eingeklappt ist. Noch ein Tipp oder ein Tipp daneben schließt sie. Doppeltipp bearbeitet den Kopf wie bisher, auch neben dem Text.
 - **Notizpanel zeigt, wozu die Notiz gehört, ab 1.47.2**: Oben im Panel steht jetzt der Text des To-Dos in einer Zeile. Solange das Panel offen ist, ist alles andere in der Liste leicht gedämpft.
 - **Haken der Eingabe trägt nur noch ein, ab 1.47.1**: Langes Drücken (am Desktop Rechtsklick) auf den Haken öffnet keine Auswahl der Art mehr. Ob Einzel-To-Do, Liste oder Themenkarte, wählst du am „+“ links, das jetzt auch beim Tippen immer da ist. Am Desktop legt Umschalt+Enter weiterhin direkt eine Themenkarte an.
 - **Themenkarten bleiben an ihrer Position, ab 1.47.1**: Wird ein To-Do auf einer Themenkarte wiederkehrend oder getimt, bleibt auch die Karte selbst, wo sie ist. Das gilt jetzt auch, wenn man das letzte offene To-Do einer Themenkarte im Fokus auf einen anderen Tag verschiebt. Liegt eine Themenkarte schon in „Regelmäßig“ oder „Getimt“, bleiben neue To-Dos darauf und rutschen nicht mehr auf eine eigene Karte.
