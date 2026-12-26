@@ -345,8 +345,20 @@ function placeTodo(id, cardId, refId, side, chain) {
  if (oldCard && oldCard !== card) leftCards.add(oldCard.id);
  // Ein wiederholtes oder getimtes To-Do auf eine normale Karte gezogen: bleibt dort (frei, siehe sortTimed).
  // Auf eine Karte in „Regelmäßig“ oder „Getimt“ gezogen: wird wieder einsortiert.
- if (isRepeating(task) || hasDue(task)) { if (card.regel || card.zeit) delete task.frei; else task.frei = true; }
+ // Nur innerhalb seiner Karte verschoben: ändert daran nichts.
+ if (card !== oldCard && (isRepeating(task) || hasDue(task))) { if (card.regel || card.zeit) delete task.frei; else task.frei = true; }
  return true;
+}
+// Steht das To-Do auf einer Themenkarte oder mit anderen offenen To-Dos zusammen auf einer Karte?
+function sharesCard(task) {
+ const card = cardOf(task);
+ return !!card && card !== task && (isTheme(card) || todosOf(card).some(t => t !== task && !t.done));
+}
+// Ein To-Do wurde gerade wiederkehrend oder getimt gestellt: Auf einer Karte mit anderen bzw. einer Themenkarte bleibt
+// es dort (frei), ein einzelnes To-Do kommt in „Regelmäßig“ bzw. „Getimt“.
+function keepOnCard(task) {
+ if (sharesCard(task) && (isRepeating(task) || hasDue(task))) task.frei = true;
+ else delete task.frei;
 }
 // Karte von Hand in einen Abschnitt gezogen. sec = 'regel' oder 'zeit' (die Abschnitte „Regelmäßig“ und „Getimt“)
 // oder '' (Zeitnah, Backlog). Raus aus dem Abschnitt: Karte und ihre wiederholten bzw. getimten To-Dos bekommen frei
@@ -359,7 +371,8 @@ function placeInSection(card, sec) {
  const list = [card, ...todosOf(card)].filter(t => (!t.done || doneUntilNext(t)) && (isRepeating(t) || hasDue(t)));
  if (!list.length) return null;
  if (sec) {
-  if (!list.some(t => t.frei)) return null;
+  // Nur innerhalb seines Abschnitts verschoben, oder es war nie frei
+  if (card[sec] || !list.some(t => t.frei)) return null;
   list.forEach(t => { delete t.frei; });
   return 'in';
  }
@@ -431,14 +444,15 @@ function normalizeCards() {
  allTasks().forEach(t => { if (t.soft && t.soft.length) t.soft = []; });
 }
 /* Abschnitt „Regelmäßig“ (über dem Backlog). Karten, auf denen nur wiederholte To-Dos stehen, haben
-   karte.regel = true und stehen dort (nie im Backlog). Wiederholte To-Dos dürfen überall hin (einfügen, ziehen,
-   „Wiederholen …“), rutschen aber beim Speichern von selbst dorthin: Steht ein wiederholtes To-Do auf einer Karte mit
-   offenen normalen To-Dos, kommt jedes wiederholte To-Do dieser Karte auf eine eigene Karte in derselben Spalte.
+   karte.regel = true und stehen dort (nie im Backlog). Ein wiederholtes To-Do, das auf seiner Karte bleiben soll, ist
+   frei: Das gilt für alles, was auf einer Karte mit anderen wiederkehrend gestellt (keepOnCard) oder von Hand dorthin
+   gezogen wurde (placeTodo). Ohne frei kommt es beim Speichern auf eine eigene Karte in derselben Spalte.
    Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah.
    Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale.
    Ausnahme: Wartet ein wiederholtes To-Do noch auf ein normales To-Do davor (repWaitsOnNormal), bleibt es an seiner
    Stelle auf der Karte (ausgegraut, nicht im Tagesplan) und zählt wie ein normales To-Do. Erst wenn alles davor
-   erledigt ist, rutscht es nach „Regelmäßig“ und kommt in den Tagesplan (applyRepeats). */
+   erledigt ist, kommt es in den Tagesplan (applyRepeats). Auf einer Karte mit anderen bleibt es auch dann stehen
+   (frei), ein einzelnes rutscht nach „Regelmäßig“. */
 function repWaitsOnNormal(task) {
  if (!isRepeating(task)) return false;
  const seen = new Set();
@@ -463,20 +477,22 @@ function sortRegular() {
   // Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
   // (normale und wiederholte To-Dos). Nichts rutscht heraus.
   if (isRepeating(card) && !card.frei) { card.regel = true; card.backlog = false; return; }
+  todos.forEach(t => { if (!t.frei && repWaitsOnNormal(t) && sharesCard(t)) t.frei = true; });
   const reps = todos.filter(t => isRepeating(t) && !repWaitsOnNormal(t) && !t.frei);
   const others = todos.filter(t => !reps.includes(t) && (!t.done || isRepeating(t)));
   if (!reps.length) { if (card.regel) delete card.regel; return; }
   if (!others.length) { card.regel = true; card.backlog = false; return; }
-  if (card.regel) split(card, others, { backlog: false });
+  if (card.regel) split(card, others.filter(t => !t.frei), { backlog: false });
   else split(card, reps, { regel: true, backlog: false });
  });
 }
 /* Abschnitt „Getimt“ (zwischen Regelmäßig und Backlog), genauso wie „Regelmäßig“: Karten, auf denen nur offene
    getimte To-Dos stehen (isTimed), haben karte.zeit = true und stehen dort (nie im Backlog). Steht ein getimtes To-Do
-   auf einer Karte mit anderen offenen To-Dos, kommt es auf eine eigene Karte in derselben Spalte; ein normales To-Do
+   ohne frei auf einer Karte mit anderen offenen To-Dos, kommt es auf eine eigene Karte in derselben Spalte; ein normales To-Do
    auf einer Getimt-Karte rutscht auf eine eigene Karte in Zeitnah. Eine getimte Themenkarte (card.due) steht als
    Ganzes dort. Erledigt oder ohne Datum wird die Karte wieder eine normale. Läuft nach sortRegular.
-   Von Hand woanders hingezogen (task.frei, siehe placeInSection und placeTodo), bleibt ein wiederholtes oder getimtes
+   Auf einer Karte mit anderen eingestellt (task.frei, siehe keepOnCard) oder von Hand woanders hingezogen
+   (placeInSection und placeTodo), bleibt ein wiederholtes oder getimtes
    To-Do bzw. eine solche Karte an dieser Stelle (Zeitnah, Backlog oder eine andere Karte) und zählt dort wie ein
    normales. In den Tagesplan kommt es trotzdem an seinem Tag. Zurück in den Abschnitt gezogen, fällt frei weg. */
 function sortTimed() {
@@ -492,7 +508,7 @@ function sortTimed() {
   const others = todos.filter(t => !timed.includes(t) && !t.done);
   if (!timed.length) { if (card.zeit) delete card.zeit; return; }
   if (!others.length) { card.zeit = true; card.backlog = false; return; }
-  if (card.zeit) split(card, others, { backlog: false });
+  if (card.zeit) split(card, others.filter(t => !t.frei), { backlog: false });
   else split(card, timed, { zeit: true, backlog: false });
  });
 }

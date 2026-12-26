@@ -248,7 +248,8 @@ function applyRep(task, vals) {
  const old = validRep(task.rep) ? task.rep : null;
  const next = repFromVals(vals);
  if (repSame(old, next)) return;
- // Neu wiederkehrend kommt es erst einmal nach „Regelmäßig“ (frei fällt weg, siehe placeInSection)
+ // Neu wiederkehrend kommt es erst einmal nach „Regelmäßig“ (frei fällt weg), außer es steht mit anderen auf einer
+ // Karte (keepOnCard)
  if (!old || !next) delete task.frei;
  if (!next) { delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repOrder; delete task.repExtra; return; }
  task.rep = next;
@@ -266,7 +267,7 @@ function dueBodyHtml(task) {
   + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`;
  return `<div class="hset dueset"><div class="sgrp">`
   + radio('none', 'Nicht getimt', '', !on)
-  + radio('on', 'An einem bestimmten Tag', 'liegt bis dahin unter „Getimt“', on)
+  + radio('on', 'An einem bestimmten Tag', !isCard(task) && sharesCard(task) ? 'bleibt auf seiner Karte' : 'liegt bis dahin unter „Getimt“', on)
   + `<div class="repn rdue"><input class="field" type="date" name="due" min="${on && task.due < today ? task.due : today}" value="${value}" aria-label="An welchem Tag"></div>`
   + `</div><p class="snote">${isCard(task) ? 'An dem Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan.'
    : 'An dem Tag steht es von selbst im Tagesplan, bei Planung über mehrere Tage in der Spalte dieses Tages.'}</p></div>`;
@@ -627,8 +628,12 @@ async function itemOverlay(id, openSec = '') {
  }
  if (v.note) item.note = v.note; else delete item.note;
  applyMarks(item, v);
+ const wasRepeating = isRepeating(item), wasDue = hasDue(item);
  applyRep(item, v);
  setDue(item, dueFromVals(v));
+ // Neu wiederkehrend oder getimt: auf einer Karte mit anderen bleibt es dort, wo es ist
+ const rescheduled = !isCard(item) && (wasRepeating !== isRepeating(item) || wasDue !== hasDue(item));
+ if (rescheduled) keepOnCard(item);
  // Art (Einzel-To-Do, Liste, Themenkarte)
  if (v.kind && v.kind !== kindNow && !item.done) {
   const result = changeKind(item.id, v.kind);
@@ -640,6 +645,9 @@ async function itemOverlay(id, openSec = '') {
  }
  // Ort, Zeitnah/Backlog, Erledigt
  await applyPlace(item, { b: v.ob || '', k: getBereich(v.ob) && getBereich(v.ob).subs.length ? v.ok : '', c: isCard(item) ? '' : v.oc || '', s: v.os || 'now' }, ownC);
+ // Zugleich auf eine andere Karte gelegt oder heruntergenommen: Es zählt, wo es jetzt steht
+ const placed = getTask(item.id);
+ if (rescheduled && placed && !isCard(placed)) keepOnCard(placed);
  if (getTask(item.id)) applyHeadPlace(getTask(item.id), v);
  applyRepeats();
  save();
