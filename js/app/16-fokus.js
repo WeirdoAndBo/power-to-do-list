@@ -647,8 +647,8 @@ function fokusVerschieben(day) {
   const frei = ref.frei;
   setDue(ref, day);
   delete ref.dueAuto;
-  // Neben anderen offenen To-Dos bleibt es an seinem Platz in der Karte (sortTimed nähme es sonst aus der Kette)
-  if (frei || (!fokusIsCard(ref) && openTodosOf(cardOf(ref)).length > 1)) ref.frei = true;
+  // Auf einer Themenkarte oder neben anderen offenen To-Dos bleibt es an seinem Platz, und die Karte an ihrem
+  if (frei || sharesCard(ref)) ref.frei = true;
   applyTimed();
  }
  save();
