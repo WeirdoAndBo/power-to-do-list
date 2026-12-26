@@ -403,7 +403,7 @@ document.addEventListener('click', event => {
   case 'lcheck': toggleListItem(id, button.dataset.i); break;
   case 'ldel': deleteListItem(id, button.dataset.i); break;
   case 'lren': if (secondTap(button)) startItemEdit(button); break;
-  case 'dhren': if (secondTap(button)) startDayHeadEdit(button); break;
+  case 'dhren': if (secondTap(button)) startHeadingEdit(button); break;
   case 'dpren': pauseBalkenTipp(button, id); break;
   case 'insroot': startInsertRoot(button); break;
   case 'inbox': sortInbox(); break;
@@ -523,7 +523,7 @@ function titleKeys(event) {
  }
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.dht[data-act="dhren"]')) {
   event.preventDefault();
-  startDayHeadEdit(event.target);
+  startHeadingEdit(event.target);
   return;
  }
  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.dpt[data-act="dpren"]')) {

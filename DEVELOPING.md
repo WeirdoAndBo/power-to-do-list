@@ -62,6 +62,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Von Hand aus „Regelmäßig“/„Getimt“ gezogen (1.17.1) | `task.frei` / `card.frei` (true, optional) | |
 | Abschnitt „Getimt“ der Spalte | `karte.zeit` (wie `karte.regel` für „Regelmäßig“) | |
 | Abschnitt im Tagesplan (Zwischenüberschrift eines Tages, „---“) | `state.dayHeads` (Liste `{id, t, day, order, set, gone}`, `order` zählt wie `todayOrder`) | Morgens |
+| Zwischenüberschrift in einer Spalte der Übersicht („---“) | `state.colHeads` (Liste `{id, t, cat, area, backlog, prio, created}`, `prio` zählt wie bei Karten) | Diese Woche |
 | Abschnittsset (⋯ im Tagesplan) | `state.headSets` (Liste `{id, name, heads, on, days}`), am wiederholten To-Do `task.headPlace` / `task.headHand` | Mein Tag |
 
 Achtung: `area` heißt auf Englisch zwar „Bereich“, steht hier aber für die **Kategorie**. Deshalb benutzt der Code für Bereich und Kategorie die deutschen Wörter.

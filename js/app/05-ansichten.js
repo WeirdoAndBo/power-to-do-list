@@ -651,12 +651,16 @@ function cardColumnHtml(bereich, kategorie) {
  const shownCards = allCards().filter(c => here(c) && (!c.done || doneUntilNext(c))
   && (isTheme(c) || openTodosOf(c).length || todosOf(c).some(doneUntilNext))).sort(byImportantThenPrio);
  const doneItems = doneItemsIn(bereich.id, kategorie.id);
- const cardsHtml = (cards, bl) => insertRootHtml(bereich, kategorie, '', 'div', bl)
-  + cards.map(c => todoCardHtml(c, bereich.color, { collapse }) + insertRootHtml(bereich, kategorie, c.id, 'div', bl)).join('');
+ const heads = colHeadsIn(bereich.id, kategorie.id);
+ // Karten und Zwischenüberschriften einer Liste, in gemeinsamer Reihenfolge
+ const withHeads = (cards, bl) => [...cards, ...heads.filter(h => !!h.backlog === bl)].sort(byImportantThenPrio);
+ const cardsHtml = (items, bl) => insertRootHtml(bereich, kategorie, '', 'div', bl)
+  + items.map(c => (isCard(c) ? todoCardHtml(c, bereich.color, { collapse }) : colHeadHtml(c, bereich.color)) + insertRootHtml(bereich, kategorie, c.id, 'div', bl)).join('');
  if (kategorie.inbox) {
   const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0"`;
-  const empty = shownCards.length ? '' : `<div class="empty" style="--c:${bereich.color}">Jetzt notieren, später sortieren!</div>`;
-  return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(shownCards, false)}${empty}</div>${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color, '', { cat: bereich.id, area: kategorie.id })}`;
+  const items = [...shownCards, ...heads].sort(byImportantThenPrio);
+  const empty = items.length ? '' : `<div class="empty" style="--c:${bereich.color}">Jetzt notieren, später sortieren!</div>`;
+  return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(items, false)}${empty}</div>${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color, '', { cat: bereich.id, area: kategorie.id })}`;
  }
  const regular = shownCards.filter(c => c.regel);
  // Getimt: das nächste Datum zuerst
@@ -666,9 +670,10 @@ function cardColumnHtml(bereich, kategorie) {
  const backlog = shownCards.filter(c => c.backlog && !c.regel && !c.zeit);
  const dropTarget = `data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}"`;
  const emptyText = backlog.length || regular.length || timed.length ? `Gerade nichts ${wideNarrow('zeitnah', 'dran')}.` : `Noch nichts drin in ${esc(kategorie.name || bereich.name)}.`;
- const soonHtml = soon.length ? cardsHtml(soon, false)
+ const soonItems = withHeads(soon, false), backlogItems = withHeads(backlog, true);
+ const soonHtml = soonItems.length ? cardsHtml(soonItems, false)
   : insertRootHtml(bereich, kategorie, '') + `<div class="empty" style="--c:${bereich.color}">${emptyText}</div>`;
- const backlogHtml = `<div class="list">${backlog.length ? cardsHtml(backlog, true)
+ const backlogHtml = `<div class="list">${backlogItems.length ? cardsHtml(backlogItems, true)
   : insertRootHtml(bereich, kategorie, '', 'div', true) + `<div class="empty" style="--c:${bereich.color}">Leer. Zieh To-Dos hierher, die gerade nicht dran sind.</div>`}</div>`;
  // Unter Zeitnah: Regelmäßig, Getimt, Backlog, Erledigt (siehe sortRegular, sortTimed).
  // Regelmäßig und Getimt stehen nur da, wenn es in der Spalte etwas dafür gibt: Karten im Abschnitt oder
@@ -682,6 +687,13 @@ function cardColumnHtml(bereich, kategorie) {
   + doneBoxHtml(doneItems, bereich.color, `done:${bereich.id}|${kategorie.id}`, { cat: bereich.id, area: kategorie.id });
  return `<p class="zlabel zsoon">Zeitnah</p><div class="list zone" ${dropTarget} data-bl="0">${soonHtml}</div>${colNewHtml(bereich, kategorie)}
  <div class="zsecs">${sections}</div>`;
+}
+// Zwischenüberschrift in einer Spalte (state.colHeads), sieht aus wie ein Abschnitt im Tagesplan. Ziehen wie eine
+// Karte, doppelt tippen = Text bearbeiten, dort auch der Mülleimer.
+function colHeadHtml(head, color) {
+ const text = head.t || 'Abschnitt';
+ return `<div class="colsec" data-id="${head.id}" style="--c:${color}"><span class="dht${head.t ? '' : ' dhempty'}" data-act="dhren" data-id="${head.id}" tabindex="0" role="button" title="Doppelt tippen: bearbeiten oder löschen"`
+  + ` aria-label="Zwischenüberschrift ${esc(text)} – bearbeiten oder löschen (doppelt tippen)">${esc(text)}</span></div>`;
 }
 // Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).

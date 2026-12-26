@@ -871,7 +871,7 @@ function deskHover(event) {
  // Über gespiegelten To-Dos keine „+“-Linien
  if (target.closest('.titem.mirror')) { setHot(null); return; }
  const col = target.closest('#acc .cat.open .col:not(.coladd)');
- if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing')) { setHot(null); return; }
+ if (!col || col.querySelector('.insrow, .tinsrow, .titem.editing, .chd.editing, .t.editing, .lt.editing, .dht.editing')) { setHot(null); return; }
  const card = target.closest('.tc:not(.hc)');
  setHot(card ? rowSpot(col, card, event) : gapSpot(col, target, event));
  lastHoverY = event.clientY;
