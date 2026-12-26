@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Code aufgeräumt, ab 1.48.2**: Unbenutzter Code, doppelte Stellen und veraltete Kommentare sind weg. An der Bedienung und am Aussehen ändert sich nichts.
 - **Ruhigerer Kopf bei getimten und wiederkehrenden Themenkarten, ab 1.48.1**: Solange noch To-Dos offen sind, steht vorne im Kopf kein Kreis mehr. Bei getimten Themenkarten zeigt nur das Datum mit der kleinen Uhr unter dem Namen, wann sie dran sind, bei wiederkehrenden ein kleines Wiederholungssymbol. Der Kreis zum Abhaken (als Uhr oder mit den Pfeilen) kommt erst, wenn die Karte leer ist, wie bei allen anderen Themenkarten.
 - **Notizfeld auch für Themenkarten, ab 1.48.0**: Ein Tipp auf den Kopf einer Themenkarte öffnet unten ihre Notiz, egal ob die Karte auf- oder eingeklappt ist. Noch ein Tipp oder ein Tipp daneben schließt sie. Doppeltipp bearbeitet den Kopf wie bisher, auch neben dem Text.
 - **Notizpanel zeigt, wozu die Notiz gehört, ab 1.47.2**: Oben im Panel steht jetzt der Text des To-Dos in einer Zeile. Solange das Panel offen ist, ist alles andere in der Liste leicht gedämpft.
