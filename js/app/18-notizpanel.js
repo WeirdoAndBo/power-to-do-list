@@ -1,0 +1,189 @@
+// Meine Power-Liste, Teil 18: Notizpanel am unteren Bildschirmrand.
+// Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
+/* ---------- Notizpanel ----------
+   Fährt von unten herein, sobald an einem To-Do die „+“-Linien stehen (ein Tipp auf den Text) oder sein Text bearbeitet
+   wird (Doppeltipp). Ein Tipp zeigt die Notiz nur an, ohne Tastatur. Beim Bearbeiten steht das Panel direkt über der
+   Tastatur, ein Tipp hinein schreibt die Notiz. Ohne Notiz ist es nur eine schmale Zeile „Notiz hinzufügen“.
+   Offen bleibt es, solange die Linien oder das Textfeld da sind oder man in der Notiz schreibt (syncNotizpanel).
+   Zum Ausbauen: diese Datei, css/notizpanel.css, ihre Einträge in index.html und sw.js und die Aufrufe von
+   openNotizpanel, syncNotizpanel und „.npanel“ in 07-eingabe.js entfernen. */
+const NOTIZ_CLOSE_MS = 300;  // nach dem Schreiben kurz warten, damit unter dem Finger nichts wegrutscht
+let notizId = null;          // To-Do, dessen Notiz das Panel zeigt (null = zu)
+let notizStart = null;       // { note, before } beim Hineintippen, für Escape und „Rückgängig“
+let notizSaveTimer = null;
+let notizSyncTimer = null;
+let notizScrollTimers = [];
+let notizPads = [];          // Elemente, die unten Platz bekommen haben, damit sich weit genug scrollen lässt
+
+const notizPanel = () => $('#npanel');
+const notizField = () => $('#npanel textarea');
+const notizTyping = () => !!notizId && document.activeElement === notizField();
+// Das To-Do im Hauptbereich, zu dem das Panel gerade gehört
+const notizItem = () => {
+ const sel = `#acc .titem[data-id="${CSS.escape(notizId || '')}"]`;
+ return document.querySelector(`${sel}.editing`) || document.querySelector('#acc .eline.ebefore + .titem') || document.querySelector(sel);
+};
+function buildNotizpanel() {
+ const panel = document.createElement('section');
+ panel.id = 'npanel';
+ panel.className = 'npanel';
+ panel.inert = true;
+ document.body.append(panel);
+ // Langsamer Doppeltipp: Das Panel ist gerade erst unter den Finger gefahren, gemeint war der Text
+ let lateTap = false;
+ panel.addEventListener('mousedown', event => {
+  lateTap = Date.now() - plusTapAt < DOUBLE_TAP_MS;
+  if (lateTap || event.target.closest('.npok')) event.preventDefault();
+ });
+ panel.addEventListener('click', event => {
+  if (lateTap) {
+   lateTap = false;
+   const title = notizItem()?.querySelector('.t[data-act="rename"]');
+   if (title) startRename(title);
+  } else if (event.target.closest('.npok')) notizField().blur();
+ });
+ panel.addEventListener('focusin', event => {
+  if (!event.target.matches('textarea')) return;
+  const task = getTask(notizId);
+  notizStart = task && { note: task.note || '', before: snapshot() };
+  fitNotizpanel();
+  showNotizItem();
+ });
+ panel.addEventListener('input', () => {
+  fitNotizpanel();
+  clearTimeout(notizSaveTimer);
+  notizSaveTimer = setTimeout(saveNotiz, 500);
+ });
+ panel.addEventListener('focusout', event => {
+  if (event.target.matches('textarea')) finishNotiz();
+  syncNotizpanel(NOTIZ_CLOSE_MS);
+ });
+ panel.addEventListener('keydown', event => {
+  if (!event.target.matches('textarea')) return;
+  event.stopPropagation();
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  if (notizStart) event.target.value = notizStart.note;
+  event.target.blur();
+ });
+ return panel;
+}
+function openNotizpanel(id, color) {
+ const task = getTask(id);
+ if (!task) return;
+ clearTimeout(notizSyncTimer);
+ const panel = notizPanel() || buildNotizpanel();
+ const same = notizId === id;
+ if (!same || !notizTyping()) {
+  if (!same) finishNotiz();
+  notizId = id;
+  const note = task.note || '';
+  panel.style.setProperty('--c', color || GRAY);
+  panel.setAttribute('aria-label', `Notiz zu „${shownTitle(task)}“`);
+  panel.innerHTML = noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note)
+   + `<button type="button" class="npok" aria-label="Notiz fertig">${NOTIZ_OK_ICON}</button>`;
+ }
+ panel.inert = false;
+ panel.classList.add('on');
+ document.body.classList.add('npopen');
+ fitNotizpanel();
+ showNotizItem();
+}
+const NOTIZ_OK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// Feld so hoch wie sein Text (Obergrenze in css/notizpanel.css). --nph = Höhe des Panels, der Hinweis (Toast) steht darüber.
+function fitNotizpanel() {
+ const field = notizField();
+ if (!field) return;
+ field.style.height = 'auto';
+ if (field.scrollHeight) field.style.height = field.scrollHeight + 'px';
+ document.documentElement.style.setProperty('--nph', notizPanel().offsetHeight + 'px');
+}
+// Notiz speichern, ohne neu zu zeichnen (die Tastatur bleibt offen)
+function saveNotiz() {
+ clearTimeout(notizSaveTimer);
+ const task = notizStart && getTask(notizId);
+ if (!task) return;
+ const text = notizField().value.trim();
+ if ((task.note || '') === text) return;
+ if (text) task.note = text; else delete task.note;
+ save();
+}
+// Fertig geschrieben: speichern, ein Schritt für „Rückgängig“
+function finishNotiz() {
+ saveNotiz();
+ const start = notizStart;
+ notizStart = null;
+ const task = start && getTask(notizId);
+ if (!task || (task.note || '') === start.note) return;
+ undoSnapshot = start.before;
+ toast('Notiz gespeichert.', true);
+}
+// Schließen, wenn nichts mehr offen ist, wozu das Panel gehört. Immer verzögert: Beim Wechsel vom Textfeld in die Notiz
+// baut sich die Ansicht neu, bevor die Notiz den Cursor hat.
+function syncNotizpanel(wait = 0) {
+ if (!notizId) return;
+ clearTimeout(notizSyncTimer);
+ notizSyncTimer = setTimeout(() => {
+  if (!notizId) return;
+  const lines = plusOpen && plusOpen.id === notizId;
+  const editing = document.querySelector(`#acc .titem.editing[data-id="${CSS.escape(notizId)}"]`);
+  if (!getTask(notizId) || !(lines || editing || notizTyping())) closeNotizpanel();
+ }, wait);
+}
+function closeNotizpanel() {
+ finishNotiz();
+ notizId = null;
+ notizScrollTimers.forEach(clearTimeout);
+ clearNotizPads();
+ const panel = notizPanel();
+ panel.inert = true;
+ panel.classList.remove('on');
+ document.body.classList.remove('npopen');
+}
+/* Das To-Do mit seinen Linien über das Panel scrollen. Erst wenn kein zweiter Tipp mehr kommen kann, sonst rutscht der
+   Text unter dem Finger weg, und noch einmal, wenn die Tastatur da ist (manche Handys melden sie spät). */
+function showNotizItem() {
+ notizScrollTimers.forEach(clearTimeout);
+ const first = Math.max(0, plusTapAt + DOUBLE_TAP_MS - Date.now());
+ notizScrollTimers = [first, first + 300, first + 700].map(ms => setTimeout(scrollNotizItem, ms));
+}
+function clearNotizPads() {
+ notizPads.forEach(el => { el.style.paddingBottom = ''; });
+ notizPads = [];
+}
+function scrollNotizItem() {
+ const item = notizId && !activeDrag && notizItem();
+ if (!item) return;
+ let last = item;
+ while (last.nextElementSibling?.matches('.eline')) last = last.nextElementSibling;
+ const first = item.previousElementSibling?.matches('.eline') ? item.previousElementSibling : item;
+ // offsetHeight statt der Oberkante im Fenster, weil das Panel noch hereinfahren kann
+ const kb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0;
+ const limit = innerHeight - kb - notizPanel().offsetHeight - 8;
+ const hidden = () => Math.ceil(last.getBoundingClientRect().bottom - limit);
+ const page = document.scrollingElement;
+ for (let box = item.parentElement; box; box = box.parentElement) {
+  if (hidden() <= 0) return;
+  const isPage = box === document.body;
+  if (!isPage && !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue;
+  const scroller = isPage ? page : box;
+  // Nicht weiter, als dass die Zeile oben noch ganz zu sehen ist
+  const top = isPage ? 110 : box.getBoundingClientRect().top + 44;
+  const by = Math.min(hidden(), Math.floor(first.getBoundingClientRect().top - top));
+  if (by <= 0) continue;
+  const missing = by - (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop);
+  if (missing > 0 && (isPage || scroller.scrollHeight > scroller.clientHeight)) {
+   box.style.paddingBottom = (parseFloat(getComputedStyle(box).paddingBottom) || 0) + Math.ceil(missing) + 'px';
+   if (!notizPads.includes(box)) notizPads.push(box);
+  }
+  scroller.scrollTop += by;
+  if (isPage) return;
+ }
+}
+window.visualViewport?.addEventListener('resize', () => { if (notizId) showNotizItem(); });
+// Nicht jede Fläche nimmt dem Feld beim Antippen von selbst den Cursor
+document.addEventListener('click', event => {
+ if (notizTyping() && !event.target.closest?.('.npanel')) notizField().blur();
+}, true);
+// App in den Hintergrund: Getipptes gleich sichern
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') saveNotiz(); });

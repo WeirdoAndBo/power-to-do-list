@@ -1,0 +1,33 @@
+/* ============================================================================
+   Gestaltung: Notizpanel am unteren Bildschirmrand (js/app/18-notizpanel.js)
+   Zeigt zum angetippten To-Do die Notiz, ohne Notiz nur eine schmale Zeile „Notiz hinzufügen“.
+   ============================================================================ */
+
+/* ---------- Panel ----------
+   Liegt am Handy über der Schnelleingabe und sieht aus wie sie. Mit Tastatur steht es direkt darüber (--kb). */
+.npanel{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:25;display:flex;align-items:flex-end;gap:8px;
+ padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;
+ background:light-dark(#eceef1,var(--card));box-shadow:0 -4px 18px rgb(0 0 0/.16);
+ transform:translateY(calc(100% + 24px));visibility:hidden;transition:transform .2s ease-out,visibility 0s .2s}
+.npanel.on{transform:none;visibility:visible;transition:transform .2s ease-out}
+/* Desktop: schwebt unten in der Mitte, neben dem runden „+“ bleibt Platz */
+@media(min-width:601px){
+ .npanel{width:min(560px,calc(100% - 200px));margin:0 auto;bottom:16px;padding:8px;border-radius:22px;box-shadow:0 8px 28px rgb(0 0 0/.24)}
+}
+/* Beim Ziehen ist unten Platz zum Ablegen */
+body:is(.dnd,.treedrag) .npanel{visibility:hidden}
+
+/* ---------- Notiz ---------- */
+.npnotiz{flex:1;min-width:0;display:block;min-height:44px;max-height:min(30vh,200px);margin:0;padding:10px 16px;border:0;border-radius:22px;
+ background:light-dark(var(--card),var(--soft));color:var(--ink);font:inherit;font-size:16px;line-height:24px;resize:none;overflow-y:auto;overscroll-behavior:contain}
+.npnotiz::placeholder{color:var(--mute);opacity:1}
+.npnotiz:focus{outline:none}
+/* Haken wie in der Schnelleingabe, nur beim Schreiben */
+.npok{display:none;flex:none;width:36px;height:36px;margin-bottom:4px;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
+.npanel:has(textarea:focus) .npok{display:flex}
+
+/* ---------- Hinweis („Rückgängig“) über dem Panel ---------- */
+body.npopen #toast{bottom:calc(var(--nph,60px) + var(--kb,0px) + 8px)}
+@media(min-width:601px){
+ body.npopen #toast{bottom:calc(var(--nph,60px) + 24px)}
+}

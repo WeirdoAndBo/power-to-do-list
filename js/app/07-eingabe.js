@@ -604,11 +604,14 @@ function startRename(titleEl) {
  });
  const item = titleEl.closest('.titem');
  // auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
- if (item && cardOf(task) && !item.closest('.rnext')) item.classList.add('editing');
+ if (item && cardOf(task) && !item.closest('.rnext')) {
+  item.classList.add('editing');
+  openNotizpanel(task.id, item.style.getPropertyValue('--c'));
+ }
 }
 /* ---------- „+“-Linien an einem To-Do ----------
    Einmal auf den Text tippen zeigt nur die Linien „+ To-Do davor“ (darüber), „+ To-Do danach“ und „+ To-Do parallel“
-   (darunter), zweimal tippen bearbeitet den Text (startRename). Die Linien warten kurz, ob ein zweiter Tipp kommt.
+   (darunter), zweimal tippen bearbeitet den Text (startRename). Mit ihnen kommt unten das Notizpanel (18-notizpanel.js). Die Linien warten kurz, ob ein zweiter Tipp kommt.
    Weg gehen sie nur mit noch einem Tipp auf den Text, einem Tipp woanders hin, Escape oder „Zurück“, nie von allein:
    Wird die Ansicht neu gebaut (z. B. nach einem Abgleich), setzt render() sie wieder ein (restorePlusLines). */
 const PLUS_TAP_MS = 320;
@@ -622,6 +625,7 @@ function hidePlusLines() {
  plusOpen = null;
  const lines = plusLines();
  lines.forEach(line => line.remove());
+ syncNotizpanel();
  return lines.length > 0;
 }
 function tapTodoText(titleEl) {
@@ -643,6 +647,7 @@ function tapTodoText(titleEl) {
 }
 // Nach dem Neubau der Ansicht (render): Linien wieder an dasselbe To-Do
 function restorePlusLines() {
+ syncNotizpanel();
  if (!plusOpen) return;
  const { id, mirror, view } = plusOpen;
  plusOpen = null;
@@ -681,10 +686,11 @@ function showPlusLines(item, titleEl) {
  };
  item.before(line('before', 'To-Do davor'));
  item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
+ openNotizpanel(task.id, item.style.getPropertyValue('--c'));
 }
 // Tipp woanders hin: Linien weg. Erst nach kurzer Wartezeit, damit beim Doppeltippen nichts unter dem Finger wegrutscht.
 document.addEventListener('click', event => {
- if (event.target.closest?.('[data-act="rename"], .eline')) return;
+ if (event.target.closest?.('[data-act="rename"], .eline, .npanel')) return;
  clearTimeout(plusTimer);
  plusOpen = null;
  if (plusLines().length) plusTimer = setTimeout(hidePlusLines, PLUS_TAP_MS);
