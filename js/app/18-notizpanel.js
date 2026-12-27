@@ -14,7 +14,7 @@
    ⋯ steht dann wieder neben dem Textfeld, wenn startRename und startHeadEdit (07) editInPlace ein menu mitgeben. */
 const NOTIZ_CLOSE_MS = 300;  // nach dem Schreiben kurz warten, damit unter dem Finger nichts wegrutscht
 let notizId = null;          // To-Do, dessen Notiz das Panel zeigt (null = zu)
-let notizCard = null;        // Themenkarte, deren Notiz nach einem Tipp auf ihren Kopf offen ist
+let notizCard = null;        // Themenkarte (oder am Desktop Kategorie), die nach einem Tipp auf ihren Kopf offen ist
 let notizCardTimer = null;
 let notizStart = null;       // { note, before } beim Hineintippen, für Escape und „Rückgängig“
 let notizSaveTimer = null;
@@ -41,8 +41,20 @@ function toggleNotizKlein() {
 const notizPanel = () => $('#npanel');
 const notizField = () => $('#npanel textarea');
 const notizTyping = () => !!notizId && document.activeElement === notizField();
-// Das To-Do (oder der Kopf der Themenkarte) im Hauptbereich, zu dem das Panel gerade gehört
+// Am Desktop zeigt das Panel auch Kategorien (19). notizId ist dann „kat|Bereich|Kategorie“ statt der ID eines To-Dos.
+const katKey = (bereichId, kategorieId) => `kat|${bereichId}|${kategorieId}`;
+function notizKat(id) {
+ const [kind, bereichId, kategorieId] = (id || '').split('|');
+ const bereich = kind === 'kat' && getBereich(bereichId);
+ const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
+ return kategorie ? { bereich, kategorie } : null;
+}
+// Wozu das Panel gehört: To-Do, Themenkarte oder Kategorie
+const notizZiel = id => getTask(id) || notizKat(id)?.kategorie;
+// Das To-Do (oder der Kopf der Themenkarte oder Kategorie) im Hauptbereich, zu dem das Panel gerade gehört
 const notizItem = () => {
+ const kat = notizKat(notizId);
+ if (kat) return document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(kat.bereich.id)}"] .col[data-area="${CSS.escape(kat.kategorie.id)}"] > .colhead`);
  const head = document.querySelector(`#acc .tc[data-id="${CSS.escape(notizId || '')}"] > .chd`);
  if (head) return head;
  const sel = `#acc .titem[data-id="${CSS.escape(notizId || '')}"]`;
@@ -64,6 +76,8 @@ function buildNotizpanel() {
  panel.addEventListener('click', event => {
   if (lateTap) {
    lateTap = false;
+   const kat = notizKat(notizCard);
+   if (kat) { startKategorieRename(kat.bereich.id, kat.kategorie.id); return; }
    if (notizCard) { startHeadEdit(notizCard); return; }
    const title = notizItem()?.querySelector('.t[data-act="rename"]');
    if (title) startRename(title);
@@ -99,7 +113,7 @@ function buildNotizpanel() {
  return panel;
 }
 function openNotizpanel(id, color) {
- const task = getTask(id);
+ const task = notizZiel(id);
  if (!task) return;
  clearTimeout(notizSyncTimer);
  const panel = notizPanel() || buildNotizpanel();
@@ -136,7 +150,7 @@ function blendNotiz() {
    Platz unten wiederherstellen, bevor render() die Scroll-Position setzt. Sonst flackert die Liste oder springt. */
 function rebuildNotizItem() {
  if (!notizId) return;
- const item = getTask(notizId) && notizItem();
+ const item = notizZiel(notizId) && notizItem();
  if (item) {
   item.classList.add('npwahl');
   const box = notizScroller(item);
@@ -194,6 +208,23 @@ function tapCardHead(titleEl) {
   openNotizpanel(id, card.style.getPropertyValue('--c'));
  }, PLUS_TAP_MS);
 }
+// Kopf einer Kategorie, nur am Desktop: ein Klick zeigt ihre Einstellungen im Seitenpanel (19), noch einer schließt es
+function tapKatHead(bereichId, kategorieId) {
+ clearTimeout(notizCardTimer);
+ if (!seiteWanted()) return;
+ const id = katKey(bereichId, kategorieId);
+ plusTapAt = Date.now();
+ notizCardTimer = setTimeout(() => {
+  if (!$('#modal').hidden || activeDrag || fokusOpen() || document.querySelector('#acc :is(.editing, .renaming)')) return;
+  if (notizCard === id) { hideCardNotiz(); return; }
+  const kat = notizKat(id);
+  if (!kat) return;
+  notizCard = id;
+  openNotizpanel(id, kat.bereich.color);
+ }, PLUS_TAP_MS);
+}
+// Klick auf den Kopf der Kategorie, die gerade offen ist: Ob er schließt oder bearbeitet, entscheidet tapKatHead
+const onOpenKatHead = target => !!notizKat(notizCard) && !!notizItem()?.contains(target);
 // true = die Notiz einer Themenkarte war offen
 function hideCardNotiz() {
  clearTimeout(notizCardTimer);
@@ -204,7 +235,7 @@ function hideCardNotiz() {
 }
 // Tipp woanders hin. Etwas später als ein Tipp auf ein anderes To-Do wirkt, dann wechselt das Panel nur den Inhalt.
 document.addEventListener('click', event => {
- if (event.target.closest?.('.npanel') || cardHeadText(event.target)) return;
+ if (event.target.closest?.('.npanel') || cardHeadText(event.target) || onOpenKatHead(event.target)) return;
  clearTimeout(notizCardTimer);
  if (!notizCard) return;
  notizCard = null;
@@ -212,9 +243,10 @@ document.addEventListener('click', event => {
 }, true);
 // Text des To-Dos oben im Panel und die Markierung in der Liste, auch nach einem Neubau der Ansicht oder geändertem Text
 function markNotizItem() {
- const task = getTask(notizId);
- const title = shownTitle(task) || (isCard(task) ? cardLabel(task) : '');
- notizPanel().setAttribute('aria-label', `Notiz zu „${title}“`);
+ const task = notizZiel(notizId);
+ const kat = notizKat(notizId);
+ const title = kat ? katName(task) : shownTitle(task) || (isCard(task) ? cardLabel(task) : '');
+ notizPanel().setAttribute('aria-label', kat ? `Kategorie „${title}“` : `Notiz zu „${title}“`);
  $('#npanel .nptitel span').textContent = title;
  document.querySelectorAll('#acc .npwahl').forEach(el => el.classList.remove('npwahl'));
  notizItem()?.classList.add('npwahl');
@@ -278,8 +310,8 @@ function syncNotizpanel(wait = 0) {
   const lines = plusOpen && plusOpen.id === notizId;
   const sel = `[data-id="${CSS.escape(notizId)}"]`;
   const editing = document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
-  const card = notizCard === notizId && document.querySelector(`#acc .tc${sel} > .chd`);
-  if (!getTask(notizId) || !(lines || editing || card || notizTyping() || inSeite())) closeNotizpanel();
+  const card = notizCard === notizId && (notizKat(notizId) ? notizItem() : document.querySelector(`#acc .tc${sel} > .chd`));
+  if (!notizZiel(notizId) || !(lines || editing || card || notizTyping() || inSeite())) closeNotizpanel();
   else markNotizItem();
  }, wait);
 }
@@ -311,7 +343,7 @@ function clearNotizPads() {
 function scrollNotizItem() {
  if (notizId) fitNotizpanel();  // Schrift oder Breite können sich nach dem Öffnen noch geändert haben
  const item = notizId && !activeDrag && notizItem();
- if (!item) return;
+ if (!item || notizKat(notizId)) return;  // der Kopf einer Spalte steht schon oben
  let last = item;
  while (last.nextElementSibling?.matches('.eline')) last = last.nextElementSibling;
  const first = item.previousElementSibling?.matches('.eline') ? item.previousElementSibling : item;

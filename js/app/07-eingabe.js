@@ -56,15 +56,14 @@ function entryPrio(cat, area, backlog, top = false) {
   ...colHeadsIn(cat, area).filter(h => !!h.backlog === backlog)].map(c => c.prio);
  return top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
 }
-// Eine neue Karte in den sichtbaren Teil ihrer Spalte holen: Oben verdeckt sie sonst der Spaltenkopf, unten das feste Feld
+// Eine neue Karte in den sichtbaren Teil ihrer Spalte holen (.colkarten bzw. im Tagesplan .dcards)
 function showEntry(entry) {
  const id = entry.in || entry.id;
  const el = id && [...document.querySelectorAll(`#acc :is(.card, .titem, .colsec, .dhead)[data-id="${CSS.escape(id)}"], #acc .titem[data-id="${CSS.escape(entry.id)}"]`)].find(e => e.offsetParent);
- const box = el?.closest('.dcards, .cat .col');
+ const box = el?.closest('.dcards, .colkarten');
  if (!box) return;
  const edge = box.getBoundingClientRect(), r = el.getBoundingClientRect();
- const head = box.querySelector(':scope > .colhead'), field = box.querySelector(':scope > .colfuss');
- const first = edge.top + (head ? head.offsetHeight : 0) + 10, last = (field ? field.getBoundingClientRect().top : edge.bottom) - 8;
+ const first = edge.top + 10, last = edge.bottom - 8;
  if (r.top < first) box.scrollTop -= first - r.top;
  else if (r.bottom > last) box.scrollTop += Math.min(r.bottom - last, r.top - first);
 }
@@ -417,22 +416,25 @@ function editInPlace(el, o) {
  el.textContent = '';
  el.append(field);
  let finished = false;
+ let icon = o.symbol?.value;    // gewähltes Symbol, gilt wie der Text erst beim Speichern
  const store = () => {
-  const text = field.value.trim();
-  if (text === o.value || (!text && o.empty !== 'allow')) return null;
+  const text = field.value.trim() || (o.empty === 'allow' ? '' : o.value);
+  if (text === o.value && icon === o.symbol?.value) return null;
   undoSnapshot = snapshot();
-  o.save(text);
+  o.save(text, icon);
   save();
   return text;
  };
  const commit = () => {
   if (finished) return null;
   finished = true;
+  closeSymbolMenu();
   return store();
  };
  const finish = keep => {
   if (finished) return;
   finished = true;
+  closeSymbolMenu();
   const text = keep ? store() : null;
   render();
   if (text !== null && o.after) o.after(text);
@@ -447,6 +449,11 @@ function editInPlace(el, o) {
   el.append(b);
   return b;
  };
+ if (o.symbol) {
+  const b = button('mini editsym', symbolHtml(icon), 'Symbol wählen', '', () => toggleSymbolMenu(b, icon, o.symbol.color, next => { icon = next; b.innerHTML = symbolHtml(icon); }));
+  b.setAttribute('aria-haspopup', 'true');
+  el.prepend(b);
+ }
  if (o.menu) {
   const m = o.menu;
   button(m.cls || 'mini linkbtn editpen editdots', ICON_DOTS, m.title || 'Alle Aktionen', m.label, () => { commit(); render(); m.run(); })
@@ -472,6 +479,37 @@ function editInPlace(el, o) {
  field.addEventListener('blur', () => finish(true));
  ['click', 'pointerdown', 'dblclick'].forEach(type => field.addEventListener(type, event => event.stopPropagation()));
  return { field, commit };
+}
+// Symbolauswahl am Knopf links neben dem Namen (Kategorie am Desktop). Das Textfeld behält dabei den Cursor, sonst wäre
+// das Bearbeiten beendet. Deshalb wird das Symbol hier von Hand gewählt, statt den Klick an das Auswahlfeld zu geben.
+let symbolMenu = null;       // { el, stop } solange die Auswahl offen ist
+function closeSymbolMenu() {
+ symbolMenu?.stop.abort();
+ symbolMenu?.el.remove();
+ symbolMenu = null;
+}
+function toggleSymbolMenu(button, icon, color, onPick) {
+ if (symbolMenu) { closeSymbolMenu(); return; }
+ const el = document.createElement('div');
+ el.className = 'symmenu';
+ el.innerHTML = iconPickerHtml(icon, color);
+ el.addEventListener('mousedown', event => event.preventDefault());
+ el.addEventListener('pointerdown', event => event.stopPropagation());
+ el.addEventListener('click', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  const choice = event.target.closest('label');
+  if (!choice) return;
+  onPick(choice.querySelector('input').value);
+  closeSymbolMenu();
+ });
+ document.body.append(el);
+ const at = button.getBoundingClientRect(), box = el.getBoundingClientRect();
+ el.style.left = Math.max(8, Math.min(at.left, document.documentElement.clientWidth - box.width - 8)) + 'px';
+ el.style.top = Math.max(8, Math.min(at.bottom + 6, innerHeight - box.height - 8)) + 'px';
+ symbolMenu = { el, stop: new AbortController() };
+ // Scrollt die Liste darunter, stünde die Auswahl nicht mehr am Knopf
+ document.addEventListener('scroll', event => { if (!el.contains(event.target)) closeSymbolMenu(); }, { capture: true, signal: symbolMenu.stop.signal });
 }
 function startItemEdit(el) {
  const task = getTask(el.dataset.id);
@@ -532,10 +570,10 @@ function startHeadingEdit(el) {
 }
 /* ---------- Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
    Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen (editInPlace, leer = alter Name). */
-function renameInPlace(el, value, label, commit, { onMenu, onDelete } = {}) {
+function renameInPlace(el, value, label, commit, { onMenu, onDelete, symbol } = {}) {
  if (!el || el.querySelector('.renin')) return;
  editInPlace(el, {
-  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit,
+  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit, symbol,
   menu: onMenu && { run: onMenu, cls: 'mini linkbtn editdots' },
   trash: onDelete && { run: onDelete }
  });
@@ -551,11 +589,19 @@ function startBereichRename(id) {
  renameInPlace(el, bereich.name, 'Name des Bereichs', text => { bereich.name = text; },
   { onMenu: () => bereichActions(id), onDelete: () => deleteBereich(id) });
 }
+// Kategorie: Handy mit ⋯ und Mülleimer. Am Desktop nur Symbol und Name, alles andere steht im Seitenpanel (19).
 function startKategorieRename(bereichId, kategorieId) {
+ // Offenes Seitenpanel erst speichern und schließen. Das baut die Ansicht neu, das Feld käme sonst gleich wieder weg.
+ if (seite) { leaveNotizpanel(); setTimeout(() => startKategorieRename(bereichId, kategorieId)); return; }
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  if (!kategorie) return;
  const head = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"] .col[data-area="${CSS.escape(kategorieId)}"] > .colhead h2`);
+ if (seiteWanted()) {
+  renameInPlace(head, kategorie.name, 'Name der Kategorie', (text, icon) => { kategorie.name = text; if (icon !== iconKey(kategorie)) setIcon(kategorie, icon); },
+   { symbol: { value: iconKey(kategorie), color: bereich.color } });
+  return;
+ }
  renameInPlace(head, kategorie.name, 'Name der Kategorie', text => { kategorie.name = text; },
   { onMenu: () => kategorieActions(bereichId, kategorieId),
    onDelete: kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });

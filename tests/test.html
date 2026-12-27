@@ -2501,13 +2501,13 @@ test('1.4.0, Desktop: gleiche Abstände Karte–Karte, letzte Karte–Feld und P
  await pressKey(input, 'Enter');
  doc.activeElement.blur();
  const col = $('.col[data-area="haus"]');
- const cards = [...col.querySelectorAll(':scope > .list.zone > .card')];
+ const cards = [...col.querySelectorAll('.colkarten > .list.zone > .card')];
  expect(cards.length >= 2, 'Zweite Karte fehlt');
  const gap = cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom;
- const last = col.querySelector(':scope > .colnew').getBoundingClientRect().top - cards.at(-1).getBoundingClientRect().bottom;
+ const last = col.querySelector('.colkarten > .colnew').getBoundingClientRect().top - cards.at(-1).getBoundingClientRect().bottom;
  expect(gap >= 8 && gap <= 12 && Math.abs(gap - last) < 1.5, `Abstand Karte–Karte (${gap}) ist nicht gleich letzte Karte–Feld (${last})`);
  const empty = $('.col[data-area="ges"]');
- const space = empty.querySelector(':scope > .colnew').getBoundingClientRect().top - empty.querySelector('.list.zone > .empty').getBoundingClientRect().bottom;
+ const space = empty.querySelector('.colkarten > .colnew').getBoundingClientRect().top - empty.querySelector('.list.zone > .empty').getBoundingClientRect().bottom;
  expect(Math.abs(space - gap) < 1.5, `Abstand Platzhalter–Feld (${space}) ist nicht gleich Karte–Karte (${gap})`);
 });
 test('1.3.0, Desktop: Feld „+ Neues To-Do“ am Spaltenende, neue Kategorie zwischen Spalten und am Ende', async () => {
@@ -2693,7 +2693,7 @@ test('Handy 1.1.2: Name oben nur bei zugeklappten Bereichen, Kategorie in der Sp
   expect(!$$('#acc>.catbar').some(b => b.offsetParent !== null), 'Andere Bereiche stehen unter dem offenen');
   // 1.1.3: Name der Kategorie oben in der Spalte, bleibt beim Scrollen stehen; „Heute“ nur im Kartenkopf
   const head = $('#cols>.col>.colhead');
-  expect(head && head.offsetParent !== null && win.getComputedStyle(head).position === 'sticky', 'Name der Kategorie steht nicht fest oben in der Spalte');
+  expect(head && head.offsetParent !== null && !head.closest('.colkarten') && head.parentElement.querySelector(':scope > .colkarten'), 'Name der Kategorie steht nicht fest oben in der Spalte');
   expect(!$$('.today').some(x => /heute/i.test(x.textContent)), 'Am Planungsschalter steht noch „Heute“');
   const col = $('#cols>.col').getBoundingClientRect(), bar = $('#qbar').getBoundingClientRect();
   expect(col.bottom >= bar.top, 'Zwischen Spalte und Leiste unten ist eine Lücke');

@@ -175,8 +175,8 @@
  .daynewin::placeholder{color:var(--mute);font-weight:600}
  .colnew.daynew:focus-within .cnplus{color:var(--ink)}
  /* Die Liste reicht 10px unter die letzte Karte (dort kann man noch etwas ablegen), der Rest ist Abstand zum Feld */
- #acc .cat.open .col>.colnew{margin:calc(var(--colgap) - 10px) 0 12px}
- /* Feld am Spaltenende: Klick auch aufs „+“ setzt den Cursor (label); der Haken rechts kommt beim Tippen dazu */
+ #acc .cat.open .colkarten>.colnew{margin:calc(var(--colgap) - 10px) 0 12px}
+ /* Feld am Spaltenende: Klick neben den Text setzt den Cursor (focusFieldOnClick in js/app/06-navigation.js); der Haken rechts kommt beim Tippen dazu */
  .colnew .cnok{display:none;flex:none;width:32px;height:32px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--on,#fff);color:var(--c);margin-right:-2px}
  .colnew .cnok svg{display:block}
  /* Desktop: das „+“ am Spaltenende ist ein dezenter Knopf, gestrichelt wie das Feld */
@@ -189,15 +189,13 @@
  .colnew:focus-within:has(.cnplus:focus){background:color-mix(in srgb,var(--on,#fff) 20%,transparent);color:var(--on,#fff);border:1.5px dashed color-mix(in srgb,var(--on,#fff) 50%,transparent);box-shadow:none}
 }
 /* Spalte der Übersicht länger als der Bildschirm: Das Feld steht fest an ihrem unteren Rand (pinColumnFields in
-   js/app/06-navigation.js), die Karten scrollen dahinter durch. Dafür liegt es in einem Streifen (.colfuss) in der Farbe der Spalte
-   (--grund), oben mit derselben Linie wie unter dem Spaltenkopf. --fabraum = Platz für den runden „+“-Knopf daneben. */
+   js/app/06-navigation.js), nur die Karten darüber scrollen. Dafür liegt es in einem Streifen (.colfuss) unter dem scrollenden Teil
+   (.colkarten), oben mit derselben Linie wie unter dem Spaltenkopf. --fabraum = Platz für den runden „+“-Knopf daneben. */
 @media(min-width:601px){
- #acc .cat.open .col:has(>.colfuss){padding-bottom:0}
- .colfuss{position:sticky;bottom:0;z-index:9;margin:10px -10px 0;padding:8px calc(10px + var(--fabraum,0px)) 10px 10px;background:var(--grund);border-top:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
+ #acc .cat.open .col:has(>.colfuss)>.colkarten{padding-bottom:10px}
+ .colfuss{flex:none;margin:0 -10px;padding:8px calc(10px + var(--fabraum,0px)) 10px 10px;border-top:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
  .colbib>.colfuss{margin-left:calc(-8px - var(--spine));padding-left:calc(8px + var(--spine))}
  #acc .cat.open .colfuss>.colnew{margin:0}
- /* Mit Tab Angesteuertes bleibt nicht hinter Spaltenkopf oder Streifen stecken */
- .col:has(>.colfuss) :is(.list,details) :is(button,input,textarea,summary,[tabindex]){scroll-margin:50px 0 70px}
 }
 body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 @media(min-width:601px){

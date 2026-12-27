@@ -706,15 +706,16 @@ function colHeadHtml(head, color) {
 // Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).
 // Ist die Spalte länger als der Bildschirm, steht das Feld fest an ihrem unteren Rand (pinColumnFields).
-// Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen steht
+// Kein <label>: Das gäbe einen Klick neben das Textfeld an seinen ersten Knopf weiter, das „+“. Den Cursor setzt dort
+// focusFieldOnClick (06). Beim Tippen steht
 // der Text oben, darunter das „+“ und rechts ein Haken (macht dasselbe wie Enter), wie bei der Schnelleingabe.
 // Haken einer Eingabe: tippen = unten einfügen, lange drücken = wählen (openPlaceMenu)
 const OK_LABEL = 'aria-label="Eintragen (lange drücken: oben oder unten einfügen)" title="Eintragen · lange drücken: oben oder unten"';
 function colNewHtml(bereich, kategorie) {
- return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
+ return `<div class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
   + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'}" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'} in ${esc(kategorie.name || bereich.name)}">`
-  + `<button type="button" class="cnok" data-act="cnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></label>`;
+  + `<button type="button" class="cnok" data-act="cnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></div>`;
 }
 // Was auf derselben Karte steht und für denselben Tag geplant ist, gehört im Tagesplan zusammen
 const dayMateKey = task => task.in + '|' + shownDayOf(task);
@@ -965,10 +966,10 @@ function packageCardHtml({ card, todos }, waiting, n, later) {
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
 // ausgeblendet (CSS), dort schreibt die Schnelleingabe unten in den Tag, der gerade zu sehen ist (shownPlanDay).
 function dayNewHtml(key, title) {
- return `<label class="colnew daynew" style="--c:${GRAY}">${kindButtonHtml('cnplus', 'day:' + key)}`
+ return `<div class="colnew daynew" style="--c:${GRAY}">${kindButtonHtml('cnplus', 'day:' + key)}`
   + `<input class="daynewin" data-day="${key}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="Neues To-Do im Tagesplan für ${esc(title)}">`
-  + `<button type="button" class="cnok" data-act="dnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></label>`;
+  + `<button type="button" class="cnok" data-act="dnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></div>`;
 }
 // Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
 // Lang (breite Fenster): „Samstag, 6. bis Montag, 8. Dezember“. Kurz (Handy, passt in den Kopf): „Sa 6. – Mo 8.12.“.
@@ -1074,10 +1075,10 @@ function bereichOpenHtml(bereich, primary = true) {
    ? `<button class="colgrip" data-cat="${bereich.id}" data-s="${kategorie.id}" aria-label="Kategorie ${esc(kategorie.name)} verschieben, mit Pfeil links oder rechts">${ICON_GRIP}</button>`
    : '';
   const columnHead = bereich.subs.length
-   ? `<div class="colhead">${isBibKategorie(kategorie) ? `<span class="colspine">${ICON_BOOKS}</span>` : ''}${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2></div>`
+   ? `<div class="colhead">${isBibKategorie(kategorie) ? `<span class="colspine">${ICON_BOOKS}</span>` : ''}${columnGrip}<h2 data-id="${kategorie.id}" style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2></div>`
    : '';
   const content = cardColumnHtml(bereich, kategorie);
-  return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}${isBibKategorie(kategorie) ? ' colbib' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
+  return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}${isBibKategorie(kategorie) ? ' colbib' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}<div class="colkarten">${content}</div></section>`;
  }).join('')
   // Handy : nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
   + (bereich.id ? `<section class="col coladd" aria-label="Neue Kategorie"><button class="addcol" data-act="newsub" data-id="${bereich.id}">`
@@ -1092,6 +1093,11 @@ function bereichOpenHtml(bereich, primary = true) {
 }
 
 /* ---------- Seite aufbauen ---------- */
+// Wie weit die Karten jeder Spalte gescrollt sind (.colkarten; der Platzhalter „Neue Kategorie“ hat keine)
+const columnTops = cols => cols ? [...cols.children].map(col => col.querySelector('.colkarten')?.scrollTop || 0) : [];
+function setColumnTops(cols, tops) {
+ [...cols.children].forEach((col, i) => { if (tops[i]) col.querySelector('.colkarten')?.scrollTo(0, tops[i]); });
+}
 /* Desktop: Die Übersicht bleibt stehen, wo man sie hingescrollt hat. Gemerkt wird der oberste sichtbare Bereich
    (offen oder zugeklappt) und wie weit sein Rand unter dem oberen Fensterrand steht. Neu aufbauen (render),
    der Wechsel Heute → Übersicht und Neuladen (auch das automatische nach einem Update) stellen genau das wieder her.
@@ -1195,12 +1201,12 @@ function render(keepKindMenu = false) {
  const openBereich = bereiche.find(b => b.id === state.openCat);
  currentColumn = Math.max(0, Math.min(currentColumn, columnsOf(openBereich).length - 1));
  const scrollBefore = $('#cols')?.scrollLeft || 0;
- // Spalten scrollen in sich (Höhe = Bildschirm): senkrechte Position jeder Spalte merken
- const columnScrollBefore = [...document.querySelectorAll('#cols > .col')].map(col => col.scrollTop);
+ // Die Karten einer Spalte scrollen in sich (Höhe = Bildschirm): senkrechte Position jeder Spalte merken
+ const columnScrollBefore = columnTops($('#cols'));
  // Desktop: weitere offene Bereiche behalten ihre Scroll-Positionen ebenfalls
  const otherScroll = new Map([...document.querySelectorAll('#acc .cat.open[data-cat]')].map(section => {
   const sectionCols = section.querySelector('.cols');
-  return [section.dataset.cat, { left: sectionCols ? sectionCols.scrollLeft : 0, tops: sectionCols ? [...sectionCols.children].map(col => col.scrollTop) : [] }];
+  return [section.dataset.cat, { left: sectionCols ? sectionCols.scrollLeft : 0, tops: columnTops(sectionCols) }];
  }));
  // Wo die Übersicht gerade steht (frisch gemessen; kommt man aus „Heute“, gilt das zuletzt Gemerkte)
  const anchorNow = measureScrollAnchor();
@@ -1214,7 +1220,7 @@ function render(keepKindMenu = false) {
   const before = otherScroll.get(sectionCols.closest('.cat').dataset.cat);
   if (!before) return;
   sectionCols.scrollLeft = before.left;
-  [...sectionCols.children].forEach((col, i) => { if (before.tops[i]) col.scrollTop = before.tops[i]; });
+  setColumnTops(sectionCols, before.tops);
  });
  // Seitliche Position der Spalten wiederherstellen (gleicher Bereich) oder zur aktuellen Spalte springen
  const cols = $('#cols');
@@ -1222,12 +1228,12 @@ function render(keepKindMenu = false) {
   fitColumns();
   if (lastRenderedBereich === state.openCat) {
    cols.scrollLeft = scrollBefore;
-   [...cols.children].forEach((col, i) => { if (columnScrollBefore[i]) col.scrollTop = columnScrollBefore[i]; });
+   setColumnTops(cols, columnScrollBefore);
   } else if (otherScroll.has(state.openCat)) {
    // Desktop: war schon offen (als weiterer Bereich), also bleibt alles, wie es war
    const before = otherScroll.get(state.openCat);
    cols.scrollLeft = before.left;
-   [...cols.children].forEach((col, i) => { if (before.tops[i]) col.scrollTop = before.tops[i]; });
+   setColumnTops(cols, before.tops);
   } else if (currentColumn) {
    const column = cols.children[currentColumn];
    if (column) cols.scrollLeft = column.offsetLeft - cols.offsetLeft;

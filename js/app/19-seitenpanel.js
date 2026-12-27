@@ -4,6 +4,8 @@
    Nur am Desktop: Statt des Notizpanels unten fährt nach einem Klick auf den Text eines To-Dos (oder den Kopf einer
    Themenkarte) rechts ein Panel über die volle Höhe herein, mit Notiz und allen Einstellungen auf einen Blick. Am Handy
    bleibt das Notizpanel unten.
+   Genauso kommt es nach einem Klick auf den Kopf einer Kategorie, mit ihren Einstellungen (kategorieActions in 11, geöffnet
+   von tapKatHead in 18). Doppelklick bearbeitet dort nur Name und Symbol an Ort und Stelle (startKategorieRename in 07).
    Es ist dasselbe Element #npanel (18) mit der Klasse .npseitig. Wann es auf- und zugeht, entscheidet weiter Teil 18. Der
    Inhalt ist das Overlay hinter ⋯ (itemOverlay in 11), nur läuft es hier in runSeite statt in einem Popup. Die Liste
    daneben bleibt bedienbar und macht dem Panel Platz (css/seitenpanel.css).
@@ -11,7 +13,8 @@
    daneben). Nur „Abbrechen“ und Escape verwerfen. Weil sich die Liste nebenbei ändern kann, wird das Panel vor dem
    Speichern aus dem aktuellen Stand neu gebaut und bekommt nur die selbst geänderten Felder zurück (rebuildSeite).
    Zum Ausbauen: diese Datei, css/seitenpanel.css, ihre Einträge in index.html und sw.js,
-   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 11 (itemOverlay), 15 (ANL_SET_DESK), 18 und
+   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startKategorieRename), 11 (itemOverlay, kategorieActions), 13 (tapKatHead), 15 (ANL_SET_DESK),
+   18 (auch „kat“) und
    tests/test.html (SEITE_KEY) entfernen. Dann ist überall wieder das Notizpanel unten. */
 // 'aus' in diesem Schlüssel = am Desktop das Notizpanel unten (für die Tests, die es dort prüfen)
 const SEITE_KEY = 'powerliste-seitenpanel';
@@ -79,7 +82,7 @@ function onSeiteKey(event) {
  if (event.target.dataset.enter) event.currentTarget.querySelector(event.target.dataset.enter)?.click();
  else endSeite('ok');
 }
-// Panel mit einem Knopf darin verlassen: '' = verwerfen, sonst wie im Overlay ('ok', 'delall', 'delkeep', 'fokus')
+// Panel mit einem Knopf darin verlassen: '' = verwerfen, sonst wie im Overlay ('ok', 'delall', 'delkeep', 'fokus', 'dup:1' …)
 function endSeite(value) {
  if (value) { rebuildSeite(); seite?.close(value); } else seite?.close('still');
  leaveNotizpanel();
@@ -101,11 +104,13 @@ function setSeiteField(form, name, value) {
  else if (!field.matches('select') || [...field.options].some(o => o.value === value && !o.disabled)) field.value = value;
  return field;
 }
+// Felder der Art stellt das Menü oben um (To-Do bzw. Kategorie)
+const isKind = name => name === 'kind' || name === 'katart';
 // Neu aus dem aktuellen Stand der Liste. Eigene Änderungen, Aufgeklapptes, Scroll-Position und Cursor bleiben.
 function rebuildSeite() {
  if (!seite) return;
  const { id, form: old } = seite;
- if (!getTask(id)) { seite.close('still'); return; }
+ if (!notizZiel(id)) { seite.close('still'); return; }
  const changes = seiteChanges();
  const open = [...old.querySelectorAll('.acc:has(>.acch[aria-expanded=true])')].map(el => el.dataset.sec);
  const top = old.scrollTop;
@@ -117,11 +122,11 @@ function rebuildSeite() {
  const { form, handlers } = seite;
  // Zuerst mit den Folgen jeder Änderung (z. B. andere Kategorien nach neuem Bereich), dann noch einmal nur die Werte
  changes.forEach(([name, value]) => {
-  if (name === 'kind') { const pick = form.querySelector(`[data-ov=kindpick][data-kind="${value}"]`); if (pick) handlers.kindpick(pick, form); return; }
+  if (isKind(name)) { const pick = form.querySelector(`[data-ov=kindpick][data-kind="${value}"]`); if (pick) handlers.kindpick(pick, form); return; }
   setSeiteField(form, name, value)?.dispatchEvent(new Event('change', { bubbles: true }));
  });
  changes.forEach(([name, value]) => {
-  const field = name !== 'kind' && setSeiteField(form, name, value);
+  const field = !isKind(name) && setSeiteField(form, name, value);
   if (name === 'note' && field) showNoteLinks(field.parentElement, value);
  });
  ovKindMenuOpen(form, false);
@@ -145,12 +150,15 @@ function rebuildSeite() {
 // ---- Öffnen und Schließen (aufgerufen aus Teil 18) ----
 // Woran man merkt, dass sich an dem Gezeigten etwas geändert hat
 function seiteKey(id) {
+ const kat = notizKat(id);
+ if (kat) return JSON.stringify([state.cats, allTasks().filter(t => isIn(t, kat.bereich.id, kat.kategorie.id)).length]);
  const task = getTask(id), card = cardOf(task);
  return JSON.stringify([task, card, state.cats, state.tags, allCards().filter(isTheme).map(c => [c.id, c.t, c.done]),
   task.needs.map(getTask), allTasks().filter(t => t.needs.includes(id)), state.headSets]);
 }
 function showSeite(id) {
- itemOverlay(id, '', runSeite);
+ const kat = notizKat(id);
+ if (kat) kategorieActions(kat.bereich.id, kat.kategorie.id, '', runSeite); else itemOverlay(id, '', runSeite);
  if (seite) seite.key = seiteKey(id);
 }
 function openSeite() {
@@ -185,11 +193,12 @@ function settleSeite(before, place) {
  const now = place();
  const item = notizItem();
  if (before === undefined || now === undefined) return;
- (notizScroller(item) || document.scrollingElement).scrollTop += now - before;
+ // Der Kopf einer Kategorie steht in seiner Spalte fest, ihn verschiebt nur die Seite
+ (!item.matches('.colhead') && notizScroller(item) || document.scrollingElement).scrollTop += now - before;
 }
 // Nach jedem Neubau der Ansicht: nur neu bauen, wenn sich etwas an diesem To-Do geändert hat
 function refreshSeite() {
- if (!seite || seitePressed || !getTask(seite.id) || seite.key === seiteKey(seite.id)) return;
+ if (!seite || seitePressed || !notizZiel(seite.id) || seite.key === seiteKey(seite.id)) return;
  rebuildSeite();
 }
 // Geändertes übernehmen wie mit „Fertig“, sonst nichts tun
@@ -210,7 +219,7 @@ function closeSeite() {
 function keepSeite() {
  if (!seite || !seiteChanges().length) return;
  saveSeite();
- setTimeout(() => { if (notizId && !seite && getTask(notizId) && document.body.classList.contains('npseitig')) showSeite(notizId); });
+ setTimeout(() => { if (notizId && !seite && notizZiel(notizId) && document.body.classList.contains('npseitig')) showSeite(notizId); });
 }
 const inSeite = () => !!seite && seite.form.contains(document.activeElement);
 document.addEventListener('pointerdown', event => {

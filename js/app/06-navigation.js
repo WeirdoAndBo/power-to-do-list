@@ -353,26 +353,29 @@ function fitColumns() {
  document.documentElement.style.setProperty('--colmax', Math.max(300, Math.round(room)) + 'px');
 }
 /* Desktop: Passt der Inhalt einer Spalte nicht auf einmal hinein, steht ihr Feld „Neues To-Do“ fest an ihrem unteren
-   Rand (im Streifen .colfuss, Aussehen in css/eingabe.css), auch wenn Backlog oder Erledigtes offen ist. Dafür rückt es ans Ende der
-   Spalte. Sonst steht es wie immer direkt unter den Karten. Nicht, solange man darin tippt (Umhängen nähme den Cursor). */
+   Rand (im Streifen .colfuss, Aussehen in css/eingabe.css), auch wenn Backlog oder Erledigtes offen ist. Dafür rückt es aus dem
+   scrollenden Teil (.colkarten) heraus darunter. Sonst steht es wie immer direkt unter den Karten. Nicht, solange man darin tippt (Umhängen nähme den Cursor). */
 function pinColumnFields() {
- const columns = [...document.querySelectorAll('#acc .cat.open .cols > .col:not(.coladd)')].map(col => ({ col, field: col.querySelector('.colnew') }))
+ const columns = [...document.querySelectorAll('#acc .cat.open .cols > .col:not(.coladd)')].map(col => ({ col, cards: col.querySelector('.colkarten'), field: col.querySelector('.colnew') }))
   .filter(({ field }) => field && !field.contains(document.activeElement));
- columns.forEach(c => { c.long = !isNarrow() && c.col.scrollHeight - parseFloat(getComputedStyle(c.col).paddingBottom) > c.col.clientHeight - 8; });
- columns.forEach(({ col, field, long }) => {
+ columns.forEach(c => {
+  const fixed = [':scope > .colhead', ':scope > .colfuss'].reduce((sum, part) => sum + (c.col.querySelector(part)?.offsetHeight || 0), 0);
+  c.long = !isNarrow() && fixed + c.cards.scrollHeight - parseFloat(getComputedStyle(c.cards).paddingBottom) > c.col.clientHeight - 8;
+ });
+ columns.forEach(({ col, cards, field, long }) => {
   const foot = field.closest('.colfuss');
   if (!!foot === long) return;
-  const top = col.scrollTop;
+  const top = cards.scrollTop;
   if (long) {
    const strip = document.createElement('div');
    strip.className = 'colfuss';
    strip.append(field);
    col.append(strip);
   } else {
-   col.querySelector(':scope > .list').after(field);
+   cards.querySelector(':scope > .list').after(field);
    foot.remove();
   }
-  col.scrollTop = top;
+  cards.scrollTop = top;
  });
 }
 // Der runde „+“-Knopf liegt rechts unten über den Spalten: Ein festes Feld endet links von ihm (--fabraum)
@@ -459,12 +462,19 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 function keepFocusOnFieldButtons(event) {
  if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu, .fabok, .cnok, .cnplus, .fabplus, .kindmenu')) event.preventDefault();
  // Freie Fläche im aufgeklappten Feld (neben „+“ und Haken) genauso
- else if (event.target.matches?.('.qfield, .fabfield')) event.preventDefault();
+ else if (event.target.matches?.(ENTRY_BOXES)) event.preventDefault();
 }
+// Klick auf die freie Fläche eines Eingabefelds setzt den Cursor hinein. Hier landet auch der Klick ins Textfeld selbst,
+// wenn das Feld beim Drücken aufklappt und der Text unter der Maus wegrutscht (Feld fest am unteren Rand der Spalte).
+function focusFieldOnClick(event) {
+ if (event.target.matches?.(ENTRY_BOXES)) event.target.querySelector(ENTRY_FIELDS)?.focus({ preventScroll: true });
+}
+document.addEventListener('click', focusFieldOnClick);
 /* Eingaben für neue To-Dos sind aufgeklappt (.fopen: Text oben, darunter „+“ und Haken), solange der Cursor darin
    steht, und klappen zu, sobald man woanders hintippt, auch mit halb getipptem Text. Zugeklappt wird erst nach dem
    Loslassen: Sonst rutscht beim Drücken weg, was unter dem Feld steht, und der Klick geht daneben. */
 const ENTRY_FIELDS = '#qin, .fabin, .colnewin, .daynewin';
+const ENTRY_BOXES = '.qfield, .fabfield, .colnew';  // die Felder drumherum, mit „+“ und Haken
 let pointerIsDown = false;
 function syncOpenFields() {
  document.querySelectorAll(ENTRY_FIELDS).forEach(input => {
@@ -678,17 +688,17 @@ function setHot(spot) {
  document.querySelectorAll('.rowins').forEach(el => { el.hidden = true; });
  hot = spot || null;
  if (!spot) return;
- const col = spot.col;
- let line = col.querySelector(':scope > .rowins');
+ const cards = spot.col.querySelector('.colkarten');
+ let line = cards.querySelector(':scope > .rowins');
  if (!line) {
   line = document.createElement('button');
   line.type = 'button';
   line.className = 'rowins';
   line.tabIndex = -1;
   line.innerHTML = '<i><span aria-hidden="true">+</span><b></b></i>';
-  col.append(line);
+  cards.append(line);
  }
- const box = col.getBoundingClientRect();
+ const box = cards.getBoundingClientRect();
  line.hidden = false;
  line.classList.toggle('onbg', spot.kind === 'root');
  line.dataset.act = spot.kind === 'root' ? 'rowroot' : 'hline';
@@ -697,9 +707,9 @@ function setHot(spot) {
  line.rootButton = spot.ins || null;
  line.querySelector('b').textContent = spot.kind === 'root' ? '' : spot.label;
  line.setAttribute('aria-label', spot.aria);
- line.style.left = (spot.x0 - box.left - col.clientLeft + col.scrollLeft) + 'px';
+ line.style.left = (spot.x0 - box.left) + 'px';
  line.style.width = Math.max(40, spot.x1 - spot.x0) + 'px';
- line.style.top = (spot.y - box.top - col.clientTop + col.scrollTop) + 'px';
+ line.style.top = (spot.y - box.top + cards.scrollTop) + 'px';
 }
 // Linie an einem To-Do auf einer Karte: davor / danach / parallel (null = Maus ist auf dem To-Do selbst)
 function rowSpot(col, card, event) {
@@ -879,7 +889,7 @@ function deskHover(event) {
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;
  if (target.closest('.rowins')) return;
- // Unter dem festen Eingabefeld liegen Karten, dort geht keine Linie auf
+ // Am festen Eingabefeld geht keine Linie auf
  if (target.closest('.colfuss')) { setHot(null); return; }
  // Über gespiegelten To-Dos keine „+“-Linien
  if (target.closest('.titem.mirror')) { setHot(null); return; }
