@@ -130,6 +130,14 @@ function repText(rep, long = false) {
  const date = dateOfKey(last);
  return `${what}, bis ${WEEKDAY_NAMES[weekdayOfKey(last)]} ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear() === planDate(0).getFullYear() ? '' : date.getFullYear()}`;
 }
+// Kurz für den Kopf einer Themenkarte: „täglich“, „montags“, „Di • Do • Sa“, „jeden 2. Tag“
+const WEEKDAY_ADVERBS = ['montags', 'dienstags', 'mittwochs', 'donnerstags', 'freitags', 'samstags', 'sonntags'];
+function repDaysText(rep) {
+ if (repEvery(rep) > 1) return `jeden ${repEvery(rep)}. Tag`;
+ if (isDaily(rep)) return 'täglich';
+ const days = [...rep.days].sort();
+ return days.length === 1 ? WEEKDAY_ADVERBS[days[0]] : days.map(d => WEEKDAY_NAMES[d]).join(' • ');
+}
 // Öffnet wiederholte To-Dos am nächsten fälligen Tag wieder und legt sie an fälligen Tagen in den Tagesplan.
 // Gibt true zurück, wenn sich etwas geändert hat (dann speichern und neu zeichnen).
 // Wiederholte Themenkarten (card.rep) kommen danach dran: Am fälligen Tag ist die Karte wieder offen und

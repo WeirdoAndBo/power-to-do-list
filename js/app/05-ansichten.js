@@ -57,9 +57,9 @@ const dueLabelHtml = task => isTimed(task) && state.view !== 'heute'
  ? `<small class="duelbl${task.due <= todayKey() ? ' duenow' : ''}">${ICON_CLOCK_TINY}${esc(dueText(task.due))}</small>` : '';
 const ICON_CLOCK_TINY = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>';
 const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
-// Wiederholte Themenkarte, auf der noch etwas offen ist: kleine Pfeile unter dem Namen (wie das Datum bei getimten).
-// Ist nichts mehr offen, steht dafür der Abhak-Knopf mit den Pfeilen vorn im Kopf.
-const repeatLabelHtml = card => `<small class="duelbl replbl" role="img" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${ICON_REPEAT_TINY}</small>`;
+// Wiederholte Themenkarte: kleine Pfeile und die Tage unter dem Namen (wie das Datum bei getimten). Ist nichts mehr
+// offen, steht der Abhak-Knopf mit den Pfeilen vorn im Kopf, unter dem Namen dann nur die Tage (withIcon = false).
+const repeatLabelHtml = (card, withIcon) => `<small class="duelbl replbl" role="img" aria-label="Wiederholt sich: ${esc(repText(card.rep))}" title="${esc(repText(card.rep, true))}">${withIcon ? ICON_REPEAT_TINY : ''}${esc(repDaysText(card.rep))}</small>`;
 /* Fortschrittsring einer Liste (Progress Ring). Eine gestrichelte Kreislinie mit so vielen Strichen, wie die
    Liste Punkte hat; abgehakte Punkte sind farbig gefüllt, im Uhrzeigersinn ab oben. In der Mitte steht leicht
    durchsichtig ein Listensymbol. Ab RING_MAX_DASHES Punkten wären die Striche zu kurz: dann ein durchgehender Ring,
@@ -579,7 +579,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  // Solange noch etwas offen ist, zeigen die das klein unter dem Namen (repeatLabelHtml, dueLabelHtml).
  const headCheck = listHead && (open.length || !isRepeating(card)) ? listRingHtml(card, color, all.length, doneCount, !open.length)
   : !open.length ? checkButtonHtml(card, color) : '';
- const headLabel = open.length && isRepeating(card) ? repeatLabelHtml(card) : dueLabelHtml(card);
+ const headLabel = isRepeating(card) ? repeatLabelHtml(card, !headCheck.includes('repsvg')) : dueLabelHtml(card);
  // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
  const title = hasHead(card)
   ? `<span class="t" data-act="hren" data-id="${card.id}" tabindex="0" role="button" title="Doppelt tippen: Kopf bearbeiten">${linkText(shownTitle(card))}</span>`
