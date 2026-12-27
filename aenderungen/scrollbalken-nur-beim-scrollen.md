@@ -1,0 +1,2 @@
+stufe: fix
+- **Scrollbalken am Desktop nur beim Scrollen, ab {version}**: In Spalten, Popups und überall sonst, wo gescrollt wird, steht am Computer (vor allem unter Windows) kein dauerhafter Scrollbalken mehr. Beim Scrollen erscheint ein schmaler, blasser Strich und verschwindet kurz danach wieder. Nur die Notiz im Notizpanel zeigt ihren Balken weiterhin immer, damit man sieht, dass sie weitergeht.

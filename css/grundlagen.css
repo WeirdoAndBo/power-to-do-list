@@ -109,6 +109,26 @@ button{cursor:pointer;border:0;background:none;padding:0}
  *{scrollbar-width:none!important}
  ::-webkit-scrollbar{display:none!important}
 }
+/* Desktop: Der Scrollbalken ist nur zu sehen, während gescrollt wird (.rollt, markScrolling() in js/app/06-navigation.js),
+   als schmaler, blasser Strich ohne Schiene. Sein Platz bleibt immer frei, damit beim Einblenden nichts verrutscht, und
+   ist breiter als der Strich, damit die Maus ihn gut trifft. Gilt für alles, was scrollt. Hier kein scrollbar-width
+   oder scrollbar-color setzen: Damit ignorieren Chrome und Edge die eigenen Maße.
+   Firefox kennt ::-webkit-scrollbar nicht und bekommt dasselbe über scrollbar-width und scrollbar-color. */
+@media(min-width:601px) and (hover:hover){
+ *{--rollfarbe:color-mix(in srgb,currentColor 32%,transparent)}
+ ::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+ ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+ /* Neben der festen Kopfzeile läuft deren Farbe im freien Platz bis zum Fensterrand weiter.
+    Chrome nimmt für den Balken der Seite die Regeln von body, .rollt steht aber an html. */
+ body::-webkit-scrollbar-track{background:linear-gradient(var(--leiste) var(--topbar),transparent 0)}
+ ::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:5px;background:transparent content-box}
+ :is(.rollt,.rollt>body)::-webkit-scrollbar-thumb{background-color:var(--rollfarbe)}
+ :is(.rollt,.rollt>body)::-webkit-scrollbar-thumb:is(:hover,:active){border-width:2px}
+ @supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:thin;scrollbar-color:transparent transparent}
+  .rollt{scrollbar-color:var(--rollfarbe) transparent}
+ }
+}
 
 /* ---------- Hilfsklassen ----------
    .wide/.narrow: Text nur am Desktop bzw. nur am Handy (wideNarrow() in js/app/05-ansichten.js). .noanim: Einstellung
