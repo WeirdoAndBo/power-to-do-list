@@ -295,12 +295,38 @@ function carryClearMoment(now = Date.now()) {
 // deren Tag vorbei ist. Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
 // Danach kommen wiederholte To-Dos, die heute dran sind, wieder (offen) in den Tagesplan (applyRepeats).
 // repeatedOnNewDay = true, wenn sich dabei etwas geändert hat (dann neu zeichnen).
+// before = Liste dieses Geräts vor einem Abgleich (nur aus applyState), siehe clearIncomingPast.
+// Alles hier ändert die App von selbst, deshalb save(true): Abgehaktes von einem anderen Gerät geht vor.
 let repeatedOnNewDay = false;
-function startNewDayIfNeeded() {
+function startNewDayIfNeeded(before = null) {
  const hadOpenToday = clearPastDays();
+ if (before) clearIncomingPast(before);
  repeatedOnNewDay = applyRepeats();
- if (repeatedOnNewDay) save();
+ if (repeatedOnNewDay) save(true);
  return hadOpenToday;
+}
+// Der Abgleich kann To-Dos bringen, die noch im Tagesplan eines vergangenen Tages stehen, weil das andere Gerät den
+// Tageswechsel noch nicht erlebt hat. Dieses Gerät hat ihn schon hinter sich (clearCheck) und holt ihn für sie nach.
+// Was hier schon vorher so im Tagesplan stand, bleibt unberührt.
+function clearIncomingPast(before) {
+ const now = Date.now(), today = todayKey(now);
+ const moment = carryOver() ? carryClearMoment(now) : lastClearMoment(now);
+ const keep = moment ? firstDayKept(moment) : '';
+ Object.values(state.tasks).forEach(task => {
+  const old = before.tasks[task.id];
+  if (!task.today || (old && old.today && old.todayDay === task.todayDay)) return;
+  const day = task.todayDay || '';
+  if (day < keep || (carryOver() && task.done && day < today)) { task.today = false; task.todayDay = null; }
+  else if (carryOver() && day < today) task.todayDay = today;
+ });
+}
+// Erster Tag, der beim Leeren stehen bleibt. Bei „Wochentag 23:59 Uhr“ ist das der Folgetag.
+function firstDayKept(moment) {
+ if (heuteClear() !== 'weekly') return todayKey(moment);
+ const next = new Date(moment);
+ next.setHours(12, 0, 0, 0);
+ next.setDate(next.getDate() + 1);
+ return dayKeyOf(next);
 }
 function clearPastDays() {
  const now = Date.now();
@@ -319,16 +345,13 @@ function clearPastDays() {
     if (task.done) { task.today = false; task.todayDay = null; } else task.todayDay = today;
    });
    state.clearCheck = now;
-   save();
+   save(true);
    return false;
   }
   state.clearCheck = now;
   return false;
  }
- // Stehen bleibt, was ab dem Tag nach dem Leeren geplant ist. Bei „Wochentag 23:59 Uhr“ ist das der Folgetag.
- const next = new Date(moment);
- if (heuteClear() === 'weekly') { next.setHours(12, 0, 0, 0); next.setDate(next.getDate() + 1); }
- const keep = heuteClear() === 'weekly' ? dayKeyOf(next) : todayKey(moment);
+ const keep = firstDayKept(moment);
  const past = task => task.today && (task.todayDay || '') < keep;
  const hadOpenToday = allTasks().some(task => past(task) && !task.done);
  // auch der Planungsschalter am Kopf einer Karte
@@ -339,6 +362,6 @@ function clearPastDays() {
   Object.values(state.tasks).filter(task => task.today && !task.done && (task.todayDay || '') < today).forEach(task => { task.todayDay = today; });
  }
  state.clearCheck = now;
- save();
+ save(true);
  return hadOpenToday;
 }

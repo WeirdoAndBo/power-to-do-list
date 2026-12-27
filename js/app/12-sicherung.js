@@ -201,6 +201,7 @@ async function importFile(file) {
  openChains.clear();
  openBacklogs.clear();
  currentColumn = 0;
+ save(); // zuerst als Änderung von Hand speichern, damit die Sicherung auf allen Geräten gilt
  startNewDayIfNeeded();
  save();
  render();
