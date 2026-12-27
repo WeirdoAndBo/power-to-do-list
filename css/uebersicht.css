@@ -338,10 +338,21 @@
  .cat .col.qtarget{box-shadow:0 0 0 3px color-mix(in srgb,var(--on,#fff) 85%,var(--c))}
 }
 .cat .col>.colhead{z-index:12}
-/* Bibliothek (.colbib): blasser Grund statt der vollen Bereichsfarbe, Schrift darauf (--on) deshalb dunkel statt weiß */
-.cat .col.colbib,.cat .col.colbib :is(.colhead,.colhead *,.empty,.zlabel,.colsec,.colsec *,summary,.dclear,.colnew,.colnew :not(.cnok,.cnok *),.rowins,.rowins *){--on:color-mix(in srgb,var(--c) 45%,var(--ink))}
-.cat .col.colbib{background:light-dark(color-mix(in srgb,var(--c) 20%,var(--bg)),color-mix(in srgb,var(--c) 26%,var(--bg)))}
-.cat .col.colbib .empty{background:color-mix(in srgb,var(--c) 10%,transparent)}
+/* Bibliothek (.colbib): farbig wie jede Spalte, dazu links ein Buchrücken (--rueck) als Abstufung der Spaltenfarbe:
+   bei dunklen Farben heller, bei hellen dunkler (Schwelle 0,65 wie bei --on), das Symbol darin (--rueckon) umgekehrt.
+   Er ist der Hintergrund der Spalte und geht deshalb beim Scrollen über die ganze Höhe. Oben darin steht der
+   Bücherstapel (.colspine) im Spaltenkopf und bleibt mit ihm stehen. Das eigene Symbol der Kategorie steht vor dem Namen. */
+.cat .col.colbib{--spine:26px;--rueck:color-mix(in srgb,var(--c) 65%,#fff);--rueckon:color-mix(in srgb,var(--c) 45%,#000);padding-left:calc(var(--spine) + 8px);border-radius:8px 20px 20px 8px;background:linear-gradient(to right,var(--rueck) var(--spine),var(--c) var(--spine))}
+@supports (color: oklch(from red calc(l * 1) c h)){
+ .cat .col.colbib{--rueck:oklch(from var(--c) calc(l + clamp(-.17,(.65 - l) * 1000,.17)) calc(c * .9) h / 1);--rueckon:oklch(from var(--c) clamp(.28,(l - .65) * 1000,1) calc(c * .6) h / 1)}
+}
+.cat .col.colbib>.colhead{margin-left:calc(-8px - var(--spine));padding-left:calc(var(--spine) + 10px)}
+.colspine{position:absolute;left:0;top:0;bottom:0;width:var(--spine);display:grid;place-items:center}
+.colspine .kico{width:16px;height:16px;margin:0;stroke:var(--rueckon)}
+@media(min-width:601px){
+ .cat .col.colbib>.colhead{padding-left:calc(var(--spine) + 30px)}
+ .cat .col.colbib>.colhead .colgrip{left:calc(var(--spine) + 6px)}
+}
 .colhead h2:has(.renin){flex:1;min-width:0}
 /* Platzhalter „+ Neue Kategorie“ mit genug Kontrast */
 body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink))}

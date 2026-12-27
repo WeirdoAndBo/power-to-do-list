@@ -142,13 +142,13 @@
 .ovkopfsw input:focus-visible+i{outline:3px solid #5b8def}
 .ovkopf .field{margin-top:6px}
 .ovkopf .field[hidden],.ov[data-kind=theme] .ovkopf.vomtodo,.ov:not([data-kind=theme]) .ovkopf:not(.vomtodo){display:none}
-/* Schalter „Bibliothek“ im Menü der Art, durch eine Linie von den Arten getrennt, nur bei „Themenkarte“. In einer
-   Bibliothek ersetzt der Bücherstapel das eigene Symbol der Kategorie, und einen Fokus gibt es dort nicht. */
+/* Schalter „Bibliothek“ im Menü der Art, durch eine Linie von den Arten getrennt, nur bei „Themenkarte“.
+   Einen Fokus gibt es in einer Bibliothek nicht. */
 .ovbib{margin-top:5px;padding:8px 10px 6px;border-top:1px solid var(--line)}
 .ovbib .ovkopfsw{gap:10px}
 .ovbib .ovkopfsw span{font-size:15px}
 .ovbib .ovkopfsw:has(:disabled){opacity:.55;cursor:default}
-.ov[data-kind=theme]:has([name=bib]:checked) .ovfokus,.ov[data-kind=single] .ovbib,.ov[data-kind=list] .ovbib,.ov:has([name=katart][value=bib]) :is(.ovsym,.ovsyms){display:none}
+.ov[data-kind=theme]:has([name=bib]:checked) .ovfokus,.ov[data-kind=single] .ovbib,.ov[data-kind=list] .ovbib{display:none}
 
 /* ---------- Auswahlzeilen und Einstellungen ----------
    Auswahlzeilen mit rundem Kreis hinten (.hset .srow): Einstellungen des Tagesplans, Wiederholen, Getimt.
