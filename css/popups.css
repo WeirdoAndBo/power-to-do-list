@@ -34,13 +34,26 @@
  #modal .box{padding:26px 28px 28px}
  .mclose:hover{background:color-mix(in srgb,var(--ink) 12%,var(--soft))}
 }
+/* Fußleiste mit „Abbrechen“ und „Fertig“, „Anlegen“ usw. (pinModalButtons): steht in jedem Overlay unten fest, der Inhalt
+   scrollt darunter durch. Am Handy sitzt sie auch bei wenig Inhalt ganz unten, mit Tastatur direkt darüber. */
+#modal .box:has(>.mfoot){display:flex;flex-direction:column;padding-bottom:0}
+.mbody{flex:none;min-width:0}
+.mfoot{flex:none;position:sticky;bottom:0;margin:24px -20px 0;padding:14px 20px 16px;background:var(--card);border-top:1px solid var(--line);z-index:2}
+@media(max-width:600px){
+ .mbody{flex:1 0 auto}
+ .mfoot{gap:4px}
+ .mfoot .btn.ghost{padding:0 12px}
+}
+@media(min-width:601px){
+ .mfoot{margin:24px -28px 0;padding:14px 28px 18px}
+}
 #modal.ask,#modal.ask[style]{align-items:center;justify-content:center;padding:16px 16px calc(16px + var(--kb,0px))}
 #modal.ask .box{width:min(400px,100%);height:auto;max-height:90vh;border-radius:22px;padding:22px 20px 18px}
 #modal.ask .btns{flex-wrap:wrap}
 
 /* ---------- Overlay hinter ⋯ ----------
    Ein Overlay für alles (.ov): oben klein die Art, darunter „In“ bzw. „Position“, Name, Notiz bzw. Beschreibung,
-   „Einstellungen“ als Akkordeon (.acc), unten „Abbrechen“ und „Fertig“ (bleiben unten sichtbar). Am Handy steht die
+   „Einstellungen“ als Akkordeon (.acc), unten „Abbrechen“ und „Fertig“ (Fußleiste .mfoot). Am Handy steht die
    aktuelle Einstellung unter dem Titel eines Akkordeons. */
 .ov{display:block}
 .ovkind{position:relative;margin:2px 44px 10px 0;min-height:28px;display:flex;align-items:center}
@@ -117,10 +130,6 @@
 .ovqbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .ovqbtns .btn{min-height:44px;padding:0 16px;background:var(--card)}
 .ov .btn.danger{background:#c8463b;color:#fff}
-.ovbtns{position:sticky;bottom:-24px;margin:24px -20px -24px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:2}
-@media(min-width:601px){
- .ovbtns{margin:24px -28px -28px;padding:14px 28px 18px;bottom:-28px}
-}
 .ovsum{margin:14px 4px 0!important}
 .ulink .ovsel{width:100%}
 .accb>.link[hidden]{display:none}
