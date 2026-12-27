@@ -118,7 +118,8 @@ function shortLink(link) {
  const chars = [...text];
  return chars.length > LINK_SHOWN_CHARS ? chars.slice(0, LINK_SHOWN_CHARS - 1).join('') + '…' : text;
 }
-function linkText(text) {
+// whole = Adresse ganz zeigen, auch über mehrere Zeilen (Notizpanel).
+function linkText(text, whole = false) {
  text = String(text ?? '');
  let html = '', end = 0;
  for (const match of text.matchAll(LINK_PATTERN)) {
@@ -126,7 +127,7 @@ function linkText(text) {
   const url = /^https?:\/\//i.test(link) ? link : 'https://' + link;
   if (!URL.canParse(url)) continue;
   html += esc(text.slice(end, match.index))
-   + `<a class="weblink" href="${esc(url)}" target="_blank" rel="noopener noreferrer" draggable="false" title="${esc(url)}">${esc(shortLink(link))}</a>`;
+   + `<a class="weblink" href="${esc(url)}" target="_blank" rel="noopener noreferrer" draggable="false" title="${esc(url)}">${esc(whole ? link : shortLink(link))}</a>`;
   end = match.index + link.length;
  }
  return html + esc(text.slice(end));
@@ -135,8 +136,8 @@ const hasLink = text => linkText(text) !== esc(text);
 // Notizfeld, in dem sich Weblinks antippen lassen. field = HTML des Textfelds (textarea), cls = seine Klassen. In einem
 // Textfeld kann kein Link stehen, darum zeigt .noteview den Text mit Links, solange welche darin sind und man nicht
 // schreibt (Klasse .shown). Bedienung in 13-ereignisse.js (editNote, showNoteLinks).
-const noteFieldHtml = (field, cls, text) => `<div class="notebox${hasLink(text) ? ' shown' : ''}">${field}`
- + `<div class="${cls} noteview" tabindex="0" role="group" aria-label="Notiz mit Links, Enter bearbeitet">${linkText(text)}</div></div>`;
+const noteFieldHtml = (field, cls, text, wholeLinks = false) => `<div class="notebox${hasLink(text) ? ' shown' : ''}">${field}`
+ + `<div class="${cls} noteview" tabindex="0" role="group" aria-label="Notiz mit Links, Enter bearbeitet">${linkText(text, wholeLinks)}</div></div>`;
 // uid = neue zufällige ID, z. B. „k3j9x0a“
 const uid = () => Math.random().toString(36).slice(2, 9);
 // pluralS(3) = 's', pluralS(1) = '' – für „1 Vorher-To-Do“ / „3 Vorher-To-Dos“

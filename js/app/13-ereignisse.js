@@ -130,7 +130,7 @@ document.addEventListener('focusout', event => {
  if (box) setTimeout(() => { if (document.activeElement !== field) showNoteLinks(box, field.value); }, 300);
 });
 function showNoteLinks(box, text) {
- box.querySelector('.noteview').innerHTML = linkText(text);
+ box.querySelector('.noteview').innerHTML = linkText(text, !!box.closest('.npanel'));
  box.classList.toggle('shown', hasLink(text));
 }
 function noteViewKeys(event) {
