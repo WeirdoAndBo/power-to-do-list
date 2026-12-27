@@ -188,6 +188,17 @@
  .colnew:has(.cnplus:focus) .cnplus{color:inherit}
  .colnew:focus-within:has(.cnplus:focus){background:color-mix(in srgb,var(--on,#fff) 20%,transparent);color:var(--on,#fff);border:1.5px dashed color-mix(in srgb,var(--on,#fff) 50%,transparent);box-shadow:none}
 }
+/* Spalte der Übersicht länger als der Bildschirm: Das Feld steht fest an ihrem unteren Rand (pinColumnFields in
+   js/app/06-navigation.js), die Karten scrollen dahinter durch. Dafür liegt es in einem Streifen (.colfuss) in der Farbe der Spalte
+   (--grund), oben mit derselben Linie wie unter dem Spaltenkopf. --fabraum = Platz für den runden „+“-Knopf daneben. */
+@media(min-width:601px){
+ #acc .cat.open .col:has(>.colfuss){padding-bottom:0}
+ .colfuss{position:sticky;bottom:0;z-index:9;margin:10px -10px 0;padding:8px calc(10px + var(--fabraum,0px)) 10px 10px;background:var(--grund);border-top:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
+ .colbib>.colfuss{margin-left:calc(-8px - var(--spine));padding-left:calc(8px + var(--spine))}
+ #acc .cat.open .colfuss>.colnew{margin:0}
+ /* Mit Tab Angesteuertes bleibt nicht hinter Spaltenkopf oder Streifen stecken */
+ .col:has(>.colfuss) :is(.list,details) :is(button,input,textarea,summary,[tabindex]){scroll-margin:50px 0 70px}
+}
 body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}
 @media(min-width:601px){
  .colnew.colnew,.colnew.colnew:hover,.colnew.colnew:focus-within,.colnew.colnew:focus-within:has(.cnplus:focus){

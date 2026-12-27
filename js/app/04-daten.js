@@ -758,6 +758,12 @@ function adoptLoose() {
 const nextTodayOrder = () => Math.max(0, ...allTasks().map(t => t.todayOrder || 0),
  ...Object.values(state.tasks).flatMap(t => Object.values(t.repOrder || {}).filter(Number.isFinite)),
  ...(state.dayHeads || []).map(h => h.order).filter(Number.isFinite)) + 1;
+// Platz ganz oben an einem Tag: vor allem Geplanten, den Abschnitten und den kommenden Wiederholungen dieses Tages
+function firstTodayOrder(day) {
+ const orders = [...allTasks(), ...allCards()].flatMap(t => [t.today && !t.done && shownDayOf(t) === day ? t.todayOrder : null, (t.repOrder || {})[day]])
+  .concat(dayHeadsOn(day).map(h => h.order)).filter(Number.isFinite);
+ return orders.length ? Math.floor(Math.min(...orders)) - 1 : nextTodayOrder();
+}
 // day = Tag im Planungszeitraum ('JJJJ-MM-TT'), Standard ist der erste Tag des Zeitraums. Ist das To-Do schon
 // geplant, wechselt es (mit allem, was es mitgenommen hat) auf den neuen Tag.
 function setToday(id, on, day = planDefaultDay()) {
@@ -906,9 +912,7 @@ const setHeadsOn = (set, day) => (state.dayHeads || []).filter(h => h.set === se
 // Ein Set an einem Tag einsetzen: alle seine Abschnitte ganz oben, in ihrer Reihenfolge. Wiederholte To-Dos, die
 // sich einen Abschnitt dieses Sets gemerkt haben, kommen gleich darunter.
 function placeHeadSet(set, day) {
- const orders = [...allTasks().filter(t => t.today && !t.done && shownDayOf(t) === day).map(t => t.todayOrder),
-  ...dayHeadsOn(day).map(h => h.order)].filter(Number.isFinite);
- const first = orders.length ? Math.floor(Math.min(...orders)) - set.heads.length : nextTodayOrder();
+ const first = firstTodayOrder(day) - set.heads.length + 1;
  const heads = set.heads.map((text, i) => addDayHead(text, day, first + i, set.id));
  [...allTasks(), ...allCards()].forEach(task => {
   const at = task.headPlace && task.headPlace[set.id];
