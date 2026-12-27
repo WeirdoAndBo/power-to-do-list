@@ -53,7 +53,7 @@ test('Kategorieart: To-Do oder Bibliothek, bei der Sammlung keine Auswahl', asyn
   };
   await waehle('bib');
   expect(artName() === 'Kategorie: Bibliothek', 'Oben steht: ' + artName());
-  expect($('#modal .ovsym').getBoundingClientRect().height === 0, 'Eigenes Symbol ist bei „Bibliothek“ noch wählbar');
+  expect($('#modal .ovsym').getBoundingClientRect().height > 0, 'Eigenes Symbol ist bei „Bibliothek“ nicht wählbar');
   await ovOk();
   expect(kategorie().bibliothek === true, 'Bibliothek nicht gespeichert');
   await waehle('todo');

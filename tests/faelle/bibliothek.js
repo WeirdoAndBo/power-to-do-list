@@ -47,7 +47,7 @@ test('Bibliothekskategorie: eine Liste mit Bücherstapel, ohne Ketten, das Datum
   await click('#modal .ovkmenu [data-kind="bib"]');
   await ovOk();
   const col = $(`.col[data-area="${area}"]`);
-  expect(col.classList.contains('colbib') && col.querySelector('.colhead .books'), 'Spalte ist keine Bibliothek');
+  expect(col.classList.contains('colbib') && col.querySelector('.colhead .colspine .books'), 'Spalte ist keine Bibliothek');
   expect(!col.querySelector('.titem .check') && !col.querySelector('.zsecs'), 'Kästchen oder Abschnitte stehen noch da');
   expect(col.querySelector('.tc[data-id="K5"]'), 'Karte fehlt');
   expect(win.getComputedStyle(col.querySelector('.tc[data-id="K5"] > .chd')).borderBottomWidth !== '0px', 'Trennlinie unter dem Kopf fehlt');

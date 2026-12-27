@@ -22,7 +22,7 @@ test('Neue Kategorie: Art oben wählbar, voreingestellt „To-Do“', async () =
   await click('#modal .ovkbtn');
   await click('#modal .ovkmenu [data-kind="bib"]');
   expect($('#modal .ovkmenu').hidden && $('#modal .ovkname').textContent === 'Kategorie: Bibliothek', 'Wahl „Bibliothek“ steht nicht oben');
-  expect($('#modal .icons').getBoundingClientRect().height === 0, 'Symbol ist bei „Bibliothek“ noch wählbar');
+  expect($('#modal .icons').getBoundingClientRect().height > 0, 'Symbol ist bei „Bibliothek“ nicht wählbar');
   await anlegen('Wissen neu');
   expect(neue('Wissen neu').bibliothek === true, 'Kategorie ist keine Bibliothek');
  } finally {

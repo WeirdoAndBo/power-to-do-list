@@ -1160,8 +1160,7 @@ const iconKey = kategorie => kategorie && kategorie.icon ? (KATEGORIE_ICONS[kate
 const iconSvg = key => `<svg class="kico" viewBox="0 0 24 24" aria-hidden="true">${KATEGORIE_ICONS[key]}</svg>`;
 const katName = kategorie => kategorie.name;
 // Name mit Symbol davor, für Reiter und Spaltenkopf (HTML)
-// Bibliothek: immer der Bücherstapel, ihr eigenes Symbol ruht so lange
-const katLabelHtml = kategorie => (isBibKategorie(kategorie) ? ICON_BOOKS : iconKey(kategorie) ? iconSvg(iconKey(kategorie)) : '') + esc(kategorie.name);
+const katLabelHtml = kategorie => (iconKey(kategorie) ? iconSvg(iconKey(kategorie)) : '') + esc(kategorie.name);
 function iconPickerHtml(selected = '', color = '') {
  const key = iconKey({ icon: selected });
  return `<div class="icons" role="radiogroup" aria-label="Symbol"${color ? ` style="--c:${color}"` : ''}>`
