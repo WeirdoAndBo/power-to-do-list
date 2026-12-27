@@ -441,7 +441,7 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 
 /* ---------- Bereiche und Kategorien umbenennen ----------
    Doppeltipp auf einen Namen: Eingabefeld an Ort und Stelle (.renin), daneben ⋯ und Mülleimer.
-   Kategorie am Desktop: davor der Knopf für das Symbol (.editsym), alles andere steht im Seitenpanel. */
+   Kategorie: davor der Knopf für das Symbol (.editsym). Am Desktop ohne ⋯ und Mülleimer, das steht dort im Seitenpanel. */
 /* Umbenennen an Ort und Stelle */
 .renin{font:inherit;color:inherit;background:color-mix(in srgb,var(--on,#fff) 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,var(--on,#fff) 60%,transparent);letter-spacing:inherit;text-transform:none}
 .renaming{display:flex;align-items:center;gap:2px}

@@ -145,12 +145,12 @@ test('Seitenpanel Kategorie: Doppelklick bearbeitet auch Name und Symbol am Kopf
   expect(!seiteOffen() && katVon('akq').desc === 'Mit Klick', 'Ein Klick auf den Kopf schließt oder speichert nicht');
  });
 });
-test('Seitenpanel Kategorie: am Handy bleibt alles wie bisher', async () => {
+test('Seitenpanel Kategorie: am Handy kommt kein Panel, dafür ⋯ und Mülleimer am Kopf', async () => {
  await mitSeite('390px', async () => {
   await plusLinien(katKopf('akq'));
   expect(!$('#npanel.on'), 'Ein Tipp öffnet am Handy etwas');
   await dblclick(katKopf('akq'));
-  expect($('.colhead .editdots') && $('.colhead .editdel') && !$('.colhead .editsym'), 'Doppeltipp zeigt nicht ⋯ und Mülleimer');
+  expect($('.colhead .editdots') && $('.colhead .editdel') && !$('#npanel.on'), 'Doppeltipp zeigt nicht ⋯ und Mülleimer');
   await pressKey($('.colhead .renin'), 'Escape');
  });
 });
