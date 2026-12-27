@@ -526,11 +526,11 @@ function anleitungHtml() {
   anlSteps('Rechtsklick auf einen Spaltenkopf → Neue Kategorie erstellen …', 'Namen und Symbol wählen. Die neue Spalte kommt direkt dahinter.'))),
 
  anlQ('Wie benenne ich eine Kategorie um?', anlFor(
-  anlSteps('Den Spaltenkopf doppelt antippen.', 'Neuen Namen eintippen, daneben tippen.'),
+  anlSteps('Den Spaltenkopf doppelt antippen.', 'Neuen Namen eintippen, links davon das Symbol wählen, daneben tippen.'),
   anlSteps('Doppelt auf den Spaltenkopf klicken. Oder: Rechtsklick → Umbenennen.', 'Neuen Namen eintippen, links davon das Symbol wählen, Enter.'))),
 
  anlQ('Wie ändere ich Symbol oder Beschreibung einer Kategorie?', anlFor(
-  anlSteps('Den Spaltenkopf doppelt antippen, dann ⋯.', 'Für das Symbol auf den Knopf links neben dem Namen tippen. Die Beschreibung steht darunter.', 'Fertig.'),
+  anlSteps('Den Spaltenkopf doppelt antippen.', 'Für das Symbol auf den Knopf links neben dem Namen tippen.', 'Für die Beschreibung auf ⋯ tippen, sie steht unter dem Namen.'),
   anlSteps('Doppelt auf den Spaltenkopf klicken, die Einstellungen kommen rechts herein.', 'Für das Symbol auf den Knopf links neben dem Namen klicken. Die Beschreibung steht darunter.', 'Fertig.'))),
 
  anlQ('Wie ändere ich die Reihenfolge der Kategorien oder verschiebe eine in einen anderen Bereich?', anlFor(
