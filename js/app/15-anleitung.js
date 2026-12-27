@@ -309,7 +309,8 @@ function anleitungHtml() {
 
  anlQ('Wie schreibe ich eine Notiz zu einem To-Do?', anlFor(
   anlWay('Schnell', 'Einmal auf den Text des To-Dos oder auf den Kopf einer Themenkarte tippen. Unten erscheint die Notiz oder „Notiz hinzufügen“.', 'Hineintippen, schreiben, Haken.') + anlSteps(ANL_SET_HANDY, 'Ins Feld „Notizen“ schreiben.', 'Fertig.'),
-  anlSteps(ANL_SET_DESK + ' Im Menü: Einstellungen …', 'Ins Feld „Notizen“ schreiben.', 'Fertig.'))),
+  anlSteps(ANL_SET_DESK + ' Im Menü: Einstellungen …', 'Ins Feld „Notizen“ schreiben.', 'Fertig.')
+  + '<p>Ist das Feld zu klein, zieh es im Seitenpanel rechts an der Ecke unten größer. Diese Größe bleibt für dieses eine To-Do gemerkt.</p>')),
 
  anlQ('Wie hake ich ein To-Do ab, und wie hole ich es zurück?', anlFor(
   anlWay('Abhaken', 'Den Kreis vor dem To-Do antippen. Es wandert nach „Erledigt“ unten in der Spalte.')
