@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Notizpanel kleiner, Links ganz, ab 1.51.4**: Notizen bis 9 Zeilen stehen im Notizpanel ganz da, längere scrollen darin. Ein Tipp auf den Namen des To-Dos im Panel klappt die Notiz auf eine Zeile ein und wieder aus, das bleibt so gemerkt. Weblinks stehen dort jetzt ungekürzt, auch über mehrere Zeilen.
 - **Lange Notizen im Notizpanel besser lesbar, ab 1.51.3**: Das Panel wächst mit der Notiz bis knapp unter die halbe Bildschirmhöhe. Ist sie noch länger, scrollt sie im Feld, mit sichtbarem Scrollbalken.
 - **Fokus-Knopf im Menü wieder mit Wort, ab 1.51.2**: Oben rechts im Menü eines To-Dos und einer Themenkarte steht neben dem Play-Symbol jetzt „Fokus“. Symbol und Wort sitzen genau mittig im Knopf.
 - **„Fokus starten“ im Menü nur noch als Symbol, ab 1.51.1**: Oben rechts im Menü eines To-Dos und einer Themenkarte steht statt „Fokus starten“ nur noch der runde Play-Knopf, genau wie im Tagesplan. So bleibt in der Kopfzeile mehr Platz.
