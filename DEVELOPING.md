@@ -53,7 +53,8 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Filter der Übersicht, gemerkt auch während „Heute“ (true = Nur Startklares) | `state.machbar` | |
 | Aufgeklappter Bereich | `state.openCat`                       |                          |
 | Zeitnah / Backlog | `karte.backlog` (die To-Dos haben eine Kopie) |                      |
-| Zwei To-Dos auf einer Karte ohne Kopf („To-Do davor“ im Tagesplan) | `karte.paar` (true, optional) | |
+| Karte mit mehreren To-Dos, mit oder ohne Kopf | `karte.mehrere` (true, optional, setzt `normalizeCards`) | |
+| Ausgeschalteter Kopf: Name, Notiz, Wiederholung, Datum … ruhen, bis er wieder an ist (`headOff`, `headOn`) | `karte.kopfAus` (Objekt, optional) | |
 | Markierungen (1.15.0) | `state.tags` (Liste `{id, name, color}`), am To-Do bzw. an der Themenkarte `task.tags` (IDs) | Anrufen, Fristen |
 | Notiz (1.15.0) | `task.note` | |
 | Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |
@@ -116,7 +117,7 @@ To-Do = {
 
 **Karten und Ketten (Version D):** Eine Karte ist ein Thema mit mehreren To-Dos, das erste oben. Hat ein To-Do das To-Do direkt darüber in `needs`, hängt es daran: senkrechte Linie zwischen den Häkchen, und es ist ausgegraut, bis das darüber erledigt ist („davor“/„danach“). Ohne diese Verbindung ist es **parallel**. Weitere `needs` (auch auf andere Karten) sind „Erst freischalten nach …“ aus dem Stift. Ein To-Do ist **startklar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer). Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
 
-`normalizeCards()` läuft bei jedem `save()`: To-Dos ohne Karte (z. B. aus älteren Popups oder alten Daten) bekommen eine (`adoptLoose`, das bisherige Haupt-To-Do wird das letzte der Kette), leere Karten ohne Kopf verschwinden, eine Themenkarte ohne Namen mit nur noch einem To-Do wird wieder ein normales To-Do (`shrinkUnnamedThemes`), Plätze werden durchgezählt.
+`normalizeCards()` läuft bei jedem `save()`: To-Dos ohne Karte (z. B. aus älteren Popups oder alten Daten) bekommen eine (`adoptLoose`, das bisherige Haupt-To-Do wird das letzte der Kette), leere Karten ohne Kopf verschwinden, mehrere To-Dos stehen ohne Kopf zusammen, bis man ihn einschaltet (`dropEmptyHeads`), eine Themenkarte ohne Namen mit nur noch einem To-Do wird wieder ein normales To-Do (`shrinkUnnamedThemes`), Plätze werden durchgezählt.
 
 **„Heute“ und der Tageswechsel:** Ein Tag beginnt um 4 Uhr (`dayStart()`). Beim Öffnen und beim Zurückkehren zur App prüft `startNewDayIfNeeded()`, ob ein neuer Tag begonnen hat, und setzt dann bei allen To-Dos `today` zurück, außer der Schalter „Jeden Tag leeren“ in „Heute“ ist aus (`state.dailyReset === false`). Nichts wird gelöscht.
 
