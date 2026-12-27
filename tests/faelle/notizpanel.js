@@ -193,3 +193,37 @@ test('Notizpanel: Tipp auf den Kopf einer Themenkarte zeigt ihre Notiz, auf- und
  expect(!panelOffen(), 'Der Pfeil öffnet das Panel');
  await freshApp();
 });
+test('Notizpanel: lange Notiz nutzt am Handy fast die halbe Höhe und scrollt mit sichtbarem Balken', async () => {
+ const breite = frame.style.width;
+ try {
+  frame.style.width = '390px';
+  await freshApp();
+  await zeige(false);
+  const hoehe = () => $('#npanel').offsetHeight;
+  const oeffne = async note => {
+   win.eval(`getTask('b').note = ${JSON.stringify(note)}; save(); render()`);
+   await plusLinien(titleOf('b'));
+  };
+  await oeffne('Eine Zeile');
+  const kurz = hoehe();
+  await plusLinien(titleOf('b'));
+  const zeilen = Array.from({ length: 40 }, (_, i) => 'Zeile ' + i).join('\n');
+  for (const [art, note, sel] of [['Text', zeilen, 'textarea'], ['mit Link', zeilen + '\nikea.de', '.noteview']]) {
+   await oeffne(note);
+   const feld = $('#npanel ' + sel);
+   expect(hoehe() < win.innerHeight / 2 && hoehe() > win.innerHeight * 0.4 && hoehe() > kurz * 2, `Panel ist ${hoehe()} von ${win.innerHeight} hoch (${art})`);
+   expect(feld.scrollHeight > feld.clientHeight && win.getComputedStyle(feld).scrollbarWidth !== 'none', `Feld scrollt nicht mit Balken (${art})`);
+   if (sel === 'textarea') {
+    feld.focus();
+    feld.scrollTop = 300;
+    feld.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(feld.scrollTop === 300, 'Beim Tippen springt die Notiz: ' + feld.scrollTop);
+    feld.blur();
+   }
+   await plusLinien(titleOf('b'));
+  }
+ } finally {
+  frame.style.width = breite;
+  await freshApp();
+ }
+});
