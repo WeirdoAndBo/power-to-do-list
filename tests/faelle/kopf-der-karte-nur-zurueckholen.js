@@ -22,7 +22,7 @@ test('Seitenpanel: Kopf an der Karte ausschalten, am To-Do zurückholen, danach 
   await seiteAuf(titleOf('r1'));
   expect(seiteOffen() && !seiteFeld('khead'), 'Der Schalter steht trotz Kopf im Panel des To-Dos');
   $('#npanel .npseite').focus();  // beendet das Bearbeiten auf der Karte wie ein Mausklick
-  await plusLinien(kopfTitel());
+  await seiteAuf(kopfTitel());
   await seiteStellen('khead', false);
   await click('#npanel .npclose');
   expect(!kopfTitel() && saved().tasks.K5.kopfAus.t === 'Buchhaltung', 'Ausschalten an der Karte geht nicht');

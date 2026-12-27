@@ -284,6 +284,17 @@
    render() merkt sich die senkrechte Position jeder Spalte, dragScrollY() scrollt sie beim Ziehen am Rand. */
 .cat .col{max-height:var(--colmax,calc(var(--fensterh,100dvh) - var(--dockzu,96px) - 16px));display:flex;flex-direction:column;overflow:clip}
 .colkarten{position:relative;flex:0 1 auto;min-height:0;margin:0 -10px;padding:8px 10px 14px;overflow-y:auto;overscroll-behavior-y:contain}
+/* Desktop: Der Platz für den Scrollbalken (10px, grundlagen.css) ist in jeder Spalte frei, auch wenn sie nicht scrollt, und
+   ersetzt den rechten Innenabstand. So sind die Karten überall gleich breit und links und rechts gleich weit vom Rand.
+   Firefox bestimmt die Breite des Balkens selbst, dort bleibt derselbe Platz auf beiden Seiten frei. */
+@media(min-width:601px) and (hover:hover){
+ @supports selector(::-webkit-scrollbar) and (scrollbar-gutter:stable){
+  .colkarten{scrollbar-gutter:stable;padding-right:0}
+ }
+ @supports not selector(::-webkit-scrollbar){
+  .colkarten{scrollbar-gutter:stable both-edges}
+ }
+}
 .cat .col.coladd{max-height:none;overflow:visible}
 /* Spalten kräftig hinterlegt (aber blasser als die Bereichsfarbe), damit sich die weißen Karten klar abheben.
    Nur die Fläche grenzt sie ab, ohne Umrandung. */
@@ -354,11 +365,13 @@
 .cat .col>.colhead{position:relative;flex:none;z-index:12}
 /* Bibliothek (.colbib): farbig wie jede Spalte, dazu links ein Buchrücken (Farben und Bücherstapel darin: css/bausteine.css).
    Er ist der Hintergrund der Spalte und geht deshalb beim Scrollen über die ganze Höhe. Oben darin steht der
-   Bücherstapel (.colspine) im Spaltenkopf und bleibt mit ihm stehen. Das eigene Symbol der Kategorie steht vor dem Namen. */
-.cat .col.colbib{padding-left:calc(var(--spine) + 8px);border-radius:8px 20px 20px 8px;background:linear-gradient(to right,var(--rueck) var(--spine),var(--c) var(--spine))}
-.colbib>.colkarten{margin-left:calc(-8px - var(--spine));padding-left:calc(8px + var(--spine))}
-.cat .col.colbib>.colhead{margin-left:calc(-8px - var(--spine));padding-left:calc(var(--spine) + 10px)}
+   Bücherstapel (.colspine) im Spaltenkopf und bleibt mit ihm stehen. Das eigene Symbol der Kategorie steht vor dem Namen.
+   --bibrand = Abstand der Karten zum Buchrücken, am Desktop so groß wie der Abstand rechts. */
+.cat .col.colbib{--bibrand:8px;padding-left:calc(var(--spine) + var(--bibrand));border-radius:8px 20px 20px 8px;background:linear-gradient(to right,var(--rueck) var(--spine),var(--c) var(--spine))}
+.colbib>.colkarten{margin-left:calc(0px - var(--bibrand) - var(--spine));padding-left:calc(var(--bibrand) + var(--spine))}
+.cat .col.colbib>.colhead{margin-left:calc(0px - var(--bibrand) - var(--spine));padding-left:calc(var(--spine) + 10px)}
 @media(min-width:601px){
+ .cat .col.colbib{--bibrand:10px}
  .cat .col.colbib>.colhead .colgrip{left:calc(var(--spine) + 6px)}
 }
 .colhead h2:has(.renin){flex:1;min-width:0}

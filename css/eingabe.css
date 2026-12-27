@@ -194,7 +194,7 @@
 @media(min-width:601px){
  #acc .cat.open .col:has(>.colfuss)>.colkarten{padding-bottom:10px}
  .colfuss{flex:none;margin:0 -10px;padding:8px calc(10px + var(--fabraum,0px)) 10px 10px;border-top:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
- .colbib>.colfuss{margin-left:calc(-8px - var(--spine));padding-left:calc(8px + var(--spine))}
+ .colbib>.colfuss{margin-left:calc(-10px - var(--spine));padding-left:calc(10px + var(--spine))}
  #acc .cat.open .colfuss>.colnew{margin:0}
 }
 body.vheute #daylist.daycols>.dcol>.daynew{margin-top:8px}

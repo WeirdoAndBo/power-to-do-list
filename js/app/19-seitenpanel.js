@@ -3,10 +3,11 @@
 /* ---------- Seitenpanel (Test) ----------
    Nur am Desktop: Statt des Notizpanels unten fährt nach einem Doppelklick auf den Text eines To-Dos rechts ein Panel über
    die volle Höhe herein, mit Notiz und allen Einstellungen auf einen Blick. Gleichzeitig lässt sich der Text auf der Karte
-   bearbeiten (startRename in 07). Ein einfacher Klick zeigt nur die „+“-Linien (showPlusLines in 07). Beim Kopf einer
-   Themenkarte kommt es schon nach einem Klick. Am Handy bleibt das Notizpanel unten.
-   Genauso kommt es nach einem Klick auf den Kopf einer Kategorie, mit ihren Einstellungen (kategorieActions in 11, geöffnet
-   von tapKatHead in 18). Doppelklick bearbeitet dort nur Name und Symbol an Ort und Stelle (startKategorieRename in 07).
+   bearbeiten (startRename in 07). Ein einfacher Klick zeigt nur die „+“-Linien (showPlusLines in 07). Am Handy bleibt das
+   Notizpanel unten.
+   Genauso beim Kopf einer Themenkarte (startHeadEdit in 07) und einer Kategorie: Der Doppelklick bearbeitet an Ort und
+   Stelle das Thema bzw. Name und Symbol (startKategorieRename in 07) und öffnet rechts die Einstellungen (kategorieActions
+   in 11). Ein einfacher Klick auf diese Köpfe öffnet nichts, ein offenes Panel schließt er.
    Es ist dasselbe Element #npanel (18) mit der Klasse .npseitig. Wann es auf- und zugeht, entscheidet weiter Teil 18. Der
    Inhalt ist das Overlay hinter ⋯ (itemOverlay in 11), nur läuft es hier in runSeite statt in einem Popup. Die Liste
    daneben bleibt bedienbar und macht dem Panel Platz (css/seitenpanel.css).
@@ -14,7 +15,7 @@
    daneben). Nur „Abbrechen“ und Escape verwerfen. Weil sich die Liste nebenbei ändern kann, wird das Panel vor dem
    Speichern aus dem aktuellen Stand neu gebaut und bekommt nur die selbst geänderten Felder zurück (rebuildSeite).
    Zum Ausbauen: diese Datei, css/seitenpanel.css, ihre Einträge in index.html und sw.js,
-   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startKategorieRename, startRename, startHeadEdit, showPlusLines), 11 (itemOverlay, kategorieActions), 13 (tapKatHead, Escape), 15 (ANL_SET_DESK),
+   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startKategorieRename, startRename, startHeadEdit, showPlusLines), 11 (itemOverlay, kategorieActions), 13 (Escape), 15 (ANL_SET_DESK),
    18 (auch „kat“) und
    tests/test.html (SEITE_KEY) entfernen. Dann ist überall wieder das Notizpanel unten. */
 // 'aus' in diesem Schlüssel = am Desktop das Notizpanel unten (für die Tests, die es dort prüfen)
