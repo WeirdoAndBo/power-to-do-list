@@ -5,7 +5,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Auf einen Blick
 
 - Keine Werkzeuge nötig: kein Build, kein npm, keine Bibliotheken. Datei ändern, Browser neu laden, fertig.
-- Die Logik steht in **`js/app/`**, aufgeteilt in 18 nummerierte Teile (siehe „Welche Datei enthält was“), die Gestaltung in **`css/`**, aufgeteilt nach Orten der App (siehe „Welche CSS-Datei enthält was“). Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
+- Die Logik steht in **`js/app/`**, aufgeteilt in 19 nummerierte Teile (siehe „Welche Datei enthält was“), die Gestaltung in **`css/`**, aufgeteilt nach Orten der App (siehe „Welche CSS-Datei enthält was“). Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
 - Der Zustand der App ist ein einziges Objekt `state`. Jede Änderung folgt demselben Muster:
   **`state` ändern → `save()` → `render()`**.
 - Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `todoCardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
@@ -14,8 +14,8 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 
 ```
 index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
-css/                   Gestaltung, 12 Dateien nach Orten der App (Farben in css/grundlagen.css)
-js/app/01-… bis 18-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung, Fokusmodus
+css/                   Gestaltung, 13 Dateien nach Orten der App (Farben in css/grundlagen.css)
+js/app/01-… bis 19-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung, Fokusmodus
 js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
 js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
 sw.js                  Service Worker: legt die Dateien für den Offline-Betrieb ab
@@ -130,7 +130,7 @@ To-Do = {
 
 ## Welche Datei enthält was
 
-Die Logik liegt in `js/app/`, in 18 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern, nur 16 bis 18 kommen vor 14 und 15. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
+Die Logik liegt in `js/app/`, in 19 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern, nur 16 bis 19 kommen vor 14 und 15. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
 
 Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am schnellsten findet man etwas, indem man im Editor über alle Dateien nach dem Funktionsnamen oder einem sichtbaren Text sucht.
 
@@ -154,6 +154,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `16-fokus.js` | Fokusmodus: einfarbiges Overlay `#fokus` in der Bereichsfarbe mit einem To-Do oder einer ganzen Themenkarte (erst nur die startklaren To-Dos, Wartendes klappt der Pfeil daneben auf: `fokusFolgeOffen`, mit Kettenlinien, durch Ziehen sortierbar: `dragFokusZeile`, Listen erst ganz und per Pfeil-Chip nur im Fokus einklappbar: `fokusListenZu`). Abhaken führt ohne Rückfrage erst zum nächsten Kettenglied, dann zum obersten machbaren To-Do des Tagesplans (`fokusQueue`), der Pfeil rechts springt weiter, „Muss dafür etwas vorher passieren?“ setzt ein To-Do auf einer eigenen Karte davor (`task.vor`, keine Themenkarte, keine Kette; „Schritt x von y“ zählt es mit: `fokusKette`), am Pfeil daneben stehen die anderen Fragen (`FOKUS_GRUENDE`: anderer Tag, erst ein anderes To-Do oder Pause, aufteilen), Rückgängig nimmt alles zurück. Start: Play-Knopf `.fkplay` rechts an jedem To-Do im Tagesplan, nur am heutigen Tag (mit Planungsmodus an steht der Planungsschalter davor), „Fokus starten“ im Overlay ⋯ und im Rechtsklick-Menü von To-Dos und Karten. Wird **vor** `14-start.js` geladen, weil schon der erste `render()` danach fragt. | `startFokus`, `renderFokus`, `fokusQueue`, `fokusAbhaken`, `fokusNachAbhaken`, `fokusWeiter`, `fokusDavor`, `fokusVoranstellen`, `fokusVerschieben`, `fokusInAbschnitt`, `fokusLeichtes`, `fokusTeilen`, `closeFokus` |
 | `17-pause.js` | Pausenscreen als Seite des Fokusmodus (über „blockiert“ → Pause oder einen Tipp auf einen Pausenbalken) mit dem Timer als analoger Uhr zum Aufziehen. Gespeichert ist nur die Endzeit, pro Gerät (`powerliste-pause-timer`), die Restzeit wird daraus berechnet. Ton, Vibrieren und wacher Bildschirm, soweit das Gerät es kann. Wird wie `16-fokus.js` vor `14-start.js` geladen. | `startPause`, `pauseHtml`, `pauseUhrZiehen`, `pauseStellen`, `pauseTick`, `pauseFortsetzen` |
 | `18-notizpanel.js` | Notizpanel am unteren Bildschirmrand: kommt mit den „+“-Linien (ein Tipp, nur ansehen) und beim Bearbeiten des Textes (Doppeltipp, über der Tastatur), ebenso für Themenkarten bei einem Tipp auf ihren Kopf (`tapCardHead`). Scrollt das To-Do darüber. Rechts oben steht ⋯, daraus fährt das Overlay mit den Einstellungen nach oben (`openNotizMenu`), daneben in der Ecke × zum Schließen (`leaveNotizpanel`). Wird wie `16-fokus.js` vor `14-start.js` geladen. | `openNotizpanel`, `openNotizMenu`, `leaveNotizpanel`, `syncNotizpanel`, `scrollNotizItem`, `finishNotiz` |
+| `19-seitenpanel.js` | **Test, nur am Desktop:** Statt des Notizpanels unten kommt rechts ein Seitenpanel über die volle Höhe mit Notiz und allen Einstellungen (dasselbe `#npanel`, Inhalt aus `itemOverlay`). Jedes Verlassen speichert, nur „Abbrechen“ und Escape verwerfen. Wie man es wieder ausbaut, steht oben in der Datei. | `runSeite`, `openSeite`, `closeSeite`, `rebuildSeite` |
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
@@ -201,6 +202,7 @@ Die Gestaltung ist auf mehrere Dateien in `css/` verteilt, ohne Build-Schritt: `
 | `fokus.css` | Fokusmodus |
 | `notizpanel.css` | Notizpanel am unteren Bildschirmrand (`js/app/18-notizpanel.js`) |
 | `popups.css` | Popups und Overlays: Grundform, Overlay hinter ⋯, Auswahlzeilen, „Neues To-Do“, Markierungen, Freischaltung, weitere Popups |
+| `seitenpanel.css` | Seitenpanel am Desktop, Test (`js/app/19-seitenpanel.js`) |
 | `ziehen.css` | Ziehen mit Maus oder Finger (spät geladen, damit Gezogenes über allem liegt) |
 | `anleitung.css` | Bedienungsanleitung mit den animierten Beispielbildern |
 

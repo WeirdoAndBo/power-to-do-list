@@ -4,7 +4,7 @@
 // Neue Dateien unter js/app/ und css/ auch hier in FILES eintragen (gleiche Reihenfolge wie in index.html).
 // Die neue VERSION sorgt dafür, dass der Browser den neuen Service Worker installiert und die App
 // sich einmal neu lädt. Die Dateien selbst holt der Service Worker immer zuerst aus dem Netz.
-const VERSION = '1.54.1-d';
+const VERSION = '1.55.0-d';
 const CACHE = 'powerliste-' + VERSION;
 const FILES = [
   './',
@@ -19,6 +19,7 @@ const FILES = [
   './css/notizpanel.css',
   './css/fokus.css',
   './css/popups.css',
+  './css/seitenpanel.css',
   './css/ziehen.css',
   './css/anleitung.css',
   './js/store.js',
@@ -39,6 +40,7 @@ const FILES = [
   './js/app/16-fokus.js',
   './js/app/17-pause.js',
   './js/app/18-notizpanel.js',
+  './js/app/19-seitenpanel.js',
   './js/app/14-start.js',
   './js/app/15-anleitung.js',
   './manifest.webmanifest',
