@@ -685,7 +685,20 @@ function startInsertRoot(button) {
 }
 // Eingabefeld für ein neues To-Do auf der Karte cardId. kind/refId wie bei hookTodo.
 // Enter legt an und öffnet gleich das nächste Feld (davor: wieder davor, sonst hinter dem neuen).
-function openTodoInsert(cardId, kind, refId) {
+// Beim Anlegen von Parallelem gibt es manchmal etwas zu entscheiden, das nur der Mensch weiß. Dann steht unter dem Feld
+// ein Schalter: Wartet das neue To-Do wie ref auf das davor? Oder, wenn ref selbst auf nichts wartet: Wartet das, was nach
+// ref kommt, auch auf das neue? on = Voreinstellung, an/aus = kind für hookTodo. null = nichts zu entscheiden.
+function parallelChoice(ref) {
+ if (!ref || ref.done || inBibliothek(ref)) return null;
+ const names = list => `„${shownTitle(list[0])}“${list.length > 1 ? ` und ${list.length - 1} ${list.length > 2 ? 'weitere' : 'weiteres'}` : ''}`;
+ const before = chainPreds(ref).filter(t => !t.done);
+ if (before.length) return { text: `Erst nach ${names(before)}`, on: true, an: 'parallel', aus: 'join' };
+ const after = chainNexts(ref).filter(t => !t.done);
+ if (after.length) return { text: `${names(after)} ${after.length > 1 ? 'warten' : 'wartet'} auch darauf`, on: false, an: 'parallel', aus: 'free' };
+ return null;
+}
+// more (nur Paralleles, ab dem zweiten Feld): { on = Stellung des Schalters, after = ID des zuletzt angelegten To-Dos }
+function openTodoInsert(cardId, kind, refId, more = {}) {
  hidePlusLines();
  const card = getTask(cardId);
  if (!isCard(card)) { render(); return; }
@@ -705,8 +718,22 @@ function openTodoInsert(cardId, kind, refId) {
  box.style.setProperty('--c', cardEl.style.getPropertyValue('--c'));
  const label = inBibliothek(card) ? 'Neuer Eintrag' : { before: 'To-Do davor', after: 'To-Do danach', parallel: 'To-Do parallel' }[kind] || 'Neues To-Do';
  box.innerHTML = `<input class="tinput" placeholder="${label}" aria-label="${label}" autocomplete="off" enterkeyhint="done">`;
+ const choice = kind === 'parallel' ? parallelChoice(getTask(refId)) : null;
+ let on = more.on ?? !!choice?.on;
+ if (choice) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'inswahl';
+  button.setAttribute('role', 'switch');
+  button.setAttribute('aria-checked', on);
+  button.innerHTML = `<i aria-hidden="true"></i><span>${esc(choice.text)}</span>`;
+  // Das Feld behält Cursor und Tastatur (sein blur würde eintragen)
+  ['pointerdown', 'mousedown'].forEach(type => button.addEventListener(type, event => { event.preventDefault(); event.stopPropagation(); }));
+  button.addEventListener('click', event => { event.stopPropagation(); on = !on; button.setAttribute('aria-checked', on); input.focus(); });
+  box.append(button);
+ }
  if (kind === 'before' && itemOf(refId)) itemOf(refId).before(box);
- else if (itemOf(refId)) itemOf(refId).after(box);
+ else if (itemOf(refId)) (itemOf(more.after) || itemOf(refId)).after(box);
  // Ohne Bezug (leere Karte, Feld fürs erste To-Do) oben; ist der Bezug gerade nicht zu sehen (z. B. die „+“-Linie
  // unten in der Karte zeigt auf ein erledigtes oder eingeklapptes To-Do), unten in der Karte
  else if (refId && kind === 'at') cardEl.querySelector('.tlist')?.append(box);
@@ -722,12 +749,19 @@ function openTodoInsert(cardId, kind, refId) {
   if (!keep || !text || !isCard(getTask(cardId))) { render(); return; }
   undoSnapshot = snapshot();
   const target = getTask(cardId);
-  const task = insertTodo(text, target, kind, refId);
+  const task = insertTodo(text, target, choice ? (on ? choice.an : choice.aus) : kind, refId);
+  // Mehrere nacheinander: in der Reihenfolge, in der sie eingetragen wurden
+  if (choice && getTask(more.after)) {
+   const list = todosOf(target).filter(t => t !== task);
+   list.splice(list.indexOf(getTask(more.after)) + 1, 0, task);
+   renumber(list);
+  }
   if (inHeute) planInsertedLikeRef(task, getTask(refId), kind, getTask(cardEl.dataset.id));
   save();
   if (isList(task)) { render(); focusListInput(task.id); return; }
   // Das nächste Feld „davor“ kommt vor das eben angelegte To-Do (vorher landete es dahinter)
   if (kind === 'before') openTodoInsert(cardId, 'before', task.id);
+  else if (choice) openTodoInsert(cardId, kind, refId, { on, after: task.id });
   else openTodoInsert(cardId, kind === 'at' ? 'at' : kind, task.id);
  };
  finishOnKeys(input, finish);

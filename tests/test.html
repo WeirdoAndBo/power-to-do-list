@@ -1934,7 +1934,7 @@ test('Einmal tippen: + davor / danach / parallel legt an der richtigen Stelle an
  await pressKey($('.tinsrow .tinput'), 'Escape');
  const v = todos().find(t => t.t === 'Davor');
  expect(saved().tasks.b.needs.includes(v.id) && v.ord < saved().tasks.b.ord, '„Davor“ steht nicht vor b in der Kette');
- // 1.8.5: parallel an einem Glied mitten in der Kette: zweiter Zweig, „Danach 1“ wartet auf b und auf das neue
+ // parallel an einem Glied mitten in der Kette: Zweig neben b. Er wartet wie b auf „Davor“, „Danach 1“ wartet auf beide
  await plusLinien(titleOf('b'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Nebenher';
@@ -1942,18 +1942,25 @@ test('Einmal tippen: + davor / danach / parallel legt an der richtigen Stelle an
  await pressKey($('.tinsrow .tinput'), 'Escape');
  const p = todos().find(t => t.t === 'Nebenher');
  const s = saved();
- expect(!p.needs.length && p.ord === s.tasks.b.ord + 1 && p.in === cardIdOf('b') && s.tasks[d1.id].needs.includes(p.id) && s.tasks[d1.id].needs.includes('b'), '„Nebenher“ ist kein zweiter Zweig vor „Danach 1“');
+ expect(p.needs.join() === v.id && p.ord === s.tasks.b.ord + 1 && p.in === cardIdOf('b') && s.tasks[d1.id].needs.includes(p.id) && s.tasks[d1.id].needs.includes('b'), '„Nebenher“ ist kein Zweig zwischen „Davor“ und „Danach 1“');
  const pEl = $(`.titem[data-id="${p.id}"]`);
  expect(!pEl.classList.contains('lku') && pEl.style.getPropertyValue('--d') === '1' && $(`.titem[data-id="${d1.id}"]`).classList.contains('lku'), 'Zusammenführung nicht eingerückt oder ohne Linie');
- // parallel am Ende der Kette: ganz unabhängig, darunter
+ // parallel am Ende der Kette: Zweig neben g1, wartet auf dasselbe
  await plusLinien(titleOf('g1'));
+ await click('.eline.eparallel');
+ $('.tinsrow .tinput').value = 'Neben dem Ende';
+ await pressKey($('.tinsrow .tinput'), 'Enter');
+ await pressKey($('.tinsrow .tinput'), 'Escape');
+ const q = todos().find(t => t.t === 'Neben dem Ende');
+ expect(q.needs.join() === saved().tasks.g1.needs.join() && q.ord > saved().tasks.g1.ord && !todos().some(t => t.needs.includes(q.id)), '„Neben dem Ende“ wartet nicht auf dasselbe wie g1');
+ // parallel zu etwas, das auf nichts wartet: ganz unabhängig, ohne Linie
+ await plusLinien(titleOf('ex'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Ganz unabhängig';
  await pressKey($('.tinsrow .tinput'), 'Enter');
  await pressKey($('.tinsrow .tinput'), 'Escape');
- const q = todos().find(t => t.t === 'Ganz unabhängig');
- expect(!q.needs.length && q.ord > saved().tasks.g1.ord && !todos().some(t => t.needs.includes(q.id)), '„Ganz unabhängig“ ist nicht parallel unter der Kette');
- expect(!$(`.titem[data-id="${q.id}"]`).classList.contains('lku'), 'Paralleles To-Do hat eine Linie');
+ const u = todos().find(t => t.t === 'Ganz unabhängig');
+ expect(!u.needs.length && !todos().some(t => t.needs.includes(u.id)) && !$(`.titem[data-id="${u.id}"]`).matches('.lku, .rails'), '„Ganz unabhängig“ hängt an etwas');
 });
 test('Glied aus der Mitte einer Kette löschen: die Kette schließt sich', async () => {
  const d1 = todos().find(t => t.t === 'Danach 1'), d2 = todos().find(t => t.t === 'Danach 2');

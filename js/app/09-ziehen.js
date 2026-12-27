@@ -845,14 +845,14 @@ function dropIndent(prev, key, x) {
 function chainEdgeEl(cardEl, task, side, skipId) {
  if (!task) return null;
  const elOf = t => t.id !== skipId && cardEl.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(t.id)}"]`);
- // parallel davor = über den Anfang von task (samt allem davor), parallel danach = direkt unter task
- if (side !== 'before') return elOf(task) || null;
+ // parallel davor = über den Anfang von task (samt allem davor), an einem Zweig direkt darüber. Danach = direkt darunter
+ if (side !== 'before' || isBranch(task)) return elOf(task) || null;
  return subtreeOf(task).map(elOf).find(Boolean) || null;
 }
 /* Vorschau beim Ziehen eines To-Dos auf eine Karte. Statt nur einer Linie mit Haken zeigt die Karte
    schon beim Ziehen, wie sie nach dem Loslassen aussähe: Das To-Do steht als blasse Zeile (.dropph) genau an seiner
    künftigen Stelle, mit genau den Verbindungslinien, die es dort bekäme (Kette davor/danach, Zweig einer
-   Zusammenführung, parallel ohne Linie). Dafür wird das Ablegen zur Probe ausgeführt (placeTodo + normalizeCards
+   Verzweigung oder Zusammenführung, unabhängig ohne Linie). Dafür wird das Ablegen zur Probe ausgeführt (placeTodo + normalizeCards
    wie beim echten Loslassen), die Karte gezeichnet und der Zustand danach wiederhergestellt (trialRun). */
 // Führt fn aus und stellt danach alle To-Dos und Karten genau so wieder her, wie sie vorher waren
 // (dieselben Objekte, dieselbe Reihenfolge). Gibt zurück, was fn zurückgibt.

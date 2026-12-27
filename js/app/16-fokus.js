@@ -67,17 +67,20 @@ function fokusVorher(task, seen = new Set([task])) {
   .flatMap(t => seen.has(t) ? [] : [...fokusVorher(t, seen.add(t)), t]);
 }
 // Alle Schritte rund um task, von oben nach unten: die Kette auf seiner Karte, dazu vor jedem Glied das, was im Fokus
-// davor gesetzt wurde. Erledigte Glieder davor stehen abgehakt mit drin, danach kommen nur offene.
+// davor gesetzt wurde. Erledigte Glieder davor stehen abgehakt mit drin, danach kommen nur offene. Gehen nach einem
+// Glied davor mehrere Zweige ab, zählen auch die Zweige neben task (offen und erledigt).
 function fokusKette(task) {
  // Steht task selbst nur für den Moment vor einem anderen To-Do, zählt dessen Kette
  let ziel = task;
  const weg = new Set([task]);
  for (let t = getTask(task.vor); t && !weg.has(t); t = getTask(t.vor)) { weg.add(t); if (!t.done) ziel = t; }
- const up = [];
- for (let t = chainPrev(ziel); t && !up.includes(t) && up.length < 50; t = chainPrev(t)) up.unshift(t);
- const down = [];
- for (let t = chainNext(ziel); t && !t.done && !down.includes(t) && down.length < 50; t = chainNext(t)) down.push(t);
- const kette = [...up, ziel, ...down].flatMap(t => [...fokusVorher(t), t]);
+ const up = new Set();
+ for (let t = chainPrev(ziel); t && !up.has(t); t = chainPrev(t)) up.add(t);
+ const down = new Set([ziel]);
+ for (const t of down) chainNexts(t).forEach(n => { if (!n.done) down.add(n); });
+ const alle = new Set([...up, ...down]);
+ for (const t of alle) if (!down.has(t)) chainNexts(t).forEach(n => alle.add(n));
+ const kette = [...alle].sort(byOrd).flatMap(t => [...fokusVorher(t), t]);
  return kette.includes(task) ? kette : [task];
 }
 // Themenkarte im Fokus: noch etwas offen?
@@ -187,15 +190,15 @@ function fokusListeHtml(task) {
   : `<li class="${item.done ? (pick ? 'an' : 'erledigt') : ''}">${fokusPunktHtml(task, item)}</li>`).join('')}</ul>`;
 }
 // Eine schlichte Zeile auf einer Themenkarte im Fokus (Kreis, Text, bei Listen die Punkte). row = ihr Platz im Baum
-// (rowTree): .ku / .kd = Linie nach oben / unten, .neu = hier beginnt etwas Unabhängiges, .fkrl = Linien der Zweige
+// (rowTree): .ku / .kd = Linie nach oben / unten, .neu = hier beginnt etwas Unabhängiges, .fkrl = Linien der Zweige.
 // folgen = wie viele wartende To-Dos an ihm hängen (Pfeil zum Einklappen)
-function fokusZeileHtml(row, prev, folgen) {
+function fokusZeileHtml(row, folgen) {
  const { task, depth, rails } = row;
  const wartet = isWaiting(task);
- const cls = `${wartet ? ' wartet' : ''}${row.kids.length ? ' ku' : ''}${row.up && row.up.kids.length === 1 ? ' kd' : ''}${!prev || !prev.up ? ' neu' : ''}`;
- return `<li class="fkzeile${cls}" data-id="${task.id}" style="--d:${depth}">${rails.map(([col, kind]) => `<i class="fkrl ${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('')}<div class="fkzkopf">`
+ const cls = `${wartet ? ' wartet' : ''}${row.up ? ' ku' : ''}${row.down ? ' kd' : ''}${row.start ? ' neu' : ''}`;
+ return `<li class="fkzeile${cls}" data-id="${task.id}" style="--d:${depth}">${rails.map(([col, kind]) => `<i class="fkrl ${kind}" style="--r:${col}${depth - col > 1 ? `;--w:${depth - col}` : ''}" aria-hidden="true"></i>`).join('')}<div class="fkzkopf">`
   + `<button type="button" class="fkrund" data-fk="tdone" data-id="${task.id}" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_TICK}</button>`
-  + `<span class="fkztext">${fokusTextHtml(task)}${wartet && !row.kids.length ? ' <small>wartet noch</small>' : ''}</span>${folgen ? fokusFolgeHtml(task, folgen) : ''}${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
+  + `<span class="fkztext">${fokusTextHtml(task)}${wartet && !row.waits ? ' <small>wartet noch</small>' : ''}</span>${folgen ? fokusFolgeHtml(task, folgen) : ''}${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
 }
 // Kleiner Pfeil mit Anzahl hinter dem Text, wie .fcount auf den Karten: klappt die wartenden To-Dos dahinter auf und zu
 function fokusFolgeHtml(task, n) {
@@ -223,7 +226,7 @@ function fokusFolgeAuf(card, id) {
 function fokusZeilenHtml(card) {
  const { shown, followers } = fokusSichtbar(card);
  const rows = rowTree(shown.map(task => ({ task, key: '' })));
- return `<ul class="fkzeilen">${rows.map((row, i) => fokusZeileHtml(row, rows[i - 1], followers.get(row.task.id)?.length)).join('')}</ul>`;
+ return `<ul class="fkzeilen">${rows.map(row => fokusZeileHtml(row, followers.get(row.task.id)?.length)).join('')}</ul>`;
 }
 const fokusNotizHtml = (item, label) => noteFieldHtml(`<textarea class="fknotiz" data-id="${item.id}" rows="2" placeholder="Notiz …" aria-label="${label}">${esc(item.note || '')}</textarea>`, 'fknotiz', item.note || '');
 function fokusKarteHtml(card) {

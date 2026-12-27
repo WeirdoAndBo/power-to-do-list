@@ -208,11 +208,11 @@ function newCard(extra = {}) {
  state.tasks[card.id] = card;
  return card;
 }
-/* Zusammenführung. Ein To-Do kann auf mehrere To-Dos derselben Karte warten, die nicht aufeinander
-   aufbauen (Bewerbung abschicken wartet auf „Lebenslauf schreiben“ und „Bewerbungsfoto machen“). Jedes davon ist
-   das Ende eines eigenen Zweigs (der wieder eine Kette sein kann). Auf der Karte gilt dafür (treeifyCard):
-   jedes offene To-Do wird höchstens von einem To-Do derselben Karte gebraucht (chainNext), und die Zweige stehen
-   direkt über dem To-Do, das auf sie wartet, jeder Zweig am Stück. Ein Vorgänger = Kette, mehrere = Zusammenführung.
+/* Verzweigung und Zusammenführung. Mehrere To-Dos derselben Karte können auf dasselbe To-Do warten (Verzweigung: nach
+   „Umzugstermin finden“ gehen „Leuten Bescheid sagen“ und „Auto mieten“ nebeneinander), und ein To-Do kann auf mehrere
+   warten, die nicht aufeinander aufbauen (Zusammenführung: „Bewerbung abschicken“ nach „Lebenslauf schreiben“ und
+   „Bewerbungsfoto machen“). Beides lässt sich verbinden und ineinander schachteln, jeder Zweig kann eine Kette sein.
+   Die Zweige stehen untereinander zwischen dem To-Do davor und dem danach, jeder Zweig am Stück (treeifyCard).
    chainPreds = alle To-Dos derselben Karte, auf die task wartet (stehen darüber), von oben nach unten. */
 function chainPreds(task) {
  const card = cardOf(task);
@@ -221,46 +221,110 @@ function chainPreds(task) {
 }
 // Das To-Do direkt darüber, an dem task hängt (bei einer Zusammenführung das Ende des untersten Zweigs)
 const chainPrev = task => chainPreds(task).at(-1) || null;
-// Das To-Do derselben Karte, das auf task wartet (darunter). Offene zuerst.
-function chainNext(task) {
+// Alle To-Dos derselben Karte, die auf task warten (stehen darunter), von oben nach unten
+function chainNexts(task) {
  const card = cardOf(task);
- if (!card || isCard(task)) return null;
- const below = todosOf(card).filter(t => byOrd(t, task) > 0 && t.needs.includes(task.id));
- return below.find(t => !t.done) || below[0] || null;
+ if (!card || isCard(task)) return [];
+ return todosOf(card).filter(t => byOrd(t, task) > 0 && t.needs.includes(task.id));
 }
-// Das unterste offene To-Do der Kette, in der task steht (task selbst, wenn nichts darauf wartet)
+// Das To-Do am Ende der Kette, in der task steht. Laufen von task aus mehrere Zweige auseinander und nicht wieder
+// zusammen, gibt es kein gemeinsames Ende: dann task selbst.
 function chainEnd(task) {
- let end = task;
- const seen = new Set([end]);
- for (let next = chainNext(end); next && !next.done && !seen.has(next); next = chainNext(end)) { seen.add(next); end = next; }
- return end;
+ const ends = [];
+ const seen = new Set([task]);
+ const visit = t => {
+  const next = chainNexts(t).filter(n => !n.done);
+  if (!next.length) ends.push(t);
+  next.forEach(n => { if (!seen.has(n)) { seen.add(n); visit(n); } });
+ };
+ visit(task);
+ return ends.length === 1 ? ends[0] : task;
+}
+// Alle offenen To-Dos einer Karte, die (über beliebig viele Schritte, nach oben und unten) mit task verbunden sind,
+// samt task selbst, von oben nach unten
+function chainGroup(task) {
+ const card = cardOf(task);
+ const open = card ? openTodosOf(card) : [];
+ const seen = new Set([task]);
+ for (const t of seen) open.forEach(o => { if (o.needs.includes(t.id) || (!t.done && t.needs.includes(o.id))) seen.add(o); });
+ return [...seen].sort(byOrd);
+}
+/* Ordnet Einträge, von denen manche auf andere warten, zu Reihen und Zweigen. Für die Reihenfolge auf der Karte
+   (treeifyCard) und zum Zeichnen (rowTree). items = Einträge von oben nach unten, needsOf(item) = worauf er wartet.
+   Ergebnis: { item } = ein Eintrag, { ser: […] } = nacheinander (alles in einem Teil wartet auf alles im Teil davor),
+   { par: […] } = nebeneinander (unabhängige Teile). Lässt sich ein Stück so nicht ausdrücken (A und B warten auf X, B
+   außerdem auf Y), kommt { knot: […] } mit diesen Einträgen zurück, dann muss der Aufrufer die Verbindungen ändern.
+   Unabhängige Teile stehen in der Reihenfolge ihres obersten Eintrags, mit byLast in der ihres untersten. */
+function orderTree(items, needsOf, byLast = false) {
+ const before = new Map();
+ const allBefore = item => {
+  if (!before.has(item)) {
+   const set = new Set();
+   before.set(item, set);
+   needsOf(item).forEach(n => { set.add(n); allBefore(n).forEach(x => set.add(x)); });
+  }
+  return before.get(item);
+ };
+ items.forEach(allBefore);
+ const linked = (a, b) => before.get(a).has(b) || before.get(b).has(a);
+ // Teilt list in Gruppen, die über test zusammenhängen, in der Reihenfolge ihres obersten Eintrags
+ const groups = (list, test) => {
+  const rest = new Set(list);
+  const found = [];
+  for (const start of list) {
+   if (!rest.delete(start)) continue;
+   const group = new Set([start]);
+   for (const x of group) rest.forEach(y => { if (test(x, y)) { rest.delete(y); group.add(y); } });
+   found.push(list.filter(x => group.has(x)));
+  }
+  return found;
+ };
+ let knot = null;
+ const build = list => {
+  if (list.length === 1) return { item: list[0] };
+  const side = groups(list, linked);
+  if (side.length > 1) {
+   if (byLast) side.sort((a, b) => items.indexOf(a.at(-1)) - items.indexOf(b.at(-1)));
+   return { par: side.map(build) };
+  }
+  const steps = groups(list, (a, b) => !linked(a, b));
+  if (steps.length > 1) return { ser: steps.sort((a, b) => before.get(a[0]).has(b[0]) ? 1 : -1).map(build) };
+  knot ||= list;
+  return { par: list.map(item => ({ item })) };
+ };
+ const tree = items.length ? build(items) : { par: [] };
+ return knot ? { knot } : tree;
 }
 // task und alles auf seiner Karte, worauf es (über beliebig viele Schritte) wartet, von oben nach unten
 function subtreeOf(task) {
  const seen = new Set([task]);
- const visit = t => chainPreds(t).forEach(p => { if (!seen.has(p)) { seen.add(p); visit(p); } });
- visit(task);
+ for (const t of seen) chainPreds(t).forEach(p => seen.add(p));
  return [...seen].sort(byOrd);
 }
+// Ist task einer von mehreren Zweigen, die auf dasselbe To-Do warten?
+const isBranch = task => chainPreds(task).some(p => !p.done && chainNexts(p).filter(n => !n.done).length > 1);
 const renumber = list => list.forEach((t, i) => { t.ord = i; });
 const replaceNeed = (task, oldId, newId) => {
  task.needs = [...new Set(task.needs.map(x => x === oldId ? newId : x).filter(Boolean))];
 };
 // Nimmt ein To-Do aus seiner Kette: A → B → C, B raus = A → C. Wartete B auf mehrere (Zusammenführung),
-// wartet C danach auf alle diese.
+// wartet C danach auf alle diese. Warten mehrere auf B (Verzweigung), gilt das für jedes.
 function unhook(task) {
  const preds = chainPreds(task).map(p => p.id);
- const next = chainNext(task);
- if (next) next.needs = [...new Set(next.needs.flatMap(x => x === task.id ? preds : [x]))];
+ chainNexts(task).forEach(next => { next.needs = [...new Set(next.needs.flatMap(x => x === task.id ? preds : [x]))]; });
  task.needs = task.needs.filter(x => !preds.includes(x));
 }
 // Setzt ein (schon ausgehängtes) To-Do auf eine Karte. kind:
-//   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref),
-//   'parallel' = direkt unter ref, ohne Linie zu ref, 'parbefore' = über den Anfang von ref (samt allem davor).
-//   Wartet etwas auf ref, wartet es bei 'parallel' und 'parbefore' auch auf das neue To-Do (Zusammenführung,
-//   ein zweiter Zweig neben ref). Am Ende einer Kette (es wartet nichts auf ref) ist es ganz unabhängig.
+//   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref, alles danach wartet dann darauf),
+//   'parallel' = direkt unter ref, als Zweig daneben: Es wartet auf dasselbe wie ref (Verzweigung), und was auf ref
+//   wartet, wartet auch darauf (Zusammenführung). Wartet ref auf nichts und nichts auf ref, ist es ganz unabhängig.
+//   'join' = direkt unter ref, wartet selbst auf nichts, aber was auf ref wartet, wartet auch darauf.
+//   'beside' (Ziehen) = direkt unter ref, ohne Linie zu ref, 'parbefore' (Ziehen) = über den Anfang von ref (samt allem
+//   davor). Wartet etwas auf ref, wartet es auch auf das neue To-Do. Ist ref selbst Zweig einer Verzweigung
+//   (isBranch), wird es bei beiden ein weiterer Zweig direkt unter bzw. über ihm.
+//   'free' = direkt unter ref, ganz unabhängig, ohne jede Verbindung.
 //   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein,
-//   zwischen zwei Zweigen einer Zusammenführung wird es ein weiterer Zweig.
+//   zwischen zwei Zweigen wird es ein weiterer Zweig.
 function hookTodo(task, card, kind, refId) {
  const ref = refId ? getTask(refId) : null;
  const list = todosOf(card).filter(t => t !== task);
@@ -275,27 +339,24 @@ function hookTodo(task, card, kind, refId) {
   ref.needs = [...ref.needs.filter(x => !preds.includes(x)), task.id];
  } else if (kind === 'after' && ref) {
   index = list.indexOf(ref) + 1;
-  const next = chainNext(ref);
-  if (next) replaceNeed(next, ref.id, task.id);
+  chainNexts(ref).forEach(next => replaceNeed(next, ref.id, task.id));
   task.needs.push(ref.id);
- } else if (kind === 'parbefore' && ref) {
-  // parallel davor = über den Anfang von ref (samt allem davor), ohne Linie
-  index = list.indexOf(subtreeOf(ref).filter(t => t !== task)[0] || ref);
-  const next = chainNext(ref);
-  if (next && next !== task) next.needs.push(task.id);
- } else if (kind === 'parallel' && ref) {
+ } else if (['parallel', 'join', 'beside', 'parbefore'].includes(kind) && ref) {
+  const branch = kind === 'parallel' || (kind !== 'join' && isBranch(ref));
+  index = kind !== 'parbefore' ? list.indexOf(ref) + 1 : list.indexOf(branch ? ref : subtreeOf(ref).filter(t => t !== task)[0] || ref);
+  if (branch) task.needs.push(...chainPreds(ref).map(p => p.id));
+  chainNexts(ref).filter(next => next !== task).forEach(next => next.needs.push(task.id));
+ } else if (kind === 'free' && ref) {
   index = list.indexOf(ref) + 1;
-  const next = chainNext(ref);
-  if (next && next !== task) next.needs.push(task.id);
  } else {
   index = ref && list.includes(ref) ? list.indexOf(ref) + 1 : 0;
   const below = list[index];
   if (ref && below && below.needs.includes(ref.id)) {
-   replaceNeed(below, ref.id, task.id);
+   chainNexts(ref).forEach(next => replaceNeed(next, ref.id, task.id));
    task.needs.push(ref.id);
   } else if (ref) {
-   const next = chainNext(ref);
-   if (next && !next.done && next !== task) next.needs.push(task.id);
+   if (below) task.needs.push(...chainPreds(below).filter(p => !p.done).map(p => p.id));
+   chainNexts(ref).filter(next => !next.done).forEach(next => next.needs.push(task.id));
   }
  }
  if (index < 0) index = list.length;
@@ -309,6 +370,12 @@ function hookTodo(task, card, kind, refId) {
  list.splice(index, 0, task);
  renumber(list);
  if (card.done) { card.done = false; card.doneAt = null; }
+ // Mitten in einem Zweig ließe sich das Neue nicht zeichnen, ohne andere Zweige strenger zu machen (treeifyCard):
+ // dann bleibt es ganz unabhängig
+ if (kind === 'join' || kind === 'beside') {
+  const open = list.filter(t => !t.done);
+  if (orderTree(open, t => open.filter(o => o !== t && t.needs.includes(o.id))).knot) chainNexts(task).forEach(next => { next.needs = next.needs.filter(x => x !== task.id); });
+ }
 }
 // Neues To-Do auf einer Karte anlegen (speichert noch nicht)
 function insertTodo(text, card, kind, refId) {
@@ -333,7 +400,8 @@ function moveTodo(id, cardId, afterId) {
 }
 // To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
 // chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie; liegt ref in
-// einer Kette, kommt es über deren Anfang bzw. unter deren Ende. Ohne ref: ganz oben auf die Karte.
+// einer Kette, kommt es über deren Anfang bzw. unter deren Ende, an einem Zweig einer Verzweigung daneben. Nur unter
+// dem untersten Zweig ist es ganz unabhängig, so lässt sich etwas herausziehen. Ohne ref: ganz oben auf die Karte.
 // Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
 function placeTodo(id, cardId, refId, side, chain) {
  const task = getTask(id);
@@ -344,7 +412,8 @@ function placeTodo(id, cardId, refId, side, chain) {
  unhook(task);
  if (!ref) hookTodo(task, card, 'at', '');
  else if (chain) hookTodo(task, card, side === 'before' ? 'before' : 'after', ref.id);
- else hookTodo(task, card, side === 'before' ? 'parbefore' : 'parallel', ref.id);
+ else if (side === 'before') hookTodo(task, card, 'parbefore', ref.id);
+ else hookTodo(task, card, !chainNexts(ref).length && chainGroup(ref).at(-1) === ref ? 'free' : 'beside', ref.id);
  if ([...task.needs, ...task.soft].some(x => x !== task.id && taskAndAllBefore(x).has(task.id))) return 'cycle';
  if (oldCard && oldCard !== card) leftCards.add(oldCard.id);
  // Ein wiederholtes oder getimtes To-Do auf eine normale Karte gezogen: bleibt dort (frei, siehe sortTimed).
@@ -594,18 +663,18 @@ function migrateFree() {
  });
  extra.forEach((add, t) => { t.needs.push(...add); });
 }
-/* Auf einer Karte gibt es Ketten (1 → 2 → 3), Paralleles und Zusammenführungen (ein To-Do wartet auf
-   mehrere Zweige direkt darüber). Abhängigkeiten von anderen Karten bleiben in needs und werden beim Zeichnen
-   gespiegelt (mirrorIds). Läuft bei jedem Speichern und beim Laden (normalizeCards), bringt also auch alte Daten und
-   Daten von anderen Geräten in diese Form. Nur offene To-Dos zählen:
+/* Auf einer Karte gibt es Ketten (1 → 2 → 3), Paralleles, Verzweigungen (mehrere warten auf dasselbe) und
+   Zusammenführungen (eines wartet auf mehrere). Abhängigkeiten von anderen Karten bleiben in needs und werden beim
+   Zeichnen gespiegelt (mirrorIds). Läuft bei jedem Speichern und beim Laden (normalizeCards), bringt also auch alte Daten
+   und Daten von anderen Geräten in diese Form. Nur offene To-Dos zählen:
    - Wartet ein To-Do auf eines weiter unten auf derselben Karte (nur nach Abgleich alter Geräte denkbar): fällt weg.
    - Wartet ein To-Do auf X und auf etwas, das ohnehin schon auf X wartet: X fällt weg (doppelt).
-   - Warten zwei To-Dos auf dasselbe X (Abzweig): Das untere wartet stattdessen auf das obere (das selbst auf X
-     wartet). Strenger, aber keine Abhängigkeit geht verloren; ein To-Do steht immer nur an einer Stelle.
-   - Reihenfolge: Jedes To-Do steht direkt unter seinen Zweigen, jeder Zweig am Stück. Zweige und Bäume bleiben in der
-     Reihenfolge ihres jeweils obersten To-Dos. */
+   - Überkreuzt (A und B warten auf X, B außerdem auf Y): lässt sich nicht als Zweige zeichnen. Das untere der beiden
+     wartet stattdessen auf das obere (das selbst auf X wartet). Strenger, aber keine Abhängigkeit geht verloren.
+   - Reihenfolge: jeder Zweig am Stück, die Zweige zwischen dem, worauf sie warten, und dem, was auf sie wartet. Zweige
+     und Unabhängiges bleiben in der Reihenfolge ihres jeweils obersten To-Dos. */
 function treeifyCard(card) {
- for (let round = 0; round < 200; round++) {
+ for (;;) {
   const list = todosOf(card);
   const open = list.filter(t => !t.done);
   const pos = new Map(open.map((t, i) => [t.id, i]));
@@ -624,41 +693,35 @@ function treeifyCard(card) {
   };
   open.forEach(t => {
    const need = own(t);
+   if (need.length < 2) return;
    const extra = need.filter(x => need.some(y => y !== x && ancestors(getTask(y)).has(x)));
    if (extra.length) { t.needs = t.needs.filter(x => !extra.includes(x)); changed = true; }
   });
   if (changed) continue;
-  const succ = new Map();
-  for (const t of open) {
-   for (const x of own(t)) {
-    if (!succ.has(x)) { succ.set(x, t); continue; }
-    const first = succ.get(x);
-    t.needs = [...new Set(t.needs.map(y => y === x ? first.id : y))];
-    changed = true;
-    break;
-   }
-   if (changed) break;
+  const tree = orderTree(open, t => own(t).map(getTask));
+  if (tree.knot) {
+   const [x, first, second] = crossing(tree.knot, own);
+   second.needs = [...new Set(second.needs.map(y => y === x ? first.id : y))];
+   continue;
   }
-  if (changed) continue;
-  // Reihenfolge: Zweige (in ihrer bisherigen Reihenfolge) direkt über dem To-Do, das auf sie wartet
-  const children = new Map(open.map(t => [t.id, []]));
-  const roots = [];
-  open.forEach(t => { const s = succ.get(t.id); if (s) children.get(s.id).push(t); else roots.push(t); });
-  // Zweige und Bäume in der Reihenfolge, in der ihr oberstes To-Do steht
-  const top = new Map();
-  const topOf = t => {
-   if (!top.has(t.id)) top.set(t.id, Math.min(pos.get(t.id), ...children.get(t.id).map(topOf)));
-   return top.get(t.id);
-  };
-  const byTop = (a, b) => topOf(a) - topOf(b);
   const order = [];
-  const emit = t => { children.get(t.id).sort(byTop).forEach(emit); order.push(t); };
-  roots.sort(byTop).forEach(emit);
+  const emit = node => { if (node.item) order.push(node.item); else (node.ser || node.par).forEach(emit); };
+  emit(tree);
   if (order.every((t, i) => t === open[i])) return;
   let k = 0;
   renumber(list.map(t => t.done ? t : order[k++]));
   return;
  }
+}
+// Die Stelle, an der sich Verbindungen überkreuzen (knot aus orderTree): [ID von X, oberes, unteres To-Do, das auf X
+// wartet]. Zuerst dort, wo die beiden auf Verschiedenes warten.
+function crossing(knot, needsOf) {
+ const forks = knot.flatMap(x => {
+  const next = knot.filter(t => needsOf(t).includes(x.id));
+  return next.slice(1).map(t => [x.id, next[0], t]);
+ });
+ const key = t => needsOf(t).slice().sort().join();
+ return forks.find(([, a, b]) => key(a) !== key(b)) || forks[0];
 }
 // To-Dos ohne Karte (alte Daten mit Haupt-To-Do und Unter-To-Dos, oder frisch über ein älteres Popup angelegt):
 // Jedes oberste To-Do bekommt eine Karte ohne Kopf. Seine Unter-To-Dos stehen darüber, in der Reihenfolge, in der
