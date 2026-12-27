@@ -146,14 +146,19 @@ body.fokus-on{overflow:hidden}
 /* Schalter oben: Uhr eingeblendet = hinterlegt, ausgeblendet = durchgestrichenes Symbol ohne Fläche */
 .pzschalter[aria-checked=true]{background:var(--fsoft)}
 .pzschalter[aria-checked=false]{opacity:.7}
-/* Runder Play-Knopf ohne Text: rechts an jedem offenen To-Do im Tagesplan (.fkplay, startet den Fokus mit genau diesem To-Do)
-   und oben rechts im Overlay eines To-Dos (.ovfokus) */
+/* Play-Knopf mit „Fokus“ oben rechts im Overlay eines To-Dos. Die Ränder gleichen die leere Fläche im Symbol aus,
+   text-box misst den Text von Großbuchstabe bis Grundlinie: So steht beides in jeder Schriftart genau mittig. */
+.ovfokus{flex:none;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 13px;border-radius:17px;
+ background:color-mix(in srgb,var(--c,var(--ink)) 13%,var(--card));color:var(--ink);font-size:14px;font-weight:700;line-height:1;white-space:nowrap}
+.ovfokus svg{flex:none;width:18px;height:18px;margin:0 3px 0 -6px;color:var(--ct,var(--c,var(--ink)))}
+.ovfokus span{text-box:trim-both cap alphabetic}
+.ovfokus:hover{background:color-mix(in srgb,var(--c,var(--ink)) 24%,var(--card))}
+/* Play-Knopf rechts an jedem offenen To-Do im Tagesplan (startet den Fokus mit genau diesem To-Do) */
 /* Abstand rechts zum Kartenrand = Abstand oben und unten (6px: die 6px rechts aus .trow, kein Ausgleich nach außen) */
-.fkplay,.ovfokus{flex:none;align-self:center;width:34px;height:34px;margin:0 0 0 2px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
- background:color-mix(in srgb,var(--c,var(--ink)) 13%,var(--card));color:var(--ct,var(--c,var(--ink)));cursor:pointer}
-.ovfokus{margin-left:auto}
-:is(.fkplay,.ovfokus) svg{width:20px;height:20px;margin-left:2px}
-:is(.fkplay,.ovfokus):hover{background:color-mix(in srgb,var(--c,var(--ink)) 24%,var(--card))}
+.fkplay{flex:none;align-self:center;width:34px;height:34px;margin:0 0 0 2px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
+ background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--ct,var(--c));cursor:pointer}
+.fkplay svg{width:20px;height:20px;margin-left:2px}
+.fkplay:hover{background:color-mix(in srgb,var(--c) 24%,var(--card))}
 .titem.wait .fkplay{opacity:.6}
 /* Pfeil „nächstes To-Do“: rechts in der Mitte des Fokus, am Handy unten in der Mitte auf Höhe des „+“-Knopfs */
 .fkweiter{position:absolute;right:max(6px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);opacity:.8}

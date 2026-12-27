@@ -484,7 +484,7 @@ async function itemOverlay(id, openSec = '') {
     + `${KIND_ICONS[k]}<span>${KIND_NAMES[k]}</span><b class="kmark" aria-hidden="true"></b></button>`).join('')}</div><input type="hidden" name="kind" value="${kindNow}">`;
  // Fokusmodus (js/app/16-fokus.js): rechts in der Kopfzeile, bei einer Themenkarte mit ihrem ersten offenen To-Do
  const fokusHtml = item.done || (asCard && !openTodos.length) ? ''
-  : `<button type="button" class="ovfokus" data-ov="fokus" aria-label="Fokus starten" title="Fokus starten">${ICON_PLAY}</button>`;
+  : `<button type="button" class="ovfokus" data-ov="fokus" aria-label="Fokus starten" title="Fokus starten">${ICON_PLAY}<span>Fokus</span></button>`;
  const inHtml = `<span class="ovinl">In</span>${ovSelect('ob', 'Bereich', '')}${ovSelect('ok', 'Kategorie', '')}`
   + (asCard ? '' : ovSelect('oc', 'Themenkarte', ''))
   + ovSelect('os', 'Zeitnah, Backlog oder Erledigt', '', 'ovstat');
