@@ -30,8 +30,8 @@ window.PowerStore = (() => {
  const STORAGE_KEY = 'powerliste-b-v1';
  // Hier liegen die Änderungszeiten und Löschvermerke (keine To-Do-Inhalte, nur Fingerabdrücke).
  const META_KEY = 'powerliste-sync-stand';
- // Felder, die auf jedem Gerät eigen bleiben (Ansicht, Animationen, Tageswechsel, Datenformat)
- const LOCAL_ONLY = ['view', 'openCat', 'openMore', 'machbar', 'planen', 'anim', 'day', 'clearCheck', 'format'];
+ // Felder, die auf jedem Gerät eigen bleiben (Ansicht, Animationen, Mouseover-Linien, Tageswechsel, Datenformat)
+ const LOCAL_ONLY = ['view', 'openCat', 'openMore', 'machbar', 'planen', 'anim', 'hoverLinien', 'day', 'clearCheck', 'format'];
  // Sammlungen, die Eintrag für Eintrag abgeglichen werden.
  // 'map'  = Objekt { id: Ding }            (state.tasks)
  // 'list' = Liste [ {id, …}, … ] mit Reihenfolge (state.cats, state.inbox)

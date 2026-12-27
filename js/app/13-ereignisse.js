@@ -438,7 +438,7 @@ document.addEventListener('click', event => {
   return;
  }
  const id = button.dataset.id;
- if (button.closest('.ctxmenu') && button.dataset.act !== 'anim' && !button.closest('.kindmenu')) closeKatMenu();  // Animationen-Schalter: Menü bleibt offen
+ if (button.closest('.ctxmenu') && !button.matches('.animitem') && !button.closest('.kindmenu')) closeKatMenu();  // Schalter im Menü ⋯: Menü bleibt offen
  switch (button.dataset.act) {
   case 'check': toggleDone(id, button.closest('.mirror')); break;
   case 'closemenu': break;  // ⋯ im offenen Menü schließt es (schon oben erledigt)
@@ -471,6 +471,7 @@ document.addEventListener('click', event => {
   case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
+  case 'hoverlinien': toggleHoverLinien(button); break;
   case 'qheute': { const source = bereichAskSource || $('#qin'); bereichAskSource = null; enterWithBereich(source, button.dataset.id, button.dataset.theme === '1'); break; }
   case 'kindmenu': openKindMenu(button); break;
   case 'kindpick': case 'kindrep': case 'kinddue': case 'kindmode': case 'kindday': changeKindChoice(button); break;

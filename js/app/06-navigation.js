@@ -601,6 +601,8 @@ function markQuickTarget() {
 }
 
 /* ---------- Desktop: Bereiche über die volle Breite, Randpfeile, Eingabe per Drüberfahren ----------
+   Die „+“-Linien beim Drüberfahren (senkrecht und waagerecht) sind aus, bis man sie im Menü ⋯ unter
+   „Mouseover-Linien“ einschaltet (state.hoverLinien). Die Randpfeile gibt es immer.
    - Randpfeile: nur wenn es seitlich weitergeht, und erst wenn die Maus in die Nähe des Rands kommt (.near-l/.near-r).
      Klick = eine Spalte weiter, lange drücken oder Rechtsklick = Menü mit allen Kategorien (openKatMenu).
    - Zwischen zwei Spalten erscheint beim Drüberfahren eine senkrechte gestrichelte Linie mit „+“ (neue Kategorie).
@@ -797,7 +799,7 @@ document.addEventListener('pointermove', event => {
  // Linie für eine neue Kategorie zwischen zwei Spalten
  if (!target.closest('.colins')) {
   let shown = false;
-  const cols = wrap && !event.buttons && !target.closest('.colarrow') && !['dnd', 'treedrag', 'coldrag', 'catdrag'].some(c => document.body.classList.contains(c)) && wrap.querySelector('.cols');
+  const cols = state.hoverLinien && wrap && !event.buttons && !target.closest('.colarrow') && !['dnd', 'treedrag', 'coldrag', 'catdrag'].some(c => document.body.classList.contains(c)) && wrap.querySelector('.cols');
   if (cols) {
    const columns = [...cols.children];
    for (let i = 0; i < columns.length - 1 && !shown; i++) {
@@ -816,7 +818,7 @@ document.addEventListener('pointermove', event => {
 document.documentElement.addEventListener('pointerleave', () => { setHot(null); hideColIns(); document.querySelectorAll('.colwrap.near-l, .colwrap.near-r').forEach(w => w.classList.remove('near-l', 'near-r')); });
 function deskHover(event) {
  const target = event.target;
- if (state.view === 'heute' || !$('#modal').hidden || document.querySelector('.ctxmenu')
+ if (!state.hoverLinien || state.view === 'heute' || !$('#modal').hidden || document.querySelector('.ctxmenu')
   || ['dnd', 'treedrag', 'coldrag', 'catdrag'].some(c => document.body.classList.contains(c))) { setHot(null); return; }
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;

@@ -86,6 +86,7 @@ state = {
   view: 'jetzt',                    // 'heute' | 'jetzt' (Übersicht, Machbar an) | 'baum' (Übersicht, Machbar aus)
   machbar: true,                    // Schalter „Machbar“; fehlt er, gilt view === 'jetzt'
   anim: true,                       // sanfte Animationen an/aus
+  hoverLinien: false,               // „+“-Linien beim Drüberfahren am Desktop; fehlt es, sind sie aus
   day: <Zeitstempel>,               // Beginn des aktuellen Tages (4 Uhr morgens)
   format: 2                         // Version des Datenformats (2 = Version D, Karten)
 }
