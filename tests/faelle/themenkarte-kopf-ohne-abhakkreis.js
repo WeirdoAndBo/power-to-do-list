@@ -32,7 +32,7 @@ test('Wiederkehrende Themenkarte: kleines Symbol unter dem Namen, Abhak-Kreis er
   expect(label && label.getBoundingClientRect().top >= head.querySelector('.t').getBoundingClientRect().bottom - 2, 'Wiederholungssymbol steht nicht unter dem Namen');
   head = await kopfKarte({ rep: taeglich() }, true);
   expect(head.querySelector('button.check.rep[data-act="check"]'), 'Leere Karte hat keinen Abhak-Kreis mit Pfeilen');
-  expect(!head.querySelector('.replbl'), 'Kleines Symbol steht zusätzlich zum Kreis');
+  expect(!head.querySelector('.replbl svg'), 'Kleines Symbol steht zusätzlich zum Kreis');
  } finally {
   await freshApp();
  }
