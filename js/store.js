@@ -11,6 +11,9 @@
       der Speicher einen Fingerabdruck. Hat er sich geändert, bekommt der Eintrag die aktuelle
       Uhrzeit als Änderungszeit. Ist ein Eintrag verschwunden, gibt es einen Löschvermerk.
       So muss der Rest der App nie selbst an Zeitstempel denken.
+      Ausnahme: Was die App von selbst ändert (Tageswechsel, Umstellen alter Daten), schreibt sie mit
+      write(state, true). Das zählt nur einen Hauch neuer als der Stand davor und verliert deshalb gegen alles,
+      was jemand inzwischen auf einem anderen Gerät von Hand geändert hat (z. B. abgehakt).
    3. Zusammenführen zweier Stände (merge): pro Eintrag gewinnt die neuere Änderung,
       ein Löschvermerk gewinnt gegen ältere Änderungen.
 
@@ -124,8 +127,11 @@ window.PowerStore = (() => {
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {}
  }
  // Vergleicht den Zustand mit dem letzten bekannten Stand und vergibt Änderungszeiten.
+ // auto = true: Die App hat es von selbst geändert. Ein bekannter Eintrag wird dann nur um 1 ms neuer statt „jetzt“.
+ // Sonst würde ein Gerät, das tagelang zu war, beim Tageswechsel seinen alten Stand als neueste Änderung ausgeben.
+ // Neue und verschwundene Einträge bekommen immer die aktuelle Zeit (sehr alte Löschvermerke fallen in merge weg).
  // Gibt true zurück, wenn sich etwas für die Synchronisation Relevantes geändert hat.
- function track(state, now = Date.now()) {
+ function track(state, now = Date.now(), auto = false) {
   const entries = split(state);
   if (!loadMeta()) {
    // Allererster Lauf: alles Bestehende gilt als „alt“ (Zeit 0). Wichtig fürs erste Verbinden.
@@ -138,9 +144,10 @@ window.PowerStore = (() => {
   for (const [key, value] of Object.entries(entries)) {
    const print = fingerprint(JSON.stringify(value));
    if (meta.hash[key] === print) continue;
+   const known = key in meta.hash;
    meta.hash[key] = print;
    // Immer später als die letzte bekannte Änderung, auch wenn die Uhr des Geräts zurückgestellt wurde
-   meta.stamp[key] = Math.max(now, (meta.stamp[key] || 0) + 1, (meta.tomb[key] || 0) + 1);
+   meta.stamp[key] = Math.max(auto && known ? 0 : now, (meta.stamp[key] || 0) + 1, (meta.tomb[key] || 0) + 1);
    delete meta.tomb[key];
    changed = true;
   }
@@ -230,10 +237,11 @@ window.PowerStore = (() => {
   } catch (e) { return null; }
  }
  // Speichert die Liste. Fehler (z. B. voller Speicher) werden still ignoriert.
- function write(state) {
+ // auto = true: von der App selbst geändert, nicht von Hand (siehe track).
+ function write(state, auto = false) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
   if (isTest) return;
-  if (track(state)) listeners.forEach(fn => { try { fn(); } catch (e) {} });
+  if (track(state, Date.now(), auto)) listeners.forEach(fn => { try { fn(); } catch (e) {} });
  }
  const onChange = fn => listeners.push(fn);
 

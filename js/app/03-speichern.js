@@ -80,7 +80,7 @@ function load() {
    const older = (data.format || 1) < FORMAT;
    const migrated = migrate(data);
    // Umgestellte Daten gleich so speichern (Karten), damit sie nicht bei jedem Start neu umgebaut werden
-   if (older) PowerStore.write(migrated);
+   if (older) PowerStore.write(migrated, true);
    return migrated;
   }
  } catch (e) {}
@@ -116,10 +116,12 @@ function planNewBefore() {
 }
 // Speichert die Liste (js/store.js). Der Speicher merkt sich dabei auch, was sich geändert hat,
 // damit die Synchronisation es auf andere Geräte bringen kann.
-function save() {
+// auto = true: Die App hat es von selbst geändert (Tageswechsel, nach einem Abgleich). Dann gewinnt beim Abgleich,
+// was auf einem anderen Gerät von Hand geändert wurde.
+function save(auto = false) {
  normalizeCards();
  planNewBefore();
- PowerStore.write(state);
+ PowerStore.write(state, auto);
  syncShortcuts();
 }
 // Momentaufnahme des Zustands als Text, für „Rückgängig“

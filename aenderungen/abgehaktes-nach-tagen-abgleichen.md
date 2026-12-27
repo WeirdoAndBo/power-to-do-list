@@ -1,0 +1,2 @@
+stufe: fix
+- **Abgehaktes bleibt abgehakt, auch wenn ein Gerät tagelang zu war, ab {version}**: War die App am Laptop mehrere Tage nicht offen, hat sie beim Öffnen zuerst den Tagesplan aufgeräumt und ihren alten Stand danach für den neuesten gehalten. Am Handy Abgehaktes war dadurch wieder offen, auf beiden Geräten. Jetzt gilt immer, was du selbst zuletzt geändert hast, und das Aufräumen zum neuen Tag überschreibt nichts mehr. Bringt der Abgleich noch To-Dos aus dem Tagesplan vergangener Tage mit, werden sie gleich mit aufgeräumt.
