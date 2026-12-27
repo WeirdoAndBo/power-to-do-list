@@ -51,7 +51,7 @@ function toggleFold(id) {
 // mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
 async function toggleDone(id, mirrorEl = null) {
  const task = getTask(id);
- if (!task) return;
+ if (!task || (!task.done && inBibliothek(task))) return;
  // Wiederholtes, das für heute schon abgehakt ist, sieht in der Übersicht offen aus (looksOpen). Ein Tipp dort
  // ändert nichts, sagt nur, wann es wieder dran ist. Wieder öffnen geht im Tagesplan („Heute geschafft“).
  if (looksOpen(task)) { toast(`Heute schon erledigt. ${againText(task)}`, false, true); return; }
@@ -136,7 +136,7 @@ function spliceOutOfChain(task) {
 async function addTask(text, parent) {
  const place = currentPlace();
  if (!parent) return newTaskDialog(text, place);
- const candidates = allTasks().filter(t => !t.done);
+ const candidates = allTasks().filter(t => !t.done && !inBibliothek(t));
  const parentTask = getTask(parent);
  const betweenOption = parentTask && parentTask.needs.length
   ? `<label class="opt"><input type="checkbox" name="between"> Dazwischen einfügen – was bisher vor „${esc(parentTask.t)}“ kam, kommt dann vor das neue</label>`

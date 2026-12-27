@@ -36,6 +36,8 @@ const ICON_REPEAT_RING = '<svg class="repsvg" viewBox="0 0 24 24" aria-hidden="t
  + '<path class="rarrows" d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M18.55 6.04L21.85 9.36L23.07 4.84M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M5.45 17.96L2.15 14.64L0.93 19.16"/></svg>';
 // Runder Abhak-Knopf
 // Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
+// In der Bibliothek (inBibliothek) steht statt des Knopfs nur ein Punkt
+const bibDotHtml = color => `<span class="bibdot" style="--c:${color}" aria-hidden="true"></span>`;
 function checkButtonHtml(task, color) {
  // Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
  // Wiederholte Listen: Kontur wie beim wiederholten To-Do (zwei Pfeile), innen das Listensymbol
@@ -134,7 +136,7 @@ function titleHtml(task, noFold = false) {
  // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt.
  // Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
  const listItems = listPoints(task);
- const count = `<small class="lcount">${listItems.filter(item => item.done).length}/${listItems.length}</small>`;
+ const count = `<small class="lcount">${inBibliothek(task) ? '' : listItems.filter(item => item.done).length + '/'}${listItems.length}</small>`;
  const chip = isList(task) && !noFold
   ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
    + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${listItems.length ? count : ''}${ICON_CHEVRON}</button>`
@@ -181,18 +183,19 @@ function toggleListAndChain(id) {
 // (toggleListFold). Optionales Feld task.listClosed (fehlt = offen); es wird wie alle Felder auf andere Geräte mitgenommen.
 function listHtml(task, color) {
  if (!isList(task) || task.listClosed) return '';
- const pick = isPickList(task);
+ const bib = inBibliothek(task);
+ const pick = !bib && isPickList(task);
  // An- bzw. Abgehaktes gesammelt: feine Linie unter dem letzten angehakten bzw. über dem ersten abgehakten Punkt
  const shownItems = listShownOrder(task);
- const checked = listGathered(task) ? shownItems.filter(item => item.done && !isListHeading(item)) : [];
+ const checked = !bib && listGathered(task) ? shownItems.filter(item => item.done && !isListHeading(item)) : [];
  const sepAfter = pick ? (checked.length < shownItems.length ? checked.at(-1) : null) : null;
  const sepBefore = !pick && checked.length < shownItems.length ? checked[0] : null;
  const del = item => `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`;
  const itemsHtml = shownItems.map(item => isListHeading(item)
   ? `<div class="litem lhead" data-i="${item.id}">`
    + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Zwischenüberschrift ${esc(headingText(item))} – Text bearbeiten (doppelt tippen)">${linkText(headingText(item))}</span>` + del(item)
-  : `<div class="litem${item.done ? (pick ? ' lon' : ' ldone') : ''}${item === sepAfter ? ' lsep' : ''}${item === sepBefore ? ' lsepb' : ''}" data-i="${item.id}">`
-   + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? (pick ? 'nicht mehr anhaken' : 'wieder öffnen') : (pick ? 'anhaken' : 'abhaken')}">${ICON_TICK}</button>`
+  : `<div class="litem${bib ? '' : item.done ? (pick ? ' lon' : ' ldone') : ''}${item === sepAfter ? ' lsep' : ''}${item === sepBefore ? ' lsepb' : ''}" data-i="${item.id}">`
+   + (bib ? bibDotHtml(color) : `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? (pick ? 'nicht mehr anhaken' : 'wieder öffnen') : (pick ? 'anhaken' : 'abhaken')}">${ICON_TICK}</button>`)
    + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${linkText(item.t)}</span>` + del(item)).join('');
  const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}. Mit --- davor wird er eine Zwischenüberschrift" autocomplete="off"></textarea>`;
  return `<div class="llist" data-act="none" data-list="${task.id}"${pick ? ' data-mode="pick"' : ''} style="--c:${color}">${itemsHtml}${add}</div>`;
@@ -399,13 +402,16 @@ const asShown = task => looksOpen(task) ? { ...task, done: false, doneAt: null }
 function todoItemHtml(task, color, o = {}) {
  task = asShown(task);
  const rails = o.rails || [];
- const cls = `${isWaiting(task) ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}${o.depth ? ' ind' : ''}${rails.length ? ' rails' : ''}`;
+ const bib = !task.done && inBibliothek(task);
+ // Ein einzelner Eintrag auf seiner Karte braucht keinen Punkt davor (.solo)
+ const solo = bib && !isTheme(cardOf(task)) && openTodosOf(cardOf(task)).length === 1;
+ const cls = `${isWaiting(task) ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}${o.depth ? ' ind' : ''}${rails.length ? ' rails' : ''}${solo ? ' solo' : ''}`;
  const railHtml = rails.map(([col, kind]) => `<i class="rl r${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('');
  // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
  const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
- return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${checkButtonHtml(task, color)}`
+ return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${solo ? '' : bib ? bibDotHtml(color) : checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
-  + `${task.done || o.pack ? '' : todaySwitchHtml(task)}${o.pack ? '' : fokusPlayFor(task, o)}</div>${list}</div>`;
+  + `${task.done || o.pack || bib ? '' : todaySwitchHtml(task)}${o.pack ? '' : fokusPlayFor(task, o)}</div>${list}</div>`;
 }
 // Play-Knopf für den Fokusmodus rechts an offenen To-Dos und Päckchen im Tagesplan, nur am heutigen Tag. An späteren
 // Tagen steht keiner, weder an Geplantem noch an kommenden Wiederholungen (previewDay).
@@ -572,12 +578,14 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
  const theme = isTheme(card);
+ const bib = !card.done && inBibliothek(card);
  // Themenkarte „Liste: …“: vorn im Kopf der Fortschrittsring (ein Strich pro To-Do der Karte) statt Kästchen.
  // Abhaken lässt er sich erst, wenn nichts mehr offen ist (wie das Kästchen sonst).
  const listHead = theme && isList(card) && !card.done;
  // Sonst steht vorn nur dann ein Abhak-Knopf, wenn nichts mehr offen ist, auch bei wiederholten und getimten Karten.
  // Solange noch etwas offen ist, zeigen die das klein unter dem Namen (repeatLabelHtml, dueLabelHtml).
- const headCheck = listHead && (open.length || !isRepeating(card)) ? listRingHtml(card, color, all.length, doneCount, !open.length)
+ // In der Bibliothek steht dort immer der Bücherstapel.
+ const headCheck = bib ? ICON_BOOKS : listHead && (open.length || !isRepeating(card)) ? listRingHtml(card, color, all.length, doneCount, !open.length)
   : !open.length ? checkButtonHtml(card, color) : '';
  const headLabel = isRepeating(card) ? repeatLabelHtml(card, !headCheck.includes('repsvg')) : dueLabelHtml(card);
  // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
@@ -594,10 +602,10 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   ? `<button type="button" class="lchip cfold${closed ? '' : ' lopen'}" data-act="cfold" data-id="${card.id}" aria-expanded="${!closed}"`
    + ` aria-label="Karte ${esc(shownTitle(card) || 'ohne Thema')} ${closed ? 'aufklappen' : 'zuklappen'}" title="${closed ? 'Karte aufklappen' : 'Karte zuklappen'}">`
    // Neben dem Pfeil steht nur, wie viele To-Dos noch offen sind (nichts, wenn alles erledigt ist)
-   + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} offen">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
+   + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} ${bib ? 'Einträge' : 'offen'}">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
  const head = theme
-  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${headLabel}</h3>${fold}${card.done ? '' : todaySwitchHtml(card)}</div>`
+  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${headLabel}</h3>${fold}${card.done || bib ? '' : todaySwitchHtml(card)}</div>`
   : '';
  // Abgehakte wiederholte To-Dos, die noch wiederkommen, bleiben (offen gezeichnet) auf der Karte stehen (looksOpen)
  const { shown, followers } = closed ? { shown: [], followers: new Map() } : visibleTodos(all.filter(t => !t.done || doneUntilNext(t)), collapse);
@@ -614,9 +622,9 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   ? `<button type="button" class="tadd" data-act="tins" data-card="${card.id}" data-after="" style="--c:${color}"`
    + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}"><i><span aria-hidden="true">+</span></i></button>`
   : '';
- return `<article class="card tc${theme ? ' hashead' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
+ return `<article class="card tc${theme ? ' hashead' : ''}${bib ? ' bib' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
   // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
-  + (theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div>${addLine}</article>`;
+  + (bib ? head : theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div>${addLine}</article>`;
 }
 // Was im Kasten „Erledigt“ einer Spalte steht: erledigte To-Dos ihrer Karten und erledigte Karten, neueste zuerst.
 // Wiederholtes, das noch einmal wiederkommt, steht in der Übersicht offen an seiner Stelle (looksOpen) und fehlt hier,
@@ -648,6 +656,14 @@ function cardColumnHtml(bereich, kategorie) {
   const items = [...shownCards, ...heads].sort(byImportantThenPrio);
   const empty = items.length ? '' : `<div class="empty" style="--c:${bereich.color}">Jetzt notieren, später sortieren!</div>`;
   return `<div class="list zone sammlung" ${dropTarget}>${cardsHtml(items, false)}${empty}</div>${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color, '', { cat: bereich.id, area: kategorie.id })}`;
+ }
+ // Bibliothek: eine einzige Liste zum Nachschlagen, ohne Zeitnah, Regelmäßig, Getimt und Backlog. „Erledigt“ steht nur
+ // da, wenn von früher noch etwas darin liegt.
+ if (isBibKategorie(kategorie)) {
+  const items = [...shownCards, ...heads].sort(byImportantThenPrio);
+  const empty = items.length ? '' : `<div class="empty" style="--c:${bereich.color}">Platz für alles, was du nachschlagen willst.</div>`;
+  return `<div class="list zone bibliste" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0">${cardsHtml(items, false)}${empty}</div>`
+   + `${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color, '', { cat: bereich.id, area: kategorie.id })}`;
  }
  const regular = shownCards.filter(c => c.regel);
  // Getimt: das nächste Datum zuerst
@@ -688,8 +704,8 @@ function colHeadHtml(head, color) {
 // der Text oben, darunter das „+“ und rechts ein Haken (macht dasselbe wie Enter), wie bei der Schnelleingabe.
 function colNewHtml(bereich, kategorie) {
  return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
-  + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="enter"`
-  + ` aria-label="Neues To-Do in ${esc(kategorie.name || bereich.name)}">`
+  + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'}" autocomplete="off" enterkeyhint="enter"`
+  + ` aria-label="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'} in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
 // Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …] (auch Abschnitte, siehe dayHeadEntry). Sortiert nach todayOrder (gleiche
@@ -958,7 +974,7 @@ function heuteRangeHtml() {
 }
 // „3 zeitnah · 2 im Backlog“ für die Leiste eines Bereichs
 function bereichCountsText(bereich) {
- const open = allTasks().filter(t => !t.done && isIn(t, bereich.id));
+ const open = allTasks().filter(t => !t.done && isIn(t, bereich.id) && !inBibliothek(t));
  const soon = open.filter(t => !t.backlog).length;
  const inBacklog = open.length - soon;
  // &nbsp; = geschütztes Leerzeichen: „2 im Backlog“ bricht auf dem Handy nicht mitten durch
@@ -1042,7 +1058,7 @@ function bereichOpenHtml(bereich, primary = true) {
    ? `<div class="colhead">${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2></div>`
    : '';
   const content = cardColumnHtml(bereich, kategorie);
-  return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
+  return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}${isBibKategorie(kategorie) ? ' colbib' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}${content}</section>`;
  }).join('')
   // Handy : nach der letzten Spalte eine leere Spalte mit „+“ für eine neue Kategorie
   + (bereich.id ? `<section class="col coladd" aria-label="Neue Kategorie"><button class="addcol" data-act="newsub" data-id="${bereich.id}">`

@@ -10,13 +10,23 @@ const getBereich = id => state.cats.find(bereich => bereich.id === id);
 const isCard = task => !!task && task.kind === 'card';
 const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
 const allCards = () => Object.values(state.tasks).filter(isCard);
+/* Bibliothek: eine Kategorie (kategorie.bibliothek) oder Themenkarte (card.bibliothek) mit Infos zum Nachschlagen. Was darin
+   liegt, ist kein To-Do: kein Abhak-Kreis, nicht im Tagesplan, keine Ketten, zählt nirgends mit. Wiederholung, Datum und
+   Verbindungen ruhen nur (isRepeating, hasDue, openNeeds) und gelten wieder, sobald es woanders liegt. Die Sammlung kann
+   keine Bibliothek sein, dort landet Neues. */
+const isBibKategorie = kategorie => !!(kategorie && kategorie.bibliothek && !kategorie.inbox);
+const inBibKategorie = card => isBibKategorie((getBereich(card.cat)?.subs || []).find(k => k.id === card.area));
+function inBibliothek(task) {
+ const card = cardOf(task);
+ return !!card && ((!!card.bibliothek && isTheme(card)) || inBibKategorie(card));
+}
 // Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
 const isOpen = id => getTask(id) && !getTask(id).done;
-const openNeeds = task => task.needs.filter(isOpen);
+const openNeeds = task => inBibliothek(task) ? [] : task.needs.filter(id => isOpen(id) && !inBibliothek(getTask(id)));
 // Machbar von Hand (optionales Feld task.ready, im ⋯ eines To-Dos): 'yes' = direkt machbar, auch wenn es
 // noch auf etwas wartet; 'no' = noch nicht machbar, auch ohne Abhängigkeit; fehlt = automatisch (nach den Linien).
 // Gilt nur fürs Ausgrauen, „Nur Startklares“ und den Tagesplan. Die Linien (openNeeds) bleiben, wie sie sind.
-const isWaiting = task => !task.done && (task.ready === 'no' || (task.ready !== 'yes' && openNeeds(task).length > 0));
+const isWaiting = task => !task.done && !inBibliothek(task) && (task.ready === 'no' || (task.ready !== 'yes' && openNeeds(task).length > 0));
 // Alle To-Dos, vor denen id kommt (needs und soft)
 const parentsOf = id => allTasks().filter(parent => parent.needs.includes(id) || parent.soft.includes(id));
 
@@ -49,7 +59,7 @@ function taskAndAllBefore(id) {
 // Welche To-Dos als Vorher-To-Do verknüpft werden dürfen, ohne dass ein Kreis entsteht
 function canPrecede(parentId) {
  const parent = getTask(parentId);
- return allTasks().filter(t => !t.done && t.id !== parentId && !taskAndAllBefore(t.id).has(parentId)
+ return allTasks().filter(t => !t.done && t.id !== parentId && !inBibliothek(t) && !taskAndAllBefore(t.id).has(parentId)
   && !parent.needs.includes(t.id) && !parent.soft.includes(t.id));
 }
 // Macht task zum Vorher-To-Do von parent. task rutscht dabei in der Sortierung über parent.
@@ -254,7 +264,9 @@ function hookTodo(task, card, kind, refId) {
  const ref = refId ? getTask(refId) : null;
  const list = todosOf(card).filter(t => t !== task);
  let index = 0;
- if (kind === 'before' && ref) {
+ // Bibliothek: nur die Reihenfolge, keine Ketten
+ if (inBibliothek(card)) index = ref ? list.indexOf(ref) + (kind === 'before' || kind === 'parbefore' ? 0 : 1) : 0;
+ else if (kind === 'before' && ref) {
   index = list.indexOf(ref);
   // Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
   const preds = chainPreds(ref).map(p => p.id);
@@ -389,7 +401,7 @@ function todoToNewCard(id, { cat, area, bl }, order) {
 /* Kopf einer Karte aus- und einschalten. Aus: Die To-Dos bleiben zusammen auf der Karte. Name, Notiz und alles, was am Kopf
    eingestellt war (Wiederholung, Datum, Markierungen …), ruht in card.kopfAus und gilt wieder, sobald der Kopf an ist.
    Geplante To-Dos bleiben im Tagesplan, jetzt jedes für sich. */
-const HEAD_FIELDS = ['t', 'closed', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
+const HEAD_FIELDS = ['t', 'closed', 'bibliothek', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
 function headOff(card) {
  if (!isTheme(card)) return;
  const todos = todosOf(card);
@@ -432,7 +444,7 @@ function headOn(card, name = '') {
 // hat ein Datum, das soll nicht unbemerkt aufhören.
 function dropEmptyHeads() {
  allCards().forEach(card => {
-  if (!card.theme || hasHead(card) || card.done || isRepeating(card) || hasDue(card) || todosOf(card).length < 2) return;
+  if (!card.theme || card.bibliothek || hasHead(card) || card.done || isRepeating(card) || hasDue(card) || todosOf(card).length < 2) return;
   headOff(card);
  });
 }
@@ -444,7 +456,7 @@ const leftCards = new Set();
 const markLeaving = task => { const card = cardOf(task); if (card && !task.done) leftCards.add(card.id); };
 function shrinkUnnamedThemes() {
  allCards().forEach(card => {
-  if (!card.theme || hasHead(card) || card.done) return;
+  if (!card.theme || card.bibliothek || hasHead(card) || card.done) return;
   const todos = todosOf(card);
   const visible = todos.filter(t => !t.done || doneUntilNext(t));
   const only = todos.length === 1 ? todos[0] : leftCards.has(card.id) && visible.length === 1 ? visible[0] : null;
@@ -472,13 +484,16 @@ function normalizeCards() {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
   if (hasHead(card)) card.theme = true;
+  if (!isTheme(card)) delete card.bibliothek;
   if (todos.length > 1) card.mehrere = true; else delete card.mehrere;
   delete card.paar;   // aus älteren Ständen: zwei To-Dos ohne Kopf
   if (card.done && todos.some(t => !t.done)) { card.done = false; card.doneAt = null; }
   card.needs = [];
   card.soft = [];
   renumber(todos);
-  treeifyCard(card);
+  // In der Bibliothek gilt nur die eigene Reihenfolge, und nichts davon steht im Tagesplan
+  if (inBibliothek(card)) [card, ...todos].forEach(t => { if (t.today) Object.assign(t, { today: false, todayDay: null, todayBy: null }); });
+  else treeifyCard(card);
   todos.forEach(t => { t.backlog = !!card.backlog; });
  });
  // „Würde nur helfen“ gibt es nicht. Reste aus alten Daten weg.
@@ -1145,7 +1160,8 @@ const iconKey = kategorie => kategorie && kategorie.icon ? (KATEGORIE_ICONS[kate
 const iconSvg = key => `<svg class="kico" viewBox="0 0 24 24" aria-hidden="true">${KATEGORIE_ICONS[key]}</svg>`;
 const katName = kategorie => kategorie.name;
 // Name mit Symbol davor, für Reiter und Spaltenkopf (HTML)
-const katLabelHtml = kategorie => (iconKey(kategorie) ? iconSvg(iconKey(kategorie)) : '') + esc(kategorie.name);
+// Bibliothek: immer der Bücherstapel, ihr eigenes Symbol ruht so lange
+const katLabelHtml = kategorie => (isBibKategorie(kategorie) ? ICON_BOOKS : iconKey(kategorie) ? iconSvg(iconKey(kategorie)) : '') + esc(kategorie.name);
 function iconPickerHtml(selected = '', color = '') {
  const key = iconKey({ icon: selected });
  return `<div class="icons" role="radiogroup" aria-label="Symbol"${color ? ` style="--c:${color}"` : ''}>`

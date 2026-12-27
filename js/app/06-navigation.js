@@ -679,17 +679,19 @@ function rowSpot(col, card, event) {
  const check = row && row.firstElementChild;
  if (!row || !text || !check) return null;
  const textLeft = text.getBoundingClientRect().left;
+ // In der Bibliothek gibt es keine Ketten, nur darüber und darunter
+ const bib = inBibliothek(getTask(item.dataset.id));
  let kind = edge === 'top' ? 'before' : 'after';
  // Unter dem letzten To-Do einer Kette: links (beim Abhak-Kreis) = parallel
- if (edge === 'bottom' && !item.classList.contains('lkd') && event.clientX < textLeft - 4) kind = 'parallel';
+ if (!bib && edge === 'bottom' && !item.classList.contains('lkd') && event.clientX < textLeft - 4) kind = 'parallel';
  const neighbour = edge === 'top' ? items[i - 1] : items[i + 1];
  const cardBox = card.getBoundingClientRect();
  let lineY;
  if (edge === 'top') lineY = neighbour ? (neighbour.getBoundingClientRect().bottom + r.top) / 2 : r.top;
  else lineY = neighbour ? (r.bottom + neighbour.getBoundingClientRect().top) / 2 : Math.min(r.bottom + 2, cardBox.bottom - 2);
- const label = { before: 'davor', after: 'danach', parallel: 'parallel' }[kind];
+ const label = bib ? { before: 'darüber', after: 'darunter' }[kind] : { before: 'davor', after: 'danach', parallel: 'parallel' }[kind];
  const title = item.querySelector('h3 .t')?.textContent || '';
- return { col, key: `${item.dataset.id}|${kind}`, kind, id: item.dataset.id, label, aria: `Neues To-Do ${label}: ${title}`,
+ return { col, key: `${item.dataset.id}|${kind}`, kind, id: item.dataset.id, label, aria: `${bib ? 'Neuer Eintrag' : 'Neues To-Do'} ${label}: ${title}`,
   edge, x0: kind === 'parallel' ? check.getBoundingClientRect().left : textLeft, x1: row.getBoundingClientRect().right - 8, y: lineY };
 }
 // Linie zwischen zwei Karten einer Spalte: „+ Neues To-Do“ (die nach der letzten Karte nicht, dort steht das Feld)

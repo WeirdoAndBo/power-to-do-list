@@ -203,7 +203,7 @@ function toggleRepeatExtra(task, day) {
 }
 function toggleToday(id, button, day) {
  const task = getTask(id);
- if (!task) return;
+ if (!task || inBibliothek(task)) return;
  if (day === undefined && planWindow().length > 1 && button && button.isConnected) { openDayPicker(button, id); return; }
  if (day !== undefined && canPlanRepeatExtra(task, day)) { toggleRepeatExtra(task, day); return; }
  const wasInBacklog = !!(cardOf(task) || task).backlog;
@@ -618,6 +618,9 @@ function openContextMenu(html, label, anchor, at) {
 // Unter dem Bearbeiten die Punkte wie im Akkordeon des Overlays (öffnen es mit dem Punkt aufgeklappt)
 function todoContextMenuHtml(task, inHeute) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${task.id}">${label}</button>`;
+ if (!task.done && inBibliothek(task)) return item('tedit', 'Bearbeiten') + item('tbefore', '+ Eintrag darüber') + item('tafter', '+ Eintrag darunter')
+  + '<hr>' + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + (isList(task) ? item('lcopy', 'Liste kopieren') : '')
+  + `<hr><button role="menuitem" class="danger" data-act="del" data-id="${task.id}">Löschen</button>`;
  return (task.done ? '' : item('fokus', 'Fokus starten') + '<hr>') + item('tedit', 'Bearbeiten')
   + (inHeute || !cardOf(task) ? '' : item('tbefore', '+ To-Do davor') + item('tafter', '+ To-Do danach') + item('tpar', '+ To-Do parallel'))
   + (task.done ? '' : '<hr>' + item('ttoday', task.today ? 'Aus dem Tagesplan nehmen' : 'Für heute'))
