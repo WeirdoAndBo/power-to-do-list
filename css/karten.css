@@ -109,7 +109,7 @@
 @media(hover:hover) and (pointer:fine){
  .weblink:hover{text-decoration-thickness:2px}
 }
-/* Notiz mit Links (Overlay und Fokusmodus): Text mit Links statt Textfeld, solange man nicht schreibt */
+/* Notiz als Text statt Textfeld, solange man nicht schreibt: mit Links überall, sonst am Handy (noteAsText in 01) */
 .notebox{display:contents}
 .notebox.shown>textarea,.notebox:not(.shown)>.noteview{display:none}
 .notebox>.noteview{resize:none;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow-y:auto;cursor:text;touch-action:manipulation}

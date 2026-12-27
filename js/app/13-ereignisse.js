@@ -19,6 +19,7 @@ const VERTEILER = {
    closeMenuOnOutsideTap, // 06: Tippen außerhalb eines kleinen Menüs schließt es
    holdBereichHead,       // 06: Finger: Bereichskopf lange drücken = anheben (ziehen oder „Bereich bearbeiten“)
    rememberTappedColumn,  // 06: Handy: angetippte Spalte merken (Ziel der Schnelleingabe)
+   rememberNoteSelection, // 13: Notiz: Langtipp markiert Text, danach bearbeitet erst der nächste Tipp
    rememberCirclePress,   // 13: Finger: Kreis lange drücken tut nichts (hakt beim Loslassen nicht ab)
   ],
   danach: [
@@ -30,7 +31,7 @@ const VERTEILER = {
  },
  keydown: {
   ganzVorher: [
-   noteViewKeys,      // 13: Notiz mit Links: Enter bearbeitet
+   noteViewKeys,      // 13: Notiz als Text gezeigt: Enter bearbeitet
    shiftEnterAsTheme, // 07: Umschalt+Enter in einem Eingabefeld = als Themenkarte eintragen
   ],
   vorher: [
@@ -111,19 +112,46 @@ document.addEventListener('click', event => {
  linkTap = { place, timer: setTimeout(() => { linkTap = null; lastTap = { key: '', at: 0 }; openLink(url); }, HEAD_TAP_MS) };
  if (place.matches('.noteview')) event.stopImmediatePropagation();
 }, true);
-// Notiz mit Links (noteFieldHtml): Tipp neben einen Link oder Doppeltipp auf ihn öffnet das Textfeld
-function editNote(view) {
+// Notiz als Text (noteFieldHtml): Tipp neben einen Link oder Doppeltipp auf ihn öffnet das Textfeld. Der Cursor steht, wo
+// getippt wurde. at = Zeichen im Text, ohne at am Ende.
+function editNote(view, at) {
  const field = view.parentElement.querySelector('textarea');
+ const top = view.scrollTop;
  view.parentElement.classList.remove('shown');
  if (field.matches('.fknotiz')) fitFokusNote();
  field.focus();
- field.setSelectionRange(field.value.length, field.value.length);
+ field.setSelectionRange(at ?? field.value.length, at ?? field.value.length);
+ if (at !== undefined) field.scrollTop = top;
+}
+// Welches Zeichen der Notiz unter dem Finger liegt. Unbekannt, wenn Adressen gekürzt dastehen.
+function noteCharAt(view, event) {
+ if (view.textContent !== view.parentElement.querySelector('textarea').value) return undefined;
+ const pos = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+ const hit = pos ? { node: pos.offsetNode, offset: pos.offset } : (range => range && { node: range.startContainer, offset: range.startOffset })(document.caretRangeFromPoint?.(event.clientX, event.clientY));
+ if (!hit || !view.contains(hit.node)) return undefined;
+ const before = document.createRange();
+ before.setStart(view, 0);
+ before.setEnd(hit.node, hit.offset);
+ return before.toString().length;
+}
+// Langtipp auf die Notiz markiert Text zum Kopieren. Weder das Loslassen noch der Tipp, der die Markierung aufhebt, bearbeitet.
+const noteSelected = view => { const sel = getSelection(); return !sel.isCollapsed && view.contains(sel.anchorNode); };
+let noteWasSelected = false;
+let notePressAt = 0;  // Finger seit wann auf der Notiz, 0 = Maus
+function rememberNoteSelection(event) {
+ const view = event.target.closest?.('.noteview');
+ noteWasSelected = !!view && noteSelected(view);
+ notePressAt = view && event.pointerType !== 'mouse' ? Date.now() : 0;
 }
 document.addEventListener('click', event => {
  const view = event.target.closest?.('.noteview');
- if (view && !event.target.closest('a')) editNote(view);
+ if (!view || event.target.closest('a') || notizLateTap) return;
+ const held = notePressAt && Date.now() - notePressAt >= LONG_PRESS_MS;
+ notePressAt = 0;
+ if (held || noteWasSelected || noteSelected(view)) return;
+ editNote(view, noteCharAt(view, event));
 }, true);
-// Fertig geschrieben: wieder mit Links zeigen. Erst nach einem Moment, damit nichts unter dem Finger wegrutscht.
+// Fertig geschrieben: wieder als Text zeigen. Erst nach einem Moment, damit nichts unter dem Finger wegrutscht.
 document.addEventListener('focusout', event => {
  const field = event.target;
  const box = field.matches?.('.notebox > textarea') && field.parentElement;
@@ -131,7 +159,7 @@ document.addEventListener('focusout', event => {
 });
 function showNoteLinks(box, text) {
  box.querySelector('.noteview').innerHTML = linkText(text, !!box.closest('.npanel'));
- box.classList.toggle('shown', hasLink(text));
+ box.classList.toggle('shown', noteAsText(text, box.querySelector('textarea').className));
 }
 function noteViewKeys(event) {
  if (event.key !== 'Enter' || !event.target.matches?.('.noteview')) return;

@@ -22,6 +22,8 @@ let notizSyncTimer = null;
 let notizScrollTimers = [];
 let notizNeubau = false;     // die Ansicht baut sich gerade neu, das Panel bleibt, wie es ist
 let notizBlendeTimer = null;
+// Langsamer Doppeltipp: Das Panel ist gerade erst unter den Finger gefahren, gemeint war der Text
+let notizLateTap = false;
 let notizPads = [];          // Elemente, die unten Platz bekommen haben, damit sich weit genug scrollen lässt
 
 // Ein Tipp auf den Namen im Panel klappt die Notiz auf eine Zeile ein und wieder aus. Gilt für alle Notizen, bis man wieder
@@ -67,15 +69,13 @@ function buildNotizpanel() {
  panel.className = 'npanel';
  panel.inert = true;
  document.body.append(panel);
- // Langsamer Doppeltipp: Das Panel ist gerade erst unter den Finger gefahren, gemeint war der Text
- let lateTap = false;
  panel.addEventListener('mousedown', event => {
-  lateTap = Date.now() - plusTapAt < DOUBLE_TAP_MS;
-  if (lateTap || event.target.closest('.npok, .nptitel, .npmenu, .npclose')) event.preventDefault();
+  notizLateTap = Date.now() - plusTapAt < DOUBLE_TAP_MS;
+  if (notizLateTap || event.target.closest('.npok, .nptitel, .npmenu, .npclose')) event.preventDefault();
  });
  panel.addEventListener('click', event => {
-  if (lateTap) {
-   lateTap = false;
+  if (notizLateTap) {
+   notizLateTap = false;
    if (notizCard) { startHeadEdit(notizCard); return; }
    const title = notizItem()?.querySelector('.t[data-act="rename"]');
    if (title) startRename(title);
