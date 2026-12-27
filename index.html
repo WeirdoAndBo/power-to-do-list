@@ -23,9 +23,14 @@
 <meta name="twitter:description" content="PWRRR To Do Liste: Sieh sofort, welche To-dos du jetzt anfangen kannst und welche noch warten. Sammeln, sortieren, Tage planen und den Fokus setzen.">
 <meta name="twitter:image" content="https://weirdoandbo.github.io/power-to-do-list/icons/icon-512.png">
 <meta name="theme-color" content="#f4f5f7">
+<!-- Meldet dem Browser: Die App hat selbst ein helles und ein dunkles Design, er soll nichts umfärben.
+     Welches gilt, entscheidet color-scheme in css/grundlagen.css. -->
+<meta name="color-scheme" content="light dark">
 <!-- 1.8.0: Darstellung (Hell/Dunkel/Automatisch) vor dem ersten Zeichnen setzen, sonst blitzt kurz das falsche Design auf.
      Gespeichert pro Gerät unter powerliste-theme, siehe applyTheme() in js/app/11-overlay.js -->
 <script>try{var t=localStorage.getItem('powerliste-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<!-- Samsung-Browser kennzeichnen: Nur dort verbietet css/grundlagen.css das Abdunkeln durch den Browser. -->
+<script>if(/SamsungBrowser/i.test(navigator.userAgent))document.documentElement.dataset.samsung=''</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
