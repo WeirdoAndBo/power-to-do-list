@@ -157,6 +157,19 @@ body.vheute .daywrap.multi{padding-bottom:var(--dockzu,96px)}
 body.vheute #daylist.daycols>.dcol{display:flex;flex-direction:column;max-height:var(--daymax,none);padding-bottom:8px}
 body.vheute #daylist.daycols>.dcol>*{flex:none}
 body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflow-y:auto;overscroll-behavior-y:contain;margin:0 -6px;padding:2px 6px 4px}
+/* Desktop: Platz für den Scrollbalken wie in den Spalten der Übersicht (.colkarten in uebersicht.css). Er ist hier 8px breit
+   wie der Innenabstand der Tagesspalte, der Strich darin bleibt gleich dick. */
+@media(min-width:601px) and (hover:hover){
+ @supports selector(::-webkit-scrollbar) and (scrollbar-gutter:stable){
+  body.vheute #daylist.daycols>.dcol>.dcards{scrollbar-gutter:stable;margin-right:-8px;padding-right:0}
+  #daylist .dcards::-webkit-scrollbar{width:8px}
+  #daylist .dcards::-webkit-scrollbar-thumb{border-width:2px}
+  #daylist .dcards.rollt::-webkit-scrollbar-thumb:is(:hover,:active){border-width:1px}
+ }
+ @supports not selector(::-webkit-scrollbar){
+  body.vheute #daylist.daycols>.dcol>.dcards{scrollbar-gutter:stable both-edges}
+ }
+}
 /* Desktop: Jede Tagesspalte ist immer so hoch wie der Platz bis zum unteren Rand (--daymax), auch mit wenigen
    To-Dos, wie die Spalten in der Übersicht. Das Feld „Neues To-Do“ bleibt direkt unter den Karten.
    Der runde „+“-Knopf liegt unten rechts über der letzten Spalte; nur sie hält unten Platz für ihn frei (--dayfab).
