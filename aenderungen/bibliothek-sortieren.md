@@ -1,2 +1,0 @@
-stufe: neu
-- **Bibliothek alphabetisch sortieren, ab {version}**: In den Einstellungen (⋯) einer Bibliothekskategorie, einer Bibliothekskarte und einer Liste in der Bibliothek gibt es den Punkt „Sortierung“ mit „Von Hand“, „A–Z“ und „Z–A“. Neues sortiert sich von selbst ein. Umlaute stehen bei ihrem Grundbuchstaben, „Band 2“ kommt vor „Band 10“. Zwischenüberschriften bleiben stehen, sortiert wird darunter, Wichtiges steht weiter ganz oben. Deine eigene Reihenfolge bleibt gemerkt und gilt wieder, sobald du auf „Von Hand“ zurückstellst.
