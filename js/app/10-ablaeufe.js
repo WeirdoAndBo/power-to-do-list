@@ -99,15 +99,18 @@ function againText(task) {
 }
 // Positionszahl im Tagesplan gehört der ganzen Kette. Wird ein geplantes To-Do abgehakt, übernimmt das
 // nächste Glied seiner Kette (am selben Tag geplant, wartet direkt darauf) seinen Platz (todayOrder). So rückt in
-// „1 → 2 → 3“ das nachfolgende Glied auf die 1, bevor die nächste Karte aufrückt.
+// „1 → 2 → 3“ das nachfolgende Glied auf die 1, bevor die nächste Karte aufrückt. Auch die anderen To-Dos derselben Karte
+// behalten den Platz: Die Karte bleibt im Tagesplan, wo sie ist.
 function passDayPosition(task) {
  if (!task.today || task.todayOrder == null) return;
  const day = shownDayOf(task);
+ const place = dayPlace(task);
+ dayMatesOf(task).forEach(other => { if (other !== task) other.todayOrder = place; });
  allTasks().forEach(other => {
   // Wartet other noch auf einen anderen Zweig, bekommt es die Position erst von dem, der zuletzt fertig wird
   if (other !== task && other.today && !other.done && other.needs.includes(task.id) && shownDayOf(other) === day
    && !openNeeds(other).some(x => x !== task.id)) {
-   other.todayOrder = task.todayOrder;
+   other.todayOrder = place;
   }
  });
 }

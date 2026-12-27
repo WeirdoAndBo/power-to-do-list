@@ -506,7 +506,8 @@ function rowTree(rows) {
  return order;
 }
 // Mehrere To-Dos untereinander, mit Linien zwischen verbundenen Nachbarn
-// withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte, beim nächsten To-Do derselben Karte nicht noch einmal
+// withHead (nur „Heute“): unter dem To-Do klein der Kopf seiner Karte. 'each' = unter jedem, 'first' = beim nächsten To-Do
+// derselben Karte nicht noch einmal
 // firstNum (Tagesplan): Positionszahl vor der ersten Zeile
 // pack (Tagesplan): die ganze Themenkarte, deren To-Dos das sind. Ihr Name steht dann klein unter jedem To-Do, Schalter und
 // Play-Knopf gibt es nur einmal für die ganze Karte (packSideHtml)
@@ -544,7 +545,7 @@ function todoRowsHtml(shown, followers, color, collapse, between = null, withHea
    fold: count ? foldButtonHtml(task, count) : '',
    num: j === 0 ? firstNum : '',
    pack,
-   headLabel: pack ? packLabelHtml(task, pack) : withHead ? headLabelHtml(task, prev) : ''
+   headLabel: pack ? packLabelHtml(task, pack) : withHead ? headLabelHtml(task, withHead === 'each' ? null : prev) : ''
   });
  }).join('') + (between && shown.length ? between(order.filter(r => !r.mirror).at(-1).task) : '');
 }
@@ -708,39 +709,29 @@ function colNewHtml(bereich, kategorie) {
   + ` aria-label="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'} in ${esc(kategorie.name || bereich.name)}">`
   + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
 }
-// Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …] (auch Abschnitte, siehe dayHeadEntry). Sortiert nach todayOrder (gleiche
-// Zahl, z. B. über den Schalter am Themenkopf: in Kartenreihenfolge). Danach bekommen die To-Dos einer Themenkarte
-// an einem Tag ihre Plätze in Kartenreihenfolge, damit Umsortieren auf der Karte auch im Tagesplan gilt.
+// Was auf derselben Karte steht und für denselben Tag geplant ist, gehört im Tagesplan zusammen
+const dayMateKey = task => task.in + '|' + shownDayOf(task);
+const dayMatesOf = task => task.in ? allTasks().filter(t => t.today && !t.done && dayMateKey(t) === dayMateKey(task)) : [task];
+// Platz eines geplanten To-Dos im Tagesplan: der oberste Platz (todayOrder) seiner Karte an diesem Tag
+const dayPlace = task => Math.min(...[task, ...dayMatesOf(task)].map(t => t.todayOrder ?? 1e12));
+// Reihenfolge der Karten im Tagesplan. entries = [[To-Do, wartet], …] (auch Abschnitte, siehe dayHeadEntry). Sortiert nach
+// ihrem Platz (dayPlace). To-Dos derselben Karte haben am selben Tag denselben, sie stehen in der Reihenfolge der Karte.
 function dayPlanOrder(entries) {
- const sorted = entries.slice().sort(([a], [b]) => (a.todayOrder ?? 1e12) - (b.todayOrder ?? 1e12)
+ const place = new Map(entries.map(([t]) => [t, t.in ? dayPlace(t) : t.todayOrder ?? 1e12]));
+ return entries.slice().sort(([a], [b]) => place.get(a) - place.get(b)
   || !!b.head - !!a.head
   || (a.in && a.in === b.in ? byOrd(a, b) : byPrio(a, b)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
- const groups = new Map();
- sorted.forEach((entry, i) => {
-  const [task] = entry;
-  if (!task.in) return;
-  const key = shownDayOf(task) + '|' + task.in;
-  if (!groups.has(key)) groups.set(key, []);
-  groups.get(key).push(i);
- });
- const result = sorted.slice();
- groups.forEach(slots => {
-  if (slots.length < 2) return;
-  const inCardOrder = slots.map(i => sorted[i]).sort(([a], [b]) => byOrd(a, b));
-  slots.forEach((slot, k) => { result[slot] = inCardOrder[k]; });
- });
- return result;
 }
 // Tab „Heute“: To-Dos, mit denen man anfangen kann, als Karten (ziehbar). Was in derselben Kette danach wartet
 // (und auch in „Heute“ steht), hängt eingeklappt darunter; der Pfeil neben dem Planungsschalter klappt es auf.
+// To-Dos, die auf derselben Karte stehen und für denselben Tag geplant sind, stehen auch hier zusammen auf einer Karte,
+// egal wie viele der Karte geplant sind und ob sie einen Kopf hat (bundles).
 function heuteViewHtml() {
  // Päckchen: Eine ganze Themenkarte, die über den Schalter am Kopf eingeplant ist, steht als eine Karte im Tagesplan
  // (ihre To-Dos dieses Tages, ohne Kopf). Sie wird als Ganzes gezogen und fokussiert.
  const packs = new Map(dayPackages().map(pack => [pack.card.id, pack]));
  const inPack = new Set([...packs.values()].flatMap(pack => pack.todos.map(t => t.id)));
  const today = allTasks().filter(t => t.today && !t.done && !inPack.has(t.id));
- // To-Dos derselben Karte stehen in der Reihenfolge der Karte (über dayPlanOrder, ohne Zwang,
- // direkt beieinander zu stehen)
  const multi = isMultiDay();
  // Eine Kette ist im Tagesplan eine Karte mit einer Positionszahl. Jedes To-Do hängt unter dem obersten
  // To-Do seiner Kette, das (am selben Tag) im Tagesplan steht, auch wenn dieses selbst noch wartet (hwait).
@@ -765,13 +756,36 @@ function heuteViewHtml() {
   .map(prev => topOf(prev, day, seen)).filter(Boolean)
   .reduce((best, top) => !best || (top.todayOrder ?? -1) > (best.todayOrder ?? -1) ? top : best, null);
  const chainHead = task => task.ready === 'yes' ? null : headAbove(task, shownDayOf(task), new Set([task.id]));
- const heads = new Map(today.map(t => [t.id, chainHead(t)]));
- const entries = today.filter(t => !heads.get(t.id));
+ const mates = new Map();
+ today.forEach(t => mates.set(dayMateKey(t), [...(mates.get(dayMateKey(t)) || []), t]));
+ const matesOf = t => mates.get(dayMateKey(t));
+ // Hängt ein To-Do an der Kette einer anderen Karte, bleibt es trotzdem bei den geplanten To-Dos seiner eigenen
+ const heads = new Map(today.map(t => {
+  const head = chainHead(t);
+  return [t.id, head && head.in !== t.in && matesOf(t).length > 1 ? null : head];
+ }));
+ let entries = today.filter(t => !heads.get(t.id));
  const followers = new Map(entries.map(t => [t.id, []]));
  today.forEach(t => { const head = heads.get(t.id); if (head) followers.get(head.id).push(t); });
+ // Stünde eine Karte an einem Tag in mehreren Teilen da, wird daraus eine. Ihr erstes To-Do steht für die ganze (Ziehen,
+ // Platz). Was auf ein To-Do davor wartet, ist eingeklappt wie sonst auch, auch von anderen Karten.
+ const bundles = new Map();
+ const partsOf = t => entries.filter(e => dayMateKey(e) === dayMateKey(t));
+ entries.filter(t => partsOf(t).length > 1).forEach(t => {
+  const own = matesOf(t).slice().sort(byOrd);
+  if (bundles.has(own[0].id)) return;
+  const after = visibleTodos(own, true).followers;
+  partsOf(t).forEach(part => {
+   const anchor = [...after.keys()].find(id => id === part.id || after.get(id).includes(part));
+   after.get(anchor).push(...followers.get(part.id).filter(f => f.in !== part.in));
+  });
+  bundles.set(own[0].id, { own, after });
+ });
+ entries = [...entries.filter(t => partsOf(t).length < 2), ...[...bundles.values()].map(b => b.own[0])];
+ const entryWaits = t => bundles.has(t.id) ? bundles.get(t.id).own.every(isWaiting) : isWaiting(t);
  const packWaits = card => !packs.get(card.id).todos.some(t => !isWaiting(t));
- const free = [...entries.filter(t => !isWaiting(t)), ...[...packs.values()].map(p => p.card).filter(c => !packWaits(c))];
- const orphans = [...entries.filter(isWaiting), ...[...packs.values()].map(p => p.card).filter(packWaits)];
+ const free = [...entries.filter(t => !entryWaits(t)), ...[...packs.values()].map(p => p.card).filter(c => !packWaits(c))];
+ const orphans = [...entries.filter(entryWaits), ...[...packs.values()].map(p => p.card).filter(packWaits)];
  const doneToday = allTasks().filter(t => t.today && t.done && t.doneAt >= dayStart()).sort((a, b) => b.doneAt - a.doneAt);
  const date = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
  // Einstellung „Reihenfolge“ (state.heuteNumbers): Positionszahl vor jeder Karte, je Tag ab 1
@@ -780,21 +794,19 @@ function heuteViewHtml() {
   if (task.head) return dayHeadHtml(task.head);
   if (packs.has(task.id)) return packageCardHtml(packs.get(task.id), waiting, numbers && n ? n : 0, multi && shownDayOf(task) > todayKey());
   const color = colorOf(task);
-  const after = followers.get(task.id).sort(byOrd);
-  const shown = [task, ...(foldOpen.has(task.id) ? after : [])];
-  const fol = new Map([[task.id, after]]);
+  const bundle = bundles.get(task.id);
+  const fol = bundle ? bundle.after : new Map([[task.id, followers.get(task.id).sort(byOrd)]]);
+  const shown = [...fol].flatMap(([id, after]) => [getTask(id), ...(foldOpen.has(id) ? after : [])]);
   const num = numbers && n ? `<span class="hnum" aria-label="Position ${n}">${n}</span>` : '';
   // Mehrtagesplanung: alles, was für einen späteren Tag geplant ist, hat einen gestrichelten Rand (.dlater)
   const later = multi && shownDayOf(task) > todayKey();
   return `<article class="card tc hc${waiting ? ' hwait' : ''}${num ? ' hasnum' : ''}${later ? ' dlater' : ''}" data-id="${task.id}" style="--c:${color}">`
    + `<button class="cgrip" data-act="grip" data-id="${task.id}" aria-label="${esc(task.t)} verschieben (Pfeiltasten hoch/runter)">${ICON_GRIP}</button>`
-   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, null, true, num)}</div></article>`;
+   + `<div class="tlist">${todoRowsHtml(shown, fol, color, true, null, bundle ? 'each' : 'first', num)}</div></article>`;
  };
  const emptyText = orphans.length ? 'Gerade ist nichts frei.' : `Noch nichts für heute.<br>Schalte ${wideNarrow('den „Planungsmodus“', '„Planen“')} an und dann bei einem To-Do den Schalter.`;
  // Innerhalb eines Tages gilt die eigene Reihenfolge des Tagesplans (todayOrder), auch für Wartende (hwait).
- // So bleibt eine Karte genau dort, wo man sie hingezogen hat, auch zwischen To-Dos anderer Themenkarten.
- // To-Dos derselben Themenkarte am selben Tag behalten dabei die Reihenfolge der Karte: Sie tauschen nur
- // untereinander die Plätze, die sie im Tagesplan belegen (umgekehrte Kopplung zu saveDayOrder).
+ // So bleibt eine Karte genau dort, wo man sie hingezogen hat.
  // Abschnitte (dayHeads) stehen als eigene Einträge zwischen den Karten, an ihrem Platz in derselben Zählung.
  const headEntries = shownDayHeads().filter(h => h.day >= todayKey()).map(dayHeadEntry);
  const cards = dayPlanOrder([...free.map(t => [t, false]), ...orphans.map(t => [t, true]), ...headEntries.map(h => [h, false])]);

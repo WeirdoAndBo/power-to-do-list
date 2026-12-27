@@ -362,7 +362,6 @@ function saveDayOrder(moved = null) {
   const day = cardEl.closest('.dcards').dataset.day;
   if (task && task.today && shownDayOf(task) !== day) moveToDay(task, day);
  });
- const tasks = [];
  [...list.querySelectorAll(DAY_CARDS)].forEach((cardEl, i) => {
   // Abschnitt: neuer Platz, bei Mehrtagesplanung auch der Tag der Spalte, in der er jetzt liegt
   if (cardEl.classList.contains('dhead')) {
@@ -373,19 +372,13 @@ function saveDayOrder(moved = null) {
   const task = getTask(cardEl.dataset.id);
   if (!task) return;
   if (cardEl.classList.contains('rnext')) task.repOrder = { ...task.repOrder, [cardEl.dataset.day]: i + 1 };
-  else { task.todayOrder = i + 1; tasks.push(task); }
-  // Päckchen (ganze Themenkarte): ihre To-Dos dieses Tages ziehen mit auf den neuen Platz
-  if (isCard(task) && task.today) openTodosOf(task).forEach(t => { if (t.today && shownDayOf(t) === shownDayOf(task)) t.todayOrder = i + 1; });
+  else {
+   task.todayOrder = i + 1;
+   // Die ganze Karte zieht mit: ihre To-Dos dieses Tages bekommen denselben Platz
+   const mates = !isCard(task) ? dayMatesOf(task) : task.today ? openTodosOf(task).filter(t => t.today && shownDayOf(t) === shownDayOf(task)) : [];
+   mates.forEach(t => { t.todayOrder = i + 1; });
+  }
  });
- // Reihenfolge innerhalb einer Karte gilt auch auf der Karte (und umgekehrt, siehe dayPlanOrder).
- // nur unter To-Dos desselben Tages. Wer ein To-Do auf einen späteren Tag schiebt, ändert die Karte nicht.
- const byCard = new Map();
- tasks.forEach(task => {
-  if (!task.in) return;
-  const key = task.in + '|' + shownDayOf(task);
-  byCard.set(key, [...(byCard.get(key) || []), task]);
- });
- byCard.forEach((anchors, key) => { if (anchors.length > 1) reorderCardByAnchors(getTask(key.split('|')[0]), anchors); });
  const movedTask = moved && !moved.classList.contains('dhead') && getTask(moved.dataset.id);
  if (movedTask) {
   let above = moved.previousElementSibling;
@@ -396,36 +389,15 @@ function saveDayOrder(moved = null) {
  }
  save();
 }
-// Ordnet die Ketten einer Karte so, dass die genannten To-Dos (mit allem, was in ihrer Kette hängt) in
-// dieser Reihenfolge stehen. Ketten ohne eines dieser To-Dos bleiben an ihrem Platz.
-function reorderCardByAnchors(card, anchors) {
- if (!isCard(card)) return;
- const list = todosOf(card);
- const segments = [];
- // Eine Zusammenführung ist mit allen ihren Zweigen ein Abschnitt
- list.forEach(t => {
-  const segs = [...new Set(chainPreds(t).map(p => segments.find(s => s.includes(p))).filter(Boolean))];
-  if (!segs.length) { segments.push([t]); return; }
-  const merged = segs.sort((a, b) => segments.indexOf(a) - segments.indexOf(b)).flat();
-  const at = segments.indexOf(segs[0]);
-  segs.forEach(seg => segments.splice(segments.indexOf(seg), 1));
-  segments.splice(at, 0, [...merged, t]);
- });
- const segOf = t => segments.find(s => s.includes(t));
- const moving = [...new Set(anchors.map(segOf).filter(Boolean))];
- const slots = segments.map((s, i) => moving.includes(s) ? i : -1).filter(i => i >= 0);
- const result = segments.slice();
- slots.forEach((slot, k) => { result[slot] = moving[k]; });
- renumber(result.flat());
-}
 // Verschiebt ein To-Do im Tagesplan auf einen anderen Tag, mit allem, was es mitgenommen hat (todayBy)
-// und was am selben Tag in seiner Kette wartet. Ein Päckchen (Themenkarte) nimmt alle seine To-Dos dieses Tages mit.
+// und was am selben Tag in seiner Kette wartet oder auf seiner Karte steht.
 function moveToDay(task, day) {
  const from = shownDayOf(task);
+ const cardId = isCard(task) ? task.id : task.in;
  task.todayDay = day;
  allTasks().forEach(other => {
   if (other === task || !other.today || other.done || shownDayOf(other) !== from) return;
-  if (other.todayBy === task.id || (isCard(task) && other.in === task.id) || [...taskAndAllBefore(other.id)].includes(task.id)) other.todayDay = day;
+  if (other.todayBy === task.id || other.in === cardId || [...taskAndAllBefore(other.id)].includes(task.id)) other.todayDay = day;
  });
 }
 // Tagesspalte unter dem Zeiger (nur bei Mehrtagesplanung), sonst null

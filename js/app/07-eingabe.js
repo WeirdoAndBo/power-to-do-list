@@ -734,7 +734,7 @@ function openTodoInsert(cardId, kind, refId) {
 }
 // Neues To-Do über die „+“-Linien im Tagesplan kommt an denselben Tag wie das To-Do, an dem es
 // angelegt wurde, und an dieselbe Stelle: davor = übernimmt den Platz der Tageskarte (das bisherige hängt jetzt
-// darunter), danach = hängt in derselben Tageskarte, parallel = eigene Tageskarte direkt hinter dieser (dayCardTask).
+// darunter), danach und parallel = steht in derselben Tageskarte (dayCardTask).
 function planInsertedLikeRef(task, ref, kind, dayCardTask) {
  if (!task || !ref || !ref.today || ref.done) return;
  task.today = true;
@@ -745,6 +745,6 @@ function planInsertedLikeRef(task, ref, kind, dayCardTask) {
   task.todayOrder = (dayCardTask || ref).todayOrder ?? nextTodayOrder();
  } else {
   task.todayBy = null;
-  task.todayOrder = kind === 'parallel' ? ((dayCardTask || ref).todayOrder ?? 0) + 0.5 : (ref.todayOrder ?? nextTodayOrder());
+  task.todayOrder = ref.todayOrder ?? nextTodayOrder();
  }
 }

@@ -358,7 +358,7 @@ const fokusTagText = key => { const d = dateOfKey(key); return `${WEEKDAY_NAMES[
 function fokusSpaeter(task) {
  const today = todayKey();
  if (dayPackages().some(pack => pack.todos.includes(task))) return [];
- const from = task.today && shownDayOf(task) === today ? task.todayOrder ?? -Infinity : -Infinity;
+ const from = task.today && shownDayOf(task) === today ? dayPlace(task) : -Infinity;
  return dayHeadsOn(today).filter(h => !h.pause && h.t && h.order > from).sort((a, b) => a.order - b.order);
 }
 // Gewählter Zeitpunkt, wie er auf der Linie steht (leer = keiner oder es gibt ihn nicht mehr)
@@ -666,11 +666,10 @@ function fokusInAbschnitt(head) {
  const order = head.order + 0.5;
  placeInDay(ref, order);
  if (!fokusIsCard(ref)) {
-  // Was heute in der Kette danach kommt, rückt mit. Auf der Karte gilt dieselbe Reihenfolge (dayPlanOrder)
+  // Die To-Dos derselben Karte bleiben heute zusammen und rücken mit, ebenso was in der Kette danach kommt
+  dayMatesOf(ref).forEach(t => { t.todayOrder = order; });
   const heute = allTasks().filter(t => t.today && !t.done && shownDayOf(t) === today);
   heute.forEach(t => { if (t !== ref && (t.todayOrder ?? 0) < order && taskAndAllBefore(t.id).has(ref.id)) t.todayOrder = order; });
-  const anchors = heute.filter(t => t.in === ref.in).sort((a, b) => (a.todayOrder ?? 0) - (b.todayOrder ?? 0) || byOrd(a, b));
-  if (anchors.length > 1) reorderCardByAnchors(cardOf(ref), anchors);
  }
  save();
  render();
@@ -749,9 +748,8 @@ function fokusVoranstellen(text, ref, card) {
  const eigene = newCard({ cat: card.cat, area: card.area, backlog: !!card.backlog, prio: (card.prio || 0) + 0.5 });
  const task = createTask(text, { in: eigene.id, ord: 0, backlog: !!card.backlog, vor: ref.id });
  if (!ref.today) return task;
- // Steht ref in einem Päckchen, kommt das Neue vor das ganze Päckchen
- const pack = dayPackages().find(p => p.todos.includes(ref));
- const platz = (pack ? pack.card : ref).todayOrder ?? nextTodayOrder();
+ // Steht ref im Tagesplan mit anderen auf einer Karte, kommt das Neue vor die ganze Karte
+ const platz = Number.isFinite(ref.todayOrder) ? dayPlace(ref) : nextTodayOrder();
  const day = shownDayOf(ref);
  const davor = [...Object.values(state.tasks).filter(t => t.today && !t.done && shownDayOf(t) === day).map(t => t.todayOrder), ...dayHeadsOn(day).map(h => h.order)]
   .filter(order => Number.isFinite(order) && order < platz);
