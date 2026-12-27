@@ -2006,17 +2006,17 @@ test('Ziehen in einer Karte: einrücken = neuer Zweig, hinhalten = parallel', as
 const dropLabelNow = () => $('.dropph .phtag')?.textContent || $('.treeline')?.dataset.label || '';
 // 1.4.1: Reihenfolge der To-Dos auf der Karte von g1 (c, desk → a, ex, b → g1 in den Testdaten)
 const g1Order = () => todos().filter(t => t.in === cardIdOf('g1')).sort((x, y) => x.ord - y.ord).map(t => t.id).join(',');
-test('1.4.1: Dazwischen = parallel – in einer Kette ein weiterer Zweig (1.8.5), ganz oben unabhängig', async () => {
+test('Dazwischen: in einer Kette genau dort hinein, ganz oben unabhängig', async () => {
  await freshApp();
  await zeige(false);
- // 1.8.5: Unter „desk“ (desk → a): parallel kommt direkt unter desk, a wartet dann auf beide (Zusammenführung)
+ // Unter „desk“ (desk → a): c kommt dazwischen in die Kette
  let desk = $('.titem[data-id="desk"]').getBoundingClientRect();
  let label = '';
  await dragPath($('.titem[data-id="c"] .ttext'), [[desk.x + 60, desk.bottom - 3]], 'mouse', () => { label = dropLabelNow(); });
- expect(label === 'parallel', 'Ziel-Linie zeigt nicht „parallel“: ' + label);
+ expect(label === 'Kette · danach', 'Vorschau zeigt nicht „Kette · danach“: ' + label);
  let s = saved();
- expect(!s.tasks.c.needs.length && g1Order() === 'desk,c,a,ex,b,g1', 'c steht nicht als Zweig unter desk: ' + g1Order());
- expect(s.tasks.a.needs.includes('desk') && s.tasks.a.needs.includes('c') && !$('.titem[data-id="c"]').classList.contains('lku'), 'a wartet nicht auf desk und c oder c hat eine Linie');
+ expect(s.tasks.c.needs.join() === 'desk' && g1Order() === 'desk,c,a,ex,b,g1', 'c steht nicht in der Kette unter desk: ' + g1Order());
+ expect(s.tasks.a.needs.join() === 'c' && $('.titem[data-id="c"]').classList.contains('lku'), 'a wartet nicht auf c oder c hat keine Linie');
  // Ganz oben über „desk“: hängt mit nichts zusammen
  desk = $('.titem[data-id="desk"]').getBoundingClientRect();
  await dragPath($('.titem[data-id="ex"] .ttext'), [[desk.x + 60, desk.top + 3]]);
@@ -2077,9 +2077,9 @@ test('Handy: halten, ziehen und einrücken = neuer Zweig, nur hinhalten = parall
   await freshApp();
   await zeige(false);
   const a = $('.titem[data-id="a"]').getBoundingClientRect();
-  await dragPath($('.titem[data-id="ex"] .ttext'), [[a.x + 40, a.top + 4], [a.x + 70, a.top + 4]], 'touch');
+  await dragPath($('.titem[data-id="ex"] .ttext'), [[a.x + 40, a.top + 4], [a.x + 90, a.top + 4]], 'touch');
   let s = saved();
-  expect(s.tasks.ex.needs.join() === 'desk' && s.tasks.a.needs.includes('desk') && !s.tasks.a.needs.includes('ex'), 'ex ist kein Zweig neben a');
+  expect(s.tasks.ex.needs.join() === 'desk' && s.tasks.a.needs.includes('desk') && !s.tasks.a.needs.includes('ex'), 'ex ist kein Zweig neben a: ' + JSON.stringify([s.tasks.ex.needs, s.tasks.a.needs, g1Order()]));
   const c = $('.titem[data-id="c"]').getBoundingClientRect();
   await dragPath($('.titem[data-id="b"] .ttext'), [[c.x + 40, c.bottom - 4]], 'touch');
   s = saved();
@@ -4265,7 +4265,7 @@ test('1.17.1: Getimt aus dem Abschnitt nach Zeitnah gezogen bleibt dort, zurück
  s = saved();
  expect(!s.tasks.ex.frei && s.tasks[s.tasks.ex.in].zeit, 'Zurückgezogen ist es nicht wieder in „Getimt“');
  // Auf eine normale Karte mit anderen To-Dos gezogen: bleibt dort (keine eigene Karte)
- win.eval(`placeTodo('ex', 'K1', 'c', 'after', false); save(); render();`);
+ win.eval(`placeTodo('ex', 'K1', 'free', 'c'); save(); render();`);
  s = saved();
  expect(s.tasks.ex.in === 'K1' && s.tasks.ex.frei && !s.tasks.K1.zeit, 'Auf eine andere Karte gezogen rutscht es wieder heraus');
  // Neu getimt (Datum weg, dann wieder an): erst einmal wieder in „Getimt“

@@ -1,4 +1,4 @@
-// Ziehen auf Themenkarten: zwischen zwei To-Dos = parallel, auf ein To-Do (Andocken) = Kette, mit den Linien schon in der Vorschau
+// Ziehen auf Themenkarten: zwischen zwei unabhängigen To-Dos = parallel, zwischen zwei Gliedern oder auf ein To-Do (Andocken) = Kette, mit den Linien schon in der Vorschau
 const andockKarte = async (todos) => {
  const d = testData();
  d.tasks.AN = { ...d.tasks.K1, id: 'AN', t: 'Umzug', prio: 50 };
@@ -34,16 +34,16 @@ test('Ziehen: auf ein To-Do gezogen (Andocken) = Kette, von oben davor, von unte
  expect(bild?.text === 'Kette · davor' && bild.unten, 'Vorschau zeigt die Verbindung nach unten nicht: ' + JSON.stringify(bild));
  expect(andockBraucht('a') === 'x' && !andockBraucht('x') && andockOrdnung() === 'x,a,b', 'x steht nicht vor a: ' + andockOrdnung());
 });
-test('Ziehen: zwischen zwei To-Dos = parallel, von beiden Seiten der Lücke gleich', async () => {
+test('Ziehen: zwischen zwei To-Dos = parallel, zwischen zwei Gliedern = in die Kette, von beiden Seiten der Lücke gleich', async () => {
  for (const [ref, teil] of [['a', 1], ['b', 0]]) {
   await andockKarte([['a'], ['b'], ['x']]);
   const bild = await andocken('x', ref, teil);
   expect(bild?.text === 'parallel' && !bild.oben && !bild.unten, 'Vorschau ist nicht parallel: ' + JSON.stringify(bild));
   expect(['a', 'b', 'x'].every(id => !andockBraucht(id)) && andockOrdnung() === 'a,x,b', 'x steht nicht für sich dazwischen');
-  // in einer Kette: startklar, das To-Do darunter wartet auf beide
+  // zwischen zwei Gliedern: genau dort in die Kette
   await andockKarte([['a'], ['b', 'a'], ['x']]);
   await andocken('x', ref, teil);
-  expect(!andockBraucht('x') && andockBraucht('b') === 'a,x' && !andockZeile('x').classList.contains('wait'), 'x ist nicht startklar neben a');
+  expect(andockBraucht('x') === 'a' && andockBraucht('b') === 'x' && andockOrdnung() === 'a,x,b', 'x steht nicht zwischen a und b in der Kette');
   // zwischen zwei Zweigen: ein weiterer Zweig
   await andockKarte([['t'], ['a', 't'], ['b', 't'], ['x']]);
   await andocken('x', ref, teil);

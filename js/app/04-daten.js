@@ -360,8 +360,6 @@ function orderTree(items, needsOf, byLast = false) {
  const tree = items.length ? build(items) : { par: [] };
  return knot ? { knot } : tree;
 }
-// Ist task einer von mehreren Zweigen, die auf dasselbe To-Do warten?
-const isBranch = task => chainPreds(task).some(p => !p.done && chainNexts(p).filter(n => !n.done).length > 1);
 const renumber = list => list.forEach((t, i) => { t.ord = i; });
 const replaceNeed = (task, oldId, newId) => {
  task.needs = [...new Set(task.needs.map(x => x === oldId ? newId : x).filter(Boolean))];
@@ -377,20 +375,26 @@ function unhook(task) {
 //   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref, alles danach wartet dann darauf),
 //   'parallel' = direkt unter ref, als Zweig daneben: Es wartet auf dasselbe wie ref (Verzweigung), und was auf ref
 //   wartet, wartet auch darauf (Zusammenführung). Wartet ref auf nichts und nichts auf ref, ist es ganz unabhängig.
-//   'parabove' = wie 'parallel', aber direkt über ref.
 //   'join' = direkt unter ref, wartet selbst auf nichts, aber was auf ref wartet, wartet auch darauf.
-//   'beside' (Ziehen) = direkt unter ref, wartet selbst auf nichts, aber was auf ref wartet, wartet auch darauf. Ist ref
-//   Zweig einer Verzweigung (isBranch), wird es ein weiterer Zweig und wartet auf dasselbe.
-//   'free' / 'above' = direkt unter / über ref, ganz unabhängig, ohne jede Verbindung.
+//   'free' = direkt unter ref, ganz unabhängig, ohne jede Verbindung.
+//   'spot' = an eine Stelle aus dropSpots (steht dann statt refId).
 //   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein,
 //   zwischen zwei Zweigen wird es ein weiterer Zweig.
 function hookTodo(task, card, kind, refId) {
- const ref = refId ? getTask(refId) : null;
+ const spot = kind === 'spot' ? refId : null;
+ const ref = !spot && refId ? getTask(refId) : null;
  const list = todosOf(card).filter(t => t !== task);
  let index = 0;
  // Bibliothek: nur die Reihenfolge, keine Ketten
- if (inBibliothek(card)) index = ref ? list.indexOf(ref) + (['before', 'above', 'parabove'].includes(kind) ? 0 : 1) : 0;
- else if (kind === 'before' && ref) {
+ if (inBibliothek(card)) index = ref ? list.indexOf(ref) + (kind === 'before' ? 0 : 1) : 0;
+ else if (spot) {
+  index = spot.after ? list.indexOf(getTask(spot.after)) + 1 : Math.max(0, list.indexOf(getTask(spot.before)));
+  task.needs.push(...spot.needs);
+  spot.nexts.map(getTask).forEach(next => {
+   if (spot.art === 'kette') next.needs = next.needs.filter(x => !spot.needs.includes(x));
+   next.needs.push(task.id);
+  });
+ } else if (kind === 'before' && ref) {
   index = list.indexOf(ref);
   // Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
   const preds = chainPreds(ref).map(p => p.id);
@@ -400,13 +404,12 @@ function hookTodo(task, card, kind, refId) {
   index = list.indexOf(ref) + 1;
   chainNexts(ref).forEach(next => replaceNeed(next, ref.id, task.id));
   task.needs.push(ref.id);
- } else if (['parallel', 'parabove', 'join', 'beside'].includes(kind) && ref) {
-  const branch = kind === 'parallel' || kind === 'parabove' || (kind !== 'join' && isBranch(ref));
-  index = list.indexOf(ref) + (kind === 'parabove' ? 0 : 1);
-  if (branch) task.needs.push(...chainPreds(ref).map(p => p.id));
+ } else if ((kind === 'parallel' || kind === 'join') && ref) {
+  index = list.indexOf(ref) + 1;
+  if (kind === 'parallel') task.needs.push(...chainPreds(ref).map(p => p.id));
   chainNexts(ref).filter(next => next !== task).forEach(next => next.needs.push(task.id));
- } else if ((kind === 'free' || kind === 'above') && ref) {
-  index = list.indexOf(ref) + (kind === 'free' ? 1 : 0);
+ } else if (kind === 'free' && ref) {
+  index = list.indexOf(ref) + 1;
  } else {
   index = ref && list.includes(ref) ? list.indexOf(ref) + 1 : 0;
   const below = list[index];
@@ -431,7 +434,7 @@ function hookTodo(task, card, kind, refId) {
  if (card.done) { card.done = false; card.doneAt = null; }
  // Mitten in einem Zweig ließe sich das Neue nicht zeichnen, ohne andere Zweige strenger zu machen (treeifyCard):
  // dann bleibt es ganz unabhängig
- if (kind === 'join' || kind === 'beside') {
+ if (kind === 'join') {
   const open = list.filter(t => !t.done);
   if (orderTree(open, t => open.filter(o => o !== t && t.needs.includes(o.id))).knot) chainNexts(task).forEach(next => { next.needs = next.needs.filter(x => x !== task.id); });
  }
@@ -457,34 +460,98 @@ function moveTodo(id, cardId, afterId) {
  hookTodo(task, card, 'at', afterId || '');
  return true;
 }
-// Wo ein neuer Zweig ansetzt, wenn task (schon ausgehängt) direkt über (side 'before') bzw. unter ref liegt: [kind, refId] für
-// hookTodo. Hängt das To-Do darunter an ref, kommt der Zweig neben dieses, sonst neben ref. Steht ref ganz für sich, gibt es
-// nichts zu verzweigen, dann wird es eine Kette.
-function branchSpot(task, card, ref, side) {
- const open = openTodosOf(card).filter(t => t !== task);
- const below = side === 'after' ? open[open.indexOf(ref) + 1] : null;
- if (below && below.needs.includes(ref.id)) return ['parabove', below.id];
- const linked = [...chainPreds(ref), ...chainNexts(ref)].some(t => t !== task && !t.done);
- if (!linked) return [side, ref.id];
- return [side === 'before' ? 'parabove' : 'parallel', ref.id];
-}
-// To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
-// chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie zu ref. Zwischen zwei
-// Gliedern einer Kette wartet das untere dann auf beide, zwischen zwei Zweigen wird es ein weiterer Zweig, über dem ersten
-// und unter dem letzten To-Do einer Kette ist es ganz unabhängig. chain = 'zweig': neuer Zweig (branchSpot). Ohne ref: ganz oben auf die Karte.
-// Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
-function placeTodo(id, cardId, refId, side, chain) {
+/* Wohin ein To-Do beim Ziehen kommen kann, wenn es auf der Karte in der Lücke unter dem offenen To-Do aboveId liegt ('' = über
+   dem ersten). Die Karte wird dafür als Baum aus Reihen (Ketten) und Zweigen gelesen (orderTree), so, als wäre das gezogene
+   To-Do schon weg. level = Ebene (Einrückung), auf der es dann steht. Jede Stelle: { level, art, needs, nexts, after, before }:
+     art 'kette' = in eine Kette, 'zweig' = ein Zweig mehr, 'frei' = für sich
+     needs / nexts = worauf es wartet / was darauf wartet (IDs), after / before = direkt hinter / vor diesem To-Do
+   Ergebnis:
+     here  = Stellen in dieser Lücke (zwischen zwei Gliedern: in die Kette, über dem ersten und unter dem letzten: daneben)
+     left  = zum Herausziehen nach links: die Ketten weiter außen, ganz links für sich unter der Kette
+     right = eine Ebene weiter rechts: neuer Zweig (oder null). Neben einem To-Do ganz für sich gibt es nichts zu verzweigen,
+             dort wird es eine Kette. */
+function dropSpots(id, cardId, aboveId) {
  const task = getTask(id);
  const card = getTask(cardId);
- const ref = refId ? getTask(refId) : null;
+ const open = openTodosOf(card).filter(t => t !== task);
+ const own = chainPreds(task).map(p => p.id);
+ const needs = new Map(open.map(t => {
+  const ids = t.needs.flatMap(x => x === id ? own : [x]);
+  return [t, open.filter(o => ids.includes(o.id))];
+ }));
+ const tree = orderTree(open, t => needs.get(t));
+ const root = tree.par ? tree : { par: tree.knot ? open.map(item => ({ item })) : [tree] };
+ const edge = (node, at) => node.item ? [node.item] : node.par ? node.par.flatMap(n => edge(n, at)) : edge(node.ser.at(at), at);
+ const ids = list => list.map(t => t.id);
+ // Weg von der Wurzel zu einem To-Do: [{ node, i, level }], i = in welchem Teil von node es steht
+ const pathTo = (item, node = root, level = 0) => {
+  if (node.item) return node.item === item ? [] : null;
+  for (const [i, part] of (node.par || node.ser).entries()) {
+   const rest = pathTo(item, part, node.ser && part.par ? level + 1 : level);
+   if (rest) return [{ node, i, level }, ...rest];
+  }
+  return null;
+ };
+ const at = open.findIndex(t => t.id === aboveId);
+ const above = open[at] || null, below = open[at + 1] || null;
+ const place = { after: above?.id || '', before: below?.id || '' };
+ const beside = (node, level) => ({
+  level, art: node === root ? 'frei' : 'zweig', ...place,
+  needs: ids(needs.get(edge(node, 0)[0])), nexts: ids(open.filter(t => edge(node, -1).some(e => needs.get(t).includes(e))))
+ });
+ const chain = ({ node, i, level }) => ({
+  level, art: 'kette', needs: ids(edge(node.ser[i], -1)), nexts: node.ser[i + 1] ? ids(edge(node.ser[i + 1], 0)) : [],
+  after: lastOf(node.ser[i]).id, before: ''
+ });
+ const lastOf = node => node.item || lastOf((node.par || node.ser).at(-1));
+ const up = above ? pathTo(above) : [], down = below ? pathTo(below) : [];
+ // split = der Teil des Baums, in dem die Lücke liegt
+ const split = above && below ? up.findIndex((step, k) => step.i !== down[k].i) : -1;
+ const here = [];
+ if (split >= 0) here.push(up[split].node.ser ? chain(up[split]) : beside(up[split].node, up[split].level));
+ up.slice(split + 1).forEach(({ node, i, level }) => { if (node.par && i === node.par.length - 1) here.push({ ...beside(node, level), side: 'after' }); });
+ down.slice(split + 1).forEach(({ node, i, level }) => { if (node.par && i === 0) here.push({ ...beside(node, level), side: 'before' }); });
+ const left = up.filter(step => step.node.ser).map(chain);
+ if (up.length) left.push({ level: -1, art: 'frei', needs: [], nexts: [], after: lastOf(root.par[up[0].i]).id, before: '' });
+ // Neuer Zweig: neben dem Glied darunter, wenn die Lücke in einer Kette liegt, sonst neben dem Ende darüber bzw. Anfang darunter
+ let right = null;
+ const inRow = path => path.at(-1)?.node.ser && path.at(-1);
+ const options = [split >= 0 && up[split].node.ser && down.length === split + 1 && [below, down], above ? [above, up] : [below, down]];
+ for (const option of options) {
+  const step = option && option[0] && inRow(option[1]);
+  if (!step) continue;
+  right = beside({ item: option[0] }, step.level + 1);
+  break;
+ }
+ if (!right && above && up.length === 1) right = { level: 1, art: 'kette', needs: [above.id], nexts: [], ...place };
+ else if (!right && !above && down.length === 1) right = { level: 1, art: 'kette', needs: [], nexts: [below.id], ...place };
+ return { here, left, right };
+}
+// Ebene (Einrückung), auf der ein To-Do auf seiner Karte steht, und ob es dort Anfang und / oder Ende seiner Kette ist
+function chainPlace(task) {
+ const open = openTodosOf(cardOf(task));
+ const tree = orderTree(open, t => open.filter(o => t.needs.includes(o.id)));
+ const find = (node, level) => {
+  if (node.item) return node.item === task ? { level, first: true, last: true } : null;
+  for (const [i, part] of (node.par || node.ser || []).entries()) {
+   const hit = find(part, node.ser && part.par ? level + 1 : level);
+   if (hit) return node.ser && part.item ? { level, first: i === 0, last: i === node.ser.length - 1 } : hit;
+  }
+  return null;
+ };
+ return find(tree, 0) || { level: 0, first: true, last: true };
+}
+// To-Do per Ziehen auf eine Karte setzen. kind und ref wie bei hookTodo (ref = ID, bei 'spot' eine Stelle aus dropSpots),
+// 'stay' = bleibt, wo es ist.
+// Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
+function placeTodo(id, cardId, kind, ref) {
+ const task = getTask(id);
+ const card = getTask(cardId);
  const oldCard = cardOf(task);
- if (!task || !isCard(card) || refId === id || (refId && !ref)) return false;
+ if (!task || !isCard(card) || ref === id || (typeof ref === 'string' && ref && !getTask(ref))) return false;
+ if (kind === 'stay') return true;
  unhook(task);
- if (!ref) hookTodo(task, card, 'at', '');
- else if (chain === 'zweig' && !inBibliothek(card)) hookTodo(task, card, ...branchSpot(task, card, ref, side));
- else if (chain) hookTodo(task, card, side === 'before' ? 'before' : 'after', ref.id);
- else if (side === 'before') hookTodo(task, card, 'above', ref.id);
- else hookTodo(task, card, !chainNexts(ref).length && chainGroup(ref).at(-1) === ref ? 'free' : 'beside', ref.id);
+ hookTodo(task, card, kind, ref);
  if ([...task.needs, ...task.soft].some(x => x !== task.id && taskAndAllBefore(x).has(task.id))) return 'cycle';
  if (oldCard && oldCard !== card) leftCards.add(oldCard.id);
  // Ein wiederholtes oder getimtes To-Do auf eine normale Karte gezogen: bleibt dort (frei, siehe sortTimed).
