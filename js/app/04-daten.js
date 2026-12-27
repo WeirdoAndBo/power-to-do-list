@@ -62,9 +62,34 @@ const shownTodosOf = card => sortByName(todosOf(card), sortOf(card), shownTitle)
 const isOpen = id => getTask(id) && !getTask(id).done;
 const openNeeds = task => inBibliothek(task) ? [] : task.needs.filter(id => isOpen(id) && !inBibliothek(getTask(id)));
 // Machbar von Hand (optionales Feld task.ready, im ⋯ eines To-Dos): 'yes' = direkt machbar, auch wenn es
-// noch auf etwas wartet; 'no' = noch nicht machbar, auch ohne Abhängigkeit; fehlt = automatisch (nach den Linien).
+// noch auf etwas wartet; 'no' = noch nicht machbar, auch ohne Abhängigkeit; fehlt = automatisch (nach den Linien und
+// dem Freischaltdatum).
 // Gilt nur fürs Ausgrauen, „Nur Startklares“ und den Tagesplan. Die Linien (openNeeds) bleiben, wie sie sind.
-const isWaiting = task => !task.done && !inBibliothek(task) && (task.ready === 'no' || (task.ready !== 'yes' && openNeeds(task).length > 0));
+const isWaiting = task => !task.done && !inBibliothek(task) && (task.ready === 'no' || (task.ready !== 'yes' && (openNeeds(task).length > 0 || isLocked(task))));
+/* Freischaltdatum (task.sperreBis, eingestellt unter „Freischaltung und Abhängigkeit“): 'JJJJ-MM-TT' = frei ab Beginn dieses
+   Tages (dayShiftHours), 'JJJJ-MM-TTTHH:MM' = frei ab dieser Uhrzeit. Bis dahin wartet das To-Do wie eines, vor dem noch etwas
+   offen ist (isWaiting), und lässt sich nicht abhaken (toggleDone). Danach ist es ein normales To-Do. Es hat nichts mit „Getimt“
+   (task.due) zu tun: Das plant ein To-Do für einen Tag ein, sperrt es aber nicht. Beides zusammen geht. */
+const LOCK_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?$/;
+// Zeitpunkt, ab dem es frei ist (Millisekunden, 0 = kein Freischaltdatum)
+function unlockAt(task) {
+ const [, day, hours, minutes] = LOCK_PATTERN.exec(task.sperreBis || '') || [];
+ return day ? dateOfKey(day).setHours(hours === undefined ? dayShiftHours() : Number(hours), Number(minutes || 0), 0, 0) : 0;
+}
+const beforeUnlock = task => unlockAt(task) > Date.now();
+// Gerade gesperrt? Von Hand startklar gestellt (Auge) hebt die Sperre auf.
+const isLocked = task => !task.done && task.ready !== 'yes' && beforeUnlock(task) && !inBibliothek(task);
+// „ab Fr 2.1.“, „ab morgen, 14:00 Uhr“
+function unlockText(value) {
+ const [day, time] = value.split('T');
+ return `ab ${dueText(day).replace(/^(Heute|Morgen)$/, word => word.toLowerCase())}${time ? `, ${time} Uhr` : ''}`;
+}
+// Neues Freischaltdatum (null = keins). Was mit dem Auge von Hand eingestellt war, gilt dann nicht mehr.
+function setLock(task, value) {
+ if ((beforeUnlock(task) ? task.sperreBis : null) === value) return;
+ if (value) task.sperreBis = value; else delete task.sperreBis;
+ delete task.ready;
+}
 // Alle To-Dos, vor denen id kommt (needs und soft)
 const parentsOf = id => allTasks().filter(parent => parent.needs.includes(id) || parent.soft.includes(id));
 

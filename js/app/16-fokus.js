@@ -198,7 +198,7 @@ function fokusZeileHtml(row, folgen) {
  const cls = `${wartet ? ' wartet' : ''}${row.up ? ' ku' : ''}${row.down ? ' kd' : ''}${row.start ? ' neu' : ''}`;
  return `<li class="fkzeile${cls}" data-id="${task.id}" style="--d:${depth}">${rails.map(([col, kind]) => `<i class="fkrl ${kind}" style="--r:${col}${depth - col > 1 ? `;--w:${depth - col}` : ''}" aria-hidden="true"></i>`).join('')}<div class="fkzkopf">`
   + `<button type="button" class="fkrund" data-fk="tdone" data-id="${task.id}" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_TICK}</button>`
-  + `<span class="fkztext">${fokusTextHtml(task)}${wartet && !row.waits ? ' <small>wartet noch</small>' : ''}</span>${folgen ? fokusFolgeHtml(task, folgen) : ''}${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
+  + `<span class="fkztext">${fokusTextHtml(task)}${wartet && !row.waits ? ` <small>${isLocked(task) ? esc(unlockText(task.sperreBis)) : 'wartet noch'}</small>` : ''}</span>${folgen ? fokusFolgeHtml(task, folgen) : ''}${fokusListChipHtml(task)}</div>${fokusListeHtml(task)}</li>`;
 }
 // Kleiner Pfeil mit Anzahl hinter dem Text, wie .fcount auf den Karten: klappt die wartenden To-Dos dahinter auf und zu
 function fokusFolgeHtml(task, n) {
@@ -303,7 +303,7 @@ function fokusToDoHtml(task) {
   + `<span>Schritt ${pos + 1} von ${kette.length}</span>${ICON_CHEVRON}</button>`
   + (fokusKetteOffen ? `<ol class="fkglieder">${kette.map(t => `<li class="${t === task ? 'jetzt' : t.done ? 'erledigt' : isWaiting(t) ? 'wartet' : ''}"${t.done ? ' aria-label="Erledigt: ' + esc(shownTitle(t)) + '"' : ''}>${linkText(shownTitle(t))}</li>`).join('')}</ol>` : '')
   + '</div>';
- const waiting = isWaiting(task) ? '<p class="fkhinweis">Wartet noch auf etwas davor.</p>' : '';
+ const waiting = isLocked(task) ? `<p class="fkhinweis">Noch nicht frei, erst ${esc(unlockText(task.sperreBis))}.</p>` : isWaiting(task) ? '<p class="fkhinweis">Wartet noch auf etwas davor.</p>' : '';
  return `<div class="fkmitte">`
   + `<button type="button" class="fkcheck" data-fk="done" aria-label="„${esc(shownTitle(task))}“ abhaken">${ICON_FOKUS_CHECK}</button>`
   + `<h2 class="fktitel">${fokusTextHtml(task)}${fokusListChipHtml(task)}</h2>${theme}${waiting}${fokusListeHtml(task)}${ketteHtml}`
@@ -586,6 +586,7 @@ async function fokusAbhaken(id) {
  const task = getTask(id);
  const shown = fokusId && getTask(fokusId);
  if (!task || task.done || !shown || fokusBusy) return;
+ if (isLocked(task)) { toast(lockedToastText(task), false, true); return; }
  fokusBusy = true;
  try {
   flushFokusNote();

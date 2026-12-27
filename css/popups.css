@@ -287,6 +287,14 @@
 
 /* ---------- Freischaltung und Abhängigkeit ----------
    „Freischalten nach …“ und Abhängigkeiten im Overlay: Kette der Vorher-To-Dos (.uchain). */
+/* Freischaltdatum: Schalter, eingeschaltet darunter Tag und Uhrzeit */
+.ulock{margin:0 0 12px;padding:6px 12px;border-radius:14px;background:var(--card)}
+.ulock .ovkopfsw span{font-size:15px}
+.ulockat{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}
+.ulock:not(:has([name=locked]:checked)) .ulockat{display:none}
+.ulockat label{flex:1 1 118px;min-width:0;font-size:13px;color:var(--mute)}
+.ulockat label:first-child{flex-basis:140px}
+.ulockat .field{width:100%;min-width:0;margin:3px 0 0;padding-inline:10px}
 /* Freischaltung und Abhängigkeit */
 .ulbl{font-size:12px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:4px 2px 4px!important}
 .uchain{list-style:none;margin:0 0 6px;padding:4px;border-radius:14px;background:var(--card);display:grid;gap:0}

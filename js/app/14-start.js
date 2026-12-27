@@ -88,6 +88,19 @@ document.addEventListener('visibilitychange', () => {
   toast('Neuer Tag. Der Tagesplan ist wieder leer.', false, true);
  } else if (repeatedOnNewDay) renderInBackground();
 });
+// Freischaltdatum (task.sperreBis) erreicht, während die App offen ist: neu zeichnen, damit das To-Do nicht mehr grau ist.
+// Geprüft wird alle halbe Minute und beim Zurückkehren, weil lange Timer im Hintergrund nicht verlässlich sind.
+let unlockChecked = Date.now();
+function checkUnlocks() {
+ if (isBusy()) return; // später noch einmal, sonst wäre das Feld weg, in das gerade getippt wird
+ const since = unlockChecked;
+ unlockChecked = Date.now();
+ if (!allTasks().some(t => !t.done && unlockAt(t) > since && unlockAt(t) <= unlockChecked)) return;
+ if (applyRepeats()) save(true);
+ renderInBackground();
+}
+setInterval(checkUnlocks, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUnlocks(); });
 // Offline-Betrieb und Updates: Der Service Worker legt alle Dateien der App lokal ab. Er greift nur über http(s), nicht bei file://.
 // Updates: Wenn die App wieder in den Vordergrund kommt oder ein neuer Service Worker übernimmt, liest sie die
 // VERSION aus sw.js auf dem Server. Nur wenn die höher ist als die laufende APP_VERSION, lädt sich die App neu, und das
