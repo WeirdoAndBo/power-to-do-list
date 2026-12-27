@@ -1,0 +1,2 @@
+stufe: neu
+- **Menü ⋯ im Notizpanel zum Ausprobieren, ab {version}**: Das Menü ⋯ von To-Dos, Listen und Themenkarten steht nicht mehr neben dem Textfeld, sondern unten im Notizpanel, rechts auf Höhe des Namens. Ein Tipp auf den Text oder den Kartenkopf genügt, dann ⋯: Von dort fahren die Einstellungen nach oben auf. Doppelt tippen ist nur noch zum Ändern des Textes und zum Löschen da. Bei Bereichen und Kategorien bleibt ⋯, wo es war. Den Kopf einer Karte schaltest du deshalb in den Einstellungen aus, nicht mehr mit dem Auge neben dem Textfeld.

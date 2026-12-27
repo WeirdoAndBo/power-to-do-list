@@ -9,7 +9,7 @@ async function kopfLaden(change = () => {}) {
  await zeige(false);
 }
 const kopfVon = id => $(`.tc[data-id="${id}"] > .chd`);
-const auge = async id => { await dblclick(`.tc[data-id="${id}"] .chd .t`); await click(`.tc[data-id="${id}"] .chd .edithead`); };
+const kopfAus = async id => { await plusLinien(`.tc[data-id="${id}"] .chd .t`); await click('#npanel .npmenu'); await ovCheck('khead', false); await ovOk(); };
 test('Bestehender leerer Kopf verschwindet, die Kette bleibt zusammen', async () => {
  await kopfLaden(tasks => { Object.assign(tasks.K5, { note: 'Belege im Ordner', today: true, todayOrder: 1 }); ['r1', 'g5'].forEach(id => Object.assign(tasks[id], { today: true, todayBy: 'K5', todayOrder: 1 })); });
  win.eval('save(); render()');
@@ -49,13 +49,13 @@ test('Kopf ausschalten merkt sich Name, Notiz, Wiederholung und Markierung, Eins
  await kopfLaden(tasks => { Object.assign(tasks.K5, { t: 'Buchhaltung', note: 'Notiz', rep: KOPF_REP, important: true }); });
  const vorher = saved().tasks.K5;
  expect(vorher.regel && vorher.today, 'Ausgangslage: Die Karte wiederholt sich nicht');
- await auge('K5');
+ await kopfAus('K5');
  let s = saved().tasks;
  expect(!kopfVon('K5') && !s.K5.t && !s.K5.rep && !s.K5.regel && !s.K5.important, 'Der Kopf oder seine Einstellungen gelten noch');
  expect(s.r1.in === 'K5' && s.g5.in === 'K5' && s.g5.needs.join() === 'r1' && s.r1.today, 'Die Kette ist nicht zusammen geblieben');
  await click('#undo');
  expect(saved().tasks.K5.t === 'Buchhaltung', 'Rückgängig holt den Kopf nicht zurück');
- await auge('K5');
+ await kopfAus('K5');
  await todoActionsOf('g5');
  await ovCheck('khead');
  expect($('#modal [name=kname]').value === 'Buchhaltung', 'Der alte Name steht nicht im Feld');
@@ -65,7 +65,7 @@ test('Kopf ausschalten merkt sich Name, Notiz, Wiederholung und Markierung, Eins
  expect(s.K5.today && s.r1.todayBy === 'K5' && s.g5.todayBy === 'K5', 'Die Karte steht nicht wieder als Ganzes im Tagesplan');
  // Auch über den Schalter in den Einstellungen der Karte und in denen eines To-Dos
  await dblclick('.tc[data-id="K5"] .chd .t');
- await click('.tc[data-id="K5"] .chd .editdots');
+ await click('#npanel .npmenu');
  await ovCheck('khead', false);
  await ovOk();
  expect(!kopfVon('K5') && saved().tasks.K5.kopfAus.t === 'Buchhaltung', 'Der Schalter in den Einstellungen der Karte wirkt nicht');
@@ -79,7 +79,7 @@ test('Leerer Kopf einer Karte, die sich als Ganzes wiederholt, bleibt stehen', a
 });
 test('Ohne Kopf: wiederkehrende und getimte To-Dos bleiben nach dem Ausschalten in der Kette', async () => {
  await kopfLaden(tasks => { Object.assign(tasks.K5, { t: 'Buchhaltung', rep: KOPF_REP }); tasks.r1.rep = KOPF_REP; tasks.g5.due = '2099-01-01'; });
- await auge('K5');
+ await kopfAus('K5');
  const s = saved().tasks;
  expect(s.r1.in === 'K5' && s.g5.in === 'K5' && s.g5.needs.includes('r1'), 'Die Kette ist auseinandergefallen');
  await freshApp();

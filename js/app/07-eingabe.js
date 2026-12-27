@@ -399,7 +399,6 @@ function editInPlace(el, o) {
   el.append(b);
   return b;
  };
- if (o.extra) button('mini linkbtn editpen edithead', o.extra.icon, o.extra.title, '', () => { commit(); render(); o.extra.run(); });
  if (o.menu) {
   const m = o.menu;
   button(m.cls || 'mini linkbtn editpen editdots', ICON_DOTS, m.title || 'Alle Aktionen', m.label, () => { commit(); render(); m.run(); })
@@ -505,12 +504,15 @@ function startKategorieRename(bereichId, kategorieId) {
   { onMenu: () => kategorieActions(bereichId, kategorieId),
    onDelete: kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });
 }
-// Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace). Daneben ⋯ (itemOverlay) und Mülleimer.
+// Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace), daneben der Mülleimer. Das Menü ⋯ steht unten im
+// Notizpanel; nur wo es keins gibt (Vorschau kommender Wiederholungen), steht ⋯ neben dem Feld.
 // Die „+“-Linien gehören nicht dazu, die zeigt ein einfacher Tipp (tapTodoText).
 function startRename(titleEl) {
  const task = getTask(titleEl.dataset.id);
  if (!task || titleEl.querySelector('.tinput')) return;
  hidePlusLines();
+ const item = titleEl.closest('.titem');
+ const withPanel = item && cardOf(task) && !item.closest('.rnext');
  let becameList = false;
  editInPlace(titleEl, {
   value: task.t, label: 'Text bearbeiten', empty: 'keep',
@@ -519,12 +521,11 @@ function startRename(titleEl) {
    toast(becameList ? 'Jetzt eine Liste. Punkte unten eintippen.' : 'Gespeichert.', true);
    if (becameList) focusListInput(task.id);
   },
-  menu: { run: () => itemOverlay(task.id), title: 'Verschieben, Abhängigkeit', label: 'Menü: Verschieben, Abhängigkeit' },
+  menu: !withPanel && { run: () => itemOverlay(task.id), title: 'Verschieben, Abhängigkeit', label: 'Menü: Verschieben, Abhängigkeit' },
   trash: { run: () => deleteWithUndo(task.id), label: `${task.t} löschen` }
  });
- const item = titleEl.closest('.titem');
  // auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
- if (item && cardOf(task) && !item.closest('.rnext')) {
+ if (withPanel) {
   item.classList.add('editing');
   openNotizpanel(task.id, item.style.getPropertyValue('--c'));
  }
@@ -616,7 +617,7 @@ document.addEventListener('click', event => {
  if (plusLines().length) plusTimer = setTimeout(hidePlusLines, PLUS_TAP_MS);
 }, true);
 // Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
-// Daneben das Auge (Kopf ausschalten), ⋯ (Overlay der Karte) und Mülleimer (ganze Karte löschen).
+// Daneben der Mülleimer (ganze Karte löschen), das Menü ⋯ der Karte (auch „Kopf der Karte“ ausschalten) steht unten im Notizpanel.
 function startHeadEdit(cardId) {
  const card = getTask(cardId);
  const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
@@ -631,8 +632,6 @@ function startHeadEdit(cardId) {
  editInPlace(head, {
   value: card.t || '', label: 'Kartenthema', placeholder: 'Kartenthema', empty: 'allow',
   save: text => { card.t = text; card.theme = true; },
-  extra: canHideHead(card) ? { run: () => switchHeadOff(cardId), title: 'Kopf ausschalten', icon: ICON_EYE_OFF } : null,
-  menu: { run: () => itemOverlay(cardId), title: 'Menü der Karte' },
   trash: { run: () => deleteWithUndo(cardId), title: 'Ganze Karte löschen' }
  });
  hideCardNotiz();

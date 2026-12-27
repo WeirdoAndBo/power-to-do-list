@@ -152,7 +152,6 @@
 .ad-bearb .ad-card{padding-top:3px;padding-bottom:3px}
 .ad-bearb .ad-col{max-width:300px;margin:0 auto}
 .ad-fld{position:relative;flex:1 1 auto!important;border-radius:6px;padding:2px 5px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 60%,transparent);overflow:visible!important}
-.ad-dots{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--ct,var(--c));font-weight:800;letter-spacing:-.5px}
 .ad-bin{flex:none;color:var(--mute);display:grid}
 /* Zusammenführung: Zweige eingerückt (--d), Linien als SVG dahinter (Maße wie im Bild in 15-anleitung.js) */
 .ad-zusammen .ad-col{max-width:300px;margin:0 auto}
@@ -167,7 +166,7 @@
 /* Eingabe: neue Karte steht schon da */
 .ad-eingabe .ad-col{max-width:260px;margin:0 auto}
 /* Animationen: nur mit .play, einmal */
-.anl-demo.play :is(.ad-tap,.k1,.k1 .ad-ck,.k1 span,.k2,.k2 .ad-ck,.n0,.n1,.ad-strip,.w1,.w2,.w3,.s1,.s2,.f1 .ad-chip,.f2,.p1,.p0,.p2,.e1,.ad-fld,.ad-dots,.ad-bin,.g2,.g3,.h0,.h2,.h1,.ad-qok){animation-duration:6s;animation-fill-mode:both;animation-timing-function:ease}
+.anl-demo.play :is(.ad-tap,.k1,.k1 .ad-ck,.k1 span,.k2,.k2 .ad-ck,.n0,.n1,.ad-strip,.w1,.w2,.w3,.s1,.s2,.f1 .ad-chip,.f2,.p1,.p0,.p2,.e1,.ad-fld,.ad-bin,.g2,.g3,.h0,.h2,.h1,.ad-qok){animation-duration:6s;animation-fill-mode:both;animation-timing-function:ease}
 .anl-demo.play .k1 .ad-ck::after,.anl-demo.play .k2 .ad-ck::before,.anl-demo.play .p1::after{animation-duration:6s;animation-fill-mode:both;animation-timing-function:ease}
 /* Kette: oberstes abhaken, es verschwindet nach „Erledigt“, das nächste wird kräftig */
 .ad-kette .k1{height:0;opacity:0}
@@ -235,7 +234,7 @@
 @keyframes anl-grow{0%,24%{height:0;opacity:0}36%,100%{height:19px;opacity:1}}
 .anl-demo.play .ad-fld{animation-name:anl-field}
 @keyframes anl-field{0%,22%{box-shadow:inset 0 0 0 1.5px transparent}30%,100%{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 60%,transparent)}}
-.anl-demo.play .ad-dots,.anl-demo.play .ad-bin{animation-name:anl-in-at30}
+.anl-demo.play .ad-bin{animation-name:anl-in-at30}
 @keyframes anl-in-at30{0%,24%{opacity:0}34%,100%{opacity:1}}
 /* Ziehen: unterste Karte anheben, zwischen die beiden oberen legen */
 .anl-demo.play.ad-ziehen .ad-tap{animation-name:anl-tap5}

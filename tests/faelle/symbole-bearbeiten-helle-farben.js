@@ -6,9 +6,9 @@ test('⋯ und Mülleimer im Bearbeitungsmodus mit genug Kontrast, auch bei helle
   const a = rgbOf(color), b = rgbOf(grund);
   return `rgb(${a.map((v, i) => Math.round(v * opacity + b[i] * (1 - opacity))).join(',')})`;
  };
- const pruefe = (box, grund, wo) => {
+ const pruefe = (box, grund, wo, knoepfe = [['.editdots', '⋯'], ['.editdel', 'Mülleimer']]) => {
   expect(box, `Bearbeitungsmodus fehlt (${wo})`);
-  for (const [cls, name] of [['.editdots', '⋯'], ['.editdel', 'Mülleimer']]) {
+  for (const [cls, name] of knoepfe) {
    const knopf = box.querySelector(cls);
    expect(knopf, `${name} fehlt (${wo})`);
    const farbe = auf(win.getComputedStyle(knopf.querySelector('svg')).color, +win.getComputedStyle(knopf).opacity, grund);
@@ -16,6 +16,8 @@ test('⋯ und Mülleimer im Bearbeitungsmodus mit genug Kontrast, auch bei helle
    expect(k >= 4, `${name} hebt sich zu wenig ab (${wo}): ${k.toFixed(1)} : 1`);
   }
  };
+ // To-Do und Kartenthema: ⋯ steht im Notizpanel, neben dem Feld nur der Mülleimer
+ const nurMuell = [['.editdel', 'Mülleimer']];
  const bg = el => win.getComputedStyle(el).backgroundColor;
  try {
   await freshApp();
@@ -28,10 +30,11 @@ test('⋯ und Mülleimer im Bearbeitungsmodus mit genug Kontrast, auch bei helle
     await sleep(200);
     await dblclick(titleOf('b'));
     const text = $('.titem[data-id="b"] .t.editing');
-    pruefe(text, bg(text.closest('.trow')), 'To-Do, ' + wo);
+    pruefe(text, bg(text.closest('.trow')), 'To-Do, ' + wo, nurMuell);
+    pruefe($('#npanel'), bg($('#npanel')), 'Notizpanel, ' + wo, [['.npmenu', '⋯']]);
     win.eval(`render(); startHeadEdit('K1')`);
     const kopf = $('.tc[data-id="K1"] .chd.editing');
-    pruefe(kopf, kopf && bg(kopf), 'Kartenthema, ' + wo);
+    pruefe(kopf, kopf && bg(kopf), 'Kartenthema, ' + wo, nurMuell);
     win.eval(`render(); startBereichRename('arbeit')`);
     pruefe($('.cathead .renaming'), farbe, 'offener Bereich, ' + wo);
     win.eval(`state.openCat = null; save(); render(); startBereichRename('privat')`);
