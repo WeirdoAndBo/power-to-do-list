@@ -139,7 +139,7 @@
  body.areaopen .cat.open>.cathead.pressing{background:color-mix(in srgb,var(--c) 85%,#000)}
 }
 @media(min-width:601px){
- .cat.open>.cathead{grid-column:1/-1;padding:0 10px 0 8px;gap:8px;border-radius:18px 18px 0 0;background:var(--c);user-select:none;flex:none;margin:0 -8px 8px;min-height:50px}
+ .cat.open>.cathead{grid-column:1/-1;padding:0 10px 0 8px;gap:8px;border-radius:18px 18px 0 0;background:var(--c);user-select:none;flex:none;margin:0 -8px 8px;min-height:50px;cursor:pointer}
  .cathead .ct:not(.keep),.cathead .cattog{display:none}
  .cathead .ct.keep{color:var(--on,#fff)}
  .cathead .ct.keep small{color:color-mix(in srgb,var(--on,#fff) 80%,transparent)}
@@ -148,7 +148,7 @@
  .cdot i{display:grid;place-items:center}
  .cdot i svg{width:22px;height:22px;transform:rotate(90deg);color:var(--on,#fff);stroke-width:3}
  .cdot:hover{background:color-mix(in srgb,var(--on,#fff) 16%,transparent)}
- .cname{min-width:0;padding:4px 8px;border-radius:8px;font-size:19px;font-weight:700;color:var(--on,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+ .cname{min-width:0;padding:4px 8px;border-radius:8px;font-size:19px;font-weight:700;color:var(--on,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .cname:hover{background:color-mix(in srgb,var(--on,#fff) 12%,transparent)}
  .cat.open>.cathead:has(.renaming) .ctm{flex:1 1 auto}
 }
@@ -305,8 +305,8 @@
  .cat .col{background:var(--c);padding-top:0}
  .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 75%,var(--bg))}
  /* etwas blasser als die anderen Spalten, aber kräftig genug für die Kartenköpfe */
- .cat .col>.colhead{margin:0 -10px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
- .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:var(--on,#fff);cursor:default}
+ .cat .col>.colhead{margin:0 -10px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent);cursor:pointer}
+ .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:var(--on,#fff)}
  .cat .col>.colhead .colgrip{position:absolute;left:6px;top:50%;margin:-18px 0 0;color:var(--on,#fff)}
  .cat .col.jump{animation:none}
 }

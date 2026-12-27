@@ -55,6 +55,8 @@ body.catdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 @keyframes draglift{from{scale:1;rotate:0deg;box-shadow:0 0 0 rgb(0 0 0/0)}}
 .dragx{scroll-snap-type:none!important}
 body.dragging-now{user-select:none;-webkit-user-select:none;cursor:grabbing}
+/* Auch über Köpfen und Texten, die sonst die Zeigehand haben */
+body:is(.dragging-now,.dnd,.treedrag,.coldrag,.catdrag) *{cursor:grabbing!important}
 /* Die Lücke liegt auf dem farbigen Grund der Spalte, deshalb hell gestrichelt. .src-gone = die gezogene Karte hat
    ihren Platz der Lücke überlassen. Eine Liste mit Lücke zeigt keinen Leer-Hinweis. */
 .dropgap{flex:none;box-sizing:border-box;border:2px dashed color-mix(in srgb,var(--on,#fff) 85%,transparent);border-radius:16px;background:color-mix(in srgb,var(--on,#fff) 14%,transparent);pointer-events:none}
