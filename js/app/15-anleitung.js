@@ -521,7 +521,7 @@ function anleitungHtml() {
   + anlWay('Themenkarte', 'Den Kopf der Karte antippen, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'),
   anlWay('Kategorie', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
   + anlWay('Themenkarte', 'Den Kopf der Karte anklicken, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'))
-  + '<p>Zurückgestellt werden daraus wieder To-Dos. Die Sammlung kann keine Bibliothek sein.</p>'),
+  + '<p>Bei einer neuen Kategorie wählst du die Art gleich beim Anlegen, an derselben Stelle. Zurückgestellt werden daraus wieder To-Dos. Die Sammlung kann keine Bibliothek sein.</p>'),
 
  anlQ('Wie räume ich Erledigtes weg?', anlSteps('Unten in der Spalte „Erledigt“ aufklappen.', 'Ganz unten darin „Erledigt leeren“ wählen und bestätigen.')
   + '<p>Das löscht alles Erledigte dieser einen Spalte. Andere Spalten bleiben, wie sie sind.</p>'))
