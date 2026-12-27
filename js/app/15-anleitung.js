@@ -516,7 +516,7 @@ function anleitungHtml() {
   anlSteps('Rechtsklick auf den Bereichskopf.', '„Sammlung ausblenden“ oder „Sammlung einblenden“ wählen.'))
   + `<p>Ausgeblendet sammelt sie weiter alles, was du woanders einträgst. Zum Nachsehen einen Pfeil ‹ › lange drücken und die Sammlung wählen. ${anlDev('Desktop')}Die Pfeile gibt es dort nur, wenn nicht alle Spalten nebeneinander passen. Sonst blendest du die Sammlung kurz ein.</p>`),
 
- anlQ('Wie sammle ich Infos zum Nachschlagen?', `<p>Mit der <b>Bibliothek</b>. Du schaltest sie für eine ganze Kategorie oder für eine einzelne Themenkarte ein. Was darin liegt, hat kein Kästchen und kommt nicht in den Tagesplan. Nur Listen behalten ihre Kästchen: Ihre Punkte kannst du weiter abhaken oder anhaken. Du erkennst sie am Buchrücken links und am kleinen Bücherstapel.</p>` + anlFor(
+ anlQ('Wie sammle ich Infos zum Nachschlagen?', `<p>Mit der <b>Bibliothek</b>. Du schaltest sie für eine ganze Kategorie oder für eine einzelne Themenkarte ein. Was darin liegt, hat kein Kästchen und kommt nicht in den Tagesplan. Nur Listen behalten ihre Kästchen: Ihre Punkte kannst du weiter abhaken oder anhaken. Du erkennst sie am Buchrücken links mit dem kleinen Bücherstapel.</p>` + anlFor(
   anlWay('Kategorie', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
   + anlWay('Themenkarte', 'Den Kopf der Karte antippen, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'),
   anlWay('Kategorie', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')

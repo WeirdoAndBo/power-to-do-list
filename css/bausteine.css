@@ -217,6 +217,17 @@ span.check.ring:hover{background:transparent}
 .bibdot{flex:none;width:22px;height:22px;display:grid;place-items:center}
 .bibdot::before{content:'';width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--c) 75%,var(--ink))}
 
+/* ---------- Buchrücken der Bibliothek ----------
+   Balken links mit Bücherstapel, nur am größten Bibliothekselement: an der Spalte (.colbib, .colspine) oder an einer
+   einzelnen Bibliothekskarte in einer To-Do-Spalte (.bibown, .cardspine). Farbe (--rueck) als Abstufung der Bereichsfarbe:
+   bei dunklen Farben heller, bei hellen dunkler (Schwelle 0,65 wie bei --on), das Symbol darin (--rueckon) umgekehrt. */
+.cat .col.colbib,.card.tc.bibown{--spine:26px;--rueck:color-mix(in srgb,var(--c) 65%,#fff);--rueckon:color-mix(in srgb,var(--c) 45%,#000)}
+@supports (color: oklch(from red calc(l * 1) c h)){
+ .cat .col.colbib,.card.tc.bibown{--rueck:oklch(from var(--c) calc(l + clamp(-.17,(.65 - l) * 1000,.17)) calc(c * .9) h / 1);--rueckon:oklch(from var(--c) clamp(.28,(l - .65) * 1000,1) calc(c * .6) h / 1)}
+}
+.colspine,.cardspine{position:absolute;left:0;top:0;bottom:0;width:var(--spine);display:grid;place-items:center}
+.colspine .kico,.cardspine .kico{width:16px;height:16px;margin:0;stroke:var(--rueckon)}
+
 /* ---------- Symbole der Kategorien ---------- */
 /* Linien-Symbole der Kategorien in der Farbe des Bereichs */
 .kico{width:16px;height:16px;flex:none;fill:none;stroke:var(--c,currentColor);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}

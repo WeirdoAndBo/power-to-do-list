@@ -12,7 +12,7 @@ test('Liste in der Bibliothek: Punkte abhaken und anhaken, sonst keine Kästchen
   expect(row().querySelectorAll('.lcheck').length === 3, 'Listenpunkte haben keine Kästchen');
   expect(row().querySelector('span.ring') && !row().querySelector('button.check'), 'Der Ring fehlt oder hakt die ganze Liste ab');
   expect($(`.titem[data-id="${id}"] .bibdot`) && !$(`.titem[data-id="${id}"] .check`), 'Normaler Eintrag hat ein Kästchen');
-  expect($('.tc[data-id="K5"] > .chd .books') && !$('.tc[data-id="K5"] > .chd .check'), 'Themenkarte hat ein Kästchen');
+  expect($('.tc[data-id="K5"] > .cardspine .books') && !$('.tc[data-id="K5"] > .chd .check'), 'Themenkarte hat ein Kästchen');
   await click(box('Zelt'));
   expect(punkt('Zelt').done && box('Zelt').closest('.litem').classList.contains('ldone'), 'Punkt ist nicht abgehakt');
   expect(row().querySelector('.lcount').textContent === '1/3' && row().querySelectorAll('.rdone').length === 1, 'Fortschritt stimmt nicht');
