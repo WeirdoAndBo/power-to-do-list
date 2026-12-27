@@ -253,7 +253,7 @@ function anleitungHtml() {
 
  anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
   <ul>
-   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy unten die Notiz mit dem Menü ⋯ für alle Einstellungen, am Desktop rechts Notiz und Einstellungen zusammen, auch bei einem Tipp auf den Kopf einer Themenkarte. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy unten die Notiz mit dem Menü ⋯ für alle Einstellungen, am Desktop rechts Notiz und Einstellungen zusammen, auch bei einem Tipp auf den Kopf einer Themenkarte. Am Desktop zeigt auch ein Klick auf einen Spaltenkopf rechts die Einstellungen der Kategorie. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
    <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
@@ -494,22 +494,22 @@ function anleitungHtml() {
 
  anlQ('Wie benenne ich eine Kategorie um?', anlFor(
   anlSteps('Den Spaltenkopf doppelt antippen.', 'Neuen Namen eintippen, daneben tippen.'),
-  anlSteps('Doppelt auf den Spaltenkopf klicken. Oder: Rechtsklick → Umbenennen.', 'Neuen Namen eintippen, Enter.'))),
+  anlSteps('Doppelt auf den Spaltenkopf klicken. Oder: Rechtsklick → Umbenennen.', 'Neuen Namen eintippen, links davon das Symbol wählen, Enter.'))),
 
  anlQ('Wie ändere ich Symbol oder Beschreibung einer Kategorie?', anlFor(
   anlSteps('Den Spaltenkopf doppelt antippen, dann ⋯.', 'Für das Symbol auf den Knopf links neben dem Namen tippen. Die Beschreibung steht darunter.', 'Fertig.'),
-  anlSteps('Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Für das Symbol auf den Knopf links neben dem Namen klicken. Die Beschreibung steht darunter.', 'Fertig.'))),
+  anlSteps('Einmal auf den Spaltenkopf klicken, die Einstellungen kommen rechts herein.', 'Für das Symbol auf den Knopf links neben dem Namen klicken. Die Beschreibung steht darunter.', 'Fertig.'))),
 
  anlQ('Wie ändere ich die Reihenfolge der Kategorien oder verschiebe eine in einen anderen Bereich?', anlFor(
   anlWay('Ziehen', 'Eine Spalte am Kopf festhalten.', 'Zur Seite ziehen, loslassen.')
   + anlWay('Über die Einstellungen', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Oben Bereich und Position wählen, Fertig.'),
   anlWay('Ziehen', 'Den Spaltenkopf (am Griff links) mit gedrückter Maustaste zur Seite ziehen.')
-  + anlWay('Über die Einstellungen', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Oben Bereich und Position wählen, Fertig.'))
+  + anlWay('Über die Einstellungen', 'Einmal auf den Spaltenkopf klicken.', 'Rechts Bereich und Position wählen, Fertig.'))
   + '<p>Die Sammlung gehört fest zu ihrem Bereich.</p>'),
 
  anlQ('Wie kopiere oder lösche ich eine Kategorie?', anlFor(
   anlSteps('Spaltenkopf doppelt antippen.', 'Zum Löschen den Papierkorb antippen. Zum Kopieren ⋯ und dann „Kategorie duplizieren“.'),
-  anlSteps('Rechtsklick auf den Spaltenkopf.', '„Kategorie duplizieren …“ oder „Kategorie löschen …“ wählen.'))),
+  anlSteps('Einmal auf den Spaltenkopf klicken oder Rechtsklick darauf.', '„Kategorie duplizieren“ oder „Kategorie löschen“ wählen.'))),
 
  anlQ('Wie blende ich die Sammlung aus oder wieder ein?', anlFor(
   anlSteps('Den Namen des Bereichs doppelt antippen, dann ⋯.', '„Sammlung ausblenden“ oder „Sammlung einblenden“ antippen.'),
@@ -519,7 +519,7 @@ function anleitungHtml() {
  anlQ('Wie sammle ich Infos zum Nachschlagen?', `<p>Mit der <b>Bibliothek</b>. Du schaltest sie für eine ganze Kategorie oder für eine einzelne Themenkarte ein. Was darin liegt, hat kein Kästchen und kommt nicht in den Tagesplan. Nur Listen behalten ihre Kästchen: Ihre Punkte kannst du weiter abhaken oder anhaken. Du erkennst sie am Buchrücken links mit dem kleinen Bücherstapel.</p>` + anlFor(
   anlWay('Kategorie', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
   + anlWay('Themenkarte', 'Den Kopf der Karte antippen, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'),
-  anlWay('Kategorie', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
+  anlWay('Kategorie', 'Einmal auf den Spaltenkopf klicken.', 'Rechts ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
   + anlWay('Themenkarte', 'Den Kopf der Karte anklicken, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'))
   + '<p>Bei einer neuen Kategorie wählst du die Art gleich beim Anlegen, an derselben Stelle. Zurückgestellt werden daraus wieder To-Dos. Die Sammlung kann keine Bibliothek sein.</p>'),
 

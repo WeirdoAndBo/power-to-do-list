@@ -413,13 +413,16 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 .zsec>.list.zone{min-height:0}
 
 /* ---------- Bereiche und Kategorien umbenennen ----------
-   Doppeltipp auf einen Namen: Eingabefeld an Ort und Stelle (.renin), daneben ⋯ und Mülleimer. */
+   Doppeltipp auf einen Namen: Eingabefeld an Ort und Stelle (.renin), daneben ⋯ und Mülleimer.
+   Kategorie am Desktop: davor der Knopf für das Symbol (.editsym), alles andere steht im Seitenpanel. */
 /* Umbenennen an Ort und Stelle */
 .renin{font:inherit;color:inherit;background:color-mix(in srgb,var(--on,#fff) 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,var(--on,#fff) 60%,transparent);letter-spacing:inherit;text-transform:none}
 .renaming{display:flex;align-items:center;gap:2px}
 .colhead h2.renaming{flex:1;min-width:0}
 .renaming>.mini{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:none;color:var(--on,#fff);opacity:.95;margin:0}
 .renaming>.mini svg{width:18px;height:18px}
+.renaming>.editsym{width:32px;height:32px;margin:-6px 6px -6px 0;background:color-mix(in srgb,var(--on,#fff) 22%,transparent)}
+.cat .col>.colhead h2.renaming>.editsym .kico{width:18px;height:18px;margin:0}
 /* Auf der Leiste sind Symbole sonst grau (.catbar svg), hier wie der Name */
 .catbar .renaming>.mini svg{color:inherit}
 .cat .col>.colhead h2.renaming{flex:1;width:100%;min-width:0;font-size:14px;letter-spacing:0;text-transform:none}

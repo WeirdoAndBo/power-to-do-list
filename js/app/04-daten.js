@@ -1162,6 +1162,8 @@ const iconSvg = key => `<svg class="kico" viewBox="0 0 24 24" aria-hidden="true"
 const katName = kategorie => kategorie.name;
 // Name mit Symbol davor, für Reiter und Spaltenkopf (HTML)
 const katLabelHtml = kategorie => (iconKey(kategorie) ? iconSvg(iconKey(kategorie)) : '') + esc(kategorie.name);
+// Symbol auf einem Knopf, der die Auswahl öffnet („–“ = noch keins)
+const symbolHtml = icon => icon && KATEGORIE_ICONS[icon] ? iconSvg(icon) : '<span class="nosym">–</span>';
 function iconPickerHtml(selected = '', color = '') {
  const key = iconKey({ icon: selected });
  return `<div class="icons" role="radiogroup" aria-label="Symbol"${color ? ` style="--c:${color}"` : ''}>`

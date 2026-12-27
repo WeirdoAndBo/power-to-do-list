@@ -39,14 +39,15 @@ body:has(#modal:not([hidden])>.npauf) .npanel{transition:none}
 @keyframes npdunkel{from{background-color:transparent}}
 
 /* ---------- Alles andere gedämpft ----------
-   Nur das gewählte To-Do bzw. der Kopf der gewählten Themenkarte (.npwahl) und seine „+“-Linien bleiben kräftig. Beim Ziehen ist alles wieder normal.
+   Nur das gewählte To-Do bzw. der Kopf der gewählten Themenkarte (.npwahl) und seine „+“-Linien bleiben kräftig,
+   bei einer Kategorie (Seitenpanel am Desktop) ihre ganze Spalte. Beim Ziehen ist alles wieder normal.
    Weich nur beim Öffnen und Schließen (.npblende). Baut sich die Ansicht zwischendurch neu, darf nichts aufblenden, das
    sähe aus wie ein Flackern. */
 body.npblende #acc :is(.card,.tc,.dhead,.zlabel,.chd,.colnew,details.done>summary){transition:opacity .2s}
 body.npopen:not(.dnd,.treedrag) #acc :is(
- :is(.card,.tc):not(:has(.npwahl)),
+ :is(.card,.tc):not(:has(.npwahl)):not(.col:has(>.colhead.npwahl) *),
  .tc:has(.npwahl) :is(.titem:not(.npwahl,:has(.npwahl)),.chd:not(.npwahl)),
- .dhead,.zlabel,.colnew,details.done>summary){opacity:.5}
+ :is(.dhead,.zlabel,.colnew,details.done>summary):not(.col:has(>.colhead.npwahl) *)){opacity:.5}
 
 /* ---------- Notiz ----------
    Das Feld wächst mit dem Text bis 13 Zeilen (332px), längere Notizen scrollen darin. Auf kleinen Bildschirmen und über der

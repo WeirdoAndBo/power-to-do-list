@@ -423,12 +423,15 @@ document.addEventListener('click', event => {
  // den Namen = „Bereich bearbeiten“ (wie Doppeltipp am Handy). Ins Eingabefeld klicken tut nichts.
  const deskBar = event.target.closest('#acc .catbar:not(.new)');
  if (deskBar && event.target.closest('.catbar > b')) { headTap(deskBar.dataset.cat); return; }
- // Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle
+ // Kopf einer Kategorie-Spalte: Doppeltipp = umbenennen an Ort und Stelle, am Desktop zeigt ein Klick das Seitenpanel (tapKatHead)
  const colHead = event.target.closest('.cat .col > .colhead');
  if (colHead && !button) {
   const h2 = colHead.querySelector('h2');
   const section = colHead.closest('.cat');
-  if (h2 && section && !h2.querySelector('.renin') && secondTap(h2) && getBereich(section.dataset.cat)?.subs.length) startKategorieRename(section.dataset.cat, colHead.closest('.col').dataset.area);
+  if (h2 && section && !h2.querySelector('.renin') && getBereich(section.dataset.cat)?.subs.length) {
+   const place = [section.dataset.cat, colHead.closest('.col').dataset.area];
+   if (secondTap(h2)) startKategorieRename(...place); else tapKatHead(...place);
+  }
   return;
  }
  if (!button) {
