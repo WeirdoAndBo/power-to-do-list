@@ -1,2 +1,0 @@
-stufe: fix
-- **Karten links und rechts gleich weit vom Spaltenrand, ab {version}**: Am Desktop waren die Karten in langen Spalten, die scrollen, rechts weiter vom Rand entfernt als links, weil dort der Platz für den Scrollbalken dazukam. Jetzt läuft der Scrollbalken im normalen Abstand zum Rand. Damit ist der Abstand in jeder Spalte auf beiden Seiten gleich, in der Übersicht und im Tagesplan, und alle Karten einer Ansicht sind gleich breit. Auch in Bibliotheksspalten ist der Abstand zum Buchrücken jetzt so groß wie der auf der anderen Seite.

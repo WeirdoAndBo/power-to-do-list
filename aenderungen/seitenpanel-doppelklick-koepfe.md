@@ -1,2 +1,0 @@
-stufe: fix
-- **Seitenpanel auch bei Kategorien und Themenkarten erst mit Doppelklick, ab {version}**: Am Computer öffnet ein einfacher Klick auf den Kopf einer Kategorie oder Themenkarte nichts mehr. Ein Doppelklick schiebt rechts die Einstellungen herein und öffnet zugleich das Textfeld am Kopf, bei Kategorien mit dem Knopf für das Symbol. Ist das Panel schon offen, schließt ein Klick auf den Kopf es und speichert. Rechtsklick und Handy bleiben, wie sie waren.
