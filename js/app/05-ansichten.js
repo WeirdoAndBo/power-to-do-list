@@ -391,9 +391,7 @@ function doneBoxHtml(tasks, color, sectionKey = '', place = null) {
    To-Dos davor klappt sie auf (foldOpen, gilt nur für diese Sitzung). */
 const foldOpen = new Set();
 // Zeile eines To-Dos. o.up/o.down = Linie nach oben/unten, o.fold = Pfeil zum Aufklappen
-// o.depth = Einrückung (Zweig einer Zusammenführung), o.rails = Linien weiter links, die durch die Zeile laufen:
-// [Spalte, 'full' (senkrecht durch), 'tee' (durch, mit kurzer Linie zum eigenen Häkchen), 'corner' (oberster Zweig:
-// vom Häkchen nach links und dann nach unten)]
+// o.depth = Einrückung (Zweig), o.rails = Linien weiter links, die durch die Zeile laufen, [Spalte, Art] (siehe rowTree)
 // Wiederholtes, das für heute abgehakt ist, aber wiederkommt (doneUntilNext): In der Übersicht (Spalten) sieht es
 // offen aus, wie ein ganz normales regelmäßiges To-Do. Abgehakt sieht man es nur im Tagesplan („Heute geschafft“).
 // Gezeichnet wird eine offene Kopie, gespeichert bleibt das echte To-Do abgehakt. Erst am letzten fälligen Tag
@@ -407,9 +405,10 @@ function todoItemHtml(task, color, o = {}) {
  // Ein einzelner Eintrag auf seiner Karte braucht keinen Punkt davor, eine Liste behält ihren Ring
  const solo = bib && !isList(task) && !isTheme(cardOf(task)) && openTodosOf(cardOf(task)).length === 1;
  const cls = `${isWaiting(task) ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}${o.depth ? ' ind' : ''}${rails.length ? ' rails' : ''}`;
- const railHtml = rails.map(([col, kind]) => `<i class="rl r${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('');
+ const railHtml = rails.map(([col, kind]) => `<i class="rl r${kind}" style="--r:${col}${(o.depth || 0) - col > 1 ? `;--w:${o.depth - col}` : ''}" aria-hidden="true"></i>`).join('');
+ const railsOn = rails.filter(([, kind]) => kind !== 'end' && kind !== 'knot');
  // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
- const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
+ const list = railsOn.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + railsOn.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${solo ? '' : bib ? bibMarkHtml(task, color) : checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
   + `${task.done || o.pack || bib ? '' : todaySwitchHtml(task)}${o.pack ? '' : fokusPlayFor(task, o)}</div>${list}</div>`;
@@ -478,31 +477,63 @@ function visibleTodos(todos, collapse) {
  });
  return { shown, followers };
 }
-// Ordnet Zeilen [{ task, key }] zu Bäumen (key = nur Zeilen mit gleichem key hängen zusammen) und gibt sie in der
-// Reihenfolge von oben nach unten zurück, jede mit up (Zeile, die auf sie wartet), kids (worauf sie wartet), depth
-// (Einrückung) und rails (Linien links davon, [Spalte, Art]). Für die Karten und den Fokusmodus (js/app/16-fokus.js).
+/* Ordnet Zeilen [{ task, key }] zu Ketten und Zweigen (key = nur Zeilen mit gleichem key hängen zusammen) und gibt sie in
+   der Reihenfolge von oben nach unten zurück. Für die Karten und den Fokusmodus (js/app/16-fokus.js). Jede Zeile bekommt:
+   up / down = Linie vom Kreis nach oben / unten, depth = Einrückung, waits = hier steht etwas, worauf sie wartet,
+   start = hier beginnt etwas Unabhängiges, rails = Linien links davon, [Spalte, Art]:
+   'full' = senkrecht durch, 'tee' = durch, mit kurzer Linie zum eigenen Kreis, 'corner' = oberster Zweig, über dem nichts
+   steht (vom Kreis nach links und nach unten), 'end' = unterster Zweig, unter dem nichts steht (von oben zum Kreis),
+   'knot' = Punkt auf der Linie zwischen zwei Gruppen von Zweigen: Erst alles darüber, dann alles darunter. */
 function rowTree(rows) {
- // Baum: jede Zeile hängt an der ersten Zeile darunter (im selben Baum), die auf sie wartet
- rows.forEach((row, j) => {
-  row.kids = [];
-  row.up = rows.slice(j + 1).find(r => r.key === row.key && openNeeds(r.task).includes(row.task.id)) || null;
- });
- rows.forEach(row => { if (row.up) row.up.kids.push(row); });
- const order = [];
- const emit = (row, depth) => {
-  row.depth = depth;
-  row.kids.forEach(kid => emit(kid, row.kids.length > 1 ? depth + 1 : depth));
-  order.push(row);
- };
- rows.filter(row => !row.up).forEach(row => emit(row, 0));
- order.forEach(row => { row.rails = []; });
- order.forEach((row, j) => {
-  if (row.kids.length < 2) return;
-  const first = order.indexOf(row.kids[0]);
-  for (let k = first; k < j; k++) {
-   const kind = k === first ? 'corner' : row.kids.includes(order[k]) ? 'tee' : 'full';
-   order[k].rails.push([row.depth, kind]);
+ const needs = new Map(rows.map((row, j) => {
+  const open = openNeeds(row.task);
+  return [row, rows.slice(0, j).filter(r => r.key === row.key && open.includes(r.task.id))];
+ }));
+ rows.forEach(row => Object.assign(row, { up: false, down: false, start: false, rails: [], waits: needs.get(row).length > 0 }));
+ let tree;
+ while ((tree = orderTree(rows, row => needs.get(row), true)).knot) {
+  // Überkreuzte Verbindungen gibt es nur mit Spiegeln oder im Tagesplan, wo Zeilen fehlen können
+  const { knot } = tree;
+  const after = (row, m) => needs.get(row).some(r => r === m || after(r, m));
+  // Ein Spiegel, auf den nur ein Zweig wartet, steht in diesem Zweig: unter dem, worauf der Zweig sonst wartet
+  let moved = false;
+  for (const m of knot.filter(row => row.mirror && !needs.get(row).length)) {
+   const next = knot.find(r => needs.get(r).includes(m));
+   const others = next ? needs.get(next).filter(r => r !== m && !r.mirror && !after(r, m)) : [];
+   if (!others.length) continue;
+   needs.set(m, others);
+   moved = true;
+   break;
   }
+  if (moved) continue;
+  // Sonst zeigt nur das oberste, das auf dieselbe Zeile wartet, die Linie dorthin
+  const x = knot.find(r => knot.filter(t => needs.get(t).includes(r)).length > 1);
+  knot.filter(t => needs.get(t).includes(x)).slice(1).forEach(t => needs.set(t, needs.get(t).filter(r => r !== x)));
+ }
+ // Erste bzw. letzte Zeilen eines Teils: dort docken die Linien von oben bzw. nach unten an
+ const edge = (node, at) => node.item ? [node.item] : node.par ? node.par.flatMap(n => edge(n, at)) : edge(node.ser.at(at), at);
+ const order = [];
+ const place = (node, depth) => {
+  if (node.item) { node.item.depth = depth; order.push(node.item); return; }
+  if (node.par) { node.par.forEach(n => place(n, depth)); return; }
+  node.ser.forEach((part, i) => {
+   const above = node.ser[i - 1], below = node.ser[i + 1];
+   if (part.item) { place(part, depth); part.item.up = !!above; part.item.down = !!below; return; }
+   const from = order.length;
+   place(part, depth + 1);
+   const block = order.slice(from);
+   const ends = new Set([...above ? edge(part, 0) : [], ...below ? edge(part, -1) : []]);
+   const first = above ? 0 : block.findIndex(row => ends.has(row));
+   const last = below ? block.length - 1 : block.findLastIndex(row => ends.has(row));
+   block.slice(first, last + 1).forEach((row, k) => row.rails.push([depth, !ends.has(row) ? 'full'
+    : !above && k === 0 ? 'corner' : !below && k === last - first ? 'end' : 'tee']));
+   if (above && above.par) block[0].rails.push([depth, 'knot']);
+  });
+ };
+ (tree.par || [tree]).forEach(part => {
+  const from = order.length;
+  place(part, 0);
+  order[from].start = true;
  });
  return order;
 }
@@ -514,15 +545,14 @@ function rowTree(rows) {
 // Play-Knopf gibt es nur einmal für die ganze Karte (packSideHtml)
 function todoRowsHtml(shown, followers, color, collapse, between = null, withHead = false, firstNum = '', pack = null) {
  /* Vor jedes To-Do kommen seine gespiegelten Vorher-To-Dos (mirrorIds), als normale Zeilen.
-    Die Zeilen bilden Bäume. Jede Zeile hängt an der ersten Zeile darunter, die auf sie wartet. Hängt an
-    einer Zeile genau eine andere, ist das eine Kette (senkrechte Linie zwischen den Häkchen, gleiche Einrückung).
-    Hängen mehrere daran (Zusammenführung), sind diese Zweige leicht eingerückt: Vom Häkchen des wartenden To-Dos
-    geht eine Linie senkrecht nach oben, von jedem Zweigende eine kurze Linie nach links an diese Linie.
-    Gespiegelt wird pro Baum (auf der Karte: was am selben Ende hängt; im Tagesplan: die ganze Karte), nichts doppelt. */
+    Hängt an einer Zeile genau eine andere, ist das eine Kette (senkrechte Linie zwischen den Häkchen, gleiche
+    Einrückung). Zweige sind leicht eingerückt und hängen an einer senkrechten Linie, die vom Häkchen des To-Dos davor
+    kommt (Verzweigung) bzw. zum Häkchen des To-Dos danach führt (Zusammenführung), siehe rowTree.
+    Gespiegelt wird pro Gruppe (auf der Karte: was zusammenhängt; im Tagesplan: die ganze Karte), nichts doppelt. */
  const groups = new Map();
  const rows = [];
  shown.forEach((task, i) => {
-  const key = withHead ? 'plan' : chainEnd(task).id;
+  const key = withHead ? 'plan' : chainGroup(task)[0].id;
   if (!groups.has(key)) groups.set(key, new Set());
   const present = groups.get(key);
   mirrorIds(task, null, present).forEach(id => { rows.push({ task: getTask(id), mirror: true, key }); present.add(id); });
@@ -538,8 +568,8 @@ function todoRowsHtml(shown, followers, color, collapse, between = null, withHea
   const lastOwn = order.slice(0, j).reverse().find(r => !r.mirror);
   const gap = between && !(prev && order[j - 1].mirror) ? between(lastOwn && lastOwn.task) : '';
   return gap + todoItemHtml(task, row.mirror ? colorOf(task) : color, {
-   up: row.kids.length > 0,
-   down: !!row.up && row.up.kids.length === 1,
+   up: row.up,
+   down: row.down,
    depth: row.depth,
    rails: row.rails,
    mirror: row.mirror,

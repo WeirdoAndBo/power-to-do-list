@@ -216,18 +216,18 @@ function unlinkBefore(task, beforeId) {
  if (getTask(beforeId) && !parentsOf(beforeId).length) getTask(beforeId).goal = true;
 }
 // task erst freischalten, wenn other erledigt ist. Steht other auf derselben Karte weiter unten,
-// rutscht task unter das Ende von others Kette (parallel), damit die Reihenfolge oben → unten stimmt.
+// rutscht task unter alles, was mit other verbunden ist, damit die Reihenfolge oben → unten stimmt. Warten schon andere
+// auf other, wird task ein weiterer Zweig danach (treeifyCard stellt es an seinen Platz).
 function unlockAfter(task, other) {
  if (!task.needs.includes(other.id)) task.needs.push(other.id);
  const card = cardOf(task);
  if (card && other.in === card.id && byOrd(other, task) > 0) {
-  // task kommt unter das Ende von others Kette (wartet auf other, treeifyCard hängt es ans Ende)
-  const keep = task.needs.filter(x => !chainPreds(task).some(p => p.id === x));
+  const preds = chainPreds(task);
+  const keep = task.needs.filter(x => !preds.some(p => p.id === x));
   unhook(task);
-  task.needs = [...new Set([...task.needs, ...keep])];
-  let end = other;
-  for (let next = chainNext(end); next && next !== task; next = chainNext(end)) end = next;
-  hookTodo(task, card, 'parallel', end.id);
+  task.needs = [];
+  hookTodo(task, card, 'free', chainGroup(other).at(-1).id);
+  task.needs = keep;
  }
 }
 /* ---------- Löschen ----------

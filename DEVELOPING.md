@@ -105,7 +105,7 @@ Karte = {
 To-Do = {
   id, t: 'Titel',
   in: <ID der Karte>, ord: 0,       // auf welcher Karte, an welchem Platz (0 = ganz oben, wird zuerst gemacht)
-  needs: [ids],                     // Kette/Zusammenführung: To-Dos derselben Karte direkt darüber (Enden der Zweige); andere Karten werden gespiegelt
+  needs: [ids],                     // Kette/Verzweigung/Zusammenführung: To-Dos derselben Karte darüber, auf die es wartet; andere Karten werden gespiegelt
   ready: 'yes' | 'no',              // optional, 1.8.5: Machbar von Hand (fehlt = automatisch), nur Anzeige
   soft: [],                         // früher „würde nur helfen“, seit Version D immer leer
   done: false, doneAt: null,
@@ -118,7 +118,7 @@ To-Do = {
 }
 ```
 
-**Karten und Ketten (Version D):** Eine Karte ist ein Thema mit mehreren To-Dos, das erste oben. Hat ein To-Do das To-Do direkt darüber in `needs`, hängt es daran: senkrechte Linie zwischen den Häkchen, und es ist ausgegraut, bis das darüber erledigt ist („davor“/„danach“). Ohne diese Verbindung ist es **parallel**. Weitere `needs` (auch auf andere Karten) sind „Erst freischalten nach …“ aus dem Stift. Ein To-Do ist **startklar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer). Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
+**Karten und Ketten (Version D):** Eine Karte ist ein Thema mit mehreren To-Dos, das erste oben. Hat ein To-Do das To-Do direkt darüber in `needs`, hängt es daran: senkrechte Linie zwischen den Häkchen, und es ist ausgegraut, bis das darüber erledigt ist („davor“/„danach“). Ohne diese Verbindung ist es **parallel**. Mehrere To-Dos können auf dasselbe warten (Verzweigung) und eines auf mehrere (Zusammenführung), die Zweige stehen eingerückt (`treeifyCard`, `rowTree`, beide über `orderTree`). Beim Ziehen gilt (`todoDropAt`): zwischen zwei To-Dos = parallel, auf ein To-Do (Andocken) oder nach rechts gerückt = in die Kette. Weitere `needs` (auch auf andere Karten) sind „Erst freischalten nach …“ aus dem Stift. Ein To-Do ist **startklar**, wenn keines seiner `needs` mehr offen ist (`openNeeds(task)` ist leer). Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
 
 `normalizeCards()` läuft bei jedem `save()`: To-Dos ohne Karte (z. B. aus älteren Popups oder alten Daten) bekommen eine (`adoptLoose`, das bisherige Haupt-To-Do wird das letzte der Kette), leere Karten ohne Kopf verschwinden, mehrere To-Dos stehen ohne Kopf zusammen, bis man ihn einschaltet (`dropEmptyHeads`), eine Themenkarte ohne Namen mit nur noch einem To-Do wird wieder ein normales To-Do (`shrinkUnnamedThemes`), Plätze werden durchgezählt.
 
@@ -139,7 +139,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `01-grundlagen.js` | Einstellungen (Version, Farben, Symbole), kleine Hilfen, `state`, wann ein Tag beginnt | `$`, `esc`, `uid`, `dayStart`, `planWindow`, `planDefaultDay`, `shownDayOf` |
 | `02-wiederholung.js` | Wiederholte und getimte To-Dos, neuer Tag, Leeren des Tagesplans | `isDueOn`, `repText`, `applyRepeats`, `isTimed`, `setDue`, `applyTimed`, `startNewDayIfNeeded`, `clearPastDays` |
 | `03-speichern.js` | Beispieldaten, alte Daten umstellen, Laden und Speichern | `seed`, `migrate`, `load`, `save` |
-| `04-daten.js` | Wer gehört zu wem, Karten und Ketten, Planungsschalter, Ort (Bereich und Kategorie) | `openNeeds`, `taskAndAllBefore`, `cardOf`, `chainPreds`, `chainNext`, `hookTodo`, `unhook`, `placeTodo`, `normalizeCards`, `treeifyCard`, `setToday`, `kategorieIn`, `isIn`, `columnsOf`, `eingangOf` |
+| `04-daten.js` | Wer gehört zu wem, Karten und Ketten, Planungsschalter, Ort (Bereich und Kategorie) | `openNeeds`, `taskAndAllBefore`, `cardOf`, `chainPreds`, `chainNexts`, `orderTree`, `hookTodo`, `unhook`, `placeTodo`, `normalizeCards`, `treeifyCard`, `setToday`, `kategorieIn`, `isIn`, `columnsOf`, `eingangOf` |
 | `05-ansichten.js` | Alles, was HTML baut: To-Do-Zeile, Karte, Spiegel, Spalte, Tagesplan (eine eingeplante Themenkarte steht dort als ein Päckchen ohne Kopf, `dayPackages`; einzeln geplante To-Dos derselben Karte stehen am selben Tag ebenfalls auf einer Karte, `bundles`), Bereich, dazu `render()` | `todoItemHtml`, `todoRowsHtml`, `todoCardHtml`, `mirrorIds`, `cardColumnHtml`, `heuteViewHtml`, `dayPackages`, `packageCardHtml`, `bereichOpenHtml`, `render` |
 | `06-navigation.js` | Pfeile und Kategorie-Menü am Handy, Schnelleingabe unten, runder „+“-Knopf, Desktop-Bereiche mit „+“ beim Drüberfahren | `goToColumn`, `openPopMenu`, `openKatMenu`, `quickAdd`, `setFabOpen`, `fabAdd`, `deskHover` |
 | `07-eingabe.js` | Eintragen und Bearbeiten: gemeinsamer Kern aller Eingabefelder, Menü am „+“, neue To-Dos auf einer Karte, Text an Ort und Stelle bearbeiten | `enterEntry`, `entryPrio`, `askBereich`, `createEntry`, `openKindMenu`, `colNewAdd`, `dayNewAdd`, `openTodoInsert`, `editInPlace`, `startRename`, `startHeadEdit`, `renameInPlace` |

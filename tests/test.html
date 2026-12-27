@@ -1940,7 +1940,7 @@ test('Einmal tippen: + davor / danach / parallel legt an der richtigen Stelle an
  await pressKey($('.tinsrow .tinput'), 'Escape');
  const v = todos().find(t => t.t === 'Davor');
  expect(saved().tasks.b.needs.includes(v.id) && v.ord < saved().tasks.b.ord, '„Davor“ steht nicht vor b in der Kette');
- // 1.8.5: parallel an einem Glied mitten in der Kette: zweiter Zweig, „Danach 1“ wartet auf b und auf das neue
+ // parallel an einem Glied mitten in der Kette: Zweig neben b. Er wartet wie b auf „Davor“, „Danach 1“ wartet auf beide
  await plusLinien(titleOf('b'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Nebenher';
@@ -1948,18 +1948,25 @@ test('Einmal tippen: + davor / danach / parallel legt an der richtigen Stelle an
  await pressKey($('.tinsrow .tinput'), 'Escape');
  const p = todos().find(t => t.t === 'Nebenher');
  const s = saved();
- expect(!p.needs.length && p.ord === s.tasks.b.ord + 1 && p.in === cardIdOf('b') && s.tasks[d1.id].needs.includes(p.id) && s.tasks[d1.id].needs.includes('b'), '„Nebenher“ ist kein zweiter Zweig vor „Danach 1“');
+ expect(p.needs.join() === v.id && p.ord === s.tasks.b.ord + 1 && p.in === cardIdOf('b') && s.tasks[d1.id].needs.includes(p.id) && s.tasks[d1.id].needs.includes('b'), '„Nebenher“ ist kein Zweig zwischen „Davor“ und „Danach 1“');
  const pEl = $(`.titem[data-id="${p.id}"]`);
  expect(!pEl.classList.contains('lku') && pEl.style.getPropertyValue('--d') === '1' && $(`.titem[data-id="${d1.id}"]`).classList.contains('lku'), 'Zusammenführung nicht eingerückt oder ohne Linie');
- // parallel am Ende der Kette: ganz unabhängig, darunter
+ // parallel am Ende der Kette: Zweig neben g1, wartet auf dasselbe
  await plusLinien(titleOf('g1'));
+ await click('.eline.eparallel');
+ $('.tinsrow .tinput').value = 'Neben dem Ende';
+ await pressKey($('.tinsrow .tinput'), 'Enter');
+ await pressKey($('.tinsrow .tinput'), 'Escape');
+ const q = todos().find(t => t.t === 'Neben dem Ende');
+ expect(q.needs.join() === saved().tasks.g1.needs.join() && q.ord > saved().tasks.g1.ord && !todos().some(t => t.needs.includes(q.id)), '„Neben dem Ende“ wartet nicht auf dasselbe wie g1');
+ // parallel zu etwas, das auf nichts wartet: ganz unabhängig, ohne Linie
+ await plusLinien(titleOf('ex'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Ganz unabhängig';
  await pressKey($('.tinsrow .tinput'), 'Enter');
  await pressKey($('.tinsrow .tinput'), 'Escape');
- const q = todos().find(t => t.t === 'Ganz unabhängig');
- expect(!q.needs.length && q.ord > saved().tasks.g1.ord && !todos().some(t => t.needs.includes(q.id)), '„Ganz unabhängig“ ist nicht parallel unter der Kette');
- expect(!$(`.titem[data-id="${q.id}"]`).classList.contains('lku'), 'Paralleles To-Do hat eine Linie');
+ const u = todos().find(t => t.t === 'Ganz unabhängig');
+ expect(!u.needs.length && !todos().some(t => t.needs.includes(u.id)) && !$(`.titem[data-id="${u.id}"]`).matches('.lku, .rails'), '„Ganz unabhängig“ hängt an etwas');
 });
 test('Glied aus der Mitte einer Kette löschen: die Kette schließt sich', async () => {
  const d1 = todos().find(t => t.t === 'Danach 1'), d2 = todos().find(t => t.t === 'Danach 2');
@@ -1999,21 +2006,20 @@ test('Ziehen in einer Karte: einrücken = in die Kette, hinhalten = parallel', a
 const dropLabelNow = () => $('.dropph .phtag')?.textContent || $('.treeline')?.dataset.label || '';
 // 1.4.1: Reihenfolge der To-Dos auf der Karte von g1 (c, desk → a, ex, b → g1 in den Testdaten)
 const g1Order = () => todos().filter(t => t.in === cardIdOf('g1')).sort((x, y) => x.ord - y.ord).map(t => t.id).join(',');
-test('1.4.1: Hinhalten = parallel – darunter = zweiter Zweig (1.8.5), darüber über den Kettenanfang', async () => {
+test('1.4.1: Dazwischen = parallel – in einer Kette ein weiterer Zweig (1.8.5), ganz oben unabhängig', async () => {
  await freshApp();
  await zeige(false);
  // 1.8.5: Unter „desk“ (desk → a): parallel kommt direkt unter desk, a wartet dann auf beide (Zusammenführung)
  let desk = $('.titem[data-id="desk"]').getBoundingClientRect();
  let label = '';
- // 1.10.1: Die Vorschau verschiebt die Zeilen etwas (die gezogene Zeile ist im Ergebnis ggf. niedriger), deshalb mitten in die untere Hälfte
- await dragPath($('.titem[data-id="c"] .ttext'), [[desk.x + 60, desk.top + desk.height * 0.75]], 'mouse', () => { label = dropLabelNow(); });
+ await dragPath($('.titem[data-id="c"] .ttext'), [[desk.x + 60, desk.bottom - 3]], 'mouse', () => { label = dropLabelNow(); });
  expect(label === 'parallel', 'Ziel-Linie zeigt nicht „parallel“: ' + label);
  let s = saved();
  expect(!s.tasks.c.needs.length && g1Order() === 'desk,c,a,ex,b,g1', 'c steht nicht als Zweig unter desk: ' + g1Order());
  expect(s.tasks.a.needs.includes('desk') && s.tasks.a.needs.includes('c') && !$('.titem[data-id="c"]').classList.contains('lku'), 'a wartet nicht auf desk und c oder c hat eine Linie');
- // Über „a“: parallel kommt über den Anfang der Kette (desk)
- const a = $('.titem[data-id="a"]').getBoundingClientRect();
- await dragPath($('.titem[data-id="ex"] .ttext'), [[a.x + 60, a.top + 4]]);
+ // Ganz oben über „desk“: hängt mit nichts zusammen
+ desk = $('.titem[data-id="desk"]').getBoundingClientRect();
+ await dragPath($('.titem[data-id="ex"] .ttext'), [[desk.x + 60, desk.top + 3]]);
  s = saved();
  expect(!s.tasks.ex.needs.length && g1Order() === 'ex,desk,c,a,b,g1' && !todos().some(t => t.needs.includes('ex')), 'ex steht nicht parallel über der Kette: ' + g1Order());
 });
@@ -2039,7 +2045,7 @@ test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nac
  c = $('.titem[data-id="c"]').getBoundingClientRect();
  // 1.14.2: zurück bis c.x + 58 (vorher 62). Der Ausgangspunkt (Anfang des Texts von g1) liegt mit dem kleineren
  // Abhak-Kreis 2px weiter links, und von dort aus zählt die Bewegung nach links (INDENT_OFF).
- await dragPath($('.titem[data-id="g1"] .ttext'), [[c.x + 60, c.top + 14], [c.x + 90, c.top + 14], [c.x + 58, c.top + 14]], 'mouse', () => {
+ await dragPath($('.titem[data-id="g1"] .ttext'), [[c.x + 60, c.top + 3], [c.x + 90, c.top + 3], [c.x + 58, c.top + 3]], 'mouse', () => {
   label = dropLabelNow();
  });
  expect(label === 'parallel', 'Nach dem Zurückziehen steht nicht „parallel“: ' + label);
@@ -3472,6 +3478,8 @@ test('1.10.0: Wiederholte To-Dos: Einstellen im ⋯, Pfeil-Kreis, Abhaken nur f�
 test('1.10.1: Vorschau beim Ziehen = die Karte, wie sie nach dem Ablegen aussieht (mit Kettenlinien)', async () => {
  await freshApp();
  await zeige(false);
+ $('#cols').scrollLeft = 0;   // der Test davor kann zur letzten Spalte gescrollt haben
+ await sleep(60);
  const shape = list => [...list.querySelectorAll('.titem')].map(el => el.dataset.id
   + (el.classList.contains('lku') ? '^' : '') + (el.classList.contains('lkd') ? 'v' : '') + (el.classList.contains('ind') ? '>' : '')).join(' ');
  const before = win.localStorage.getItem(KEY);
