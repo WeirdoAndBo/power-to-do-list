@@ -718,6 +718,7 @@ function todoKey(event, title) {
  const inHeute = !!item.closest('.hc');
  if ((key === 'ArrowDown' || key === 'ArrowUp') && event.altKey) {
   if (!card || inHeute) return false;
+  if (sortOf(card)) { sortHint(sortOf(card)); return true; }
   const open = todosOf(card).filter(t => !t.done);
   const i = open.indexOf(task);
   const afterId = key === 'ArrowUp' ? (i >= 2 ? open[i - 2].id : '') : open[i + 1]?.id;

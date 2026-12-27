@@ -56,6 +56,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Karte mit mehreren To-Dos, mit oder ohne Kopf | `karte.mehrere` (true, optional, setzt `normalizeCards`) | |
 | Ausgeschalteter Kopf: Name, Notiz, Wiederholung, Datum … ruhen, bis er wieder an ist (`headOff`, `headOn`) | `karte.kopfAus` (Objekt, optional) | |
 | Bibliothek: Kategorie oder Themenkarte zum Nachschlagen, ohne Tagesplan und ohne Abhaken, außer bei Listenpunkten (`inBibliothek`) | `kategorie.bibliothek`, `karte.bibliothek` (true, optional) | |
+| Sortierung in der Bibliothek, nur für die Anzeige, die Reihenfolge von Hand bleibt gespeichert (`sortOf`, `columnSort`) | `kategorie.sortierung`, `karte.sortierung`, `task.sortierung` bei Listen ('az' / 'za', fehlt = von Hand) | |
 | Markierungen (1.15.0) | `state.tags` (Liste `{id, name, color}`), am To-Do bzw. an der Themenkarte `task.tags` (IDs) | Anrufen, Fristen |
 | Notiz (1.15.0) | `task.note` | |
 | Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |

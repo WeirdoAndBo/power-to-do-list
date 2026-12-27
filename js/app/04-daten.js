@@ -21,6 +21,43 @@ function inBibliothek(task) {
  const card = cardOf(task);
  return !!card && ((!!card.bibliothek && isTheme(card)) || inBibKategorie(card));
 }
+/* Sortierung in der Bibliothek (Feld sortierung: 'az' oder 'za', fehlt = von Hand) an einer Bibliotheks-Kategorie (ihre
+   Karten), einer Bibliothekskarte (ihre Einträge) oder einer Liste, die in einer Bibliothek liegt (ihre Punkte). Sortiert
+   wird nur die Anzeige. Die Reihenfolge von Hand (prio, ord, task.list) bleibt gespeichert und gilt wieder, sobald man
+   zurückstellt oder das Ding keine Bibliothek mehr ist. Zwischenüberschriften bleiben stehen, sortiert wird darunter. */
+const columnSort = place => {
+ const kategorie = place && (getBereich(place.cat)?.subs || []).find(k => k.id === place.area);
+ return isBibKategorie(kategorie) && kategorie.sortierung || '';
+};
+const sortOf = item => item && (isCard(item) ? isTheme(item) : isList(item)) && inBibliothek(item) && item.sortierung || '';
+// Deutsch: Ä steht bei A, Groß und Klein zählen nicht, „Band 2“ kommt vor „Band 10“
+const NAME_ORDER = new Intl.Collator('de', { numeric: true });
+const compareNames = (mode, a, b) => mode === 'za' ? NAME_ORDER.compare(b, a) : NAME_ORDER.compare(a, b);
+// Teilt items an den Überschriften und ordnet jeden Abschnitt mit compare(a, b)
+function orderSections(items, isHeading, compare) {
+ const result = [];
+ let section = [];
+ const flush = () => { result.push(...section.sort(compare)); section = []; };
+ items.forEach(item => { if (isHeading(item)) { flush(); result.push(item); } else section.push(item); });
+ flush();
+ return result;
+}
+// rank: was höher steht, kommt vor dem Alphabet (wichtige Karten)
+function sortByName(items, mode, nameOf, isHeading = () => false, rank = () => 0) {
+ if (!mode) return items;
+ const keys = new Map(items.map(item => [item, isHeading(item) ? null : { name: nameOf(item), rank: rank(item) }]));
+ return orderSections(items, isHeading, (a, b) => keys.get(b).rank - keys.get(a).rank || compareNames(mode, keys.get(a).name, keys.get(b).name));
+}
+// Etwas wurde in einer sortierten Anzeige gezogen: Übernommen wird nur, in welchem Abschnitt es jetzt steht. Darin gilt
+// weiter die Reihenfolge von Hand (manual = alles in dieser Reihenfolge), Neues kommt ans Ende.
+function keepManualOrder(shown, manual, isHeading) {
+ const place = item => { const i = manual.indexOf(item); return i < 0 ? manual.length : i; };
+ return orderSections(shown, isHeading, (a, b) => place(a) - place(b));
+}
+// Name, nach dem eine Karte in ihrer Spalte sortiert wird: Kopf, sonst ihr erster Eintrag
+const cardSortName = card => shownTitle(hasHead(card) ? card : openTodosOf(card)[0] || todosOf(card)[0] || card) || '';
+// Einträge einer Karte in der Reihenfolge der Anzeige
+const shownTodosOf = card => sortByName(todosOf(card), sortOf(card), shownTitle);
 // Noch offene „geht sonst nicht“-Vorher-To-Dos (IDs). Leer = das To-Do ist machbar.
 const isOpen = id => getTask(id) && !getTask(id).done;
 const openNeeds = task => inBibliothek(task) ? [] : task.needs.filter(id => isOpen(id) && !inBibliothek(getTask(id)));
@@ -112,16 +149,19 @@ function listSections(items, onSection, onHeading) {
  });
  onSection(section);
 }
-// Reihenfolge der Anzeige: in jedem Abschnitt Abhakliste offene oben, Anhakliste angehakte oben, sonst wie gespeichert
+// Reihenfolge der Anzeige: in jedem Abschnitt Abhakliste offene oben, Anhakliste angehakte oben, sonst wie
+// gespeichert bzw. alphabetisch (sortOf)
 function listShownOrder(task) {
  const pick = isPickList(task);
+ const byName = items => sortByName(items, sortOf(task), item => item.t, isListHeading);
+ const list = byName(task.list || []);
  if (listGathered(task)) {
-  const checked = (task.list || []).filter(item => item.done && !isListHeading(item));
-  const rest = (task.list || []).filter(item => !checked.includes(item));
+  const checked = byName(list.filter(item => item.done && !isListHeading(item)));
+  const rest = list.filter(item => !checked.includes(item));
   return pick ? [...checked, ...rest] : [...rest, ...checked];
  }
  const shown = [];
- listSections(task.list || [], section => {
+ listSections(list, section => {
   const top = section.filter(item => pick ? item.done : !item.done);
   shown.push(...top, ...section.filter(item => !top.includes(item)));
  }, heading => shown.push(heading));
@@ -402,7 +442,7 @@ function todoToNewCard(id, { cat, area, bl }, order) {
 /* Kopf einer Karte aus- und einschalten. Aus: Die To-Dos bleiben zusammen auf der Karte. Name, Notiz und alles, was am Kopf
    eingestellt war (Wiederholung, Datum, Markierungen …), ruht in card.kopfAus und gilt wieder, sobald der Kopf an ist.
    Geplante To-Dos bleiben im Tagesplan, jetzt jedes für sich. */
-const HEAD_FIELDS = ['t', 'closed', 'bibliothek', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
+const HEAD_FIELDS = ['t', 'closed', 'bibliothek', 'sortierung', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
 function headOff(card) {
  if (!isTheme(card)) return;
  const todos = todosOf(card);
@@ -485,7 +525,7 @@ function normalizeCards() {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
   if (hasHead(card)) card.theme = true;
-  if (!isTheme(card)) delete card.bibliothek;
+  if (!isTheme(card)) { delete card.bibliothek; delete card.sortierung; }
   if (todos.length > 1) card.mehrere = true; else delete card.mehrere;
   delete card.paar;   // aus älteren Ständen: zwei To-Dos ohne Kopf
   if (card.done && todos.some(t => !t.done)) { card.done = false; card.doneAt = null; }
@@ -799,7 +839,10 @@ function dropColHeads(ids) {
  if (!state.colHeads.length) delete state.colHeads;
 }
 // Reihenfolge einer Liste speichern: ids = Karten und Zwischenüberschriften von oben nach unten (höhere prio = weiter oben)
+// In einer alphabetisch sortierten Spalte bleibt die Reihenfolge von Hand erhalten (keepManualOrder).
 function setListOrder(ids) {
+ const entries = ids.map(id => getTask(id) || getColHead(id)).filter(Boolean);
+ if (entries.length && columnSort(entries[0])) ids = keepManualOrder(entries, [...entries].sort(byImportantThenPrio), x => !getTask(x.id)).map(x => x.id);
  ids.forEach((id, i) => { const entry = getTask(id) || getColHead(id); if (entry) entry.prio = ids.length - i; });
 }
 
