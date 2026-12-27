@@ -233,8 +233,8 @@ function fokusKarteHtml(card) {
  return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${fokusTextHtml(card)}</h2>${fokusZeilenHtml(card)}`
   + `${fokusNotizHtml(card, 'Notiz zu dieser Themenkarte')}${fokusFrageHtml(card)}</div>`;
 }
-/* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): Hinhalten = parallel, ein
-   Stück nach rechts = in die Kette. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
+/* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): dazwischen = parallel,
+   auf ein To-Do oder ein Stück nach rechts = in die Kette. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
 function dragFokusZeile(event, item) {
  const id = item.dataset.id;
  const task = getTask(id);
@@ -266,7 +266,7 @@ function dragFokusZeile(event, item) {
    const items = [...(vorschau || liste).querySelectorAll('.fkzeile')].filter(el => el.dataset.id !== id);
    if (!items.length) return;
    indent = dropIndent(indent, card.id, x);
-   target = todoDropAt(card.id, items, vorschau?.querySelector('.fkprobe').getBoundingClientRect(), indent, target, y);
+   target = todoDropAt(id, card.id, items, vorschau?.querySelector('.fkprobe').getBoundingClientRect(), indent, target, y);
    const jetzt = [target.refId, target.side, target.chain].join('|');
    if (jetzt === key) return;
    key = jetzt;

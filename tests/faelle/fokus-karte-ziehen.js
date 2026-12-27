@@ -1,4 +1,4 @@
-// Themenkarte im Fokusmodus: alle To-Dos mit Kettenlinien, Ziehen sortiert um (Hinhalten = parallel, nach rechts = Kette)
+// Themenkarte im Fokusmodus: alle To-Dos mit Kettenlinien, Ziehen sortiert um (dazwischen = parallel, auf ein To-Do oder nach rechts = Kette)
 test('Fokusmodus: To-Dos einer Themenkarte durch Ziehen in Ketten sortieren', async () => {
  const d = fokusData();
  d.tasks.t3.needs = [];
@@ -23,10 +23,10 @@ test('Fokusmodus: To-Dos einer Themenkarte durch Ziehen in Ketten sortieren', as
  t = saved().tasks;
  expect(!t.t3.needs.length && t.t3.ord === 2, 'Rückgängig löst die Kette nicht wieder');
  // Mit dem Finger (erst halten), ohne Einrücken: nur eine andere Reihenfolge
- const [, oben] = mitte('t1', 0.2);
+ const oben = zeile('t1').getBoundingClientRect().top + 3;
  const text = zeile('t3').querySelector('.fkztext');
  const gerade = text.getBoundingClientRect().left + 5;   // dort fasst dragPath an
- await dragPath(text, [[gerade, oben + 5], [gerade, oben]], 'touch');
+ await dragPath(text, [[gerade, oben + 2], [gerade, oben]], 'touch');
  await sleep(200);
  t = saved().tasks;
  expect(t.t3.ord === 0 && !t.t3.needs.length && !t.t1.needs.length, 'Ziehen ohne Einrücken sortiert nicht parallel um: ' + JSON.stringify(['t1', 't2', 't3'].map(i => [i, t[i].ord, t[i].needs])));

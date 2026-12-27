@@ -335,12 +335,6 @@ function orderTree(items, needsOf, byLast = false) {
  const tree = items.length ? build(items) : { par: [] };
  return knot ? { knot } : tree;
 }
-// task und alles auf seiner Karte, worauf es (über beliebig viele Schritte) wartet, von oben nach unten
-function subtreeOf(task) {
- const seen = new Set([task]);
- for (const t of seen) chainPreds(t).forEach(p => seen.add(p));
- return [...seen].sort(byOrd);
-}
 // Ist task einer von mehreren Zweigen, die auf dasselbe To-Do warten?
 const isBranch = task => chainPreds(task).some(p => !p.done && chainNexts(p).filter(n => !n.done).length > 1);
 const renumber = list => list.forEach((t, i) => { t.ord = i; });
@@ -359,10 +353,9 @@ function unhook(task) {
 //   'parallel' = direkt unter ref, als Zweig daneben: Es wartet auf dasselbe wie ref (Verzweigung), und was auf ref
 //   wartet, wartet auch darauf (Zusammenführung). Wartet ref auf nichts und nichts auf ref, ist es ganz unabhängig.
 //   'join' = direkt unter ref, wartet selbst auf nichts, aber was auf ref wartet, wartet auch darauf.
-//   'beside' (Ziehen) = direkt unter ref, ohne Linie zu ref, 'parbefore' (Ziehen) = über den Anfang von ref (samt allem
-//   davor). Wartet etwas auf ref, wartet es auch auf das neue To-Do. Ist ref selbst Zweig einer Verzweigung
-//   (isBranch), wird es bei beiden ein weiterer Zweig direkt unter bzw. über ihm.
-//   'free' = direkt unter ref, ganz unabhängig, ohne jede Verbindung.
+//   'beside' (Ziehen) = direkt unter ref, wartet selbst auf nichts, aber was auf ref wartet, wartet auch darauf. Ist ref
+//   Zweig einer Verzweigung (isBranch), wird es ein weiterer Zweig und wartet auf dasselbe.
+//   'free' / 'above' = direkt unter / über ref, ganz unabhängig, ohne jede Verbindung.
 //   'at' = direkt hinter ref (refId leer = ganz oben): liegt die Stelle mitten in einer Kette, kommt es hinein,
 //   zwischen zwei Zweigen wird es ein weiterer Zweig.
 function hookTodo(task, card, kind, refId) {
@@ -370,7 +363,7 @@ function hookTodo(task, card, kind, refId) {
  const list = todosOf(card).filter(t => t !== task);
  let index = 0;
  // Bibliothek: nur die Reihenfolge, keine Ketten
- if (inBibliothek(card)) index = ref ? list.indexOf(ref) + (kind === 'before' || kind === 'parbefore' ? 0 : 1) : 0;
+ if (inBibliothek(card)) index = ref ? list.indexOf(ref) + (kind === 'before' || kind === 'above' ? 0 : 1) : 0;
  else if (kind === 'before' && ref) {
   index = list.indexOf(ref);
   // Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
@@ -381,13 +374,13 @@ function hookTodo(task, card, kind, refId) {
   index = list.indexOf(ref) + 1;
   chainNexts(ref).forEach(next => replaceNeed(next, ref.id, task.id));
   task.needs.push(ref.id);
- } else if (['parallel', 'join', 'beside', 'parbefore'].includes(kind) && ref) {
+ } else if (['parallel', 'join', 'beside'].includes(kind) && ref) {
   const branch = kind === 'parallel' || (kind !== 'join' && isBranch(ref));
-  index = kind !== 'parbefore' ? list.indexOf(ref) + 1 : list.indexOf(branch ? ref : subtreeOf(ref).filter(t => t !== task)[0] || ref);
+  index = list.indexOf(ref) + 1;
   if (branch) task.needs.push(...chainPreds(ref).map(p => p.id));
   chainNexts(ref).filter(next => next !== task).forEach(next => next.needs.push(task.id));
- } else if (kind === 'free' && ref) {
-  index = list.indexOf(ref) + 1;
+ } else if ((kind === 'free' || kind === 'above') && ref) {
+  index = list.indexOf(ref) + (kind === 'free' ? 1 : 0);
  } else {
   index = ref && list.includes(ref) ? list.indexOf(ref) + 1 : 0;
   const below = list[index];
@@ -439,9 +432,9 @@ function moveTodo(id, cardId, afterId) {
  return true;
 }
 // To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
-// chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie; liegt ref in
-// einer Kette, kommt es über deren Anfang bzw. unter deren Ende, an einem Zweig einer Verzweigung daneben. Nur unter
-// dem untersten Zweig ist es ganz unabhängig, so lässt sich etwas herausziehen. Ohne ref: ganz oben auf die Karte.
+// chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie zu ref. Zwischen zwei
+// Gliedern einer Kette wartet das untere dann auf beide, zwischen zwei Zweigen wird es ein weiterer Zweig, über dem ersten
+// und unter dem letzten To-Do einer Kette ist es ganz unabhängig. Ohne ref: ganz oben auf die Karte.
 // Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
 function placeTodo(id, cardId, refId, side, chain) {
  const task = getTask(id);
@@ -452,7 +445,7 @@ function placeTodo(id, cardId, refId, side, chain) {
  unhook(task);
  if (!ref) hookTodo(task, card, 'at', '');
  else if (chain) hookTodo(task, card, side === 'before' ? 'before' : 'after', ref.id);
- else if (side === 'before') hookTodo(task, card, 'parbefore', ref.id);
+ else if (side === 'before') hookTodo(task, card, 'above', ref.id);
  else hookTodo(task, card, !chainNexts(ref).length && chainGroup(ref).at(-1) === ref ? 'free' : 'beside', ref.id);
  if ([...task.needs, ...task.soft].some(x => x !== task.id && taskAndAllBefore(x).has(task.id))) return 'cycle';
  if (oldCard && oldCard !== card) leftCards.add(oldCard.id);
