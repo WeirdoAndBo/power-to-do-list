@@ -19,7 +19,7 @@ test('Bibliothekskarte: Schalter in den Einstellungen, ohne Kästchen, nicht gep
   await ovOk();
   expect(saved().tasks.K5.bibliothek === true, 'Einstellung nicht gespeichert');
   const card = $('.tc[data-id="K5"]');
-  expect(card.classList.contains('bib') && card.querySelector('.chd .books'), 'Bücherstapel fehlt im Kopf');
+  expect(card.classList.contains('bib') && card.querySelector('.cardspine .books') && !card.querySelector('.chd .books'), 'Bücherstapel fehlt im Buchrücken der Karte');
   expect(!card.querySelector('.check, .lcheck, .today'), 'Abhak-Knopf oder Planungsschalter steht noch da');
   expect(card.querySelectorAll('.bibdot').length > 0, 'Punkte fehlen');
   expect(!saved().tasks[first].today, 'Eintrag steht noch im Tagesplan');
