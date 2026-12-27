@@ -19,10 +19,9 @@ state = load();
 resetBeforeBaseline();
 const neuLink = takeNeuLink(); // Kurzbefehl ?neu=<Bereich>
 const hadOpenToday = startNewDayIfNeeded();
-// Merker rund um ein Update (siehe unten): Neuladen läuft, schon versuchte Version, Spalte davor, zuletzt gemeldete Version
+// Merker rund um ein Update (siehe unten): Neuladen läuft, schon versuchte Version, zuletzt gemeldete Version
 const UPDATE_FLAG = 'powerliste-update-geladen';
 const UPDATE_TRIED = 'powerliste-update-versucht';
-const UPDATE_COLUMN = 'powerliste-update-spalte';
 const UPDATE_SHOWN = 'powerliste-update-gemeldet';
 // Ist Version a höher als b? Verglichen werden die Zahlen („1.10.0-d“ ist höher als „1.9.3-d“).
 function isNewerVersion(a, b) {
@@ -30,13 +29,30 @@ function isNewerVersion(a, b) {
  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
  return false;
 }
-// Nach dem Neuladen wegen eines Updates wieder die Kategorie zeigen, bei der man war
-try {
- const before = JSON.parse(sessionStorage.getItem(UPDATE_COLUMN) || 'null');
- sessionStorage.removeItem(UPDATE_COLUMN);
- if (before && before.cat === state.openCat) currentColumn = before.column;
-} catch (e) {}
+/* Nach jedem Laden wieder die Kategorie zeigen, bei der man war, so wie auch der offene Bereich offen bleibt. Gemerkt wird
+   sie im localStorage, sobald die App in den Hintergrund geht oder neu lädt. Nicht nur einmal und nicht nur für das Update:
+   Das lädt oft im Hintergrund neu, und das Handy lädt die App danach beim Öffnen gern noch einmal.
+   left = seitliche Position am Desktop, dort sind mehrere Spalten zugleich zu sehen. */
+const COLUMN_KEY = 'powerliste-spalte';
+function rememberColumn() {
+ const area = columnsOf(getBereich(state.openCat))[currentColumn]?.id;
+ // Im Tagesplan gibt es #cols nicht. Dann gilt, was zuletzt für diesen Bereich gemerkt wurde
+ const cols = $('#cols');
+ const left = cols ? cols.scrollLeft : readColumn()?.left || 0;
+ try { localStorage.setItem(COLUMN_KEY, JSON.stringify({ cat: state.openCat, area, left })); } catch (e) {}
+}
+function readColumn() {
+ try {
+  const before = JSON.parse(localStorage.getItem(COLUMN_KEY) || 'null');
+  return before && before.cat === state.openCat ? before : null;
+ } catch (e) { return null; }
+}
+const columnBefore = readColumn();
+if (columnBefore) currentColumn = Math.max(0, columnsOf(getBereich(state.openCat)).findIndex(k => k.id === columnBefore.area));
 render();
+if (columnBefore && !isNarrow() && $('#cols')) $('#cols').scrollLeft = columnBefore.left;
+addEventListener('pagehide', rememberColumn);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') rememberColumn(); });
 armExitGuard();
 // Synchronisation (js/sync.js). Ohne Einrichtung passiert dort nichts, die App bleibt rein lokal.
 // Gerade beschäftigt = Popup oder Menü offen, es wird gezogen oder getippt. Dann warten der Abgleich mit dem Anzeigen
@@ -90,7 +106,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
    if (sessionStorage.getItem(UPDATE_TRIED) === version) return; // schon versucht, der Server lieferte noch alte Dateien
    sessionStorage.setItem(UPDATE_TRIED, version);
    sessionStorage.setItem(UPDATE_FLAG, '1');
-   sessionStorage.setItem(UPDATE_COLUMN, JSON.stringify({ cat: state.openCat, column: currentColumn }));
   } catch (e) { return; } // ohne Merker lieber nicht neu laden, sonst könnte es sich wiederholen
   reloading = true;
   // Ein gerade bearbeitetes Textfeld zuerst verlassen: Das speichert den Text (blur → save).

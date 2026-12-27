@@ -1,7 +1,7 @@
 // Updates: Die App lädt sich nur neu, wenn auf dem Server eine höhere VERSION steht, höchstens einmal pro Version.
 // Wechselnde ETags (GitHub Pages liefert je nach Server andere) lösen nichts aus.
 test('Update: Neuladen und Meldung nur einmal pro neuer Version, Kategorie bleibt', async () => {
- const SESSION = ['powerliste-update-geladen', 'powerliste-update-versucht', 'powerliste-update-spalte'];
+ const SESSION = ['powerliste-update-geladen', 'powerliste-update-versucht'];
  const SHOWN = 'powerliste-update-gemeldet';
  const ownShown = localStorage.getItem(SHOWN);
  const reset = () => { SESSION.forEach(k => sessionStorage.removeItem(k)); localStorage.removeItem(SHOWN); };

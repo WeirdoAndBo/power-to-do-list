@@ -143,7 +143,11 @@ async function zeige(startklar) {
  if (!$('.mfilter')) await click('.wrap>.switch [data-view="baum"]');
  await click(startklar ? '.mfilter [data-view="jetzt"]' : '.mfilter [data-view="baum"]');
 }
+// Die App merkt sich beim Verlassen die sichtbare Kategorie-Spalte. Jeder Test soll aber in der ersten anfangen
+const COLUMN_KEY = 'powerliste-spalte';
+const forgetColumn = () => frame.contentWindow.addEventListener('pagehide', () => localStorage.removeItem(COLUMN_KEY));
 async function loadApp() {
+ forgetColumn();
  frame.src = '../index.html?test=' + Date.now();
  await new Promise(r => frame.onload = r);
  win = frame.contentWindow;
@@ -3344,6 +3348,7 @@ test('1.8.3: Leere Sammlung zeigt „Jetzt notieren, später sortieren!“, leer
 });
 // 1.8.6: Kurzbefehl ?neu=<Bereich> öffnet die Schnelleingabe für die Sammlung des Bereichs
 async function loadAppWith(query) {
+ forgetColumn();
  frame.src = '../index.html?test=' + Date.now() + '&' + query;
  await new Promise(r => frame.onload = r);
  win = frame.contentWindow;
@@ -4652,6 +4657,8 @@ const faelleGeladen = (async () => {
 document.getElementById('run').onclick = async () => {
  await faelleGeladen;
  const own = localStorage.getItem(KEY); // eigene Liste sichern
+ const ownColumn = localStorage.getItem(COLUMN_KEY);
+ localStorage.removeItem(COLUMN_KEY);
  results.innerHTML = '';
  let failed = 0;
  try {
@@ -4673,6 +4680,7 @@ document.getElementById('run').onclick = async () => {
   frame.src = 'about:blank';
   await sleep(100);
   if (own === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, own); // eigene Liste zurück
+  if (ownColumn === null) localStorage.removeItem(COLUMN_KEY); else localStorage.setItem(COLUMN_KEY, ownColumn);
  }
  const summary = document.getElementById('summary');
  summary.textContent = failed ? `${failed} von ${tests.length} Tests fehlgeschlagen.` : `Alle ${tests.length} Tests bestanden.`;
