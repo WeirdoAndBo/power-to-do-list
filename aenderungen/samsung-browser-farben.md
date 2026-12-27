@@ -1,2 +1,0 @@
-stufe: fix
-- **Farben im Samsung-Browser, ab {version}**: Der Samsung-Browser kann Webseiten im Dunkelmodus selbst umfärben, dadurch wirkten die Farben der App viel dunkler. Die App meldet ihm jetzt, dass sie ein eigenes helles und dunkles Design hat. Ist unter ⋯ → Darstellung „Hell“ oder „Dunkel“ gewählt, bittet sie ihn außerdem, nichts abzudunkeln. Ob er sich daran hält, hängt von seiner Version und seinen Einstellungen ab. In anderen Browsern bleibt alles, wie es war.
