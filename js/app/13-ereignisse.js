@@ -541,6 +541,7 @@ document.addEventListener('click', event => {
   // Kopf einer Themenkarte: leer = gleich eingeben, sonst zeigt ein Tipp ihre Notiz und Doppeltipp bearbeitet
   case 'hren': if (button.classList.contains('tph')) startHeadEdit(id); else tapCardHead(button); break;
   case 'carddel': deleteWithUndo(id); break;
+  case 'headoff': closeKatMenu(); switchHeadOff(id); break;
   case 'tset': itemOverlay(id); break;
   case 'tmark': itemOverlay(id, 'mark'); break;
   case 'trep': itemOverlay(id, 'rep'); break;
