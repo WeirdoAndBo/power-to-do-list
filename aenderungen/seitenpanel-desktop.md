@@ -1,0 +1,2 @@
+stufe: neu
+- **Seitenpanel am Computer zum Ausprobieren, ab {version}**: Ein Klick auf den Text eines To-Dos oder auf den Kopf einer Themenkarte schiebt am Computer rechts ein Panel über die volle Höhe herein, mit Notiz und allen Einstellungen auf einen Blick. Die Liste rückt zusammen und bleibt daneben bedienbar. Was du änderst, wird gespeichert, sobald du das Panel verlässt: mit ×, „Fertig“, noch einem Klick auf den Text oder einem Klick auf ein anderes To-Do. Nur „Abbrechen“ und Escape verwerfen es. Rechtsklick öffnet weiter das Menü, am Handy bleibt das Notizpanel unten.

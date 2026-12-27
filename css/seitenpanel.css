@@ -1,0 +1,49 @@
+/* ============================================================================
+   Gestaltung: Seitenpanel am Desktop, Test (js/app/19-seitenpanel.js)
+   Das Notizpanel steht rechts über die volle Höhe, mit Notiz und allen Einstellungen. Es ist kein Popup: Die Liste
+   daneben bleibt bedienbar und rückt zusammen.
+   ============================================================================ */
+
+/* ---------- Platz neben dem Panel ----------
+   Knapp ein Drittel des Fensters, mindestens 320px und höchstens 560px. */
+:root{--seite:clamp(320px,30vw,560px)}
+@media(min-width:601px){
+ body.npseitig .wrap{padding-right:calc(8px + var(--seite))}
+ body.npseitig .wrap>.switch{left:calc((100% - var(--seite))/2)}
+ body.npseitig .dock{right:var(--seite)}
+ body.npseitig #fab{right:calc(24px + var(--seite))}
+ body.npseitig #toast{left:calc((100% - var(--seite))/2);bottom:24px;max-width:calc(100% - var(--seite) - 24px)}
+}
+
+/* Kleines Fenster: Neben dem Panel passen Filter und Name der Liste nicht mehr in die Köpfe */
+@media(min-width:601px) and (max-width:1000px){
+ body.npseitig .cat.open>.mfilter{display:none}
+}
+@media(min-width:601px) and (max-width:860px){
+ body.npseitig .wrap>header .name{visibility:hidden}
+}
+
+/* ---------- Panel ----------
+   Liegt auch über der Kopfzeile. Der Streifen links hat die Farbe des Bereichs. */
+.npanel.npseitig{left:auto;right:0;top:0;bottom:0;z-index:32;display:block;width:var(--seite);margin:0;padding:0;border-radius:0;
+ border-left:6px solid var(--c);background:var(--card);box-shadow:-10px 0 36px rgb(0 0 0/.22);transform:translateX(calc(100% + 40px))}
+.npanel.npseitig.on{transform:none}
+body.noanim .npanel.npseitig{transition:none}
+/* Zeilen des Notizpanels, die hier im Overlay stehen */
+.npanel.npseitig.npseitig>:is(.nptitel,.npmenu,.notebox,.npok){display:none}
+.npanel.npseitig>.npclose{position:absolute;top:12px;right:12px;z-index:3;width:40px;height:40px;margin:0;border-radius:50%;background:var(--soft);color:var(--ink)}
+.npanel.npseitig>.npclose:hover{background:color-mix(in srgb,var(--ink) 12%,var(--soft))}
+/* Beim Ziehen bleibt es stehen, die Liste endet ja daneben */
+body:is(.dnd,.treedrag) .npanel.npseitig.on{visibility:visible}
+
+/* ---------- Inhalt ----------
+   Das Overlay hinter ⋯ (popups.css), nur ohne eigenen Kasten. Die Knöpfe stehen unten fest. */
+.npseite{display:flex;flex-direction:column;width:100%;height:100%;max-height:none;padding:16px 20px 0;border-radius:0;box-shadow:none;background:none;overscroll-behavior:contain}
+.npseite:focus{outline:none}
+.npseite>.mbody{flex:1 0 auto}
+.npseite>.mfoot{margin:24px -20px 0;padding:14px 20px 16px}
+.npseite .ovkind{margin-right:44px}
+.npseite .ovkbtn{letter-spacing:.04em;white-space:nowrap}
+/* Schmal wie am Handy: die aktuelle Einstellung steht unter ihrem Titel */
+.npseite .acctw{display:flex;flex-direction:column;flex:1;padding:8px 0}
+.npseite .accv{max-width:100%;margin-top:1px}
