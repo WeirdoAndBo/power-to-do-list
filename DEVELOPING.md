@@ -63,6 +63,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Später einsortieren | `state.inbox`                           |                          |
 | Getimt (1.17.0): Datum, eingeplant für | `task.due` / `card.due` ('JJJJ-MM-TT'), `task.dueAuto` | |
 | Wiederkehrendes/Getimtes, das nicht in „Regelmäßig“/„Getimt“ steht: von Hand herausgezogen oder auf einer Karte mit anderen eingestellt | `task.frei` / `card.frei` (true, optional) | |
+| Freischaltdatum: bis dahin ausgegraut und nicht abhakbar (`isLocked`) | `task.sperreBis` ('JJJJ-MM-TT' oder 'JJJJ-MM-TTTHH:MM', optional) | |
 | Abschnitt „Getimt“ der Spalte | `karte.zeit` (wie `karte.regel` für „Regelmäßig“) | |
 | Abschnitt im Tagesplan (Zwischenüberschrift eines Tages, „---“) | `state.dayHeads` (Liste `{id, t, day, order, set, gone}`, `order` zählt wie `todayOrder`) | Morgens |
 | Zwischenüberschrift in einer Spalte der Übersicht („---“) | `state.colHeads` (Liste `{id, t, cat, area, backlog, prio, created}`, `prio` zählt wie bei Karten) | Diese Woche |

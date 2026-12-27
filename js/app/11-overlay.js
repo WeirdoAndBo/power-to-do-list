@@ -382,7 +382,28 @@ function applyMarks(task, vals) {
    Davor (worauf das To-Do wartet), das To-Do selbst und danach (was auf es wartet), untereinander wie die Kette auf
    der Karte. Hinter jedem To-Do ein Schalter mit Auge: weiß = startklar, grau durchgestrichen = ausgegraut.
    Voreingestellt ist er automatisch (nach den Linien). Von Hand umgestellt steht „↺ automatisch“ daneben.
-   × löst eine Verbindung. Darunter „+ Erst freischalten nach …“ (Bereich → Kategorie → To-Do). */
+   × löst eine Verbindung. Darunter „+ Erst freischalten nach …“ (Bereich → Kategorie → To-Do).
+   Ganz oben das Freischaltdatum (task.sperreBis in 04-daten.js). Seine Felder gelten mit „Fertig“; Augen und Text darunter
+   zeigen es schon vorher (lockPreview). Wer darunter etwas umstellt, übernimmt es gleich mit (lockCommit). */
+function lockFieldsHtml(task) {
+ const on = beforeUnlock(task);
+ const [day, time = ''] = on ? task.sperreBis.split('T') : [addDaysToKey(todayKey(), 1)];
+ return `<div class="ulock"><label class="ovkopfsw"><span>Erst ab einem Datum freischalten<small>Bis dahin ausgegraut und nicht abhakbar.</small></span>`
+  + `<input type="checkbox" role="switch" name="locked"${on ? ' checked' : ''}><i aria-hidden="true"></i></label>`
+  + `<div class="ulockat"><label><span>Ab</span><input class="field" type="date" name="ldate" min="${todayKey()}" value="${day}"></label>`
+  + `<label><span>Uhrzeit (optional)</span><input class="field" type="time" name="ltime" value="${time}"></label></div></div>`;
+}
+const lockFromVals = vals => vals.locked && DAY_KEY_PATTERN.test(vals.ldate || '')
+ ? vals.ldate + (/^\d{2}:\d{2}/.test(vals.ltime || '') ? 'T' + vals.ltime.slice(0, 5) : '') : null;
+const lockCommit = (box, id) => { if (box.querySelector('[name=locked]')) setLock(getTask(id), lockFromVals(readModalValues(box))); };
+function lockPreview(box, id) {
+ const task = getTask(id);
+ const { sperreBis, ready } = task;
+ lockCommit(box, id);
+ unlockShow(box, task);
+ if (sperreBis === undefined) delete task.sperreBis; else task.sperreBis = sperreBis;
+ if (ready === undefined) delete task.ready; else task.ready = ready;
+}
 function eyeSwitchHtml(t) {
  if (t.done) return '<span class="eyedone">erledigt</span>';
  const ready = !isWaiting(t);
@@ -397,7 +418,7 @@ function unlockBodyHtml(task) {
  const where = t => cardOf(t) !== home ? `<small>${esc(placeName(...placeOf(t).split('|')))}</small>` : '';
  const row = (t, cls, unlink) => `<li class="${cls}${t.done ? ' udone' : isWaiting(t) ? ' uwait' : ''}"><span class="udot" aria-hidden="true"></span>`
   + `<span class="utx">${esc(shownTitle(t))}${where(t)}</span>${unlink ? `<button type="button" class="mini" data-ov="${unlink}" data-id="${t.id}" aria-label="Verbindung zu „${esc(shownTitle(t))}“ lösen" title="Verbindung lösen">×</button>` : ''}${eyeSwitchHtml(t)}</li>`;
- return `<p class="ulbl">Davor</p>${befores.length ? `<ol class="uchain">${befores.map(t => row(t, '', 'unbefore')).join('')}</ol>` : '<p class="snote">Nichts. Es wartet auf nichts.</p>'}`
+ return `<p class="ulbl">Davor</p>${befores.length ? `<ol class="uchain">${befores.map(t => row(t, '', 'unbefore')).join('')}</ol>` : `<p class="snote">${isLocked(task) ? `Kein To-Do. Es wartet nur auf sein Datum (${esc(unlockText(task.sperreBis))}).` : 'Nichts. Es wartet auf nichts.'}</p>`}`
   + `<ol class="uchain uself">${row(task, 'self', '')}</ol>`
   + `<p class="ulbl">Danach</p>${afters.length ? `<ol class="uchain">${afters.map(t => row(t, '', 'unafter')).join('')}</ol>` : '<p class="snote">Nichts wartet darauf.</p>'}`
   + `<button type="button" class="link" data-ov="linknew">+ Erst freischalten nach …</button>`
@@ -408,27 +429,32 @@ function unlockBodyHtml(task) {
 }
 const unlockValueText = task => {
  const n = openNeeds(task).length;
- return task.ready === 'yes' ? 'von Hand startklar' : task.ready === 'no' ? 'von Hand ausgegraut' : n ? `wartet auf ${n}` : 'startklar';
+ return task.ready === 'yes' ? 'von Hand startklar' : task.ready === 'no' ? 'von Hand ausgegraut'
+  : [isLocked(task) ? unlockText(task.sperreBis) : '', n ? `wartet auf ${n}` : ''].filter(Boolean).join(', ') || 'startklar';
 };
+function unlockShow(box, task) {
+ const sec = box.querySelector('[data-sec=dep]');
+ sec.querySelector('.udeps').innerHTML = unlockBodyHtml(task);
+ sec.querySelector('.accv').textContent = unlockValueText(task);
+}
 function unlockRefresh(box, id) {
  const task = getTask(id);
- const sec = box.querySelector('[data-sec=dep]');
- if (!task || !sec) return;
- sec.querySelector('.accb').innerHTML = unlockBodyHtml(task);
- sec.querySelector('.accv').textContent = unlockValueText(task);
+ if (!task || !box.querySelector('[data-sec=dep]')) return;
+ lockCommit(box, id);
+ unlockShow(box, task);
  render();
 }
 // Schalter: zeigt den tatsächlichen Zustand. Stimmt die Wahl mit „automatisch“ überein, fällt task.ready weg.
 function toggleReady(t) {
  const makeReady = isWaiting(t);
  t.ready = makeReady ? 'yes' : 'no';
- const auto = openNeeds(t).length > 0;   // automatisch ausgegraut?
+ const auto = openNeeds(t).length > 0 || beforeUnlock(t);   // automatisch ausgegraut?
  if (makeReady === !auto) delete t.ready;
 }
 function unlockHandlers(id) {
  return {
-  eye: (button, box) => { const t = getTask(button.dataset.id); if (t) toggleReady(t); unlockRefresh(box, id); box.querySelector(`[data-ov=eye][data-id="${CSS.escape(button.dataset.id)}"]`)?.focus(); },
-  eyeauto: (button, box) => { const t = getTask(button.dataset.id); if (t) delete t.ready; unlockRefresh(box, id); },
+  eye: (button, box) => { lockCommit(box, id); const t = getTask(button.dataset.id); if (t) toggleReady(t); unlockRefresh(box, id); box.querySelector(`[data-ov=eye][data-id="${CSS.escape(button.dataset.id)}"]`)?.focus(); },
+  eyeauto: (button, box) => { lockCommit(box, id); const t = getTask(button.dataset.id); if (t) delete t.ready; unlockRefresh(box, id); },
   unbefore: (button, box) => { unlinkBefore(getTask(id), button.dataset.id); unlockRefresh(box, id); },
   unafter: (button, box) => { const other = getTask(button.dataset.id); if (other) unlinkBefore(other, id); unlockRefresh(box, id); },
   linknew: (button, box) => {
@@ -585,7 +611,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  const accHtml = ovAccHtml('mark', 'Markierung setzen', markBodyHtml(checked), { value: esc(markValueText(checked)), open: openSec === 'mark', icon: ICON_TAG_SMALL })
   + (bib ? '' : ovAccHtml('rep', 'Wiederkehren einstellen', repBodyHtml(item), { value: repValueText(rep), open: openSec === 'rep', icon: ICON_REPEAT_SMALL })
   + ovAccHtml('due', 'Getimt', dueBodyHtml(item), { value: dueValueText(hasDue(item) ? item.due : null), open: openSec === 'due', icon: ICON_CLOCK_SMALL }))
-  + (asCard || item.done || bib ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep', icon: ICON_LINK_SMALL }))
+  + (asCard || item.done || bib ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', `${lockFieldsHtml(item)}<div class="udeps">${unlockBodyHtml(item)}</div>`, { value: unlockValueText(item), open: openSec === 'dep', icon: ICON_LINK_SMALL }))
   + (asCard || item.done ? '' : ovAccHtml('lmode', 'Listenart', listModeBodyHtml(item), { value: listModeName(isPickList(item) ? 'pick' : 'check'), open: openSec === 'lmode', icon: ICON_LIST_MODE }))
   + (item.done ? '' : sortAccHtml(item))
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
@@ -699,6 +725,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
    }
    box.querySelector('[data-sec=due] .accv').textContent = dueValueText(dueFromVals(readModalValues(box)));
   }
+  if (name === 'locked' || name === 'ldate' || name === 'ltime') lockPreview(box, item.id);
   if (event.type === 'change' && name && name.startsWith('hp_')) headPlaceChanged(box, event.target);
   if (name === 'khead' && event.type === 'change') {
    const field = box.querySelector('[name=kname]');
@@ -739,6 +766,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  if (!bib) {
   applyRep(item, v);
   setDue(item, dueFromVals(v));
+  if (!asCard && v.locked !== undefined) setLock(item, lockFromVals(v));
  }
  // Neu wiederkehrend oder getimt: auf einer Karte mit anderen bleibt es dort, wo es ist
  const rescheduled = !isCard(item) && (wasRepeating !== isRepeating(item) || wasDue !== hasDue(item));

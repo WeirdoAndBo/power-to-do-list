@@ -464,6 +464,11 @@ function anleitungHtml() {
   anlSteps(ANL_SET_HANDY, '„Freischaltung und Abhängigkeit“ aufklappen.', 'Mit dem Auge einstellen, dass es startklar ist. Fertig.'),
   anlSteps('Rechtsklick → Freischaltung und Abhängigkeit …', 'Mit dem Auge einstellen, dass es startklar ist. Fertig.'))),
 
+ anlQ('Wie stelle ich ein, dass ein To-Do erst ab einem Datum geht?', anlFor(
+  anlSteps(ANL_SET_HANDY, '„Freischaltung und Abhängigkeit“ aufklappen.', '„Erst ab einem Datum freischalten“ einschalten, Tag und wenn nötig Uhrzeit wählen.', 'Fertig.'),
+  anlSteps('Rechtsklick → Freischaltung und Abhängigkeit …', '„Erst ab einem Datum freischalten“ einschalten, Tag und wenn nötig Uhrzeit wählen.', 'Fertig.'))
+  + '<p>Bis dahin ist es grau, lässt sich nicht abhaken und fehlt unter „Nur Startklares“. Was in der Kette danach kommt, wartet mit. „Getimt“ ist etwas anderes: Damit legst du fest, wann du dich darum kümmerst.</p>'),
+
  anlQ('Wie klappe ich eine Kette oder Liste auf und zu?', anlFor(
   anlSteps('Den kleinen grauen Pfeil direkt hinter dem Text antippen.'),
   anlSteps('Den kleinen Pfeil hinter dem Text anklicken. Oder mit der Tastatur: → auf, ← zu.'))))

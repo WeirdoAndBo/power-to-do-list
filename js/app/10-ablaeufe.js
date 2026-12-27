@@ -49,12 +49,15 @@ function toggleFold(id) {
 // Abhaken oder wieder öffnen. Das To-Do, das in der Kette darunter wartet,
 // ist danach von selbst nicht mehr ausgegraut. Erledigte To-Dos verschwinden von der Karte nach „Erledigt“.
 // mirrorEl = der gespiegelte To-Do (.mirror), auf dem abgehakt wurde. Er verschwindet mit dem Original.
+const lockedToastText = task => `Noch nicht frei, erst ${unlockText(task.sperreBis)}.`;
 async function toggleDone(id, mirrorEl = null) {
  const task = getTask(id);
  if (!task || (!task.done && inBibliothek(task))) return;
  // Wiederholtes, das für heute schon abgehakt ist, sieht in der Übersicht offen aus (looksOpen). Ein Tipp dort
  // ändert nichts, sagt nur, wann es wieder dran ist. Wieder öffnen geht im Tagesplan („Heute geschafft“).
  if (looksOpen(task)) { toast(`Heute schon erledigt. ${againText(task)}`, false, true); return; }
+ // Vor dem Freischaltdatum geht Abhaken nicht (anders als bei To-Dos, vor denen nur noch etwas offen ist)
+ if (isLocked(task)) { toast(lockedToastText(task), false, true); return; }
  undoSnapshot = snapshot();
  if (task.done) {
   task.done = false;

@@ -181,7 +181,8 @@ function applyRepeats() {
   }
   // Wartet ein wiederholtes To-Do auf der Karte noch auf ein normales To-Do davor, bleibt es dort ausgegraut und
   // kommt nicht in den Tagesplan. Sobald alles davor erledigt ist, kommt es (noch am selben Tag) dazu.
-  if (!isCard(task) && repWaitsOnNormal(task)) return;
+  // Ebenso vor seinem Freischaltdatum.
+  if (!isCard(task) && (repWaitsOnNormal(task) || isLocked(task))) return;
   if (isRepDay(task, today) && !task.done && task.repAuto !== today) {
    task.repAuto = today;
    if ((task.repSkip || []).includes(today)) { changed = true; return; }

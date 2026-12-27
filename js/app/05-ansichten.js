@@ -58,6 +58,9 @@ const ICON_CLOCK_HANDS = '<svg class="duesvg" viewBox="0 0 24 24" aria-hidden="t
 // Datum klein unter dem Titel eines getimten To-Dos (nicht im Tagesplan, dort steht es schon in seiner Tagesspalte)
 const dueLabelHtml = task => isTimed(task) && state.view !== 'heute'
  ? `<small class="duelbl${task.due <= todayKey() ? ' duenow' : ''}">${ICON_CLOCK_TINY}${esc(dueText(task.due))}</small>` : '';
+// Vor dem Freischaltdatum steht klein darunter, ab wann es frei ist, auch im Tagesplan
+const ICON_LOCK_TINY = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="11" rx="2.5"/><path d="M7.5 10.5V7a4.5 4.5 0 0 1 9 0v3.5"/></svg>';
+const lockLabelHtml = task => isLocked(task) ? `<small class="duelbl locklbl">${ICON_LOCK_TINY}${esc(unlockText(task.sperreBis))}</small>` : '';
 const ICON_CLOCK_TINY = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>';
 const ICON_REPEAT_LIST = `<svg class="replsvg" viewBox="0 0 24 24" aria-hidden="true"><g class="ricon">${'<path d="M9.6 8.5h6M9.6 12h6M9.6 15.5h6M7 8.5h.01M7 12h.01M7 15.5h.01"/>'}</g></svg>`;
 // Wiederholte Themenkarte: kleine Pfeile und die Tage unter dem Namen (wie das Datum bei getimten). Ist nichts mehr
@@ -410,7 +413,7 @@ function todoItemHtml(task, color, o = {}) {
  // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
  const list = railsOn.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + railsOn.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
  return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${solo ? '' : bib ? bibMarkHtml(task, color) : checkButtonHtml(task, color)}`
-  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
+  + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${lockLabelHtml(task)}${o.headLabel || ''}</div>`
   + `${task.done || o.pack || bib ? '' : todaySwitchHtml(task)}${o.pack ? '' : fokusPlayFor(task, o)}</div>${list}</div>`;
 }
 // Play-Knopf für den Fokusmodus rechts an offenen To-Dos und Päckchen im Tagesplan, nur am heutigen Tag. An späteren
@@ -460,15 +463,23 @@ const foldButtonHtml = (task, count) => {
 };
 // Welche To-Dos stehen sichtbar auf der Karte? Jedes To-Do, das nicht wartet, ist ein „Anker“; wartende hängen
 // am Anker darüber und sind mit collapse eingeklappt, solange der Anker nicht aufgeklappt ist (foldOpen).
+// Steht ganz oben eines vor seinem Freischaltdatum, hängt es am ersten startklaren darunter.
 function visibleTodos(todos, collapse) {
  const followers = new Map();
  const shown = [];
  let anchor = null;
+ const firstReady = todos.find(t => !isWaiting(t));
+ const above = [];
  todos.forEach(task => {
   const waits = isWaiting(task);
+  if (waits && !anchor && firstReady && (above.length || isLocked(task))) {
+   above.push(task);
+   if (!collapse || foldOpen.has(firstReady.id)) shown.push(task);
+   return;
+  }
   if (!waits || !anchor) {
    anchor = task;
-   followers.set(task.id, []);
+   followers.set(task.id, above.splice(0));
    shown.push(task);
    return;
   }
@@ -670,6 +681,8 @@ function doneItemsIn(bereichId, kategorieId) {
   ...allCards().filter(c => here(c) && c.done && !doneUntilNext(c))
  ].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
 }
+// „Nur Startklares“: Karten, auf denen alles wartet und etwas davon auf sein Freischaltdatum, stehen nur unter „Alles“
+const lockedAway = card => openTodosOf(card).some(isLocked) && openTodosOf(card).every(isWaiting) && !todosOf(card).some(doneUntilNext);
 // Eine Kategorie-Spalte (gleich für Übersicht und „Nur Startklares“): Zeitnah, Backlog und Erledigt.
 // Die Sammlung hat kein Zeitnah und Backlog.
 function cardColumnHtml(bereich, kategorie) {
@@ -678,7 +691,7 @@ function cardColumnHtml(bereich, kategorie) {
  // Karten mit einem wichtigen offenen To-Do stehen ganz oben (in Zeitnah, Backlog und Sammlung)
  // Dazu Karten, die nur noch abgehakte wiederholte To-Dos tragen (bzw. selbst abgehakt sind), die wiederkommen
  const shownCards = allCards().filter(c => here(c) && (!c.done || doneUntilNext(c))
-  && (isTheme(c) || openTodosOf(c).length || todosOf(c).some(doneUntilNext))).sort(byImportantThenPrio);
+  && (isTheme(c) || openTodosOf(c).length || todosOf(c).some(doneUntilNext)) && !(collapse && lockedAway(c))).sort(byImportantThenPrio);
  const doneItems = doneItemsIn(bereich.id, kategorie.id);
  const heads = colHeadsIn(bereich.id, kategorie.id);
  // Karten und Zwischenüberschriften einer Liste, in gemeinsamer Reihenfolge
@@ -877,7 +890,7 @@ function heuteViewHtml() {
   if (key <= todayKey() || !planWindow().includes(key)) return [];
   const cardsDue = new Set(dueCards(key));
   return repeating.filter(t => isRepDay(t, key) && !(t.today && !t.done && shownDayOf(t) === key) && !repWaitsOnNormal(t)
-   && !(!isCard(t) && cardsDue.has(cardOf(t))) && repeatRows(t, key).length);
+   && !(isLocked(t) && t.sperreBis.slice(0, 10) > key) && !(!isCard(t) && cardsDue.has(cardOf(t))) && repeatRows(t, key).length);
  };
  const repeatCard = (task, key, n) => {
   const color = colorOf(task);
