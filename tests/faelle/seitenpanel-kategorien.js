@@ -1,14 +1,14 @@
-// Seitenpanel für Kategorien (nur Desktop): Ein Klick auf den Spaltenkopf zeigt rechts die Einstellungen, ein Doppelklick
-// bearbeitet nur Name und Symbol. mitSeite, seiteFeld, seiteOffen und seiteStellen stehen in seitenpanel-desktop.js.
+// Seitenpanel für Kategorien (nur Desktop): Ein Doppelklick auf den Spaltenkopf zeigt rechts die Einstellungen und
+// bearbeitet am Kopf Name und Symbol, ein einfacher Klick öffnet nichts. mitSeite, seiteFeld, seiteOffen und seiteStellen stehen in seitenpanel-desktop.js.
 const katKopf = id => $(`#acc .cat.open .col[data-area="${id}"] > .colhead h2`);
 const katVon = (id, b = 'arbeit') => saved().cats.find(c => c.id === b).subs.find(k => k.id === id);
 const katNamen = (b = 'arbeit') => saved().cats.find(c => c.id === b).subs.map(k => k.name).join();
 const katMenue = id => katKopf(id).dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 300 }));
 
-test('Seitenpanel Kategorie: Klick auf den Kopf zeigt rechts alle Einstellungen, ihre Spalte bleibt kräftig', async () => {
+test('Seitenpanel Kategorie: Doppelklick auf den Kopf zeigt rechts alle Einstellungen, ihre Spalte bleibt kräftig', async () => {
  for (const width of ['1400px', '1000px', '640px']) await mitSeite(width, async () => {
   const vorher = win.eval('snapshot()');
-  await plusLinien(katKopf('akq'));
+  await seiteAuf(katKopf('akq'));
   await sleep(250);
   expect(seiteOffen() && !modalOpen(), `Seitenpanel fehlt (${width})`);
   expect(seiteFeld('name').value === 'Akquise' && seiteFeld('katart') && seiteFeld('ob') && seiteFeld('desc') && $('#npanel .ovsym') && $('#npanel [data-ov="dupwith"]') && $('#npanel [data-ov="delall"]'), `Es fehlt etwas (${width})`);
@@ -16,8 +16,9 @@ test('Seitenpanel Kategorie: Klick auf den Kopf zeigt rechts alle Einstellungen,
   expect(kopf.left >= 0 && kopf.right <= $('#npanel').getBoundingClientRect().left, `Der Kopf liegt unter dem Panel (${width})`);
   const blass = id => win.getComputedStyle($(`#acc .tc[data-id="${id}"]`)).opacity;
   expect(blass('K1') === '1' && blass('K5') === '0.5', `Falsche Spalte gedämpft (${width})`);
-  await plusLinien(katKopf('fin'));
+  await seiteAuf(katKopf('fin'));
   expect(seiteFeld('name').value === 'Finanzen' && $$('.npseite').length === 1, `Wechsel zur anderen Kategorie geht nicht (${width})`);
+  $('#npanel .npseite').focus();  // beendet das Bearbeiten am Kopf wie ein Mausklick
   await plusLinien(katKopf('fin'));
   expect(!seiteOffen() && !doc.body.classList.contains('npseitig'), `Noch ein Klick schließt nicht (${width})`);
   expect(win.eval('snapshot()') === vorher, `Ansehen ändert etwas (${width})`);
@@ -25,7 +26,7 @@ test('Seitenpanel Kategorie: Klick auf den Kopf zeigt rechts alle Einstellungen,
 });
 test('Seitenpanel Kategorie: Verlassen speichert, „Abbrechen“ und Escape verwerfen', async () => {
  await mitSeite('1200px', async () => {
-  await plusLinien(katKopf('akq'));
+  await seiteAuf(katKopf('akq'));
   await seiteStellen('name', 'Kunden');
   await seiteStellen('desc', 'Neue Leute');
   await click('#npanel [data-ov="kindmenu"]');
@@ -41,13 +42,13 @@ test('Seitenpanel Kategorie: Verlassen speichert, „Abbrechen“ und Escape ver
   await undoLast();
   expect(katVon('akq').name === 'Akquise' && !katVon('akq').bibliothek && /Akquise,Finanzen/.test(katNamen()), 'Rückgängig geht nicht');
   for (const wie of ['Abbrechen', 'Escape']) {
-   await plusLinien(katKopf('akq'));
+   await seiteAuf(katKopf('akq'));
    await seiteStellen('name', 'Weg damit');
    if (wie === 'Escape') await pressKey(seiteFeld('name'), 'Escape');
    else await click('#npanel .mfoot [data-v=""]');
    expect(!seiteOffen() && katVon('akq').name === 'Akquise', `${wie} verwirft nicht`);
   }
-  await plusLinien(katKopf('fin'));
+  await seiteAuf(katKopf('fin'));
   await seiteStellen('ob', 'privat');
   await click('#npanel .mfoot [data-v="ok"]');
   await sleep(100);
@@ -56,7 +57,7 @@ test('Seitenpanel Kategorie: Verlassen speichert, „Abbrechen“ und Escape ver
 });
 test('Seitenpanel Kategorie: Änderungen in der Liste daneben gehen nicht verloren', async () => {
  await mitSeite('1200px', async () => {
-  await plusLinien(katKopf('akq'));
+  await seiteAuf(katKopf('akq'));
   await seiteStellen('name', 'Getippt');
   await click('#npanel [data-ov="posdown"]');
   win.eval(`state = JSON.parse(snapshot()); getBereich('arbeit').subs.find(k => k.id === 'akq').desc = 'Vom anderen Gerät'; save(); renderInBackground()`);
@@ -68,18 +69,18 @@ test('Seitenpanel Kategorie: Änderungen in der Liste daneben gehen nicht verlor
 });
 test('Seitenpanel Kategorie: Duplizieren, Neue Kategorie, Löschen und Rechtsklick', async () => {
  await mitSeite('1200px', async () => {
-  await plusLinien(katKopf('orga'));
+  await seiteAuf(katKopf('orga'));
   await seiteStellen('name', 'Büro');
   await click('#npanel [data-sec=dup] .acch');
   await click('#npanel [data-ov="dupwith"]');
   await sleep(100);
   expect(!seiteOffen() && /Büro,Büro \(Kopie\)$/.test(katNamen()), 'Duplizieren geht nicht: ' + katNamen());
-  await plusLinien(katKopf('orga'));
+  await seiteAuf(katKopf('orga'));
   await click('#npanel [data-ov="new"]');
   await sleep(100);
   expect(modalOpen() && !seiteOffen() && /Neue Kategorie/.test($('#modal').textContent), 'Neue Kategorie öffnet nicht');
   await closeModal();
-  await plusLinien(katKopf('orga'));
+  await seiteAuf(katKopf('orga'));
   await click('#npanel .danger .acch');
   await click('#npanel [data-ov="delkeep"]');
   await sleep(100);
@@ -89,41 +90,59 @@ test('Seitenpanel Kategorie: Duplizieren, Neue Kategorie, Löschen und Rechtskli
   katMenue('akq');
   await sleep(60);
   expect($('.ctxmenu [data-act="kren"]') && $('.ctxmenu [data-act="kdel"]') && !seiteOffen(), 'Rechtsklick öffnet nicht das Menü');
+  await click('.ctxmenu [data-act="kren"]');
+  await sleep(60);
+  expect($('.colhead .renin') && !seiteOffen(), 'Umbenennen im Menü bearbeitet nicht nur am Kopf');
+  await pressKey($('.colhead .renin'), 'Escape');
+  katMenue('akq');
+  await sleep(60);
   await click('.ctxmenu [data-act="editsub"]');
   expect(modalOpen(), 'Einstellungen im Menü öffnen nicht das Overlay');
   await ovCancel();
  });
 });
-test('Seitenpanel Kategorie: Doppelklick bearbeitet nur Name und Symbol', async () => {
+test('Seitenpanel Kategorie: Doppelklick bearbeitet auch Name und Symbol am Kopf, ein Klick öffnet nichts', async () => {
  await mitSeite('1200px', async () => {
-  await dblclick(katKopf('akq'));
-  await sleep(450);
+  await plusLinien(katKopf('akq'));
+  expect(!$('#npanel.on') && !$('.colhead .renin'), 'Ein einfacher Klick öffnet etwas');
+  await seiteAuf(katKopf('akq'));
   const kopf = katKopf('akq');
-  expect(kopf.querySelector('.renin') && !seiteOffen(), 'Doppelklick bearbeitet nicht oder öffnet das Panel');
-  expect(kopf.querySelector('.editsym') && !kopf.querySelector('.editdots, .editdel'), 'Es soll nur Name und Symbol geben');
+  expect(kopf.querySelector('.renin') === doc.activeElement && seiteOffen() && seiteFeld('name').value === 'Akquise', 'Doppelklick öffnet nicht Namensfeld und Panel');
+  expect(kopf.querySelector('.editsym') && !kopf.querySelector('.editdots, .editdel'), 'Es soll am Kopf nur Name und Symbol geben');
   await click(kopf.querySelector('.editsym'));
   const wahl = $$('.symmenu label')[3];
   const symbol = wahl.querySelector('input').value;
   await click(wahl);
   expect(kopf.querySelector('.renin') === doc.activeElement && !$('.symmenu') && !katVon('akq').icon, 'Symbolwahl beendet das Bearbeiten');
   await pressKey(kopf.querySelector('.renin'), 'Enter');
-  expect(katVon('akq').icon === symbol && katVon('akq').name === 'Akquise', 'Symbol allein wird nicht gespeichert');
-  await dblclick(katKopf('akq'));
+  await sleep(60);
+  expect(katVon('akq').icon === symbol && katVon('akq').name === 'Akquise' && !seiteOffen(), 'Enter speichert das Symbol nicht oder lässt das Panel offen');
+  await seiteAuf(katKopf('akq'));
   await click('.editsym');
   await click($$('.symmenu label')[5]);
   $('.colhead .renin').value = 'Nein';
   await click('.editsym');
   await pressKey($('.colhead .renin'), 'Escape');
-  expect(katVon('akq').icon === symbol && katVon('akq').name === 'Akquise' && !$('.symmenu'), 'Escape verwirft nicht');
+  await sleep(60);
+  expect(katVon('akq').icon === symbol && katVon('akq').name === 'Akquise' && !$('.symmenu') && !seiteOffen(), 'Escape verwirft nicht');
   // Zwei verschiedene Köpfe schnell hintereinander sind kein Doppelklick
   await click(katKopf('akq'));
   await plusLinien(katKopf('fin'));
-  expect(!$('.colhead .renin') && seiteFeld('name').value === 'Finanzen', 'Klick auf zwei Köpfe gilt als Doppelklick');
-  // Offenes Panel mit Getipptem: erst speichern, dann bearbeiten
-  await seiteStellen('desc', 'Noch schnell');
-  await dblclick(katKopf('fin'));
+  expect(!$('.colhead .renin') && !seiteOffen(), 'Klick auf zwei Köpfe gilt als Doppelklick');
+  // Am Kopf umbenennen, dann ins Panel klicken: bleibt offen und zeigt den neuen Namen
+  await seiteAuf(katKopf('akq'));
+  $('.colhead .renin').value = 'Kunden';
+  seiteFeld('desc').focus();
   await sleep(500);
-  expect($('.colhead .renin')?.value === 'Finanzen' && !seiteOffen() && katVon('fin').desc === 'Noch schnell', 'Doppelklick bei offenem Panel geht nicht');
+  expect(seiteOffen() && seiteFeld('name').value === 'Kunden' && katVon('akq').name === 'Kunden' && !$('.colhead .renin'), 'Panel ist zu oder zeigt den alten Namen');
+  // Offenes Panel mit Getipptem: erst speichern, dann derselbe Kopf noch einmal
+  await seiteStellen('desc', 'Noch schnell');
+  await seiteAuf(katKopf('akq'));
+  expect($('.colhead .renin')?.value === 'Kunden' && seiteOffen() && katVon('akq').desc === 'Noch schnell', 'Doppelklick bei offenem Panel geht nicht');
+  // Ein Klick auf den Kopf schließt und speichert
+  await seiteStellen('desc', 'Mit Klick');
+  await plusLinien(katKopf('akq'));
+  expect(!seiteOffen() && katVon('akq').desc === 'Mit Klick', 'Ein Klick auf den Kopf schließt oder speichert nicht');
  });
 });
 test('Seitenpanel Kategorie: am Handy bleibt alles wie bisher', async () => {

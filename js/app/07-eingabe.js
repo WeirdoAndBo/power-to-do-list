@@ -589,10 +589,15 @@ function startBereichRename(id) {
  renameInPlace(el, bereich.name, 'Name des Bereichs', text => { bereich.name = text; },
   { onMenu: () => bereichActions(id), onDelete: () => deleteBereich(id) });
 }
-// Kategorie: Handy mit ⋯ und Mülleimer. Am Desktop nur Symbol und Name, alles andere steht im Seitenpanel (19).
-function startKategorieRename(bereichId, kategorieId) {
- // Offenes Seitenpanel erst speichern und schließen. Das baut die Ansicht neu, das Feld käme sonst gleich wieder weg.
- if (seite) { leaveNotizpanel(); setTimeout(() => startKategorieRename(bereichId, kategorieId)); return; }
+// Kategorie: Handy mit ⋯ und Mülleimer. Am Desktop nur Symbol und Name, alles andere steht im Seitenpanel (19), das beim
+// Doppelklick mit aufgeht (withPanel). „Umbenennen“ im Rechtsklick-Menü bearbeitet nur an Ort und Stelle.
+function startKategorieRename(bereichId, kategorieId, withPanel = false) {
+ const again = () => startKategorieRename(bereichId, kategorieId, withPanel);
+ // Offenes Seitenpanel erst speichern. Das baut die Ansicht neu, das Feld käme sonst gleich wieder weg.
+ if (withPanel ? saveSeiteFirst(again) : seite) {
+  if (!withPanel) { leaveNotizpanel(); setTimeout(again); }
+  return;
+ }
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  if (!kategorie) return;
@@ -600,6 +605,7 @@ function startKategorieRename(bereichId, kategorieId) {
  if (seiteWanted()) {
   renameInPlace(head, kategorie.name, 'Name der Kategorie', (text, icon) => { kategorie.name = text; if (icon !== iconKey(kategorie)) setIcon(kategorie, icon); },
    { symbol: { value: iconKey(kategorie), color: bereich.color } });
+  if (withPanel) openNotizpanel(katKey(bereichId, kategorieId), bereich.color);
   return;
  }
  renameInPlace(head, kategorie.name, 'Name der Kategorie', text => { kategorie.name = text; },
