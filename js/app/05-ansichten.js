@@ -574,7 +574,7 @@ function packSideHtml(card) {
 }
 function todoCardHtml(card, color, { collapse = false } = {}) {
  card = asShown(card);
- const all = todosOf(card);
+ const all = shownTodosOf(card);
  const open = all.filter(t => !t.done || looksOpen(t));
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
@@ -663,9 +663,10 @@ function cardColumnHtml(bereich, kategorie) {
  // Bibliothek: eine einzige Liste zum Nachschlagen, ohne Zeitnah, Regelmäßig, Getimt und Backlog. „Erledigt“ steht nur
  // da, wenn von früher noch etwas darin liegt.
  if (isBibKategorie(kategorie)) {
-  const items = [...shownCards, ...heads].sort(byImportantThenPrio);
+  const sort = columnSort({ cat: bereich.id, area: kategorie.id });
+  const items = sortByName([...shownCards, ...heads].sort(byImportantThenPrio), sort, cardSortName, x => !isCard(x), hasImportant);
   const empty = items.length ? '' : `<div class="empty" style="--c:${bereich.color}">Platz für alles, was du nachschlagen willst.</div>`;
-  return `<div class="list zone bibliste" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0">${cardsHtml(items, false)}${empty}</div>`
+  return `<div class="list zone bibliste" data-drop="zone"${sort ? ` data-sort="${sort}"` : ''} data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0">${cardsHtml(items, false)}${empty}</div>`
    + `${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color, '', { cat: bereich.id, area: kategorie.id })}`;
  }
  const regular = shownCards.filter(c => c.regel);

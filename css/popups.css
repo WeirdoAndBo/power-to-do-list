@@ -121,7 +121,7 @@
 .acch>svg:last-child{width:16px;height:16px;transform:rotate(90deg);transition:transform .15s}
 .acch[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
 .accb{padding:0 12px 14px}
-.accb[hidden]{display:none}
+.acc[hidden],.accb[hidden]{display:none}
 .accact{background:var(--bg)}
 .accact>svg:last-child{transform:none}
 .acc.danger .acch{color:#b8392e}
