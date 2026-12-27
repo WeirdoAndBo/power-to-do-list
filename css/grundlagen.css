@@ -50,6 +50,10 @@ color-scheme:light dark;
 --placeholderLine:color-mix(in srgb,var(--mute) 38%,transparent)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
+/* Samsung-Browser: „only“ verbietet ihm, das selbst gewählte Hell oder Dunkel zusätzlich abzudunkeln.
+   Bei „Automatisch“ nicht, sonst bliebe die App hell, wenn nur der Browser auf dunkel steht. */
+:root[data-samsung][data-theme=light]{color-scheme:only light}
+:root[data-samsung][data-theme=dark]{color-scheme:only dark}
 /* Schrift auf der Bereichsfarbe (--on): weiß, bei hellen Farben (z. B. aus der bunten Reihe) dunkel.
    --cd = Bereichsfarbe als Schrift auf Weiß, --ct = als Schrift auf getöntem Grund (hell: dunkler, dunkel: wie sie ist).
    Die gedeckten Farben sind alle dunkler als die Schwelle 0,65 und behalten weiße Schrift. Ohne „relative Farben“
