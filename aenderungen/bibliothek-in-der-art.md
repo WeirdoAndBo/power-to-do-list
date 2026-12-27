@@ -1,0 +1,2 @@
+stufe: fix
+- **Bibliothek oben bei der Art, ab {version}**: Ob etwas eine Bibliothek ist, stellst du jetzt ganz oben in den Einstellungen ein. Bei einer Themenkarte steht der Schalter „Bibliothek“ im Menü der Art unter den Kartenarten, durch eine Linie abgetrennt. Er erscheint auch gleich, wenn du ein To-Do auf „Themenkarte“ umstellst. Bei einer Kategorie wählst du oben zwischen „To-Do“ und „Bibliothek“. Der Schalter weiter unten ist dafür weg. Ein Tipp neben das Menü klappt es zu.

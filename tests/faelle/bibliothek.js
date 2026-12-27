@@ -43,7 +43,8 @@ test('Bibliothekskategorie: eine Liste mit Bücherstapel, ohne Ketten, das Datum
   const { cat, area } = saved().tasks.K5;
   win.eval(`state.openCat = '${cat}'; render(); kategorieActions('${cat}', '${area}')`);
   await sleep(80);
-  await ovCheck('bib');
+  await ovAct('kindmenu');
+  await click('#modal .ovkmenu [data-kind="bib"]');
   await ovOk();
   const col = $(`.col[data-area="${area}"]`);
   expect(col.classList.contains('colbib') && col.querySelector('.colhead .books'), 'Spalte ist keine Bibliothek');
