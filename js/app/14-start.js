@@ -64,12 +64,13 @@ PowerSync.init({
  getState: () => state,
  // Liste von einem anderen Gerät übernehmen
  applyState(next) {
+  const before = state;
   state = migrate(next);
   resetBeforeBaseline(); // Was das andere Gerät geplant hat, gilt so (nur eigene Änderungen danach planen mit)
   undoSnapshot = null; // „Rückgängig“ würde sonst die Änderungen vom anderen Gerät zurückdrehen
   if ($('#undo')) $('#toast').hidden = true;
-  startNewDayIfNeeded();
-  save();
+  startNewDayIfNeeded(before);
+  save(true);
   renderInBackground();
  },
  isBusy, modal, buttonHtml, esc, exportData,

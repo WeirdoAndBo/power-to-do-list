@@ -252,7 +252,63 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  await A.page.evaluate(() => { const t = Object.values(state.tasks).find(x => x.t === 'Während das Menü offen ist'); delete state.tasks[t.id]; save(); render(); });
  await syncNow(A.page); await syncNow(B.page);
 
- console.log('13. Trennen');
+ console.log('13. Laptop war mehrere Tage zu: Abgehaktes vom Handy bleibt abgehakt');
+ // A = Handy, B = Laptop. Die Uhr beider Geräte wird gestellt, „zu“ heißt: Die Seite ist weg, der Speicher bleibt.
+ const start = new Date(); start.setHours(10, 0, 0, 0);
+ const at = (days, hours = 0) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + days, 10 + hours);
+ const open = async (dev, time) => { await dev.page.clock.setFixedTime(time); await dev.page.goto(ORIGIN + '/index.html'); await sleep(300); };
+ const close = dev => dev.page.goto('about:blank');
+ const byTitle = async (page, t) => Object.values((await saved(page)).tasks).find(x => x.t === t);
+ const tick = (page, title) => page.evaluate(async t => { await toggleDone(Object.values(state.tasks).find(x => x.t === t).id); }, title);
+ const plan = (page, title) => page.evaluate(t => { setToday(Object.values(state.tasks).find(x => x.t === t).id, true); save(); render(); }, title);
+ const key = date => A.page.evaluate(t => dayKeyOf(new Date(t)), date.getTime());
+ await open(A, at(0)); await open(B, at(0));
+ for (const t of ['Einmal', 'Täglich', 'Später']) await addTask(A.page, t);
+ await plan(A.page, 'Einmal');
+ await A.page.evaluate(() => {
+  Object.values(state.tasks).find(x => x.t === 'Täglich').rep = { days: [0, 1, 2, 3, 4, 5, 6], from: todayKey(), end: 'never' };
+  applyRepeats(); save(); render();
+ });
+ await syncNow(A.page); await syncNow(B.page);
+ check((await byTitle(B.page, 'Einmal')).today && (await byTitle(B.page, 'Täglich')).today, 'beide Geräte haben den Tagesplan von Tag 1');
+ await close(B);
+ await open(A, at(3));
+ await tick(A.page, 'Einmal'); await tick(A.page, 'Täglich');
+ await syncNow(A.page);
+ await open(B, at(3, 2));
+ await syncNow(B.page); await syncNow(A.page);
+ for (const [dev, name] of [[B, 'Laptop'], [A, 'Handy']]) {
+  check((await byTitle(dev.page, 'Einmal')).done, `${name}: einmaliges To-Do ist abgehakt`);
+  const daily = await byTitle(dev.page, 'Täglich');
+  check(daily.done && daily.repDone === await key(at(3)), `${name}: Wiederholtes ist für heute abgehakt`);
+ }
+ // Das Handy hat den Tageswechsel selbst noch nicht erlebt: Sein alter Tagesplan darf am Laptop nicht wieder auftauchen
+ await close(B);
+ await open(A, at(5));
+ await plan(A.page, 'Später'); await tick(A.page, 'Später'); await tick(A.page, 'Täglich');
+ await syncNow(A.page);
+ await open(B, at(6));
+ await syncNow(B.page);
+ const later = await byTitle(B.page, 'Später');
+ check(later.done && !later.today, 'Gestern Abgehaktes ist abgehakt und steht nicht mehr im Tagesplan');
+ const dailyNext = await byTitle(B.page, 'Täglich');
+ check(!dailyNext.done && dailyNext.today && dailyNext.todayDay === await key(at(6)), 'Wiederholtes von gestern ist heute wieder offen im Tagesplan');
+ await open(A, at(6, 1));
+ await syncNow(A.page); await syncNow(B.page);
+ check(JSON.stringify(Object.entries((await saved(A.page)).tasks).sort()) === JSON.stringify(Object.entries((await saved(B.page)).tasks).sort()), 'danach sind beide Geräte gleich');
+ await syncNow(A.page); await syncNow(B.page); // zur Ruhe kommen lassen
+ const putsQuiet = gh.puts;
+ await syncNow(A.page); await syncNow(B.page); await syncNow(A.page);
+ check(gh.puts === putsQuiet, 'kein Hin und Her: ohne Änderung kein weiterer Upload');
+ // Eine Änderung von Hand am Laptop gewinnt weiter gegen Älteres vom Handy
+ await B.page.clock.setFixedTime(at(6, 2));
+ await tick(B.page, 'Einmal');
+ await syncNow(B.page); await syncNow(A.page);
+ check(!(await byTitle(A.page, 'Einmal')).done, 'am Laptop wieder geöffnet: gilt auch am Handy');
+ await A.page.evaluate(() => { for (const t of Object.values(state.tasks)) if (['Einmal', 'Täglich', 'Später'].includes(t.t)) delete state.tasks[t.id]; save(); render(); });
+ await syncNow(A.page); await syncNow(B.page);
+
+ console.log('14. Trennen');
  await openSync(B.page);
  await B.page.click('#modal [data-v="off"]'); await sleep(100);
  await B.page.click('#modal [data-v="off"]'); await sleep(100);
@@ -260,7 +316,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  check(!(await B.page.evaluate(() => localStorage.getItem('powerliste-sync'))), 'Token und Schlüssel auf B gelöscht');
  check((await titles(B.page)).length === 1, 'Liste bleibt auf B');
 
- console.log('14. Öffentliches Repo wird abgelehnt');
+ console.log('15. Öffentliches Repo wird abgelehnt');
  const C = await device(browser, 'C');
  gh.private = false;
  r = await connect(C.page, { choice: 'take' });
