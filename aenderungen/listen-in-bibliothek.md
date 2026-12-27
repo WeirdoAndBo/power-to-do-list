@@ -1,2 +1,0 @@
-stufe: neu
-- **Listen in Bibliotheken abhaken, ab {version}**: Listen bleiben auch in einer Bibliothek richtige Listen. Ihre Punkte haben wieder Kästchen zum Abhaken oder Anhaken, davor steht der Fortschrittsring, und in den Einstellungen lässt sich die Listenart wählen. Die Liste als Ganzes hakst du dort nicht ab, sie bleibt zum Wiederverwenden stehen. Normale Einträge und Themenkarten haben weiterhin kein Kästchen, und nichts aus der Bibliothek kommt in den Tagesplan.
