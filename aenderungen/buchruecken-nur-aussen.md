@@ -1,2 +1,0 @@
-stufe: fix
-- **Buchrücken nur einmal, ab {version}**: Den Buchrücken links hat jetzt nur noch das größte Bibliothekselement. Ist die ganze Spalte eine Bibliothek, haben die Karten darin keinen eigenen mehr, nur die weniger runden Ecken auf dieser Seite. Liegt eine einzelne Bibliothekskarte in einer To-Do-Spalte, hat sie selbst einen Buchrücken wie die Bibliotheksspalte, mit dem Bücherstapel darin.
