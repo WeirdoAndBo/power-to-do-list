@@ -169,8 +169,10 @@ const NOTIZ_OK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="non
 function fitNotizpanel() {
  const field = notizField();
  if (!field) return;
+ const top = field.scrollTop;
  field.style.height = 'auto';
  if (field.scrollHeight) field.style.height = field.scrollHeight + 'px';
+ field.scrollTop = top;  // sonst springt eine lange Notiz beim Tippen nach oben
  document.documentElement.style.setProperty('--nph', notizPanel().offsetHeight + 'px');
 }
 // Notiz speichern, ohne neu zu zeichnen (die Tastatur bleibt offen)

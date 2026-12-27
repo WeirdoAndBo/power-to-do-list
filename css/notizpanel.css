@@ -40,11 +40,23 @@ body.npopen:not(.dnd,.treedrag) #acc :is(
  .tc:has(.npwahl) :is(.titem:not(.npwahl,:has(.npwahl)),.chd:not(.npwahl)),
  .dhead,.zlabel,.colnew,details.done>summary){opacity:.5}
 
-/* ---------- Notiz ---------- */
-.npnotiz{flex:1;min-width:0;display:block;min-height:44px;max-height:min(30vh,200px);margin:0;padding:10px 16px;border:0;border-radius:22px;
+/* ---------- Notiz ----------
+   Das Feld wächst mit dem Text. Das ganze Panel bleibt knapp unter der halben Höhe (über der Tastatur: des Rests darüber),
+   48px davon sind Titel und Ränder. Längere Notizen scrollen im Feld. */
+.npanel{--npmax:max(92px,calc((100dvh - var(--kb,0px))*.48 - 48px - env(safe-area-inset-bottom)))}
+@media(min-width:601px){
+ .npanel{--npmax:min(340px,calc(48dvh - 48px))}
+}
+.npanel .notebox>.noteview{max-height:var(--npmax)}
+.npnotiz{flex:1;min-width:0;display:block;min-height:44px;max-height:var(--npmax);margin:0;padding:10px 16px;border:0;border-radius:22px;
  background:light-dark(var(--card),var(--soft));color:var(--ink);font:inherit;font-size:16px;line-height:24px;resize:none;overflow-y:auto;overscroll-behavior:contain}
 .npnotiz::placeholder{color:var(--mute);opacity:1}
 .npnotiz:focus{outline:none}
+/* Hier ist der Scrollbalken auch am Handy zu sehen (sonst nirgends, siehe grundlagen.css): Er zeigt, dass die Notiz weitergeht */
+.npanel .npnotiz{scrollbar-width:auto!important}
+.npanel .npnotiz::-webkit-scrollbar{display:block!important;width:12px}
+.npanel .npnotiz::-webkit-scrollbar-track{margin:14px 0;background:transparent}
+.npanel .npnotiz::-webkit-scrollbar-thumb{border:4px solid transparent;border-radius:6px;background:color-mix(in srgb,var(--mute) 70%,transparent) content-box}
 /* Haken wie in der Schnelleingabe, nur beim Schreiben */
 .npok{display:none;flex:none;width:36px;height:36px;margin-bottom:4px;border-radius:50%;align-items:center;justify-content:center;background:var(--c);color:var(--on,#fff)}
 .npanel:has(textarea:focus) .npok{display:flex}
