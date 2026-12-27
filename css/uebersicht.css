@@ -338,6 +338,10 @@
  .cat .col.qtarget{box-shadow:0 0 0 3px color-mix(in srgb,var(--on,#fff) 85%,var(--c))}
 }
 .cat .col>.colhead{z-index:12}
+/* Bibliothek (.colbib): blasser Grund statt der vollen Bereichsfarbe, Schrift darauf (--on) deshalb dunkel statt weiß */
+.cat .col.colbib,.cat .col.colbib :is(.colhead,.colhead *,.empty,.zlabel,.colsec,.colsec *,summary,.dclear,.colnew,.colnew :not(.cnok,.cnok *),.rowins,.rowins *){--on:color-mix(in srgb,var(--c) 45%,var(--ink))}
+.cat .col.colbib{background:light-dark(color-mix(in srgb,var(--c) 20%,var(--bg)),color-mix(in srgb,var(--c) 26%,var(--bg)))}
+.cat .col.colbib .empty{background:color-mix(in srgb,var(--c) 10%,transparent)}
 .colhead h2:has(.renin){flex:1;min-width:0}
 /* Platzhalter „+ Neue Kategorie“ mit genug Kontrast */
 body .cat .col.coladd .addcol{color:color-mix(in srgb,var(--mute) 75%,var(--ink))}

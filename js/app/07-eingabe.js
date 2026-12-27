@@ -587,7 +587,8 @@ function showPlusLines(item, titleEl) {
  const text = document.createRange();  // die Schrift selbst, ohne den Innenabstand des Titels
  text.selectNodeContents(titleEl);
  const textX = text.getBoundingClientRect().left - edge;
- const circleX = item.querySelector('.check').getBoundingClientRect().left - edge;
+ const circle = item.querySelector('.check, .bibdot');
+ const circleX = circle ? circle.getBoundingClientRect().left - edge : textX;
  plusOpen = { id: task.id, mirror: item.classList.contains('mirror'), view: state.view };
  const line = (kind, label) => {
   const b = document.createElement('button');
@@ -605,8 +606,8 @@ function showPlusLines(item, titleEl) {
   });
   return b;
  };
- item.before(line('before', 'To-Do davor'));
- item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel'));
+ if (inBibliothek(task)) { item.before(line('before', 'Eintrag darüber')); item.after(line('after', 'Eintrag darunter')); }
+ else { item.before(line('before', 'To-Do davor')); item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel')); }
  openNotizpanel(task.id, item.style.getPropertyValue('--c'));
 }
 // Tipp woanders hin: Linien weg. Erst nach kurzer Wartezeit, damit beim Doppeltippen nichts unter dem Finger wegrutscht.
@@ -702,7 +703,7 @@ function openTodoInsert(cardId, kind, refId) {
  const box = document.createElement('div');
  box.className = 'insrow tinsrow';
  box.style.setProperty('--c', cardEl.style.getPropertyValue('--c'));
- const label = { before: 'To-Do davor', after: 'To-Do danach', parallel: 'To-Do parallel' }[kind] || 'Neues To-Do';
+ const label = inBibliothek(card) ? 'Neuer Eintrag' : { before: 'To-Do davor', after: 'To-Do danach', parallel: 'To-Do parallel' }[kind] || 'Neues To-Do';
  box.innerHTML = `<input class="tinput" placeholder="${label}" aria-label="${label}" autocomplete="off" enterkeyhint="done">`;
  if (kind === 'before' && itemOf(refId)) itemOf(refId).before(box);
  else if (itemOf(refId)) itemOf(refId).after(box);

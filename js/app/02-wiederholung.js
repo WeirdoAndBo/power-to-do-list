@@ -53,7 +53,7 @@ function lastDueOnOrBefore(rep, key) {
 // Wiederholt sich das To-Do (noch)? Nach dem letzten Tag nicht mehr.
 // Auch Themenkarten können sich wiederholen (card.rep, gleiches Format)
 function isRepeating(task) {
- if (!task || !validRep(task.rep)) return false;
+ if (!task || !validRep(task.rep) || inBibliothek(task)) return false;
  const last = repLastDay(task.rep);
  return !last || todayKey() <= last;
 }
@@ -216,7 +216,7 @@ function placeInDay(task, order) {
    also am Tag selbst). Ist der Tag schon vorbei, ohne dass es eingeplant wurde, kommt es auf heute.
    task.dueAuto = Tag (= due), für den es schon von selbst eingeplant wurde. Wer es danach wieder herausnimmt,
    bekommt es nicht noch einmal. Wiederkehrend und getimt schließen sich aus (das zuletzt Eingestellte gilt). */
-const hasDue = task => !!task && DAY_KEY_PATTERN.test(task.due || '');
+const hasDue = task => !!task && DAY_KEY_PATTERN.test(task.due || '') && !inBibliothek(task);
 // Getimt und noch offen (nur dann liegt es im Abschnitt „Getimt“)
 const isTimed = task => hasDue(task) && !task.done && !isRepeating(task);
 // „Fr 18.12.“ (mit Jahr, wenn es nicht dieses Jahr ist); heute/morgen als Wort
@@ -249,7 +249,7 @@ function applyTimed() {
  const last = planWindow().at(-1);
  let changed = false;
  [...allTasks(), ...allCards()].forEach(task => {
-  if (task.due === undefined) return;
+  if (task.due === undefined || inBibliothek(task)) return;
   if (!hasDue(task)) { delete task.due; delete task.dueAuto; changed = true; return; }
   if (task.done || task.dueAuto === task.due || task.due > last || isRepeating(task)) return;
   task.dueAuto = task.due;

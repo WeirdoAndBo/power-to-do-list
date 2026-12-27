@@ -515,6 +515,13 @@ function anleitungHtml() {
   anlSteps('Rechtsklick auf den Bereichskopf.', '„Sammlung ausblenden“ oder „Sammlung einblenden“ wählen.'))
   + `<p>Ausgeblendet sammelt sie weiter alles, was du woanders einträgst. Zum Nachsehen einen Pfeil ‹ › lange drücken und die Sammlung wählen. ${anlDev('Desktop')}Die Pfeile gibt es dort nur, wenn nicht alle Spalten nebeneinander passen. Sonst blendest du die Sammlung kurz ein.</p>`),
 
+ anlQ('Wie sammle ich Infos zum Nachschlagen?', `<p>Mit der <b>Bibliothek</b>. Du schaltest sie für eine ganze Kategorie oder für eine einzelne Themenkarte ein. Was darin liegt, hat kein Kästchen und kommt nicht in den Tagesplan. Du erkennst sie am kleinen Bücherstapel.</p>` + anlFor(
+  anlWay('Kategorie', 'Spaltenkopf doppelt antippen, dann ⋯.', '„Bibliothek“ einschalten, Fertig.')
+  + anlWay('Themenkarte', 'Den Kopf der Karte antippen, dann unten ⋯.', '„Bibliothek“ einschalten, Fertig.'),
+  anlWay('Kategorie', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', '„Bibliothek“ einschalten, Fertig.')
+  + anlWay('Themenkarte', 'Den Kopf der Karte anklicken, dann unten ⋯.', '„Bibliothek“ einschalten, Fertig.'))
+  + '<p>Ausgeschaltet werden daraus wieder To-Dos. Die Sammlung kann keine Bibliothek sein.</p>'),
+
  anlQ('Wie räume ich Erledigtes weg?', anlSteps('Unten in der Spalte „Erledigt“ aufklappen.', 'Ganz unten darin „Erledigt leeren“ wählen und bestätigen.')
   + '<p>Das löscht alles Erledigte dieser einen Spalte. Andere Spalten bleiben, wie sie sind.</p>'))
 

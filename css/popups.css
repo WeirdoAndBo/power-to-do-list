@@ -138,6 +138,12 @@
 .ovkopfsw input:focus-visible+i{outline:3px solid #5b8def}
 .ovkopf .field{margin-top:6px}
 .ovkopf .field[hidden],.ov[data-kind=theme] .ovkopf.vomtodo,.ov:not([data-kind=theme]) .ovkopf:not(.vomtodo){display:none}
+/* Schalter „Bibliothek“ in den Einstellungen von Kategorie und Themenkarte, mit dem Bücherstapel davor. In einer
+   Bibliothek ersetzt der Bücherstapel das eigene Symbol der Kategorie. */
+.ovbib{margin-top:14px}
+.ovbib .kico{width:22px;height:22px;margin:0;stroke:var(--ink)}
+.ovbib .ovkopfsw:has(:disabled){opacity:.55;cursor:default}
+.ov[data-kind=single] .ovbib,.ov[data-kind=list] .ovbib,.ov:has([name=bib]:checked) :is(.ovsym,.ovsyms){display:none}
 
 /* ---------- Auswahlzeilen und Einstellungen ----------
    Auswahlzeilen mit rundem Kreis hinten (.hset .srow): Einstellungen des Tagesplans, Wiederholen, Getimt.
