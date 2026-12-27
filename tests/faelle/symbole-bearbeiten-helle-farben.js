@@ -31,7 +31,7 @@ test('⋯ und Mülleimer im Bearbeitungsmodus mit genug Kontrast, auch bei helle
     await dblclick(titleOf('b'));
     const text = $('.titem[data-id="b"] .t.editing');
     pruefe(text, bg(text.closest('.trow')), 'To-Do, ' + wo, nurMuell);
-    pruefe($('#npanel'), bg($('#npanel')), 'Notizpanel, ' + wo, [['.npmenu', '⋯']]);
+    pruefe($('#npanel'), bg($('#npanel')), 'Notizpanel, ' + wo, [['.npmenu', '⋯'], ['.npclose', '×']]);
     win.eval(`render(); startHeadEdit('K1')`);
     const kopf = $('.tc[data-id="K1"] .chd.editing');
     pruefe(kopf, kopf && bg(kopf), 'Kartenthema, ' + wo, nurMuell);
