@@ -70,6 +70,9 @@
 /* Fingerbreiter Rand links und rechts */
 @media(min-width:601px){
  #acc{gap:8px;padding-bottom:96px;padding-left:calc(var(--rim) - 8px);padding-right:calc(var(--rim) - 8px)}
+ /* Alle Bereiche zu: kein Extraplatz unten für den runden „+“-Knopf und kein leerer Seitenfuß, sonst ließe sich die Seite scrollen, obwohl alle Leisten ins Fenster passen */
+ body:not(.vheute) #acc:not(:has(>.cat.open)){padding-bottom:8px}
+ body:not(.vheute):not(:has(#acc>.cat.open)) .foot{display:none}
 }
 .catbar b:has(.renin),.cathead .cname:has(.renin){flex:1;min-width:0}
 @media(min-width:601px){
