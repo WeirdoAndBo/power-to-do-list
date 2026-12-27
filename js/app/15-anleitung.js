@@ -247,7 +247,7 @@ function anleitungHtml() {
   <p>Die App sieht je nach Breite des Bildschirms anders aus und richtet die Bedienung nach Finger oder Maus. In den Antworten unten steht deshalb oft eine Antwort fürs Handy und eine für den Desktop.</p>
   <ul>
    <li>${anlDev('Handy')}Ein Bereich und eine Spalte auf einmal, wischen zum Wechseln, die Eingabezeile unten. Ziehen nach kurzem Festhalten.</li>
-   <li>${anlDev('Desktop')}Mehrere Spalten und Bereiche nebeneinander. „+“ erscheint beim Drüberfahren mit der Maus, Rechtsklick öffnet Menüs, Tastenkürzel helfen.</li>
+   <li>${anlDev('Desktop')}Mehrere Spalten und Bereiche nebeneinander. Rechtsklick öffnet Menüs, Tastenkürzel helfen.</li>
    <li>${anlDev('Tablet')}Sieht aus wie der Desktop und wird bedient wie das Handy.</li>
   </ul>`),
 
@@ -275,6 +275,7 @@ function anleitungHtml() {
    'Auf „+ Neues To-Do“ unter den Karten klicken.',
    'Text eintippen, Enter. Das Feld bleibt für das nächste offen.')
   + anlWay('Zwischen zwei Karten',
+   'Einmalig im Menü ⋯ oben rechts „Mouseover-Linien“ einschalten.',
    'Mit der Maus zwischen die Karten fahren. Dort erscheint ein „+“.',
    'Klicken, Text eintippen, Enter.')
   + anlWay('Mit dem runden „+“ unten rechts',
@@ -575,6 +576,10 @@ function anleitungHtml() {
  anlQ('Wie stelle ich hell oder dunkel ein?', anlSteps('Menü ⋯ oben rechts → Darstellung.', 'Hell, Dunkel oder Automatisch (wie dein Gerät) wählen.')),
 
  anlQ('Wie schalte ich die Bewegungen aus?', anlSteps('Menü ⋯ oben rechts → „Sanfte Animationen“ ausschalten.') + '<p>Aus ist ruhiger. Die Bilder in dieser Anleitung stehen dann still.</p>'),
+
+ anlQ('Was sind Mouseover-Linien?', `<p>${anlDev('Desktop')}Gestrichelte Linien mit „+“, die erscheinen, wenn du mit der Maus zwischen To-Dos, Karten oder Spalten fährst. Ein Klick darauf fügt dort etwas ein. Am Anfang sind sie aus, das ist ruhiger.</p>`
+  + anlSteps('Menü ⋯ oben rechts → „Mouseover-Linien“ einschalten.')
+  + '<p>Auch ohne sie: Ein Klick auf den Text eines To-Dos zeigt „+ To-Do davor“, „danach“ und „parallel“.</p>'),
 
  anlQ('Wie ändere ich den Namen der ganzen Liste?', anlFor(
   anlSteps('Alle Bereiche zuklappen.', 'Oben auf den Namen („Meine Power-Liste“) tippen und ändern.'),

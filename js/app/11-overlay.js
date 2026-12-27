@@ -1459,6 +1459,8 @@ function openAppMenu(anchor) {
   + `<button role="menuitem" data-act="theme">Darstellung …</button>`
   + `<button role="menuitem" data-act="kurzbefehle">Kurzbefehle …</button>`
   + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`
+  // „+“-Linien beim Drüberfahren gibt es nur mit Maus und ab Desktopbreite (deskHover, 06-navigation.js)
+  + (isTouch() || isNarrow() ? '' : `<button role="menuitemcheckbox" class="animitem" data-act="hoverlinien" aria-checked="${!!state.hoverLinien}">Mouseover-Linien<i></i></button>`)
   // Übersicht der Tastenkürzel, nur mit Maus und Tastatur
   + (isTouch() ? '' : `<button role="menuitem" data-act="keys">Tastenkürzel</button>`), 'Menü');
  document.querySelector('.ctxmenu')?.classList.add('appmenu');
@@ -1503,6 +1505,12 @@ function toggleAnim(button) {
  save();
  document.body.classList.toggle('noanim', !state.anim);
  button.setAttribute('aria-checked', state.anim);
+}
+// „+“-Linien, die am Desktop beim Drüberfahren erscheinen. Ohne Eintrag in den Daten aus.
+function toggleHoverLinien(button) {
+ state.hoverLinien = !state.hoverLinien;
+ save();
+ button.setAttribute('aria-checked', state.hoverLinien);
 }
 // Einstellungen von „Heute“ (⋯ im Kopf von „Heute“). Am Handy Vollbild mit X wie alle Popups.
 // Jede Auswahl gilt sofort.
