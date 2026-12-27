@@ -1,2 +1,0 @@
-stufe: neu
-- **Mouseover-Linien ein- und ausschaltbar, ab {version}**: Am Desktop erscheinen beim Drüberfahren mit der Maus keine gestrichelten „+“-Linien mehr zwischen To-Dos, Karten und Spalten. Wer sie möchte, schaltet im Menü ⋯ oben rechts „Mouseover-Linien“ ein. Die Einstellung gilt pro Gerät. Die Linien nach einem Klick auf ein To-Do und die feste Linie in leeren Themenkarten bleiben, wie sie sind.
