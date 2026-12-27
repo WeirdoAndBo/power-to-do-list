@@ -19,6 +19,8 @@ let notizStart = null;       // { note, before } beim Hineintippen, für Escape 
 let notizSaveTimer = null;
 let notizSyncTimer = null;
 let notizScrollTimers = [];
+let notizNeubau = false;     // die Ansicht baut sich gerade neu, das Panel bleibt, wie es ist
+let notizBlendeTimer = null;
 let notizPads = [];          // Elemente, die unten Platz bekommen haben, damit sich weit genug scrollen lässt
 
 // Ein Tipp auf den Namen im Panel klappt die Notiz auf eine Zeile ein und wieder aus. Gilt für alle Notizen, bis man wieder
@@ -43,7 +45,8 @@ const notizItem = () => {
  const head = document.querySelector(`#acc .tc[data-id="${CSS.escape(notizId || '')}"] > .chd`);
  if (head) return head;
  const sel = `#acc .titem[data-id="${CSS.escape(notizId || '')}"]`;
- return document.querySelector(`${sel}.editing`) || document.querySelector('#acc .eline.ebefore + .titem') || document.querySelector(sel);
+ return document.querySelector(`${sel}.editing`) || document.querySelector('#acc .eline.ebefore + .titem')
+  || plusOpen && document.querySelector(sel + (plusOpen.mirror ? '.mirror' : ':not(.mirror)')) || document.querySelector(sel);
 };
 function buildNotizpanel() {
  const panel = document.createElement('section');
@@ -100,8 +103,10 @@ function openNotizpanel(id, color) {
  const panel = notizPanel() || buildNotizpanel();
  const same = notizId === id;
  if (notizCard !== id) notizCard = null;
- if (!same || !notizTyping()) {
-  if (!same) finishNotiz();
+ if (!same) blendNotiz();
+ // Dasselbe To-Do: Panel stehen lassen, markNotizItem gleicht Text und Notiz an
+ if (!same) {
+  finishNotiz();
   notizId = id;
   const note = task.note || '';
   panel.style.setProperty('--c', color || GRAY);
@@ -114,7 +119,39 @@ function openNotizpanel(id, color) {
  document.body.classList.add('npopen');
  markNotizItem();
  fitNotizpanel();
- showNotizItem();
+ if (!notizNeubau) showNotizItem();
+}
+// Beim Öffnen und Schließen blendet die Liste weich ab und auf (css/notizpanel.css)
+function blendNotiz() {
+ document.body.classList.add('npblende');
+ clearTimeout(notizBlendeTimer);
+ notizBlendeTimer = setTimeout(() => document.body.classList.remove('npblende'), 300);
+}
+/* Die Ansicht wurde neu gebaut (render), z. B. nach einem Abgleich: Noch im selben Bild das To-Do wieder markieren und den
+   Platz unten wiederherstellen, bevor render() die Scroll-Position setzt. Sonst flackert die Liste oder springt. */
+function rebuildNotizItem() {
+ if (!notizId) return;
+ const item = getTask(notizId) && notizItem();
+ if (item) {
+  item.classList.add('npwahl');
+  const box = notizScroller(item);
+  const lost = notizPads.find(pad => !pad.isConnected);
+  if (box && lost) { box.style.paddingBottom = lost.style.paddingBottom; notizPads.push(box); }
+ }
+ notizPads = notizPads.filter(pad => pad.isConnected);
+ syncNotizpanel();
+}
+// Das Element, in dem das To-Do scrollt (null = nur die Seite)
+function notizScroller(item) {
+ for (let box = item.parentElement; box && box !== document.body; box = box.parentElement) {
+  if (/auto|scroll/.test(getComputedStyle(box).overflowY)) return box;
+ }
+ return null;
+}
+// Linien nach dem Neubau wieder einsetzen, ohne die Liste zu verschieben (man kann inzwischen woanders hingescrollt haben)
+function keepNotizScroll(show) {
+ notizNeubau = true;
+ try { show(); } finally { notizNeubau = false; }
 }
 /* ⋯ im Panel: Getipptes sichern (Text oder Notiz), dann nimmt das Overlay den Platz des Panels ein und fährt von dort
    nach oben (.npauf in css/notizpanel.css). Nach dem Schließen ist auch das Panel zu. */
@@ -187,9 +224,9 @@ function fitNotizpanel() {
  const field = notizField();
  if (!field) return;
  const panel = notizPanel();
- panel.classList.remove('npklein');  // eingeklappt ließe sich die Höhe des Textes nicht messen
  const top = field.scrollTop;
  if (!NOTIZ_AUTO_HOEHE) {
+  panel.classList.remove('npklein');  // eingeklappt ließe sich die Höhe des Textes nicht messen
   field.style.height = 'auto';
   if (field.scrollHeight) field.style.height = field.scrollHeight + 'px';
  }
@@ -237,6 +274,7 @@ function syncNotizpanel(wait = 0) {
  }, wait);
 }
 function closeNotizpanel() {
+ blendNotiz();
  finishNotiz();
  notizId = null;
  notizCard = null;

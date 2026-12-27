@@ -568,13 +568,13 @@ function tapTodoText(titleEl) {
 }
 // Nach dem Neubau der Ansicht (render): Linien wieder an dasselbe To-Do
 function restorePlusLines() {
- syncNotizpanel();
+ rebuildNotizItem();
  if (!plusOpen) return;
  const { id, mirror, view } = plusOpen;
  plusOpen = null;
  const item = view === state.view && document.querySelector(`#acc .titem${mirror ? '.mirror' : ':not(.mirror)'}[data-id="${CSS.escape(id)}"]`);
  const title = item && item.querySelector('.t[data-act="rename"]');
- if (title) showPlusLines(item, title);
+ if (title) keepNotizScroll(() => showPlusLines(item, title));
 }
 function showPlusLines(item, titleEl) {
  const task = getTask(item.dataset.id);
