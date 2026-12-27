@@ -481,14 +481,13 @@ const listModeBodyHtml = task => `<div class="hset lmodeset"><div class="sgrp">$
 const ICON_LIST_MODE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5l2 2 3.5-4M12 7.5h8.5M12 16.5h8.5M4 14h4.5v4.5H4z"/></svg>';
 
 /* ---- Kopf der Karte ----
-   Schalter in den Einstellungen der Themenkarte (nur aus) und jedes To-Dos, das mit anderen auf einer Karte steht. Beim
-   To-Do steht darunter das Feld für den Namen, solange der Schalter an ist. Gilt mit „Fertig“ (headOn, headOff). */
+   Schalter in den Einstellungen der Themenkarte (nur aus) und, solange die Karte keinen Kopf hat, in denen ihrer To-Dos
+   (nur ein). Beim To-Do erscheint nach dem Einschalten das Feld für den Namen. Gilt mit „Fertig“ (headOn, headOff). */
 function headSwitchHtml(card, forTodo) {
- const on = isTheme(card);
- const name = on ? card.t : (card.kopfAus && card.kopfAus.t) || '';
+ const name = (card.kopfAus && card.kopfAus.t) || '';
  return `<div class="ovkopf${forTodo ? ' vomtodo' : ''}"><label class="ovkopfsw"><span>Kopf der Karte<small>${forTodo ? 'Ein Name über allen To-Dos dieser Karte.' : 'Ausschalten: Die To-Dos bleiben zusammen, der Name wird gemerkt.'}</small></span>`
-  + `<input type="checkbox" role="switch" name="khead"${on ? ' checked' : ''}><i aria-hidden="true"></i></label>`
-  + (forTodo ? `<input class="field" name="kname" value="${esc(name)}" placeholder="Kartenthema" aria-label="Kartenthema" autocomplete="off"${on ? '' : ' hidden'}>` : '') + '</div>';
+  + `<input type="checkbox" role="switch" name="khead"${forTodo ? '' : ' checked'}><i aria-hidden="true"></i></label>`
+  + (forTodo ? `<input class="field" name="kname" value="${esc(name)}" placeholder="Kartenthema" aria-label="Kartenthema" autocomplete="off" hidden>` : '') + '</div>';
 }
 
 /* ---- Bibliothek ----
@@ -547,7 +546,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   + (asCard ? '' : ovSelect('oc', 'Themenkarte', ''))
   + ovSelect('os', 'Zeitnah, Backlog oder Erledigt', '', 'ovstat');
  const headCard = asCard ? (canHideHead(item) ? item : null)
-  : card && !item.done && !card.done && (isTheme(card) || card.kopfAus || todosOf(card).length > 1) ? card : null;
+  : card && !item.done && !card.done && !isTheme(card) && (card.kopfAus || todosOf(card).length > 1) ? card : null;
  const text = asCard ? (item.t || '') : shownTitle(item);
  const mainHtml = `<p class="ovhint ovkhint" role="status" hidden></p>`
   + `<label class="lbl" for="o-text">${asCard ? 'Thema' : 'Text'}</label><input class="field ovname" id="o-text" name="text" value="${esc(text)}" autocomplete="off"${asCard ? ' placeholder="Kartenthema"' : ''}>`
@@ -709,13 +708,9 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  // Neu wiederkehrend oder getimt: auf einer Karte mit anderen bleibt es dort, wo es ist
  const rescheduled = !isCard(item) && (wasRepeating !== isRepeating(item) || wasDue !== hasDue(item));
  if (rescheduled) keepOnCard(item);
- // Kopf der Karte, auf der das To-Do steht
+ // Kopf der Karte, auf der das To-Do steht, wieder einschalten
  const homeCard = !asCard && headCard && getTask(headCard.id);
- if (homeCard && v.kind !== 'theme') {
-  if (!v.khead) headOff(homeCard);
-  else if (!isTheme(homeCard)) headOn(homeCard, v.kname);
-  else homeCard.t = v.kname;
- }
+ if (homeCard && v.khead && v.kind !== 'theme') headOn(homeCard, v.kname);
  // Art (Einzel-To-Do, Liste, Themenkarte)
  if (v.kind && v.kind !== kindNow && !item.done) {
   const result = changeKind(item.id, v.kind);

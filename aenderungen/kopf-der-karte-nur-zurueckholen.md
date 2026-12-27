@@ -1,0 +1,2 @@
+stufe: fix
+- **„Kopf der Karte“ nur noch zum Zurückholen, ab {version}**: Hat eine Karte einen Kopf, steht der Schalter „Kopf der Karte“ nicht mehr in den Einstellungen jedes ihrer To-Dos. Er erscheint dort nur, solange die Karte keinen Kopf hat, um ihn einzuschalten oder mit seinem alten Namen zurückzuholen. Ausschalten geht weiter am Kopf selbst: antippen, dann ⋯ (am Desktop im Seitenpanel oder per Rechtsklick → „Kopf ausschalten“).
