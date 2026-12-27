@@ -393,12 +393,13 @@ function growWithoutBreaks(field) {
    editInPlace gilt für To-Do-Text, Listenpunkt, Kartenthema sowie Bereichs- und Kategorienamen. Überall gleich:
    - Enter oder woanders hintippen speichert, Escape bricht ab
    - gespeichert wird nur, was sich geändert hat (mit Rückgängig), danach wird neu angezeigt
-   - neben dem Feld optional ⋯ (speichert erst, dann öffnet es das Menü) und Mülleimer (löscht, ohne zu speichern)
+   - neben dem Feld optional ⋯ (speichert erst, dann öffnet es das Menü) und Mülleimer (fragt nach und löscht, ohne zu speichern;
+     nach „Abbrechen“ geht das Bearbeiten mit dem Getippten weiter)
    - Tippen ins Feld löst nichts dahinter aus (kein Auf-/Zuklappen, kein Ziehen)
    Was „leer“ bedeutet, sagt jede Stelle selbst (empty): 'keep' = alter Text bleibt, 'allow' = leer speichern
    (Listenpunkt: weg, Kartenthema: kein Kopf mehr).
    o = { value, label, save(text), empty, after(text), name, placeholder, selectAll, editClass,
-         menu: { run, title, label, cls }, trash: { run, title } }
+         menu: { run, title, label, cls }, trash: { run, title } }   (trash.run gibt false zurück, wenn doch nicht gelöscht wurde)
    name = true: einzeiliges Namensfeld (.renin), sonst das mitwachsende Textfeld (editField).
    Gibt { field, commit() } zurück: commit speichert ohne neu anzuzeigen und beendet die Bearbeitung (für eigene Knöpfe). */
 function editInPlace(el, o) {
@@ -458,7 +459,13 @@ function editInPlace(el, o) {
   button(m.cls || 'mini linkbtn editpen editdots', ICON_DOTS, m.title || 'Alle Aktionen', m.label, () => { commit(); render(); m.run(); })
    .setAttribute('aria-haspopup', 'menu');
  }
- if (o.trash) button('mini del editdel', ICON_TRASH, o.trash.title || 'Löschen', o.trash.label, () => { finished = true; o.trash.run(); });
+ if (o.trash) button('mini del editdel', ICON_TRASH, o.trash.title || 'Löschen', o.trash.label, async () => {
+  if (finished) return;  // Rückfrage ist schon offen
+  finished = true;
+  if (await o.trash.run() !== false || !field.isConnected) return;
+  finished = false;
+  field.focus();
+ });
  el.classList.add(o.editClass || 'editing');
  if (!o.name) fitEditField(field);
  field.focus();
@@ -540,14 +547,16 @@ async function pauseDialog(id) {
 // Abschnitt im Tagesplan oder Zwischenüberschrift einer Spalte (Übersicht): dieselbe Bearbeitung für beide
 const getHead = id => getDayHead(id) || getColHead(id);
 const deleteHead = id => getColHead(id) ? dropColHeads([id]) : deleteDayHead(id);
-// Löschen (Mülleimer beim Bearbeiten)
-function removeHead(head) {
+// Löschen (Mülleimer beim Bearbeiten), nach Rückfrage. Gibt true zurück, wenn gelöscht wurde
+async function removeHead(head) {
  const kind = getColHead(head.id) ? 'Zwischenüberschrift' : 'Abschnitt';
+ if (!await confirmDelete(`${kind} löschen?`, `„${esc(head.t || 'Abschnitt')}“ wird gelöscht. Die To-Dos darunter bleiben.`)) return false;
  undoSnapshot = snapshot();
  deleteHead(head.id);
  save();
  render();
  toast(`${kind} „${esc(head.t || 'Abschnitt')}“ gelöscht.`, true);
+ return true;
 }
 // Bearbeiten (leer oder Mülleimer = löschen)
 function startHeadingEdit(el) {
@@ -615,7 +624,7 @@ function startRename(titleEl) {
    if (becameList) focusListInput(task.id);
   },
   menu: !withPanel && { run: () => itemOverlay(task.id), title: 'Verschieben, Abhängigkeit', label: 'Menü: Verschieben, Abhängigkeit' },
-  trash: { run: () => deleteWithUndo(task.id), label: `${task.t} löschen` }
+  trash: { run: () => askDelete(task.id), label: `${task.t} löschen` }
  });
  // auch im Tagesplan (nicht an kommenden Wiederholungen, die nur Vorschau sind)
  if (withPanel) {
@@ -726,7 +735,7 @@ function startHeadEdit(cardId) {
  editInPlace(head, {
   value: card.t || '', label: 'Kartenthema', placeholder: 'Kartenthema', empty: 'allow',
   save: text => { card.t = text; card.theme = true; },
-  trash: { run: () => deleteWithUndo(cardId), title: 'Ganze Karte löschen' }
+  trash: { run: () => askDelete(cardId), title: 'Ganze Karte löschen' }
  });
  hideCardNotiz();
  openNotizpanel(cardId, cardEl.style.getPropertyValue('--c'));

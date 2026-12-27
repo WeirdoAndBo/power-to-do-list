@@ -64,7 +64,7 @@ test('Übersicht: Zwischenüberschrift mit „---“ in einer Spalte', async () 
   await pressKey($('.colsec .tinput'), 'Enter');
   expect(order('fin').join() === 'Bald,K5', 'Umbenennen klappt nicht: ' + order('fin').join());
   await dblclick(colsec('Bald').querySelector('.dht'));
-  await click('.colsec .editdel');
+  await trash('.colsec .editdel');
   expect(order('fin').join() === 'K5', 'Löschen klappt nicht');
   await undoLast();
   expect(order('fin').join() === 'Bald,K5', 'Rückgängig bringt sie nicht zurück');

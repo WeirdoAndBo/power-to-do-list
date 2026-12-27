@@ -104,6 +104,12 @@ async function bereichActions(id) { await bereichEdit(id); await click('.cathead
 async function todoActionsOf(id) { await dblclick(titleOf(id)); await click('#npanel .npmenu'); }
 // Feld im Overlay ändern (gilt sofort)
 async function setField(sel, value) { const f = $(sel); f.value = value; f.dispatchEvent(new win.Event('input', { bubbles: true })); await sleep(30); }
+// Mülleimer antippen und im Popup „Löschen“ wählen (bei einer Themenkarte mit To-Dos: v = 'delall' oder 'delkeep')
+async function trash(sel, v = 'del') {
+ await click(sel);
+ if (!modalOpen() || !$('#modal.ask')) throw new Error('Mülleimer fragt nicht nach');
+ await click(`#modal [data-v="${v}"]`);
+}
 async function closeModal() { await click('#modal .mclose'); }
 // 1.15.0: Ein Overlay für alles. Akkordeon-Punkt öffnen, „Fertig“, „Abbrechen“, Knopf im Overlay, Auswahlmenü stellen
 async function ovSec(sec) {
@@ -863,7 +869,7 @@ test('Ins Backlog verschieben (⋯ im Bearbeitungsmodus eines einzelnen To-Dos) 
 });
 test('Löschen mit Rückgängig (Mülleimer im Bearbeitungsmodus)', async () => {
  await dblclick(titleOf('ex'));
- await click('.titem[data-id="ex"] .editdel');
+ await trash('.titem[data-id="ex"] .editdel');
  expect(!saved().tasks.ex, '„ex“ wurde nicht gelöscht');
  await click('#undo');
  expect(saved().tasks.ex, '„ex“ ist nach Rückgängig nicht zurück');
@@ -886,7 +892,7 @@ test('Löschen in „Heute geschafft“', async () => {
  if (modalOpen()) await click('#modal [data-v=""]');
  const row = $('#acc .drow [data-act="del"][data-id="k1"]');
  expect(row, 'Papierkorb in „Heute geschafft“ fehlt');
- await click(row);
+ await trash(row);
  expect(!saved().tasks.k1, '„k1“ wurde nicht gelöscht');
  await click('#undo');
  await zeige(true);
@@ -954,7 +960,7 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
  doc.execCommand = realExec;
  expect(modalOpen() && $('#modal .copyarea') && $('#modal .copyarea').value === 'Baumarkt\n- Magnete\n✓ Öl', 'Feld mit dem Listentext fehlt');
  await ovCancel();
- await click(`.titem[data-id="g8"] .ldel[data-i="${list[1].id}"]`);
+ await trash(`.titem[data-id="g8"] .ldel[data-i="${list[1].id}"]`);
  expect(saved().tasks.g8.list.length === 1, 'Punkt wurde nicht gelöscht');
  await dblclick('.titem[data-id="g8"] h3 .t');
  $('.titem[data-id="g8"] .tinput').value = 'Mails auf null bringen';
@@ -1240,7 +1246,7 @@ test('Sicherung speichern erzeugt eine gültige Datei', async () => {
 });
 test('Sicherung laden ersetzt die Liste (mit Rückgängig)', async () => {
  await dblclick(titleOf('ex'));
- await click('.titem[data-id="ex"] .editdel');
+ await trash('.titem[data-id="ex"] .editdel');
  await importText(backup);
  expect(modalOpen() && $('#modal').textContent.includes('Sicherung laden?'), 'Frage „Sicherung laden?“ kam nicht');
  await click('#modal [data-v="ok"]');
@@ -1621,9 +1627,9 @@ test('Tagesplan: Nicht Erledigtes übertragen oder entfernen', async () => {
 test('Mülleimer im Bearbeitungsfeld löscht das To-Do (mit Rückgängig)', async () => {
  await freshApp();
  await dblclick('.titem[data-id="g8"] h3 .t');
- const trash = $('.titem[data-id="g8"] h3 .t.editing .editdel');
- expect(trash, 'Mülleimer im Bearbeitungsfeld fehlt');
- await click(trash);
+ const button = $('.titem[data-id="g8"] h3 .t.editing .editdel');
+ expect(button, 'Mülleimer im Bearbeitungsfeld fehlt');
+ await trash(button);
  expect(!saved().tasks.g8, '„g8“ wurde nicht gelöscht');
  await click('#undo');
  expect(saved().tasks.g8 && saved().tasks.g8.t === 'Mails auf null bringen', '„g8“ ist nach Rückgängig nicht unverändert zurück');
@@ -1965,7 +1971,7 @@ test('Einmal tippen: + davor / danach / parallel legt an der richtigen Stelle an
 test('Glied aus der Mitte einer Kette löschen: die Kette schließt sich', async () => {
  const d1 = todos().find(t => t.t === 'Danach 1'), d2 = todos().find(t => t.t === 'Danach 2');
  await dblclick(titleOf(d1.id));
- await click(`.titem[data-id="${d1.id}"] .editdel`);
+ await trash(`.titem[data-id="${d1.id}"] .editdel`);
  // 1.8.5: „Danach 1“ wartete auf b und „Nebenher“ (Zusammenführung): das wartet jetzt „Danach 2“
  const p = todos().find(t => t.t === 'Nebenher');
  expect(!saved().tasks[d1.id] && [...saved().tasks[d2.id].needs].sort().join() === ['b', p.id].sort().join(), 'Kette ist nicht b (+ Nebenher) → Danach 2');
@@ -2103,7 +2109,7 @@ test('Paralleles To-Do macht keinen Kopf, benannt wird er in den Einstellungen; 
  expect(cardEl().querySelector('.chd .ht') && !cardEl().querySelector('.chd .check'), 'Kopf hat ein Kästchen, obwohl noch To-Dos offen sind');
  // Ein To-Do weg: bleibt mit Namen Themenkarte. Ohne Namen wird sie wieder ein normales To-Do.
  await dblclick(titleOf(other.id));
- await click(`.titem[data-id="${other.id}"] .editdel`);
+ await trash(`.titem[data-id="${other.id}"] .editdel`);
  expect(cardEl().querySelector('.chd') && saved().tasks[cardId].theme, 'Themenkarte mit Namen und einem To-Do ist keine Themenkarte mehr');
  await dblclick(cardEl().querySelector('.chd .t'));
  cardEl().querySelector('.chd .tinput').value = '';
@@ -2122,7 +2128,7 @@ test('Paralleles To-Do macht keinen Kopf, benannt wird er in den Einstellungen; 
  expect(!$('#modal [data-sec="dep"]'), 'Themenkarte hat einen Punkt „Freischaltung“');
  await ovCancel();
  await dblclick(cardEl().querySelector('.chd .t'));
- await click(cardEl().querySelector('.chd .editdel'));
+ await trash(cardEl().querySelector('.chd .editdel'), 'delall');
  expect(!saved().tasks[cardId] && !saved().tasks.g8, 'Karte wurde nicht gelöscht');
  await click('#undo');
  expect(saved().tasks.g8, 'Rückgängig holt die Karte nicht zurück');
@@ -2650,6 +2656,8 @@ test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async (
  const victim = titles()[0].closest('.titem').dataset.id;
  titles()[0].focus();
  await key('Delete', {}, titles()[0]);
+ expect(modalOpen() && saved().tasks[victim], 'Entf fragt nicht nach');
+ await click('#modal [data-v="del"]');
  expect(!saved().tasks[victim], 'Entf löscht nicht');
  await key('z', { ctrlKey: true });
  expect(saved().tasks[victim] && todoCount() === open, 'Strg+Z holt es nicht zurück');

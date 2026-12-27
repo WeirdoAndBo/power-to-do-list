@@ -451,7 +451,7 @@ document.addEventListener('click', event => {
   case 'closemenu': break;  // ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'today': toggleToday(id, button); break;
   case 'repskip': toggleRepeatSkip(id, button.dataset.day); break;
-  case 'del': deleteWithUndo(id); break;
+  case 'del': if (button.matches('[role=menuitem]')) deleteWithUndo(id); else askDelete(id); break;
   case 'cleardone': clearDone(button.dataset.cat, button.dataset.area); break;
   case 'rename':
    // Einmal tippen zeigt nur die „+“-Linien, Doppeltipp (Doppelklick) öffnet den Bearbeitungsmodus.
@@ -549,7 +549,7 @@ document.addEventListener('click', event => {
   case 'keys': closeKatMenu(); shortcutsDialog(); break;
   // Kopf einer Themenkarte: leer = gleich eingeben, sonst zeigt ein Tipp ihre Notiz und Doppeltipp bearbeitet
   case 'hren': if (button.classList.contains('tph')) startHeadEdit(id); else tapCardHead(button); break;
-  case 'carddel': deleteWithUndo(id); break;
+  case 'carddel': if (asksForTodos(getTask(id))) askDelete(id); else deleteWithUndo(id); break;
   case 'headoff': closeKatMenu(); switchHeadOff(id); break;
   case 'tset': itemOverlay(id); break;
   case 'tmark': itemOverlay(id, 'mark'); break;
@@ -693,7 +693,7 @@ const SHORTCUTS = [
  ['T', 'Für heute an oder aus'],
  ['→ ←', 'Kette oder Liste auf- und zuklappen'],
  ['Alt + ↑ ↓', 'To-Do auf der Karte nach oben / unten'],
- ['Entf', 'Löschen (mit Rückgängig)'],
+ ['Entf', 'Löschen (mit Rückfrage)'],
  ['Strg + Z', 'Rückgängig'],
  ['Kontextmenü-Taste', 'Menü des To-Dos (wie Rechtsklick)'],
  ['Esc', 'Menü, Popup oder Eingabe schließen'],
@@ -765,8 +765,7 @@ function todoKey(event, title) {
  }
  if (key === 'Delete') {
   const next = neighbour();
-  deleteWithUndo(id);
-  focusTodoTitle(next);
+  askDelete(id).then(gone => focusTodoTitle(gone ? next : id));
   return true;
  }
  if (key === 'ArrowRight' || key === 'ArrowLeft') {

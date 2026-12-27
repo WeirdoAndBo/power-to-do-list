@@ -318,10 +318,10 @@ function anleitungHtml() {
   + anlWay('Zurückholen', 'Unten in der Spalte „Erledigt“ aufklappen.', 'Den Haken des To-Dos noch einmal anklicken.'))),
 
  anlQ('Wie lösche ich ein To-Do?', anlFor(
-  anlWay('Schnell', 'Doppelt auf den Text tippen.', 'Auf den Papierkorb daneben tippen.')
+  anlWay('Schnell', 'Doppelt auf den Text tippen.', 'Auf den Papierkorb daneben tippen, dann „Löschen“.')
   + anlWay('Über die Einstellungen', ANL_SET_HANDY, 'Ganz unten „Löschen“, dann bestätigen.'),
-  anlWay('Schnell', 'Rechtsklick auf das To-Do → Löschen. Oder: To-Do ansteuern und Entf drücken.')
-  + anlWay('Im Bearbeitungsmodus', 'Doppelt auf den Text klicken.', 'Auf den Papierkorb daneben klicken.'))
+  anlWay('Schnell', 'Rechtsklick auf das To-Do → Löschen. Oder: To-Do ansteuern, Entf drücken und bestätigen.')
+  + anlWay('Im Bearbeitungsmodus', 'Doppelt auf den Text klicken.', 'Auf den Papierkorb daneben klicken, dann „Löschen“.'))
   + '<p>Aus Versehen gelöscht? Siehe „Wie mache ich etwas rückgängig?“.</p>'),
 
  anlQ('Wie mache ich etwas rückgängig?', anlFor(
@@ -421,8 +421,8 @@ function anleitungHtml() {
  anlQ('Wie hake ich ein ganzes Thema ab?', '<p>Sind alle To-Dos einer Themenkarte erledigt, bekommt ihr Kopf selbst einen Kreis. Antippen, und das ganze Thema ist erledigt.</p>'),
 
  anlQ('Wie lösche ich eine ganze Karte?', anlFor(
-  anlSteps('Den Kopf der Karte doppelt antippen.', 'Auf den Papierkorb daneben tippen.'),
-  anlSteps('Rechtsklick auf die Karte → Karte löschen.'))))
+  anlSteps('Den Kopf der Karte doppelt antippen.', 'Auf den Papierkorb daneben tippen.', 'Wählen: mit allen To-Dos löschen oder die To-Dos behalten.'),
+  anlSteps('Rechtsklick auf die Karte → Karte löschen …', 'Wählen: mit allen To-Dos löschen oder die To-Dos behalten.'))))
 
  + anlGrp('Fragen: Ketten und Reihenfolge',
  anlQ('Wie lege ich fest, dass ein To-Do erst nach einem anderen dran ist?', anlFor(

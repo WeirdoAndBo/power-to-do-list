@@ -590,8 +590,8 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   + (item.done ? '' : sortAccHtml(item))
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
-   asCard ? `Die Themenkarte${openTodos.length ? ` mit ${todosOf(item).length} To-Do${pluralS(todosOf(item).length)}` : ''} löschen?` : 'Dieses To-Do löschen?',
-   [['delok', 'Löschen', 'danger']], openSec === 'del');
+   asksForTodos(item) ? themeDeleteText(item) : asCard ? 'Die Themenkarte löschen?' : 'Dieses To-Do löschen?',
+   asksForTodos(item) ? THEME_DELETE_CHOICES.map(([act, label], i) => [act, label, i ? '' : 'danger']) : [['delall', 'Löschen', 'danger']], openSec === 'del');
  const html = ovShellHtml({ kind: kindNow, kindHtml: kindHtml + fokusHtml, inHtml, mainHtml, accHtml });
 
  // „In“: Bereich → Kategorie → Themenkarte → Zeitnah/Backlog/Erledigt
@@ -676,7 +676,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
    area.select();
    area.setSelectionRange(0, text.length);
   },
-  delok: () => ovClose('del')
+  delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep')
  };
  const onChange = (event, box) => {
   const name = event.target.name;
@@ -714,9 +714,9 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   showSort(box);
  });
  if (r.v === 'still') return;  // Seitenpanel ohne Änderung geschlossen
- if (r.v === 'del') {
+ if (r.v === 'delall' || r.v === 'delkeep') {
   ovDiscard(before);
-  deleteWithUndo(item.id);
+  deleteWithUndo(item.id, r.v === 'delkeep');
   return;
  }
  // „Fokus starten“: Änderungen übernehmen wie mit „Fertig“, danach den Fokus öffnen
