@@ -311,12 +311,13 @@ function syncNotizpanel(wait = 0) {
   const sel = `[data-id="${CSS.escape(notizId)}"]`;
   const editing = document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
   const card = notizCard === notizId && (notizKat(notizId) ? notizItem() : document.querySelector(`#acc .tc${sel} > .chd`));
-  if (!notizZiel(notizId) || !(lines || editing || card || notizTyping() || inSeite())) closeNotizpanel();
+  if (!notizZiel(notizId) || !(lines || editing || card || notizTyping() || seiteFest === notizId)) closeNotizpanel();
   else markNotizItem();
  }, wait);
 }
 function closeNotizpanel() {
  closeSeite();  // 19
+ seiteFest = null;
  blendNotiz();
  finishNotiz();
  notizId = null;

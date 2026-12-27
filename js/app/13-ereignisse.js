@@ -798,7 +798,7 @@ function shortcutKeys(event) {
  if (mod || event.altKey) return;
  const pressView = view => document.querySelector(`.wrap>.switch [data-view="${view}"]`)?.click();
  switch (event.key) {
-  case 'Escape': if (hidePlusLines() || hideCardNotiz()) event.preventDefault(); break;
+  case 'Escape': if ([hidePlusLines(), hideCardNotiz(), releaseSeite()].some(Boolean)) event.preventDefault(); break;
   case 'n': case 'N': {
    // Desktop-Übersicht: öffnet die Eingaben des runden „+“-Knopfs
    if ($('#fab') && getComputedStyle($('#fab')).display !== 'none') { event.preventDefault(); setFabOpen(true); break; }

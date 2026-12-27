@@ -612,6 +612,11 @@ function startKategorieRename(bereichId, kategorieId) {
 function startRename(titleEl) {
  const task = getTask(titleEl.dataset.id);
  if (!task || titleEl.querySelector('.tinput')) return;
+ if (saveSeiteFirst(() => {
+  const mirror = titleEl.closest('.titem.mirror') ? '.mirror' : ':not(.mirror)';
+  const again = titleEl.isConnected ? titleEl : document.querySelector(`#acc .titem${mirror}[data-id="${CSS.escape(task.id)}"] .t[data-act="rename"]`);
+  if (again) startRename(again);
+ })) return;
  hidePlusLines();
  const item = titleEl.closest('.titem');
  const withPanel = item && cardOf(task) && !item.closest('.rnext');
@@ -710,6 +715,8 @@ function showPlusLines(item, titleEl) {
  };
  if (inBibliothek(task)) { item.before(line('before', 'Eintrag darüber')); item.after(line('after', 'Eintrag darunter')); }
  else { item.before(line('before', 'To-Do davor')); item.after(line('after', 'To-Do danach'), line('parallel', 'To-Do parallel')); }
+ // Am Desktop nur die Linien, das Seitenpanel kommt erst mit dem Doppelklick (19)
+ if (seiteWanted()) { if (notizId) closeNotizpanel(); return; }
  openNotizpanel(task.id, item.style.getPropertyValue('--c'));
 }
 // Tipp woanders hin: Linien weg. Erst nach kurzer Wartezeit, damit beim Doppeltippen nichts unter dem Finger wegrutscht.
@@ -722,6 +729,7 @@ document.addEventListener('click', event => {
 // Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
 // Daneben der Mülleimer (ganze Karte löschen), das Menü ⋯ der Karte (auch „Kopf der Karte“ ausschalten) steht unten im Notizpanel.
 function startHeadEdit(cardId) {
+ if (saveSeiteFirst(() => startHeadEdit(cardId))) return;
  const card = getTask(cardId);
  const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
  if (!isCard(card) || !cardEl) return;
