@@ -128,7 +128,11 @@
 /* Abgehakt, kommt aber wieder (doneUntilNext): bleibt abgehakt stehen, Text grau, darunter „Wieder morgen“ */
 .titem.tdone>.trow>.ttext h3{color:var(--mute);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mute) 60%,transparent)}
 /* Kleiner Bearbeitungsmodus (Doppeltipp): Text, Stift, Mülleimer; darüber/darunter die „+“-Linien */
-.titem.editing>.trow{background:color-mix(in srgb,var(--c) 8%,var(--card))}
+.titem.editing>.trow{--edit:color-mix(in srgb,var(--c) 8%,var(--card));background:var(--edit)}
+/* Die Tönung der ersten und letzten Zeile reicht bis an den Kartenrand (3px Innenabstand von .tlist), ohne hellen Streifen */
+.titem.editing:nth-child(1 of .titem)>.trow{box-shadow:0 -3px var(--edit)}
+.titem.editing:nth-last-child(1 of .titem)>.trow:last-child{box-shadow:0 3px var(--edit)}
+.titem.editing:nth-child(1 of .titem):nth-last-child(1 of .titem)>.trow:last-child{box-shadow:0 -3px var(--edit),0 3px var(--edit)}
 /* Pfeil mit Anzahl der wartenden To-Dos */
 .fcount{display:inline-flex;align-items:center;gap:0;margin-left:3px;vertical-align:-1px;font-size:11.5px;font-weight:600;line-height:1;color:var(--mute);opacity:.75;cursor:pointer;white-space:nowrap;border-radius:6px}
 .fcount svg{width:13px;height:13px;transition:transform .2s}
