@@ -373,7 +373,7 @@ function arrowTap(bereichId) {
 }
 const HEAD_TAP_MS = 320;
 // Gesten, überall gleich: Doppeltipp (Doppelklick) auf einen Text = bearbeiten. Einmal tippen wirkt nur auf sichtbare
-// Knöpfe, Felder und Menüpunkte, auf dem Text eines To-Dos zeigt es die „+“-Linien (tapTodoText) und die Notiz, auf dem Kopf einer Themenkarte deren Notiz (tapCardHead). Lange drücken = anheben und ziehen, auf Pfeil-Knöpfen die Übersicht aller Spalten.
+// Knöpfe, Felder und Menüpunkte, auf dem Text eines To-Dos zeigt es die „+“-Linien (tapTodoText) und die Notiz, auf dem Kopf einer Themenkarte am Handy deren Notiz (tapCardHead). Lange drücken = anheben und ziehen, auf Pfeil-Knöpfen die Übersicht aller Spalten.
 // secondTap: true beim zweiten Antippen desselben Textes (To-Do, Listenpunkt, Kopf …) kurz hintereinander.
 const DOUBLE_TAP_MS = 450;
 let lastTap = { key: '', at: 0 };
@@ -425,14 +425,13 @@ document.addEventListener('click', event => {
  // den Namen = „Bereich bearbeiten“ (wie Doppeltipp am Handy). Ins Eingabefeld klicken tut nichts.
  const deskBar = event.target.closest('#acc .catbar:not(.new)');
  if (deskBar && event.target.closest('.catbar > b')) { headTap(deskBar.dataset.cat); return; }
- // Kopf einer Kategorie-Spalte: Doppeltipp = umbenennen an Ort und Stelle, am Desktop zeigt ein Klick das Seitenpanel (tapKatHead)
+ // Kopf einer Kategorie-Spalte: Doppeltipp = umbenennen an Ort und Stelle, am Desktop kommt dazu das Seitenpanel
  const colHead = event.target.closest('.cat .col > .colhead');
  if (colHead && !button) {
   const h2 = colHead.querySelector('h2');
   const section = colHead.closest('.cat');
   if (h2 && section && !h2.querySelector('.renin') && getBereich(section.dataset.cat)?.subs.length) {
-   const place = [section.dataset.cat, colHead.closest('.col').dataset.area];
-   if (secondTap(h2)) startKategorieRename(...place); else tapKatHead(...place);
+   if (secondTap(h2)) startKategorieRename(section.dataset.cat, colHead.closest('.col').dataset.area, true);
   }
   return;
  }
@@ -547,7 +546,7 @@ document.addEventListener('click', event => {
   case 'ttoday': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
   case 'todayday': toggleToday(id, document.querySelector(`#acc [data-act="today"][data-id="${CSS.escape(id)}"]`), button.dataset.day); break;
   case 'keys': closeKatMenu(); shortcutsDialog(); break;
-  // Kopf einer Themenkarte: leer = gleich eingeben, sonst zeigt ein Tipp ihre Notiz und Doppeltipp bearbeitet
+  // Kopf einer Themenkarte: leer = gleich eingeben, sonst zeigt ein Tipp am Handy ihre Notiz und Doppeltipp bearbeitet
   case 'hren': if (button.classList.contains('tph')) startHeadEdit(id); else tapCardHead(button); break;
   case 'carddel': if (asksForTodos(getTask(id))) askDelete(id); else deleteWithUndo(id); break;
   case 'headoff': closeKatMenu(); switchHeadOff(id); break;

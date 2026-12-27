@@ -14,7 +14,7 @@
    ⋯ steht dann wieder neben dem Textfeld, wenn startRename und startHeadEdit (07) editInPlace ein menu mitgeben. */
 const NOTIZ_CLOSE_MS = 300;  // nach dem Schreiben kurz warten, damit unter dem Finger nichts wegrutscht
 let notizId = null;          // To-Do, dessen Notiz das Panel zeigt (null = zu)
-let notizCard = null;        // Themenkarte (oder am Desktop Kategorie), die nach einem Tipp auf ihren Kopf offen ist
+let notizCard = null;        // Themenkarte, die nach einem Tipp auf ihren Kopf offen ist (nur am Handy)
 let notizCardTimer = null;
 let notizStart = null;       // { note, before } beim Hineintippen, für Escape und „Rückgängig“
 let notizSaveTimer = null;
@@ -76,8 +76,6 @@ function buildNotizpanel() {
  panel.addEventListener('click', event => {
   if (lateTap) {
    lateTap = false;
-   const kat = notizKat(notizCard);
-   if (kat) { startKategorieRename(kat.bereich.id, kat.kategorie.id); return; }
    if (notizCard) { startHeadEdit(notizCard); return; }
    const title = notizItem()?.querySelector('.t[data-act="rename"]');
    if (title) startRename(title);
@@ -187,6 +185,7 @@ function openNotizMenu() {
  $('#modal .box')?.classList.add('npauf');
 }
 /* Kopf einer Themenkarte: ein Tipp (auch neben den Text) zeigt ihre Notiz, noch einer schließt sie, Doppeltipp bearbeitet.
+   Am Desktop kommt das Seitenpanel (19) erst mit dem Doppelklick, ein Klick schließt es nur (releaseSeite).
    Knöpfe im Kopf (Kreis, Pfeil, Planungsschalter) und ein leerer Kopf gehören nicht dazu. */
 function cardHeadText(target) {
  const head = target.closest?.('#acc .tc > .chd:not(.editing)');
@@ -197,7 +196,7 @@ function tapCardHead(titleEl) {
  clearTimeout(notizCardTimer);
  const id = titleEl.dataset.id;
  if (secondTap(titleEl)) { startHeadEdit(id); return; }
- if (linkTap) return;  // Tipp auf einen Weblink im Text öffnet nur ihn (13)
+ if (linkTap || seiteWanted()) return;  // Tipp auf einen Weblink im Text öffnet nur ihn (13)
  plusTapAt = Date.now();
  notizCardTimer = setTimeout(() => {
   if (!$('#modal').hidden || activeDrag || fokusOpen() || document.querySelector('#acc .editing')) return;
@@ -208,23 +207,6 @@ function tapCardHead(titleEl) {
   openNotizpanel(id, card.style.getPropertyValue('--c'));
  }, PLUS_TAP_MS);
 }
-// Kopf einer Kategorie, nur am Desktop: ein Klick zeigt ihre Einstellungen im Seitenpanel (19), noch einer schließt es
-function tapKatHead(bereichId, kategorieId) {
- clearTimeout(notizCardTimer);
- if (!seiteWanted()) return;
- const id = katKey(bereichId, kategorieId);
- plusTapAt = Date.now();
- notizCardTimer = setTimeout(() => {
-  if (!$('#modal').hidden || activeDrag || fokusOpen() || document.querySelector('#acc :is(.editing, .renaming)')) return;
-  if (notizCard === id) { hideCardNotiz(); return; }
-  const kat = notizKat(id);
-  if (!kat) return;
-  notizCard = id;
-  openNotizpanel(id, kat.bereich.color);
- }, PLUS_TAP_MS);
-}
-// Klick auf den Kopf der Kategorie, die gerade offen ist: Ob er schließt oder bearbeitet, entscheidet tapKatHead
-const onOpenKatHead = target => !!notizKat(notizCard) && !!notizItem()?.contains(target);
 // true = die Notiz einer Themenkarte war offen
 function hideCardNotiz() {
  clearTimeout(notizCardTimer);
@@ -235,7 +217,7 @@ function hideCardNotiz() {
 }
 // Tipp woanders hin. Etwas später als ein Tipp auf ein anderes To-Do wirkt, dann wechselt das Panel nur den Inhalt.
 document.addEventListener('click', event => {
- if (event.target.closest?.('.npanel') || cardHeadText(event.target) || onOpenKatHead(event.target)) return;
+ if (event.target.closest?.('.npanel') || cardHeadText(event.target)) return;
  clearTimeout(notizCardTimer);
  if (!notizCard) return;
  notizCard = null;
@@ -309,8 +291,8 @@ function syncNotizpanel(wait = 0) {
   if (!notizId) return;
   const lines = plusOpen && plusOpen.id === notizId;
   const sel = `[data-id="${CSS.escape(notizId)}"]`;
-  const editing = document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
-  const card = notizCard === notizId && (notizKat(notizId) ? notizItem() : document.querySelector(`#acc .tc${sel} > .chd`));
+  const editing = notizKat(notizId) ? notizItem()?.querySelector('.renaming') : document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
+  const card = notizCard === notizId && document.querySelector(`#acc .tc${sel} > .chd`);
   if (!notizZiel(notizId) || !(lines || editing || card || notizTyping() || seiteFest === notizId)) closeNotizpanel();
   else markNotizItem();
  }, wait);

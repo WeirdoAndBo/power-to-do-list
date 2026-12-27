@@ -31,13 +31,16 @@ async function mitSeite(width, run) {
   await freshApp();
  }
 }
-test('Seitenpanel: Doppelklick (Themenkarte: Klick) zeigt rechts über die volle Höhe Notiz und Einstellungen, die Liste bleibt daneben', async () => {
+test('Seitenpanel: Doppelklick auf To-Do oder Themenkarte zeigt rechts über die volle Höhe Notiz und Einstellungen, die Liste bleibt daneben', async () => {
  for (const width of ['1400px', '1000px', '640px']) await mitSeite(width, async () => {
   win.eval(`getTask('K5').t = 'Buchhaltung'; getTask('b').note = 'Meine Notiz'; save(); render()`);
   const vorher = win.eval('snapshot()');
-  for (const [was, ziel] of [['To-Do', () => titleOf('b')], ['Themenkarte', () => $('#acc .tc[data-id="K5"] .chd .t')]]) {
+  for (const [was, ziel] of [['To-Do', () => titleOf('b')], ['Themenkarte', () => $('#acc .tc[data-id="K5"] .chd .t') || $('#acc .tc[data-id="K5"] .chd')]]) {
    const wo = `${was}, ${width}`;
-   await (was === 'To-Do' ? seiteAuf : plusLinien)(ziel());
+   await plusLinien(ziel());
+   expect(!$('#npanel.on') && !$('#acc .tinput'), `Ein einfacher Klick öffnet etwas (${wo})`);
+   await seiteAuf(ziel());
+   expect($('#acc .tinput') === doc.activeElement, `Der Text lässt sich nicht gleich bearbeiten (${wo})`);
    await sleep(250);
    expect(seiteOffen() && !modalOpen(), `Seitenpanel fehlt (${wo})`);
    const p = $('#npanel').getBoundingClientRect(), W = win.innerWidth;

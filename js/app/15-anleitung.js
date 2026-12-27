@@ -264,8 +264,8 @@ function anleitungHtml() {
 
  anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
   <ul>
-   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy dazu unten die Notiz mit dem Menü ⋯ für alle Einstellungen. Auf dem Kopf einer Themenkarte zeigt es die Notiz, am Desktop rechts zusammen mit allen Einstellungen, genauso auf dem Kopf einer Spalte. Bei To-Dos kommen sie am Desktop mit dem Doppelklick. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
-   <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy dazu unten die Notiz mit dem Menü ⋯ für alle Einstellungen. Auf dem Kopf einer Themenkarte zeigt es am Handy die Notiz. Am Desktop kommen Notiz und Einstellungen erst mit dem Doppelklick. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
+   <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen. Am Desktop kommen bei To-Dos, Themenkarten und Kategorien rechts gleich alle Einstellungen dazu.</li>
    <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ einer Eingabe, ob das To-Do oben oder unten eingefügt wird. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
   <p>Mit der Maus ist es genauso: Klick, Doppelklick, und zum Ziehen gleich mit gedrückter Taste bewegen. Der Rechtsklick öffnet zusätzlich ein Menü.</p>`))
@@ -526,18 +526,18 @@ function anleitungHtml() {
 
  anlQ('Wie ändere ich Symbol oder Beschreibung einer Kategorie?', anlFor(
   anlSteps('Den Spaltenkopf doppelt antippen, dann ⋯.', 'Für das Symbol auf den Knopf links neben dem Namen tippen. Die Beschreibung steht darunter.', 'Fertig.'),
-  anlSteps('Einmal auf den Spaltenkopf klicken, die Einstellungen kommen rechts herein.', 'Für das Symbol auf den Knopf links neben dem Namen klicken. Die Beschreibung steht darunter.', 'Fertig.'))),
+  anlSteps('Doppelt auf den Spaltenkopf klicken, die Einstellungen kommen rechts herein.', 'Für das Symbol auf den Knopf links neben dem Namen klicken. Die Beschreibung steht darunter.', 'Fertig.'))),
 
  anlQ('Wie ändere ich die Reihenfolge der Kategorien oder verschiebe eine in einen anderen Bereich?', anlFor(
   anlWay('Ziehen', 'Eine Spalte am Kopf festhalten.', 'Zur Seite ziehen, loslassen.')
   + anlWay('Über die Einstellungen', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Oben Bereich und Position wählen, Fertig.'),
   anlWay('Ziehen', 'Den Spaltenkopf (am Griff links) mit gedrückter Maustaste zur Seite ziehen.')
-  + anlWay('Über die Einstellungen', 'Einmal auf den Spaltenkopf klicken.', 'Rechts Bereich und Position wählen, Fertig.'))
+  + anlWay('Über die Einstellungen', 'Doppelt auf den Spaltenkopf klicken.', 'Rechts Bereich und Position wählen, Fertig.'))
   + '<p>Die Sammlung gehört fest zu ihrem Bereich.</p>'),
 
  anlQ('Wie kopiere oder lösche ich eine Kategorie?', anlFor(
   anlSteps('Spaltenkopf doppelt antippen.', 'Zum Löschen den Papierkorb antippen. Zum Kopieren ⋯ und dann „Kategorie duplizieren“.'),
-  anlSteps('Einmal auf den Spaltenkopf klicken oder Rechtsklick darauf.', '„Kategorie duplizieren“ oder „Kategorie löschen“ wählen.'))),
+  anlSteps('Doppelt auf den Spaltenkopf klicken oder Rechtsklick darauf.', '„Kategorie duplizieren“ oder „Kategorie löschen“ wählen.'))),
 
  anlQ('Wie blende ich die Sammlung aus oder wieder ein?', anlFor(
   anlSteps('Den Namen des Bereichs doppelt antippen, dann ⋯.', '„Sammlung ausblenden“ oder „Sammlung einblenden“ antippen.'),
@@ -547,15 +547,15 @@ function anleitungHtml() {
  anlQ('Wie sammle ich Infos zum Nachschlagen?', `<p>Mit der <b>Bibliothek</b>. Du schaltest sie für eine ganze Kategorie oder für eine einzelne Themenkarte ein. Was darin liegt, hat kein Kästchen und kommt nicht in den Tagesplan. Nur Listen behalten ihre Kästchen: Ihre Punkte kannst du weiter abhaken oder anhaken. Du erkennst sie am Buchrücken links mit dem kleinen Bücherstapel.</p>` + anlFor(
   anlWay('Kategorie', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
   + anlWay('Themenkarte', 'Den Kopf der Karte antippen, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'),
-  anlWay('Kategorie', 'Einmal auf den Spaltenkopf klicken.', 'Rechts ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
-  + anlWay('Themenkarte', 'Den Kopf der Karte anklicken, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'))
+  anlWay('Kategorie', 'Doppelt auf den Spaltenkopf klicken.', 'Rechts ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
+  + anlWay('Themenkarte', 'Den Kopf der Karte doppelt anklicken.', 'Rechts ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'))
   + '<p>Bei einer neuen Kategorie wählst du die Art gleich beim Anlegen, an derselben Stelle. Zurückgestellt werden daraus wieder To-Dos. Die Sammlung kann keine Bibliothek sein.</p>'),
 
  anlQ('Wie sortiere ich eine Bibliothek alphabetisch?', anlFor(
   anlWay('Kategorie', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.')
   + anlWay('Themenkarte oder Liste', 'Den Kopf der Karte oder den Text der Liste antippen, dann unten ⋯.', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.'),
   anlWay('Kategorie', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.')
-  + anlWay('Themenkarte oder Liste', 'Den Kopf der Karte oder den Text der Liste anklicken, dann unten ⋯.', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.'))
+  + anlWay('Themenkarte oder Liste', 'Den Kopf der Karte oder den Text der Liste doppelt anklicken.', 'Rechts unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.'))
   + '<p>Neues sortiert sich von selbst ein. Zwischenüberschriften bleiben stehen, sortiert wird darunter. Wichtige Karten stehen weiter ganz oben. Mit „Von Hand“ gilt wieder deine eigene Reihenfolge.</p>'),
 
  anlQ('Wie räume ich Erledigtes weg?', anlSteps('Unten in der Spalte „Erledigt“ aufklappen.', 'Ganz unten darin „Erledigt leeren“ wählen und bestätigen.')
