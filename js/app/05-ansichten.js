@@ -278,9 +278,10 @@ function toggleListItem(taskId, itemId) {
  save();
  render();
 }
-function deleteListItem(taskId, itemId) {
+async function deleteListItem(taskId, itemId) {
+ const item = listItem(getTask(taskId), itemId);
+ if (!item || !await confirmDelete('Punkt löschen?', `„${esc(item.t)}“ wird aus der Liste gelöscht.`)) return;
  const task = getTask(taskId);
- if (!listItem(task, itemId)) return;
  undoSnapshot = snapshot();
  task.list = task.list.filter(item => item.id !== itemId);
  save();

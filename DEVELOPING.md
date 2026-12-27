@@ -145,7 +145,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `07-eingabe.js` | Eintragen und Bearbeiten: gemeinsamer Kern aller Eingabefelder, Menü am „+“, neue To-Dos auf einer Karte, Text an Ort und Stelle bearbeiten | `enterEntry`, `entryPrio`, `askBereich`, `createEntry`, `openKindMenu`, `colNewAdd`, `dayNewAdd`, `openTodoInsert`, `editInPlace`, `startRename`, `startHeadEdit`, `renameInPlace` |
 | `08-popups.js` | Popup und Hinweis, Rückgängig, Zurück-Taste, Popup „Neues To-Do“ | `modal`, `toast`, `undoLast`, `newTaskDialog`, `newTasksDialogMobile` |
 | `09-ziehen.js` | Ziehen mit Maus oder Finger: Grundgerüst und alle Stellen, an denen gezogen wird | `startDrag`, `dragTodo`, `dragCard`, `dragDayCard`, `dragListItem`, `dragColumn`, `dragBereich`, `dragTargetAt`, `dropGap` |
-| `10-ablaeufe.js` | Abhaken, Ketten auf- und zuklappen, neues To-Do mit Vorher-To-Dos, Löschen, Art eines To-Dos | `toggleDone`, `toggleFold`, `addTask`, `unlockAfter`, `deleteWithUndo`, `changeKind` |
+| `10-ablaeufe.js` | Abhaken, Ketten auf- und zuklappen, neues To-Do mit Vorher-To-Dos, Löschen, Art eines To-Dos | `toggleDone`, `toggleFold`, `addTask`, `unlockAfter`, `askDelete`, `confirmDelete`, `deleteWithUndo`, `changeKind` |
 | `11-overlay.js` | Das Overlay hinter ⋯ (To-Do, Karte, Bereich, Kategorie), Verschieben, Menü der App, Darstellung | `itemOverlay`, `bereichActions`, `kategorieActions`, `moveToPlace`, `dropCard`, `openAppMenu`, `applyTheme` |
 | `12-sicherung.js` | Kurzbefehle des App-Symbols, Einstellungen, Export und Import | `syncShortcuts`, `settingsDialog`, `exportData`, `readBackup`, `importFile` |
 | `13-ereignisse.js` | Verteilerstelle für Finger und Tasten, alle Klicks auf Knöpfe (`data-act`), Doppeltippen, Rechtsklick, Tastenkürzel | `VERTEILER`, der Klick-Empfänger mit dem großen `switch`, `toggleToday`, `toggleBereich`, `openContextMenu`, `todoKey` |
@@ -172,7 +172,7 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 
 **Rückgängig:** Vor einer Änderung `undoSnapshot = snapshot()` setzen, danach `toast('Text', true)` aufrufen. Der Knopf „Rückgängig“ stellt dann den alten Stand her.
 
-**Löschen:** geht überall mit dem Papierkorb (`data-act="del"` → `deleteWithUndo`): auf Karten, in „Erledigt“, in „Heute geschafft“ und „Danach dran“. In der Übersicht ist dafür in den Zeilen kein Platz; dort über Tippen auf den Titel → „Bearbeiten“ → „Löschen“. Vorher-To-Dos, die danach zu nichts mehr gehören, verschwinden mit (`deleteTask`).
+**Löschen:** Der Papierkorb und die Taste Entf fragen immer erst mit einem kleinen Popup nach: `askDelete(id)` für To-Dos, Listen und Themenkarten, `confirmDelete(titel, text)` für alles andere (Listenpunkte, Abschnitte). Eine Themenkarte mit To-Dos fragt, ob sie mitgelöscht werden oder bleiben (`deleteThemeKeepTodos`), auch in den Einstellungen und im Rechtsklick-Menü. Bereiche und Kategorien fragen in ihren Einstellungen (`deleteBereich`, `deleteKategorie`). `deleteWithUndo` löscht ohne Frage, für „Löschen“ im Menü und in den Einstellungen. Ein neuer Papierkorb ruft nie direkt `deleteWithUndo` auf.
 
 **Sicherheit:** Texte, die Nutzer*innen eingeben, immer mit `esc(...)` ins HTML einsetzen, nie direkt. Wo Weblinks im Text antippbar sein sollen (To-Dos, Listenpunkte, Kartenthema, Notizen über `noteFieldHtml`), stattdessen `linkText(...)`: maskiert genauso und macht Adressen zu Links.
 

@@ -1,0 +1,2 @@
+stufe: neu
+- **Der Mülleimer fragt erst nach, ab {version}**: Egal, was du mit dem kleinen Mülleimer löschst (To-Do, Liste, Listenpunkt, Themenkarte, Abschnitt, Zwischenüberschrift, Erledigtes), vorher erscheint ein kleines Popup mit „Löschen“ und „Abbrechen“. Am Desktop fragt auch die Taste Entf nach. Nach „Abbrechen“ bearbeitest du einfach weiter. Liegen auf einer Themenkarte To-Dos, wählst du, ob sie mitgelöscht werden oder bleiben, auch in den Einstellungen der Karte. Bleiben sie, behalten sie ihre Ketten.

@@ -42,7 +42,7 @@ test('Tagesplan: Abschnitte mit „---“ und Abschnittssets', async () => {
   // Mülleimer steht erst im Bearbeitungsmodus: weg, Rückgängig: wieder da
   expect(!$('#daylist .dhead .del'), 'Mülleimer ist schon ohne Bearbeiten zu sehen');
   await dblclick('#daylist .dhead .dht');
-  await click('#daylist .dhead .editdel');
+  await trash('#daylist .dhead .editdel');
   expect(!(saved().dayHeads || []).length && !heads().length, 'Abschnitt lässt sich nicht löschen');
   await undoLast();
   expect(heads().join() === 'Früh', 'Rückgängig bringt den Abschnitt nicht zurück: ' + heads().join());

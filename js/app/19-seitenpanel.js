@@ -55,7 +55,7 @@ function onSeiteClick(event) {
   const open = act === 'acc' && head.getAttribute('aria-expanded') !== 'true';
   head.setAttribute('aria-expanded', open);
   head.nextElementSibling.hidden = !open;
- } else if (act === 'delok') endSeite('del');
+ } else if (act === 'delall' || act === 'delkeep') endSeite(act);
  else if (act === 'fokus') endSeite('fokus');
  else if (seite?.handlers[act]) {
   // Freischaltung und Markierungen ändern die Liste sofort: hier auch gleich speichern
@@ -79,7 +79,7 @@ function onSeiteKey(event) {
  if (event.target.dataset.enter) event.currentTarget.querySelector(event.target.dataset.enter)?.click();
  else endSeite('ok');
 }
-// Panel mit einem Knopf darin verlassen: '' = verwerfen, sonst wie im Overlay ('ok', 'del', 'fokus')
+// Panel mit einem Knopf darin verlassen: '' = verwerfen, sonst wie im Overlay ('ok', 'delall', 'delkeep', 'fokus')
 function endSeite(value) {
  if (value) { rebuildSeite(); seite?.close(value); } else seite?.close('still');
  leaveNotizpanel();

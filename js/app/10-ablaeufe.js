@@ -38,7 +38,7 @@ function cardMenuItemsHtml(card) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${card.id}">${label}</button>`;
  return (card.done ? '' : item('fokus', 'Fokus starten') + '<hr>') + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …') + item('tdue', 'Getimt einstellen …')
   + (canHideHead(card) ? '<hr>' + item('headoff', 'Kopf ausschalten') : '')
-  + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
+  + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen${asksForTodos(card) ? ' …' : ''}</button>`;
 }
 // Kette hinter einem To-Do auf- oder zuklappen (Pfeil mit der Anzahl hinter dem Text)
 function toggleFold(id) {
@@ -230,17 +230,74 @@ function unlockAfter(task, other) {
   hookTodo(task, card, 'parallel', end.id);
  }
 }
-// Löschen mit Hinweis und „Rückgängig“ (Papierkorb-Knopf)
-function deleteWithUndo(id) {
+/* ---------- Löschen ----------
+   Jeder Mülleimer und die Taste Entf fragen vorher mit einem kleinen Popup nach (confirmDelete, askDelete). Bereiche und
+   Kategorien fragen stattdessen in ihren Einstellungen (deleteBereich, deleteKategorie). Der Menüpunkt „Löschen“ und
+   die Einstellungen eines To-Dos brauchen das Popup nicht.
+   Alle geben true zurück, wenn gelöscht wurde. */
+async function confirmDelete(title, text) {
+ const r = await modal(`<h2>${title}</h2><p>${text}</p>`
+  + `<div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('del', 'Löschen', 'pri danger')}</div>`, { ask: true });
+ return r.v === 'del';
+}
+// Themenkarte mit To-Dos: Beim Löschen ist zu klären, was mit ihnen passiert
+const asksForTodos = task => isCard(task) && isTheme(task) && todosOf(task).length > 0;
+const themeName = card => hasHead(card) ? `Die Themenkarte „${esc(card.t)}“` : 'Die Themenkarte';
+const themeDeleteText = card => {
+ const n = todosOf(card).length;
+ return `${themeName(card)} wird gelöscht. Darin ${n === 1 ? 'liegt 1 To-Do' : `liegen ${n} To-Dos`}.`;
+};
+const THEME_DELETE_CHOICES = [['delall', 'Löschen inklusive aller To-Dos'], ['delkeep', 'Löschen und To-Dos behalten']];
+async function askDelete(id) {
+ const task = getTask(id);
+ if (!task) return false;
+ if (asksForTodos(task)) {
+  const [all, keep] = THEME_DELETE_CHOICES;
+  const r = await modal(`<h2>Themenkarte löschen?</h2><p>${themeDeleteText(task)}</p>`
+   + `<div class="btns stacked">${buttonHtml(all[0], all[1], 'danger')}${buttonHtml(keep[0], keep[1])}${buttonHtml('', 'Abbrechen', 'ghost')}</div>`, { ask: true });
+  if (!r.v) return false;
+  deleteWithUndo(id, r.v === 'delkeep');
+  return true;
+ }
+ const [title, text] = isCard(task) ? ['Themenkarte löschen?', `${themeName(task)} wird gelöscht.`]
+  : [isList(task) ? 'Liste löschen?' : inBibliothek(task) ? 'Eintrag löschen?' : 'To-Do löschen?', `„${esc(shownTitle(task))}“ wird gelöscht.`];
+ if (!await confirmDelete(title, text)) return false;
+ deleteWithUndo(id);
+ return true;
+}
+// Themenkarte löschen, ihre To-Dos bleiben am selben Ort. Was durch eine Kette verbunden ist, bleibt zusammen auf einer
+// Karte ohne Kopf, alles andere kommt je auf eine eigene. Wichtig und Markierungen der Karte gehen auf die To-Dos über.
+function deleteThemeKeepTodos(card) {
+ const groups = [];
+ todosOf(card).forEach(t => {
+  const linked = groups.filter(g => g.some(o => o.needs.includes(t.id) || t.needs.includes(o.id)));
+  if (!linked.length) { groups.push([t]); return; }
+  linked[0].push(...linked.slice(1).flat(), t);
+  linked.slice(1).forEach(g => groups.splice(groups.indexOf(g), 1));
+ });
+ groups.forEach((group, i) => {
+  const own = newCard({ cat: card.cat, area: card.area, backlog: !!card.backlog, prio: (card.prio || 0) - i * 0.01 });
+  group.sort(byOrd).forEach((t, ord) => {
+   t.in = own.id;
+   t.ord = ord;
+   if (t.todayBy === card.id) t.todayBy = null;
+   if (card.important) t.important = true;
+   if (Array.isArray(card.tags)) t.tags = [...new Set([...(t.tags || []), ...card.tags])];
+  });
+ });
+ deleteTask(card.id);
+}
+// Löschen mit Hinweis und „Rückgängig“, ohne Rückfrage. keepTodos = To-Dos einer Themenkarte behalten
+function deleteWithUndo(id, keepTodos = false) {
  const task = getTask(id);
  if (!task) return;
  undoSnapshot = snapshot();
  const label = isCard(task) ? cardLabel(task) : task.t;
  const count = isCard(task) ? todosOf(task).length : 0;
- deleteTask(id);
+ if (keepTodos) deleteThemeKeepTodos(task); else deleteTask(id);
  save();
  render();
- toast(isCard(task) ? `Karte „${esc(label)}“ gelöscht${count ? ` – mit ${count} To-Do${pluralS(count)}` : ''}.` : `„${esc(label)}“ gelöscht.`, true);
+ toast(isCard(task) ? `Karte „${esc(label)}“ gelöscht${keepTodos ? '. Die To-Dos sind noch da' : count ? ` – mit ${count} To-Do${pluralS(count)}` : ''}.` : `„${esc(label)}“ gelöscht.`, true);
 }
 // „Erledigt leeren“ unten im Kasten „Erledigt“ einer Spalte: löscht nach kurzer Frage alles Erledigte dieser
 // Spalte (nur dieser Kategorie), mit „Rückgängig“ im Hinweis.

@@ -138,8 +138,8 @@ function modal(html, { ask = false, sticky = false } = {}) {
   if (!ask) pinModalButtons(modalEl.querySelector('.box'));
   modalEl.hidden = false;
   modalEl.querySelector('.box').scrollTop = 0;
-  // Fokus aufs Popup selbst (nicht in ein Feld). Bei einer Frage auf den Hauptknopf, damit Enter antwortet.
-  if (ask && !isTouch()) (modalEl.querySelector('.btn.pri') || modalEl.querySelector('button'))?.focus();
+  // Fokus aufs Popup selbst (nicht in ein Feld). Bei einer Frage auf den Hauptknopf, damit Enter antwortet, ohne Hauptknopf auf „Abbrechen“.
+  if (ask && !isTouch()) (modalEl.querySelector('.btn.pri') || modalEl.querySelector('.btn[data-v=""]') || modalEl.querySelector('button'))?.focus();
   else modalEl.querySelector('.box').focus({ preventScroll: true });
 
   const close = value => {
