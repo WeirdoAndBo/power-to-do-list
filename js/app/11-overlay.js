@@ -97,8 +97,9 @@ const ovKindMenuHandler = (button, box) => ovKindMenuOpen(box, box.querySelector
 
 // Öffnet das Overlay. handlers: { [data-ov]: (button, box) => … } für die Knöpfe im Overlay, onChange(event, box).
 // Gibt { v, vals } zurück (v = 'ok' bei „Fertig“, sonst eine Aktion oder null/'' = verwerfen).
-async function ovRun(html, handlers = {}, onChange = null, setup = null) {
- const pending = modal(html, { sticky: true });
+// sticky = false: Ein Klick neben das Overlay schließt es.
+async function ovRun(html, handlers = {}, onChange = null, setup = null, sticky = true) {
+ const pending = modal(html, { sticky });
  const box = $('#modal .box');
  const listening = new AbortController();
  const only = { signal: listening.signal };
@@ -501,6 +502,18 @@ function bibSwitchHtml(on, inKategorie) {
 }
 const kindLabel = (kind, bib) => kind === 'theme' && bib ? { icon: ICON_BOOKS, name: 'Bibliothekskarte' } : { icon: KIND_ICONS[kind], name: KIND_NAMES[kind] };
 const KATEGORIE_ARTEN = { todo: { icon: KIND_ICONS.single, name: 'Kategorie: To-Do' }, bib: { icon: ICON_BOOKS, name: 'Kategorie: Bibliothek' } };
+// Auswahl der Kategorieart, gleich beim Anlegen (kategorieDialog) und in den Einstellungen (kategorieActions)
+const katartMenuHtml = current => ovKindMenuHtml({ name: 'katart', title: 'Art der Kategorie', current, label: KATEGORIE_ARTEN[current],
+ options: [['todo', 'To-Do', KIND_ICONS.single, 'Aufgaben zum Abhaken und Planen.'], ['bib', 'Bibliothek', ICON_BOOKS, BIB_TEXT]] });
+const katartHandlers = {
+ kindmenu: ovKindMenuHandler,
+ kindpick: (button, box) => {
+  ovKindSet(button, box);
+  ovKindLabel(box, KATEGORIE_ARTEN[button.dataset.kind]);
+  ovKindMenuOpen(box, false);
+  box.querySelector('.ovkbtn').focus();
+ }
+};
 
 /* ---- Overlay eines To-Dos oder einer Themenkarte ----
    openSec = Akkordeon-Punkt, der gleich offen ist ('mark', 'rep', 'dep', 'del'; vom Rechtsklick-Menü). */
@@ -780,9 +793,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
   + `<div class="ovsyms" hidden>${iconPickerHtml(kategorie.icon, bereich.color)}</div>`
   + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`;
  // Art der Kategorie: To-Do oder Bibliothek. Die Sammlung kann keine Bibliothek sein und hat deshalb kein Menü.
- const artNow = kategorie.bibliothek ? 'bib' : 'todo';
- const kindHtml = kategorie.inbox ? '' : ovKindMenuHtml({ name: 'katart', title: 'Art der Kategorie', current: artNow, label: KATEGORIE_ARTEN[artNow],
-  options: [['todo', 'To-Do', KIND_ICONS.single, 'Aufgaben zum Abhaken und Planen.'], ['bib', 'Bibliothek', ICON_BOOKS, BIB_TEXT]] });
+ const kindHtml = kategorie.inbox ? '' : katartMenuHtml(kategorie.bibliothek ? 'bib' : 'todo');
  const count = allTasks().filter(t => isIn(t, bereichId, kategorie.id)).length;
  const accHtml = ovAccHtml('dup', 'Kategorie duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diese Kategorie.</p><div class="ovqbtns">`
    + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup' })
@@ -794,13 +805,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  const html = ovShellHtml({ kind: 'kategorie', kindHtml, inHtml, inAfter, mainHtml, accHtml });
  const handlers = {
   ...ovPosHandlers,
-  kindmenu: ovKindMenuHandler,
-  kindpick: (button, box) => {
-   ovKindSet(button, box);
-   ovKindLabel(box, KATEGORIE_ARTEN[button.dataset.kind]);
-   ovKindMenuOpen(box, false);
-   box.querySelector('.ovkbtn').focus();
-  },
+  ...katartHandlers,
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
   dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
   new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), sammlung: () => ovClose('sammlung')
@@ -1262,7 +1267,7 @@ function setIcon(kategorie, icon) {
  else delete kategorie.icon;
  return kategorie;
 }
-// Kategorie anlegen (ohne kategorieId) oder ihre Einstellungen (mit kategorieId): Name und Symbol.
+// Kategorie anlegen (ohne kategorieId) oder ihre Einstellungen (mit kategorieId): Art, Name und Symbol.
 // Einstellungen gelten sofort (X schließt). Verschieben, Duplizieren und Löschen stehen im ⋯ der Kategorie.
 // afterId (Desktop): neue Kategorie direkt hinter dieser Kategorie einfügen (Plus zwischen den Spalten)
 async function kategorieDialog(bereichId, kategorieId, afterId) {
@@ -1274,14 +1279,16 @@ async function kategorieDialog(bereichId, kategorieId, afterId) {
  const firstHint = !bereich.subs.length && allTasks().some(t => isIn(t, bereichId))
   ? `<p class="prehint">Was schon in ${esc(bereich.name)} liegt, kommt erst mal in diese erste Kategorie.</p>`
   : '';
- const r = await modal(`<h2>Neue Kategorie</h2><p>in ${esc(bereich.name)}</p>
+ const r = await ovRun(`<div class="ov" data-kind="kategorie"><div class="ovkind">${katartMenuHtml('todo')}</div>
+  <h2>Neue Kategorie</h2><p>in ${esc(bereich.name)}</p>
   <label class="lbl" for="k-name">Name</label><input class="field" id="k-name" name="name" placeholder="z. B. Akquise" autocomplete="off" aria-label="Name">
-  <label class="lbl">Symbol</label>${iconPickerHtml('', bereich.color)}
+  <div class="ovsyms"><label class="lbl">Symbol</label>${iconPickerHtml('', bereich.color)}</div>
   ${firstHint}
-  <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div>`);
+  <div class="btns">${buttonHtml('ok', 'Anlegen', 'pri')}</div></div>`, katartHandlers, null, null, false);
  if (r.v !== 'ok' || !r.vals.name) return;
  undoSnapshot = snapshot();
  const neu = setIcon({ id: uid(), name: r.vals.name }, r.vals.icon);
+ if (r.vals.katart === 'bib') neu.bibliothek = true;
  const after = afterId ? bereich.subs.findIndex(k => k.id === afterId) : -1;
  if (after >= 0) bereich.subs.splice(after + 1, 0, neu);
  else bereich.subs.push(neu);
