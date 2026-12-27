@@ -9,20 +9,21 @@ test('Eingabefeld am Spaltenende steht in langen Spalten fest unten', async () =
  await loadApp();
  try {
   const col = area => $(`.col[data-area="${area}"]`);
+  const cards = () => col('fin').querySelector('.colkarten');
   const box = el => el.getBoundingClientRect();
   const field = () => col('fin').querySelector('.colnew');
   const atBottom = () => { const gap = box(col('fin')).bottom - box(field()).bottom; return gap >= 0 && gap < 20; };
-  expect(col('orga').querySelector(':scope > .list + .colnew'), 'Kurze Spalte: Feld steht nicht direkt unter den Karten');
+  expect(col('orga').querySelector('.colkarten > .list + .colnew'), 'Kurze Spalte: Feld steht nicht direkt unter den Karten');
   expect(atBottom(), 'Lange Spalte: Feld steht oben gescrollt nicht am unteren Rand');
-  col('fin').scrollTop = 99999;
+  cards().scrollTop = 99999;
   expect(atBottom(), 'Lange Spalte: Feld steht ganz unten nicht am unteren Rand');
   expect(box(col('fin').querySelector('.zdone')).bottom <= box(col('fin').querySelector('.colfuss')).top + 1, 'Feld verdeckt das Ende der Spalte');
-  col('fin').scrollTop = 0;
+  cards().scrollTop = 0;
   const input = field().querySelector('input');
   input.focus();
   input.value = 'Neu am Ende';
   await pressKey(input, 'Enter');
-  const last = () => [...col('fin').querySelectorAll(':scope > .list > .card')].at(-1);
+  const last = () => [...col('fin').querySelectorAll('.colkarten > .list > .card')].at(-1);
   expect(last().textContent.includes('Neu am Ende') && box(last()).bottom <= box(field()).top + 1, 'Neues To-Do ist nicht zu sehen');
   expect(atBottom() && doc.activeElement === field().querySelector('input'), 'Feld bleibt nach dem Eintragen nicht offen am unteren Rand');
   doc.activeElement.blur();
