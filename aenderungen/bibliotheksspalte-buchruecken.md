@@ -1,2 +1,0 @@
-stufe: fix
-- **Bibliotheksspalten farbig mit Buchrücken, ab {version}**: Eine Kategorie, die eine Bibliothek ist, hat jetzt dieselbe kräftige Farbe wie die anderen Spalten. Zu erkennen ist sie am Buchrücken links, in dem oben der Bücherstapel steht. Er ist eine Abstufung der Spaltenfarbe: bei dunklen Farben heller, bei hellen dunkler. Dadurch behält sie ihr eigenes Symbol vor dem Namen, und du kannst es auch bei „Bibliothek“ auswählen.
