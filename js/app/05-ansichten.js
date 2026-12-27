@@ -36,8 +36,9 @@ const ICON_REPEAT_RING = '<svg class="repsvg" viewBox="0 0 24 24" aria-hidden="t
  + '<path class="rarrows" d="M1.99 10.05A10.2 10.2 0 0 1 21.85 9.36M18.55 6.04L21.85 9.36L23.07 4.84M22.01 13.95A10.2 10.2 0 0 1 2.15 14.64M5.45 17.96L2.15 14.64L0.93 19.16"/></svg>';
 // Runder Abhak-Knopf
 // Ein wichtiges To-Do (task.important) hat einen signalroten Kreis (.imp)
-// In der Bibliothek (inBibliothek) steht statt des Knopfs nur ein Punkt
+// In der Bibliothek (inBibliothek) steht statt des Knopfs nur ein Punkt, bei Listen der Fortschrittsring als reine Anzeige
 const bibDotHtml = color => `<span class="bibdot" style="--c:${color}" aria-hidden="true"></span>`;
+const bibMarkHtml = (task, color) => isList(task) ? listRingHtml(task, color, listPoints(task).length, listPoints(task).filter(item => item.done).length, false) : bibDotHtml(color);
 function checkButtonHtml(task, color) {
  // Offene Listen haben statt des Kreises einen Fortschrittsring (listRingHtml)
  // Wiederholte Listen: Kontur wie beim wiederholten To-Do (zwei Pfeile), innen das Listensymbol
@@ -136,7 +137,7 @@ function titleHtml(task, noFold = false) {
  // (Dropdown-Chip), der die Punkte sofort auf- und zuklappt.
  // Im Chip steht vor dem Pfeil, wie viele Punkte erledigt sind (1/4)
  const listItems = listPoints(task);
- const count = `<small class="lcount">${inBibliothek(task) ? '' : listItems.filter(item => item.done).length + '/'}${listItems.length}</small>`;
+ const count = `<small class="lcount">${listItems.filter(item => item.done).length}/${listItems.length}</small>`;
  const chip = isList(task) && !noFold
   ? ` <button type="button" class="lfold lchip${task.listClosed ? '' : ' lopen'}" data-act="lfold" data-id="${task.id}" aria-expanded="${!task.listClosed}"`
    + ` aria-label="${esc(shownTitle(task))}: Punkte ${task.listClosed ? 'aufklappen' : 'zuklappen'}" title="${task.listClosed ? 'Punkte zeigen' : 'Punkte zuklappen'}">${listItems.length ? count : ''}${ICON_CHEVRON}</button>`
@@ -183,19 +184,18 @@ function toggleListAndChain(id) {
 // (toggleListFold). Optionales Feld task.listClosed (fehlt = offen); es wird wie alle Felder auf andere Geräte mitgenommen.
 function listHtml(task, color) {
  if (!isList(task) || task.listClosed) return '';
- const bib = inBibliothek(task);
- const pick = !bib && isPickList(task);
+ const pick = isPickList(task);
  // An- bzw. Abgehaktes gesammelt: feine Linie unter dem letzten angehakten bzw. über dem ersten abgehakten Punkt
  const shownItems = listShownOrder(task);
- const checked = !bib && listGathered(task) ? shownItems.filter(item => item.done && !isListHeading(item)) : [];
+ const checked = listGathered(task) ? shownItems.filter(item => item.done && !isListHeading(item)) : [];
  const sepAfter = pick ? (checked.length < shownItems.length ? checked.at(-1) : null) : null;
  const sepBefore = !pick && checked.length < shownItems.length ? checked[0] : null;
  const del = item => `<button class="mini del ldel" data-act="ldel" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} aus der Liste löschen" title="Löschen">${ICON_TRASH}</button></div>`;
  const itemsHtml = shownItems.map(item => isListHeading(item)
   ? `<div class="litem lhead" data-i="${item.id}">`
    + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="Zwischenüberschrift ${esc(headingText(item))} – Text bearbeiten (doppelt tippen)">${linkText(headingText(item))}</span>` + del(item)
-  : `<div class="litem${bib ? '' : item.done ? (pick ? ' lon' : ' ldone') : ''}${item === sepAfter ? ' lsep' : ''}${item === sepBefore ? ' lsepb' : ''}" data-i="${item.id}">`
-   + (bib ? bibDotHtml(color) : `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? (pick ? 'nicht mehr anhaken' : 'wieder öffnen') : (pick ? 'anhaken' : 'abhaken')}">${ICON_TICK}</button>`)
+  : `<div class="litem${item.done ? (pick ? ' lon' : ' ldone') : ''}${item === sepAfter ? ' lsep' : ''}${item === sepBefore ? ' lsepb' : ''}" data-i="${item.id}">`
+   + `<button class="lcheck" role="checkbox" aria-checked="${!!item.done}" data-act="lcheck" data-id="${task.id}" data-i="${item.id}" aria-label="${esc(item.t)} ${item.done ? (pick ? 'nicht mehr anhaken' : 'wieder öffnen') : (pick ? 'anhaken' : 'abhaken')}">${ICON_TICK}</button>`
    + `<span class="lt" data-act="lren" data-id="${task.id}" data-i="${item.id}" tabindex="0" role="button" title="Doppelt tippen: Text bearbeiten" aria-label="${esc(item.t)} – Text bearbeiten (doppelt tippen)">${linkText(item.t)}</span>` + del(item)).join('');
  const add = task.done ? '' : `<textarea class="tinput linput" rows="1" data-id="${task.id}" placeholder="+ Punkt" enterkeyhint="done" aria-label="Neuer Punkt in ${esc(shownTitle(task))}. Mit --- davor wird er eine Zwischenüberschrift" autocomplete="off"></textarea>`;
  return `<div class="llist" data-act="none" data-list="${task.id}"${pick ? ' data-mode="pick"' : ''} style="--c:${color}">${itemsHtml}${add}</div>`;
@@ -403,13 +403,13 @@ function todoItemHtml(task, color, o = {}) {
  task = asShown(task);
  const rails = o.rails || [];
  const bib = !task.done && inBibliothek(task);
- // Ein einzelner Eintrag auf seiner Karte braucht keinen Punkt davor (.solo)
- const solo = bib && !isTheme(cardOf(task)) && openTodosOf(cardOf(task)).length === 1;
- const cls = `${isWaiting(task) ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}${o.depth ? ' ind' : ''}${rails.length ? ' rails' : ''}${solo ? ' solo' : ''}`;
+ // Ein einzelner Eintrag auf seiner Karte braucht keinen Punkt davor, eine Liste behält ihren Ring
+ const solo = bib && !isList(task) && !isTheme(cardOf(task)) && openTodosOf(cardOf(task)).length === 1;
+ const cls = `${isWaiting(task) ? ' wait' : ''}${task.done ? ' tdone' : ''}${o.up ? ' lku' : ''}${o.down ? ' lkd' : ''}${o.mirror ? ' mirror' : ''}${o.depth ? ' ind' : ''}${rails.length ? ' rails' : ''}`;
  const railHtml = rails.map(([col, kind]) => `<i class="rl r${kind}" style="--r:${col}" aria-hidden="true"></i>`).join('');
  // In einer Liste unter dem To-Do laufen die Linien senkrecht weiter
  const list = rails.length ? listHtml(task, color).replace(/^<div class="llist"([^>]*)>/, m => m + rails.map(([col]) => `<i class="rl rfull" style="--r:${col}" aria-hidden="true"></i>`).join('')) : listHtml(task, color);
- return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${solo ? '' : bib ? bibDotHtml(color) : checkButtonHtml(task, color)}`
+ return `<div class="titem${cls}" data-id="${task.id}" style="--c:${color}${o.depth ? `;--d:${o.depth}` : ''}">${tagLinesHtml(task, 'tagl')}<div class="trow">${railHtml}${o.num || ''}${solo ? '' : bib ? bibMarkHtml(task, color) : checkButtonHtml(task, color)}`
   + `<div class="ttext" data-act="rename" data-id="${task.id}"><h3>${titleHtml(task, !!o.fold)}${o.fold || ''}</h3>${dueLabelHtml(task)}${o.headLabel || ''}</div>`
   + `${task.done || o.pack || bib ? '' : todaySwitchHtml(task)}${o.pack ? '' : fokusPlayFor(task, o)}</div>${list}</div>`;
 }
