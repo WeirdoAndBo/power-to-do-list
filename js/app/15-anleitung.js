@@ -311,6 +311,9 @@ function anleitungHtml() {
   anlWay('Schnell', 'Einmal auf den Text des To-Dos oder auf den Kopf einer Themenkarte tippen. Unten erscheint die Notiz oder „Notiz hinzufügen“.', 'Hineintippen, schreiben, Haken.') + anlSteps(ANL_SET_HANDY, 'Ins Feld „Notizen“ schreiben.', 'Fertig.'),
   anlSteps(ANL_SET_DESK + ' Im Menü: Einstellungen …', 'Ins Feld „Notizen“ schreiben.', 'Fertig.')
   + '<p>Ist das Feld zu klein, zieh es im Seitenpanel rechts an der Ecke unten größer. Diese Größe bleibt für dieses eine To-Do gemerkt.</p>')),
+ anlQ('Wie kopiere ich Text aus einer Notiz?', anlFor(
+  anlSteps('Einmal auf den Text des To-Dos oder den Kopf der Themenkarte tippen, damit unten die Notiz erscheint.', 'Lange auf den Text der Notiz drücken. Er wird markiert, ohne dass die Tastatur aufgeht.', 'Die Markierung bei Bedarf größer ziehen und „Kopieren“ wählen.'),
+  anlSteps(ANL_SET_DESK + ' Im Menü: Einstellungen …', 'Den Text im Feld „Notizen“ mit der Maus markieren.', 'Strg+C drücken (Mac: ⌘+C).'))),
 
  anlQ('Wie hake ich ein To-Do ab, und wie hole ich es zurück?', anlFor(
   anlWay('Abhaken', 'Den Kreis vor dem To-Do antippen. Es wandert nach „Erledigt“ unten in der Spalte.')

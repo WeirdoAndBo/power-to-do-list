@@ -135,11 +135,13 @@ function linkText(text, whole = false) {
  return html + esc(text.slice(end));
 }
 const hasLink = text => linkText(text) !== esc(text);
-// Notizfeld, in dem sich Weblinks antippen lassen. field = HTML des Textfelds (textarea), cls = seine Klassen. In einem
-// Textfeld kann kein Link stehen, darum zeigt .noteview den Text mit Links, solange welche darin sind und man nicht
-// schreibt (Klasse .shown). Bedienung in 13-ereignisse.js (editNote, showNoteLinks).
-const noteFieldHtml = (field, cls, text, wholeLinks = false) => `<div class="notebox${hasLink(text) ? ' shown' : ''}">${field}`
- + `<div class="${cls} noteview" tabindex="0" role="group" aria-label="Notiz mit Links, Enter bearbeitet">${linkText(text, wholeLinks)}</div></div>`;
+// Notizfeld, in dem sich Weblinks antippen lassen und dessen Text sich am Finger per Langtipp markieren und kopieren lässt. field = HTML des Textfelds (textarea), cls = seine Klassen. In einem
+// Textfeld kann kein Link stehen, und ein Langtipp darin öffnet gleich die Tastatur. Darum zeigt .noteview den Text,
+// solange man nicht schreibt (Klasse .shown): mit Links immer, ohne Links am Handy in Notizpanel und Fokus (noteAsText).
+// In den Einstellungen (.ovnote) bleibt das Textfeld. Bedienung in 13-ereignisse.js (editNote, showNoteLinks).
+const noteAsText = (text, cls) => hasLink(text) || !!text.trim() && !/\bovnote\b/.test(cls) && (isNarrow() || isTouch());
+const noteFieldHtml = (field, cls, text, wholeLinks = false) => `<div class="notebox${noteAsText(text, cls) ? ' shown' : ''}">${field}`
+ + `<div class="${cls} noteview" tabindex="0" role="group" aria-label="Notiz, Enter bearbeitet">${linkText(text, wholeLinks)}</div></div>`;
 // uid = neue zufällige ID, z. B. „k3j9x0a“
 const uid = () => Math.random().toString(36).slice(2, 9);
 // pluralS(3) = 's', pluralS(1) = '' – für „1 Vorher-To-Do“ / „3 Vorher-To-Dos“

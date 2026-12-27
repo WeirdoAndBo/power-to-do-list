@@ -208,13 +208,14 @@ test('Notizpanel: lange Notiz zeigt höchstens 13 Zeilen und scrollt mit sichtba
   const kurz = hoehe();
   await plusLinien(titleOf('b'));
   const zeilen = Array.from({ length: 40 }, (_, i) => 'Zeile ' + i).join('\n');
-  for (const [art, note, sel] of [['Text', zeilen, 'textarea'], ['mit Link', zeilen + '\nikea.de', '.noteview']]) {
+  for (const [art, note] of [['Text', zeilen], ['mit Link', zeilen + '\nikea.de'], ['beim Schreiben', zeilen]]) {
    await oeffne(note);
-   const feld = $('#npanel ' + sel);
+   const schreiben = art === 'beim Schreiben';
+   if (schreiben) await click('#npanel .noteview');
+   const feld = $('#npanel ' + (schreiben ? 'textarea' : '.noteview'));
    expect(hoehe() < win.innerHeight / 2 && hoehe() > kurz * 2 && feld.clientHeight <= 332 && (win.innerHeight < 800 || feld.clientHeight === 332), `Panel ist ${hoehe()} von ${win.innerHeight} hoch (${art})`);
    expect(feld.scrollHeight > feld.clientHeight && win.getComputedStyle(feld).scrollbarWidth !== 'none', `Feld scrollt nicht mit Balken (${art})`);
-   if (sel === 'textarea') {
-    feld.focus();
+   if (schreiben) {
     feld.scrollTop = 300;
     feld.dispatchEvent(new Event('input', { bubbles: true }));
     expect(feld.scrollTop === 300, 'Beim Tippen springt die Notiz: ' + feld.scrollTop);
@@ -300,7 +301,7 @@ test('Notizpanel zeigt Notizen bis 13 Zeilen ganz, erst ab der 14. scrollt es', 
     const note = [...Array.from({ length: n - 1 }, (_, i) => 'Zeile ' + (i + 1)), ende].join('\n');
     win.eval(`getTask('b').note = ${JSON.stringify(note)}; save(); render()`);
     await plusLinien(titleOf('b'));
-    const feld = $(ende === 'Ende' ? '#npanel textarea' : '#npanel .noteview');
+    const feld = $('#npanel .noteview');
     const zeilen = Math.min(n, 13);
     expect(feld.clientHeight === zeilen * 24 + 20, `${n} Zeilen (${ende}): Feld ist ${feld.clientHeight}px hoch`);
     expect((feld.scrollHeight > feld.clientHeight) === (n > 13), `${n} Zeilen (${ende}): scrollt falsch, ${feld.scrollHeight} in ${feld.clientHeight}`);
