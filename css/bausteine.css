@@ -248,7 +248,7 @@ span.check.ring:hover{background:transparent}
 /* Kleines Menü neben einem Knopf: alle Kategorien (Pfeil lange drücken) oder Farben (Punkt antippen) */
 .ctxmenu{position:fixed;z-index:35;min-width:190px;max-width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:6px;border-radius:16px;background:var(--card);box-shadow:0 12px 36px light-dark(rgb(0 0 0/.24),rgb(0 0 0/.6));display:grid;gap:2px;animation:menuin .12s ease-out;transform-origin:top right}
 @keyframes menuin{from{opacity:0;transform:scale(.96)}}
-.ctxmenu>button{display:flex;align-items:center;gap:4px;min-height:42px;padding:6px 12px;border-radius:10px;text-align:left;font-size:15px}
+.ctxmenu>button{display:flex;align-items:center;gap:4px;min-height:42px;padding:6px 12px;border-radius:10px;text-align:left;font-size:15px;overflow-wrap:anywhere;hyphens:auto;hyphenate-limit-chars:16 5 5}
 .ctxmenu>button:hover,.ctxmenu>button:focus-visible{background:var(--soft);outline:none}
 .ctxmenu>button[aria-current=true]{font-weight:700;background:color-mix(in srgb,var(--c) 14%,var(--card))}
 .ctxmenu>button small{margin-left:auto;padding-left:10px;font-size:12.5px;color:var(--mute)}
