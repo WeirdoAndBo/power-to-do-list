@@ -23,9 +23,21 @@ document.addEventListener('focusout', event => {
 });
 // Einträge im Menü ⋯ einer Karte (auch beim Rechtsklick auf die Karte)
 // wie das Akkordeon im Overlay der Themenkarte
+// Kopf einer Karte ausschalten. Eine leere Karte braucht ihren Kopf, sonst bliebe nichts von ihr übrig.
+const canHideHead = card => isTheme(card) && !card.done && todosOf(card).length > 0;
+function switchHeadOff(id) {
+ const card = getTask(id);
+ if (!isCard(card) || !canHideHead(card)) return;
+ undoSnapshot = snapshot();
+ headOff(card);
+ save();
+ render();
+ toast('Kopf ausgeschaltet. Wieder einschalten: in den Einstellungen jedes To-Dos der Karte.', true);
+}
 function cardMenuItemsHtml(card) {
  const item = (act, label) => `<button role="menuitem" data-act="${act}" data-id="${card.id}">${label}</button>`;
  return (card.done ? '' : item('fokus', 'Fokus starten') + '<hr>') + item('tset', 'Einstellungen …') + item('tmark', 'Markierung setzen …') + item('trep', 'Wiederkehren einstellen …') + item('tdue', 'Getimt einstellen …')
+  + (canHideHead(card) ? '<hr>' + item('headoff', 'Kopf ausschalten') : '')
   + `<hr><button role="menuitem" class="danger" data-act="carddel" data-id="${card.id}">Karte löschen</button>`;
 }
 // Kette hinter einem To-Do auf- oder zuklappen (Pfeil mit der Anzahl hinter dem Text)
@@ -326,6 +338,7 @@ function cardToSingle(card, only) {
  if (only.today && only.todayBy === card.id) only.todayBy = null;
  card.t = '';
  delete card.theme;
+ delete card.mehrere;
  delete card.closed;
 }
 function changeKind(id, kind) {
@@ -341,6 +354,7 @@ function changeKind(id, kind) {
    backlog: !!(old ? old.backlog : task.backlog), prio: (old ? old.prio : task.prio || 0) + 0.5 });
   card.t = shownTitle(task);
   card.theme = true;
+  delete card.kopfAus;
   passKindFields(task, card);
   const items = isList(task) ? task.list || [] : [];
   deleteTask(task.id);

@@ -1,5 +1,5 @@
-// „To-Do davor“ im Tagesplan macht aus einem Einzel-To-Do keine Themenkarte: Die beiden stehen als Paar (card.paar) auf
-// einer Karte ohne Kopf, verbunden als Kette.
+// „To-Do davor“ im Tagesplan macht aus einem Einzel-To-Do keine Themenkarte: Die beiden stehen auf
+// einer Karte ohne Kopf, verbunden als Kette. Auch mit weiteren To-Dos kommt kein Kopf von selbst.
 test('To-Do davor im Tagesplan macht keine Themenkarte', async () => {
  localStorage.setItem(KEY, JSON.stringify(fokusData()));
  await loadApp();
@@ -17,17 +17,17 @@ test('To-Do davor im Tagesplan macht keine Themenkarte', async () => {
  await zeige(false);
  const karte = () => $('#acc .tc[data-id="FU"]');
  expect(karte() && !karte().querySelector('.chd') && karte().querySelectorAll('.titem').length === 2, 'In der Übersicht stehen die beiden nicht auf einer Karte ohne Kopf');
- // In der Übersicht etwas Drittes dazu: wie immer eine Themenkarte
+ // In der Übersicht etwas Drittes dazu: weiter ohne Kopf
  await plusLinien(titleOf('u'));
  await click('.eline.eparallel');
  $('.tinsrow .tinput').value = 'Koffer packen';
  await pressKey($('.tinsrow .tinput'), 'Enter');
  await pressKey($('.tinsrow .tinput'), 'Escape');
  s = saved().tasks;
- expect(s.FU.theme && !s.FU.paar && karte().querySelector('.chd'), 'Mit einem dritten To-Do aus der Übersicht wird keine Themenkarte daraus');
+ expect(!s.FU.theme && karte().querySelectorAll('.titem').length === 3 && !karte().querySelector('.chd'), 'Mit einem dritten To-Do aus der Übersicht bekommt die Karte einen Kopf');
  await freshApp();
 });
-test('Drittes To-Do davor im Tagesplan macht eine Themenkarte', async () => {
+test('Drittes To-Do davor im Tagesplan macht auch keine Themenkarte', async () => {
  localStorage.setItem(KEY, JSON.stringify(fokusData()));
  await loadApp();
  await plusLinien('#daylist .titem[data-id="u"] .t');
@@ -39,11 +39,11 @@ test('Drittes To-Do davor im Tagesplan macht eine Themenkarte', async () => {
  await pressKey($('.tinsrow .tinput'), 'Escape');
  const s = saved().tasks;
  expect(Object.values(s).filter(t => t.in === 'FU').length === 3, 'Es stehen nicht drei To-Dos auf der Karte');
- expect(s.FU.theme && !s.FU.paar, 'Mit drei To-Dos wird keine Themenkarte daraus');
+ expect(!s.FU.theme, 'Mit drei To-Dos wird eine Themenkarte daraus');
  await freshApp();
 });
 // Ziehen nimmt nur das gezogene To-Do mit: eigene Karte, die Abhängigkeit löst sich
-test('Paar ohne Kopf: Ziehen in der Übersicht nimmt nur das gezogene To-Do mit', async () => {
+test('Zwei To-Dos ohne Kopf: Ziehen in der Übersicht nimmt nur das gezogene To-Do mit', async () => {
  const d = fokusData();
  d.tasks.FU.paar = true;
  d.tasks.u.ord = 1;

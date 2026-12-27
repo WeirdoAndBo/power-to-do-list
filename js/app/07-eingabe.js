@@ -399,6 +399,7 @@ function editInPlace(el, o) {
   el.append(b);
   return b;
  };
+ if (o.extra) button('mini linkbtn editpen edithead', o.extra.icon, o.extra.title, '', () => { commit(); render(); o.extra.run(); });
  if (o.menu) {
   const m = o.menu;
   button(m.cls || 'mini linkbtn editpen editdots', ICON_DOTS, m.title || 'Alle Aktionen', m.label, () => { commit(); render(); m.run(); })
@@ -615,7 +616,7 @@ document.addEventListener('click', event => {
  if (plusLines().length) plusTimer = setTimeout(hidePlusLines, PLUS_TAP_MS);
 }, true);
 // Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
-// Daneben ⋯ (Overlay der Karte) und Mülleimer (ganze Karte löschen).
+// Daneben das Auge (Kopf ausschalten), ⋯ (Overlay der Karte) und Mülleimer (ganze Karte löschen).
 function startHeadEdit(cardId) {
  const card = getTask(cardId);
  const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
@@ -630,6 +631,7 @@ function startHeadEdit(cardId) {
  editInPlace(head, {
   value: card.t || '', label: 'Kartenthema', placeholder: 'Kartenthema', empty: 'allow',
   save: text => { card.t = text; card.theme = true; },
+  extra: canHideHead(card) ? { run: () => switchHeadOff(cardId), title: 'Kopf ausschalten', icon: ICON_EYE_OFF } : null,
   menu: { run: () => itemOverlay(cardId), title: 'Menü der Karte' },
   trash: { run: () => deleteWithUndo(cardId), title: 'Ganze Karte löschen' }
  });
@@ -721,8 +723,6 @@ function openTodoInsert(cardId, kind, refId) {
   undoSnapshot = snapshot();
   const target = getTask(cardId);
   const task = insertTodo(text, target, kind, refId);
-  // Im Tagesplan vor ein Einzel-To-Do gesetzt: Die beiden bleiben ein Paar ohne Kopf (normalizeCards)
-  if (inHeute && kind === 'before' && !isTheme(target) && todosOf(target).length === 2) target.paar = true;
   if (inHeute) planInsertedLikeRef(task, getTask(refId), kind, getTask(cardEl.dataset.id));
   save();
   if (isList(task)) { render(); focusListInput(task.id); return; }

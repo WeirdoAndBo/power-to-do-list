@@ -361,7 +361,8 @@ function deleteMiniHtml(task) {
 // ⋯ vor dem Mülleimer öffnet die Einstellungen (itemOverlay), auch Doppeltipp auf den Text
 function doneRowHtml(task, color) {
  const card = cardOf(task);
- const label = card && hasHead(card) && card !== task ? `<small class="hlabel">${linkText(card.t)}</small>` : '';
+ const name = !card || card === task ? '' : hasHead(card) ? card.t : state.view === 'heute' ? belongsTo(task, card) : '';
+ const label = name ? `<small class="hlabel">${linkText(name)}</small>` : '';
  const menu = `<button class="mini dmenu" data-act="dmenu" data-id="${task.id}" aria-haspopup="dialog" aria-label="${esc(task.t)}: Einstellungen" title="Einstellungen">${ICON_DOTS}</button>`;
  return `<div class="drow dcard" style="--c:${color}">${checkButtonHtml(task, color)}<div class="dtext"><span class="dt" data-act="dren" data-id="${task.id}">${linkText(shownTitle(task))}</span>${label}</div>`
   + `${menu}${deleteMiniHtml(task)}</div>`;
@@ -510,16 +511,10 @@ function todoRowsHtml(shown, followers, color, collapse, between = null, withHea
     Hängen mehrere daran (Zusammenführung), sind diese Zweige leicht eingerückt: Vom Häkchen des wartenden To-Dos
     geht eine Linie senkrecht nach oben, von jedem Zweigende eine kurze Linie nach links an diese Linie.
     Gespiegelt wird pro Baum (auf der Karte: was am selben Ende hängt; im Tagesplan: die ganze Karte), nichts doppelt. */
- const rootOf = task => {
-  let t = task;
-  const seen = new Set([t]);
-  for (let next = chainNext(t); next && !next.done && !seen.has(next); next = chainNext(t)) { seen.add(next); t = next; }
-  return t.id;
- };
  const groups = new Map();
  const rows = [];
  shown.forEach((task, i) => {
-  const key = withHead ? 'plan' : rootOf(task);
+  const key = withHead ? 'plan' : chainEnd(task).id;
   if (!groups.has(key)) groups.set(key, new Set());
   const present = groups.get(key);
   mirrorIds(task, null, present).forEach(id => { rows.push({ task: getTask(id), mirror: true, key }); present.add(id); });
@@ -547,16 +542,23 @@ function todoRowsHtml(shown, followers, color, collapse, between = null, withHea
   });
  }).join('') + (between && shown.length ? between(order.filter(r => !r.mirror).at(-1).task) : '');
 }
-// „Heute“ zeigt unter dem To-Do ganz klein, in der Farbe des Bereichs, den Kopf seiner Karte (falls es einen gibt)
+// Wozu ein To-Do im Tagesplan gehört: Kopf seiner Karte, ohne Kopf das unterste To-Do seiner Kette ('' = es ist selbst das unterste)
+function belongsTo(task, card) {
+ if (hasHead(card)) return shownTitle(card);
+ const end = chainEnd(task);
+ return end === task ? '' : shownTitle(end);
+}
+// „Heute“ zeigt das ganz klein unter dem To-Do, in der Farbe des Bereichs
 function headLabelHtml(task, above) {
  const card = cardOf(task);
- if (!card || !hasHead(card) || (above && cardOf(above) === card)) return '';
- return `<small class="hlabel">${linkText(card.t)}</small>`;
+ const name = card && !(above && cardOf(above) === card) ? belongsTo(task, card) : '';
+ return name ? `<small class="hlabel">${linkText(name)}</small>` : '';
 }
 // Name der Karte unter jedem To-Do einer ganzen Themenkarte im Tagesplan. Doppelt tippen öffnet die Einstellungen der Karte.
 function packLabelHtml(task, pack) {
  if (cardOf(task) !== pack) return headLabelHtml(task, null);
- return `<small class="hlabel" data-act="dren" data-id="${pack.id}" title="Doppelt tippen: Einstellungen der Karte">${linkText(shownTitle(pack) || cardLabel(pack))}</small>`;
+ const name = belongsTo(task, pack);
+ return name ? `<small class="hlabel" data-act="dren" data-id="${pack.id}" title="Doppelt tippen: Einstellungen der Karte">${linkText(name)}</small>` : '';
 }
 // Rechts an einer ganzen Themenkarte im Tagesplan, in der Mitte ihrer Höhe: Planungsschalter und Play-Knopf für die ganze Karte
 function packSideHtml(card) {

@@ -125,6 +125,20 @@
 }
 .ov:not([data-kind=list]) .acc[data-sec=lmode]{display:none}
 
+/* Kopf der Karte: Schalter, beim To-Do darunter das Feld für den Namen */
+.ovkopf{margin-top:14px}
+.ovkopfsw{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.ovkopfsw span{flex:1;font-size:16px}
+.ovkopfsw small{display:block;margin-top:1px;font-size:13px;color:var(--mute)}
+.ovkopfsw input{position:absolute;opacity:0;pointer-events:none}
+.ovkopfsw i{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:color-mix(in srgb,var(--mute) 45%,transparent);transition:background .2s}
+.ovkopfsw i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .2s}
+.ovkopfsw input:checked+i{background:var(--acc)}
+.ovkopfsw input:checked+i::after{transform:translateX(18px)}
+.ovkopfsw input:focus-visible+i{outline:3px solid #5b8def}
+.ovkopf .field{margin-top:6px}
+.ovkopf .field[hidden],.ov[data-kind=theme] .ovkopf.vomtodo,.ov:not([data-kind=theme]) .ovkopf:not(.vomtodo){display:none}
+
 /* ---------- Auswahlzeilen und Einstellungen ----------
    Auswahlzeilen mit rundem Kreis hinten (.hset .srow): Einstellungen des Tagesplans, Wiederholen, Getimt.
    Gewählt zeigt nur der Kreis, ohne Hinterlegung. */

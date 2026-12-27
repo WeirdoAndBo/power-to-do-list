@@ -381,18 +381,23 @@ function anleitungHtml() {
 
  anlQ('Wie lege ich eine Themenkarte an?', anlFor(
   anlWay('Gleich als Themenkarte', 'Auf das „+“ vorne in der Eingabezeile tippen und „Themenkarte“ wählen.', 'Das Thema eintippen, Haken. Dann die To-Dos darunter eintragen.')
-  + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Dann wird es von selbst eine Themenkarte.')
-  + '<p>Hat die Karte keinen Namen und bleibt nach dem Löschen oder Herunterziehen nur ein To-Do übrig, wird es wieder ein normales To-Do.</p>'
+  + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Die beiden stehen dann auf einer Karte ohne Kopf.', 'In den Einstellungen eines der To-Dos „Kopf der Karte“ einschalten und einen Namen eintragen, Fertig.')
   + '<p>Ist die Karte noch leer, unten in der Karte auf die „+“-Linie tippen.</p>',
   anlWay('Gleich als Themenkarte', 'Auf das „+“ vorne im Eingabefeld klicken und „Themenkarte“ wählen.', 'Das Thema eintippen, Enter.')
   + anlWay('Kurzer Weg', 'Text eintippen und Umschalt + Enter drücken.')
-  + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Dann wird es von selbst eine Themenkarte.')
-  + '<p>Hat die Karte keinen Namen und bleibt nach dem Löschen oder Herunterziehen nur ein To-Do übrig, wird es wieder ein normales To-Do.</p>'
+  + anlWay('Aus einem To-Do', 'Ein zweites To-Do davor, danach oder parallel dazulegen. Die beiden stehen dann auf einer Karte ohne Kopf.', 'In den Einstellungen eines der To-Dos „Kopf der Karte“ einschalten und einen Namen eintragen, Fertig.')
   + '<p>Ist die Karte noch leer, unten in der Karte auf die „+“-Linie klicken.</p>')),
 
  anlQ('Wie gebe ich einer Karte eine Überschrift oder ändere sie?', anlFor(
-  anlSteps('Steht oben „Kartenthema“: einmal antippen. Gibt es schon eine Überschrift: doppelt antippen.', 'Eintippen oder ändern.', 'Daneben tippen. Das speichert.'),
-  anlSteps('Ins leere Feld oben auf der Karte klicken. Gibt es schon eine Überschrift: doppelt klicken.', 'Eintippen oder ändern, Enter.'))),
+  anlWay('Neu', 'Die Einstellungen eines beliebigen To-Dos der Karte öffnen (doppelt antippen, dann ⋯).', '„Kopf der Karte“ einschalten und den Namen eintragen, Fertig.')
+  + anlWay('Ändern', 'Die Überschrift doppelt antippen, ändern, daneben tippen.'),
+  anlWay('Neu', 'Rechtsklick auf ein beliebiges To-Do der Karte → Einstellungen …', '„Kopf der Karte“ einschalten und den Namen eintragen, Fertig.')
+  + anlWay('Ändern', 'Die Überschrift doppelt anklicken, ändern, Enter.'))),
+
+ anlQ('Wie schalte ich die Überschrift einer Karte aus?', anlFor(
+  anlSteps('Die Überschrift doppelt antippen.', 'Auf das durchgestrichene Auge daneben tippen.'),
+  anlSteps('Rechtsklick auf die Überschrift → Kopf ausschalten.'))
+  + '<p>Die To-Dos bleiben zusammen auf der Karte. Name, Notiz, Wiederholung, Datum und Markierung der Karte ruhen, bis du den Kopf in den Einstellungen eines ihrer To-Dos wieder einschaltest. Ohne Kopf steht im Tagesplan klein das unterste To-Do der Kette, damit du siehst, wozu ein To-Do gehört.</p>'),
 
  anlQ('Wie ändere ich die Art eines Eintrags?', anlFor(
   anlSteps(ANL_SET_HANDY, 'Oben die Art wählen: Einzel-To-Do, Liste oder Themenkarte.', 'Fertig.'),
