@@ -322,6 +322,7 @@ function toggleBereich(bereichId) {
   render();
   // Der geöffnete Bereich rastet oben an der Kopfleiste ein
   if (state.openCat === bereichId) deskScrollBereichToTop(bereichId);
+  else deskShowBereicheAfterClose(bereichId);
   return;
  }
  state.openCat = state.openCat === bereichId ? null : bereichId;
@@ -343,6 +344,15 @@ function deskScrollBereichToTop(bereichId) {
  const missing = y + innerHeight - document.documentElement.scrollHeight;
  if (missing > 0) acc.style.minHeight = (acc.offsetHeight + missing) + 'px';
  scrollTo({ top: y, behavior: state.anim ? 'smooth' : 'auto' });
+}
+// Desktop: Nach dem Zuklappen sind möglichst alle Bereiche zu sehen. Der leere Platz unten, der den Bereich beim
+// Aufklappen oben gehalten hat, fällt weg, dadurch rücken die Leisten von oben wieder ins Bild. Ist kein Bereich
+// mehr offen, geht es ganz nach oben, außer die eben zugeklappte Leiste wäre dann nicht zu sehen (sehr viele Bereiche).
+function deskShowBereicheAfterClose(bereichId) {
+ $('#acc').style.minHeight = '';
+ const bar = document.querySelector(`#acc>.catbar[data-cat="${CSS.escape(bereichId)}"]`);
+ if (!openBereichIds().length && bar && bar.getBoundingClientRect().bottom + scrollY <= innerHeight) scrollTo({ top: 0, behavior: 'instant' });
+ rememberScrollAnchor();
 }
 // Tipp auf den Kopf des offenen Bereichs. Einmal = zuklappen (nach kurzer Wartezeit), zweimal = bearbeiten.
 let headTapTimer = null;

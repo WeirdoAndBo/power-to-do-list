@@ -1170,7 +1170,8 @@ function rememberScrollAnchor() {
  if (!PowerStore.isTest) try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(anchor)); } catch (e) {}
 }
 // Schiebt die Seite so, dass der gemerkte Bereich wieder an derselben Stelle steht. Reicht die Seite
-// nach unten nicht, kommt unten Platz dazu (wie beim Aufklappen, deskScrollBereichToTop).
+// nach unten nicht, kommt unten Platz dazu (wie beim Aufklappen, deskScrollBereichToTop). Sind alle Bereiche zu,
+// kommt keiner dazu: Passen die Leisten ins Fenster, soll die Seite nicht scrollen.
 function restoreScrollAnchor() {
  if (!scrollAnchor || isNarrow() || state.view === 'heute') return;
  const el = document.querySelector(`#acc>[data-cat="${CSS.escape(scrollAnchor.cat)}"]`);
@@ -1179,7 +1180,7 @@ function restoreScrollAnchor() {
  if (Math.abs(y - scrollY) < 1) return;
  const acc = $('#acc');
  const missing = y + innerHeight - document.documentElement.scrollHeight;
- if (missing > 0) acc.style.minHeight = (acc.offsetHeight + missing) + 'px';
+ if (missing > 0 && openBereichIds().length) acc.style.minHeight = (acc.offsetHeight + missing) + 'px';
  scrollTo({ top: y, behavior: 'instant' });
 }
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -1255,6 +1256,8 @@ function render(keepKindMenu = false) {
  const anchorNow = measureScrollAnchor();
  if (anchorNow) scrollAnchor = anchorNow;
  const openIds = openBereichIds();
+ // Desktop, alle Bereiche zu: Platz, der einen offenen oben gehalten hat, wird nicht mehr gebraucht
+ if (!openIds.length) $('#acc').style.minHeight = '';
  $('#acc').innerHTML = bereiche.map(b => b === openBereich ? bereichOpenHtml(b, true)
   : openIds.includes(b.id) ? bereichOpenHtml(b, false) : bereichBarHtml(b)).join('')
   + `<button class="catbar new" data-act="newcat">+ Bereich</button>`;
