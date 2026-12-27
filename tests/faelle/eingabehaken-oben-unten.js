@@ -17,7 +17,7 @@ const pickPlace = async top => {
 };
 test('Haken lange drücken: oben oder unten in der Spalte einfügen', async () => {
  const check = async (name, area, input, plus, tick, pointerType) => {
-  const order = () => $$(`.col[data-area="${area}"] > .list.zone > .card`).map(c => c.textContent);
+  const order = () => $$(`.col[data-area="${area}"] > .colkarten > .list.zone > .card`).map(c => c.textContent);
   const count = todoCount();
   typeInto(input(), name + ' oben');
   await holdTick(tick(), pointerType);

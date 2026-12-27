@@ -56,15 +56,14 @@ function entryPrio(cat, area, backlog, top = false) {
   ...colHeadsIn(cat, area).filter(h => !!h.backlog === backlog)].map(c => c.prio);
  return top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
 }
-// Eine neue Karte in den sichtbaren Teil ihrer Spalte holen: Oben verdeckt sie sonst der Spaltenkopf, unten das feste Feld
+// Eine neue Karte in den sichtbaren Teil ihrer Spalte holen (.colkarten bzw. im Tagesplan .dcards)
 function showEntry(entry) {
  const id = entry.in || entry.id;
  const el = id && [...document.querySelectorAll(`#acc :is(.card, .titem, .colsec, .dhead)[data-id="${CSS.escape(id)}"], #acc .titem[data-id="${CSS.escape(entry.id)}"]`)].find(e => e.offsetParent);
- const box = el?.closest('.dcards, .cat .col');
+ const box = el?.closest('.dcards, .colkarten');
  if (!box) return;
  const edge = box.getBoundingClientRect(), r = el.getBoundingClientRect();
- const head = box.querySelector(':scope > .colhead'), field = box.querySelector(':scope > .colfuss');
- const first = edge.top + (head ? head.offsetHeight : 0) + 10, last = (field ? field.getBoundingClientRect().top : edge.bottom) - 8;
+ const first = edge.top + 10, last = edge.bottom - 8;
  if (r.top < first) box.scrollTop -= first - r.top;
  else if (r.bottom > last) box.scrollTop += Math.min(r.bottom - last, r.top - first);
 }

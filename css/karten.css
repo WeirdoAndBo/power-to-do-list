@@ -347,9 +347,9 @@ body.dnd .ins,body.treedrag .ins{visibility:hidden}
 /* Desktop: Statt der Linien, die Platz wegnehmen, eine schwebende Linie (.rowins) im Zwischenraum */
 .rowins,.fab{display:none}
 @media(min-width:601px){
- #acc .cat.open .col>.list.zone>.insroot{display:block !important;height:0;margin:calc(var(--colgap) / -2) 0;overflow:hidden;visibility:hidden}
+ #acc .cat.open .colkarten>.list.zone>.insroot{display:block !important;height:0;margin:calc(var(--colgap) / -2) 0;overflow:hidden;visibility:hidden}
  /* Nach Klick auf die Linie steht dort das Eingabefeld (dann darf es Platz nehmen) */
- #acc .cat.open .col>.list.zone>.insroot:has(.insrow){height:auto;margin:0;overflow:visible;visibility:visible}
+ #acc .cat.open .colkarten>.list.zone>.insroot:has(.insrow){height:auto;margin:0;overflow:visible;visibility:visible}
 }
 /* „+“-Linie mit Pille: gestrichelt ohne Hintergrund, Pille mit Plus und Wort mittig darauf. Gilt für die schwebende
    Linie am Desktop (.rowins), die feste Linie in leeren Themenkarten (.tadd) und, in der Farbe der Linie, für die Linien

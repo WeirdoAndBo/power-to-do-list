@@ -11,7 +11,7 @@ test('Scrollbalken am Desktop nur beim Scrollen sichtbar', async () => {
   win.localStorage.setItem(KEY, JSON.stringify(d));
   await loadApp();
   const col = win.eval('scrollParentY')($('.titem[data-id="g8"] .litem'));
-  expect(col && col.matches('.col'), 'Lange Spalte scrollt nicht');
+  expect(col && col.matches('.colkarten'), 'Lange Spalte scrollt nicht');
   const sichtbar = () => win.getComputedStyle(col, '::-webkit-scrollbar-thumb').backgroundColor !== 'rgba(0, 0, 0, 0)';
   const breite = col.clientWidth;
   expect(win.getComputedStyle(col).scrollbarWidth === 'auto', 'scrollbar-width gesetzt: Chrome ignoriert die eigenen Maße');
