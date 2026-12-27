@@ -146,6 +146,9 @@ async function zeige(startklar) {
 // Die App merkt sich beim Verlassen die sichtbare Kategorie-Spalte. Jeder Test soll aber in der ersten anfangen
 const COLUMN_KEY = 'powerliste-spalte';
 const forgetColumn = () => frame.contentWindow.addEventListener('pagehide', () => localStorage.removeItem(COLUMN_KEY));
+// Am Desktop steht statt des Notizpanels ein Seitenpanel (Test). Die Tests hier prüfen das Notizpanel in jeder Breite,
+// das Seitenpanel prüft tests/faelle/seitenpanel-desktop.js.
+const SEITE_KEY = 'powerliste-seitenpanel';
 async function loadApp() {
  forgetColumn();
  frame.src = '../index.html?test=' + Date.now();
@@ -4657,6 +4660,7 @@ document.getElementById('run').onclick = async () => {
  const own = localStorage.getItem(KEY); // eigene Liste sichern
  const ownColumn = localStorage.getItem(COLUMN_KEY);
  localStorage.removeItem(COLUMN_KEY);
+ localStorage.setItem(SEITE_KEY, 'aus');
  results.innerHTML = '';
  let failed = 0;
  try {
@@ -4677,6 +4681,7 @@ document.getElementById('run').onclick = async () => {
  } finally {
   frame.src = 'about:blank';
   await sleep(100);
+  localStorage.removeItem(SEITE_KEY);
   if (own === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, own); // eigene Liste zurück
   if (ownColumn === null) localStorage.removeItem(COLUMN_KEY); else localStorage.setItem(COLUMN_KEY, ownColumn);
  }

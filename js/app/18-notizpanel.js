@@ -73,7 +73,7 @@ function buildNotizpanel() {
   else if (event.target.closest('.npok')) notizField().blur();
  });
  panel.addEventListener('focusin', event => {
-  if (!event.target.matches('textarea')) return;
+  if (!event.target.matches('.npnotiz')) return;
   const task = getTask(notizId);
   notizStart = task && { note: task.note || '', before: snapshot() };
   fitNotizpanel();
@@ -85,11 +85,11 @@ function buildNotizpanel() {
   notizSaveTimer = setTimeout(saveNotiz, 500);
  });
  panel.addEventListener('focusout', event => {
-  if (event.target.matches('textarea')) { finishNotiz(); fitNotizpanel(); }
+  if (event.target.matches('.npnotiz')) { finishNotiz(); fitNotizpanel(); }
   syncNotizpanel(NOTIZ_CLOSE_MS);
  });
  panel.addEventListener('keydown', event => {
-  if (!event.target.matches('textarea')) return;
+  if (!event.target.matches('.npnotiz')) return;
   event.stopPropagation();
   if (event.key !== 'Escape') return;
   event.preventDefault();
@@ -108,6 +108,7 @@ function openNotizpanel(id, color) {
  if (!same) blendNotiz();
  // Dasselbe To-Do: Panel stehen lassen, markNotizItem gleicht Text und Notiz an
  if (!same) {
+  saveSeite();  // 19
   finishNotiz();
   notizId = id;
   const note = task.note || '';
@@ -117,6 +118,7 @@ function openNotizpanel(id, color) {
    + noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note, true)
    + `<button type="button" class="npok" aria-label="Notiz fertig">${NOTIZ_OK_ICON}</button>`;
  }
+ if (seiteWanted()) openSeite(); else panel.classList.remove('npseitig');  // 19
  panel.inert = false;
  panel.classList.add('on');
  document.body.classList.add('npopen');
@@ -216,6 +218,7 @@ function markNotizItem() {
  $('#npanel .nptitel span').textContent = title;
  document.querySelectorAll('#acc .npwahl').forEach(el => el.classList.remove('npwahl'));
  notizItem()?.classList.add('npwahl');
+ refreshSeite();  // 19
  // Notiz inzwischen geändert (Rückgängig, anderes Gerät)
  const field = notizField();
  if (notizTyping() || field.value.trim() === (task.note || '')) return;
@@ -276,11 +279,12 @@ function syncNotizpanel(wait = 0) {
   const sel = `[data-id="${CSS.escape(notizId)}"]`;
   const editing = document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
   const card = notizCard === notizId && document.querySelector(`#acc .tc${sel} > .chd`);
-  if (!getTask(notizId) || !(lines || editing || card || notizTyping())) closeNotizpanel();
+  if (!getTask(notizId) || !(lines || editing || card || notizTyping() || inSeite())) closeNotizpanel();
   else markNotizItem();
  }, wait);
 }
 function closeNotizpanel() {
+ closeSeite();  // 19
  blendNotiz();
  finishNotiz();
  notizId = null;
@@ -313,7 +317,7 @@ function scrollNotizItem() {
  const first = item.previousElementSibling?.matches('.eline') ? item.previousElementSibling : item;
  // offsetHeight statt der Oberkante im Fenster, weil das Panel noch hereinfahren kann
  const kb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0;
- const limit = innerHeight - kb - notizPanel().offsetHeight - 8;
+ const limit = innerHeight - kb - (seite ? 0 : notizPanel().offsetHeight) - 8;
  const hidden = () => Math.ceil(last.getBoundingClientRect().bottom - limit);
  const page = document.scrollingElement;
  for (let box = item.parentElement; box; box = box.parentElement) {

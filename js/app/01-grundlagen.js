@@ -29,8 +29,8 @@
      04 Daten: wer gehört zu wem, Karten, Ketten, Ort    11 Overlay hinter ⋯, App-Menü, Einstellungen
      05 Ansichten (HTML bauen, render)                   12 Kurzbefehle, Datensicherung
      06 Navigation und Leisten (Handy, Desktop)          13 Ereignisse (Klicks, Tasten, Tippen)
-     07 Eintragen und Bearbeiten (Felder, Menü am „+“)   14 Start (nach 16 bis 18 geladen)
-     15 Bedienungsanleitung   16 Fokusmodus   17 Pausenscreen   18 Notizpanel
+     07 Eintragen und Bearbeiten (Felder, Menü am „+“)   14 Start (nach 16 bis 19 geladen)
+     15 Bedienungsanleitung   16 Fokusmodus   17 Pausenscreen   18 Notizpanel   19 Seitenpanel (Test)
    Alle Teile teilen sich einen Namensraum: Was in einem Teil steht, kennen die anderen. Beim Laden läuft nur Code,
    der Dinge anlegt (Funktionen, Werte, Ereignis-Empfänger); losgelegt wird erst in 14-start.js.
    ============================================================================ */
@@ -39,7 +39,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js, setzt der Ablauf nach dem Mergen).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.54.0-d';
+const APP_VERSION = '1.55.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';

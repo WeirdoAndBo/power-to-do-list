@@ -155,7 +155,7 @@ const anlFor = (handy, desktop) => `<div class="anl-ans"><div class="anl-for">${
  + `<div class="anl-for">${anlDev('Desktop')}${desktop}</div></div>`;
 // Wiederkehrende Wege: Einstellungen eines To-Dos öffnen
 const ANL_SET_HANDY = 'Einmal auf den Text des To-Dos tippen, dann unten rechts auf ⋯.';
-const ANL_SET_DESK = 'Einmal auf den Text des To-Dos klicken, dann unten auf ⋯. Oder: Rechtsklick auf das To-Do.';
+const ANL_SET_DESK = 'Einmal auf den Text des To-Dos klicken, die Einstellungen kommen rechts herein. Oder: Rechtsklick auf das To-Do.';
 
 function anleitungHtml() {
  anlCount = 0;
@@ -253,7 +253,7 @@ function anleitungHtml() {
 
  anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
   <ul>
-   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, Unten erscheint dazu die Notiz mit dem Menü ⋯ für alle Einstellungen, auch bei einem Tipp auf den Kopf einer Themenkarte. Das × rechts unten, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy unten die Notiz mit dem Menü ⋯ für alle Einstellungen, am Desktop rechts Notiz und Einstellungen zusammen, auch bei einem Tipp auf den Kopf einer Themenkarte. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
    <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ einer Eingabe, ob das To-Do oben oder unten eingefügt wird. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
@@ -519,7 +519,7 @@ function anleitungHtml() {
   anlSteps('Rechtsklick auf den Bereichskopf.', '„Sammlung ausblenden“ oder „Sammlung einblenden“ wählen.'))
   + `<p>Ausgeblendet sammelt sie weiter alles, was du woanders einträgst. Zum Nachsehen einen Pfeil ‹ › lange drücken und die Sammlung wählen. ${anlDev('Desktop')}Die Pfeile gibt es dort nur, wenn nicht alle Spalten nebeneinander passen. Sonst blendest du die Sammlung kurz ein.</p>`),
 
- anlQ('Wie sammle ich Infos zum Nachschlagen?', `<p>Mit der <b>Bibliothek</b>. Du schaltest sie für eine ganze Kategorie oder für eine einzelne Themenkarte ein. Was darin liegt, hat kein Kästchen und kommt nicht in den Tagesplan. Nur Listen behalten ihre Kästchen: Ihre Punkte kannst du weiter abhaken oder anhaken. Du erkennst sie am Buchrücken links und am kleinen Bücherstapel.</p>` + anlFor(
+ anlQ('Wie sammle ich Infos zum Nachschlagen?', `<p>Mit der <b>Bibliothek</b>. Du schaltest sie für eine ganze Kategorie oder für eine einzelne Themenkarte ein. Was darin liegt, hat kein Kästchen und kommt nicht in den Tagesplan. Nur Listen behalten ihre Kästchen: Ihre Punkte kannst du weiter abhaken oder anhaken. Du erkennst sie am Buchrücken links mit dem kleinen Bücherstapel.</p>` + anlFor(
   anlWay('Kategorie', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')
   + anlWay('Themenkarte', 'Den Kopf der Karte antippen, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'),
   anlWay('Kategorie', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Ganz oben auf „Kategorie: To-Do“ und „Bibliothek“ wählen, Fertig.')

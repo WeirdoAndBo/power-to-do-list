@@ -585,8 +585,10 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
  const listHead = theme && isList(card) && !card.done;
  // Sonst steht vorn nur dann ein Abhak-Knopf, wenn nichts mehr offen ist, auch bei wiederholten und getimten Karten.
  // Solange noch etwas offen ist, zeigen die das klein unter dem Namen (repeatLabelHtml, dueLabelHtml).
- // In der Bibliothek steht dort immer der Bücherstapel.
- const headCheck = bib ? ICON_BOOKS : listHead && (open.length || !isRepeating(card)) ? listRingHtml(card, color, all.length, doneCount, !open.length)
+ // In der Bibliothek steht dort immer der Bücherstapel. Liegt die Bibliothekskarte in einer To-Do-Spalte, hat sie selbst
+ // den Buchrücken und der Bücherstapel steht darin (bibOwn). In einer Bibliotheksspalte hat ihn schon die Spalte.
+ const bibOwn = bib && !inBibKategorie(card);
+ const headCheck = bibOwn ? '' : bib ? ICON_BOOKS : listHead && (open.length || !isRepeating(card)) ? listRingHtml(card, color, all.length, doneCount, !open.length)
   : !open.length ? checkButtonHtml(card, color) : '';
  const headLabel = isRepeating(card) ? repeatLabelHtml(card, !headCheck.includes('repsvg')) : dueLabelHtml(card);
  // Kein Kartenmenü mehr. Leerer Kopf: grauer Platzhalter „Kartenthema“ mit Cursor, ein Tipp benennt ihn.
@@ -623,7 +625,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
   ? `<button type="button" class="tadd" data-act="tins" data-card="${card.id}" data-after="" style="--c:${color}"`
    + ` aria-label="Neues To-Do in ${esc(shownTitle(card) || 'dieser Karte')}"><i><span aria-hidden="true">+</span></i></button>`
   : '';
- return `<article class="card tc${theme ? ' hashead' : ''}${bib ? ' bib' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}`
+ return `<article class="card tc${theme ? ' hashead' : ''}${bib ? ' bib' : ''}${bibOwn ? ' bibown' : ''}${theme && !hasHead(card) ? ' nohead' : ''}${closed ? ' cclosed' : ''}${card.important && !card.done ? ' cimp' : ''}" data-id="${card.id}" style="--c:${color}">${theme ? tagLinesHtml(card, 'ctagl') : ''}${bibOwn ? `<span class="cardspine">${ICON_BOOKS}</span>` : ''}`
   // Fortschrittslinie nur bei Karten mit Themenkopf, zwischen Kopf und To-Dos
   + (bib ? head : theme ? `${head}<div class="cprog" aria-hidden="true"><i style="width:${pct}%"></i></div>` : '') + `<div class="tlist">${rows}</div>${addLine}</article>`;
 }
