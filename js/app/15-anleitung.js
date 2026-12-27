@@ -599,7 +599,8 @@ function anleitungHtml() {
  anlQ('Wie plane ich für morgen oder mehrere Tage?', anlFor(
   anlSteps('Im Tagesplan auf ⋯ im Kopf tippen.', '„Planungszeitraum“ wählen: heute und morgen, mehrere Tage oder eine Woche.', 'Jetzt klappt der Planungsschalter beim Antippen zu einem Schalter pro Tag auf. Den Tag antippen.', 'Im Tagesplan wechselst du den Tag durch Wischen oder mit den Pfeilen ‹ › neben der Eingabezeile. Einen Pfeil lange drücken zeigt alle Tage zur Auswahl.'),
   anlSteps('Im Tagesplan auf ⋯ im Kopf klicken.', '„Planungszeitraum“ wählen.', 'Jetzt klappt der Planungsschalter beim Anklicken zu einem Schalter pro Tag auf. Den Tag anklicken.'))
-  + '<p>Jeder Tag hat dann eine eigene Spalte im Tagesplan. Karten kannst du zwischen den Tagen ziehen. An jedem Tag kannst du die Reihenfolge ändern, auch mit den blassen Karten kommender Wiederholungen. Die bleiben dabei an ihrem Tag.</p>'),
+  + '<p>Jeder Tag hat dann eine eigene Spalte im Tagesplan. Karten kannst du zwischen den Tagen ziehen. An jedem Tag kannst du die Reihenfolge ändern, auch mit den blassen Karten kommender Wiederholungen.</p>'
+  + '<p><b>Wiederkehrendes einmal verschieben:</b> Zieh die Karte auf einen anderen Tag. Oder tippe bei eingeschaltetem Planungsmodus auf ihren Tagesschalter, schalte den einen Tag aus und einen anderen an. Das gilt nur für dieses eine Mal, danach kommt sie wieder wie eingestellt.</p>'),
 
  anlQ('Wie teile ich einen Tag in Abschnitte, zum Beispiel Morgens, Mittag, Abend?', `<ul>
    <li><b>Einzeln:</b> im Tagesplan einen Eintrag mit drei Bindestrichen beginnen, zum Beispiel „---Nachmittag“. Er wird kein To-Do, sondern eine Zwischenüberschrift für diesen Tag. Ziehen geht wie bei den Karten, doppelt antippen öffnet das Bearbeiten: Dort änderst du den Text oder löschst sie mit dem Mülleimer.</li>

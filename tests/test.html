@@ -3727,11 +3727,13 @@ test('1.12.0: Mehrtagesplanung: spätere Tage gestrichelt, Wiederholungen mit Sc
  expect(!cardPrev.querySelector('.titem[data-id="g5"]') && cardPrev.querySelector('.fcount'), 'Wartendes ist auf der wiederholten Themenkarte nicht eingeklappt');
  expect(cardPrev.querySelectorAll('[data-act="repskip"]').length === 1, 'Themenkarte hat nicht genau einen Schalter');
  const day = now[2].dataset.day;
+ // Der Schalter klappt die Tagesauswahl auf, dort ist jeder Tag ein eigener Schalter
  await click(prev.querySelector('[data-act="repskip"]'));
+ await click(`.ctxmenu .dpick[data-day="${day}"]`);
  expect((saved().tasks.g8.repSkip || []).includes(day), 'Ausschalten merkt sich den Tag nicht');
  const again = $(`#daylist .dcol[data-day="${day}"] .rnext[data-id="g8"]`);
  expect(again && again.classList.contains('rskip') && again.querySelector('[aria-checked="false"]'), 'Ausgelassene Wiederholung steht nicht blass mit Schalter aus da');
- await click(again.querySelector('[data-act="repskip"]'));
+ await click(`.ctxmenu .dpick[data-day="${day}"]`);
  expect(!saved().tasks.g8.repSkip, 'Wieder einschalten hat nicht gewirkt');
 });
 test('1.24.0: Mehrtagesplanung: Reihenfolge an jedem Tag, auch mit kommenden Wiederholungen', async () => {
@@ -3757,9 +3759,10 @@ test('1.24.0: Mehrtagesplanung: Reihenfolge an jedem Tag, auch mit kommenden Wie
  expect(s.tasks.g8.repOrder && s.tasks.g8.repOrder[day] < s.tasks.f1.todayOrder, 'Platz der Wiederholung wird nicht gespeichert');
  const num = preview().querySelector('.hnum');
  expect(num && num.textContent === '1', 'Wiederholung hat keine Positionszahl');
- // Seitwärts bleibt sie an ihrem Tag
+ // Seitwärts wandert nur diese eine Wiederholung (siehe tests/faelle/wiederholung-verschieben.js)
  await pressKey(preview().querySelector('.cgrip'), 'ArrowRight');
- expect(ids()[0] === 'g8', 'Wiederholung ist auf einen anderen Tag gewandert');
+ expect(!preview() && saved().tasks.g8.rep.days.length === 7, 'Wiederholung ist nicht auf den nächsten Tag gewandert');
+ await undoLast();
  // Anfassen und Ziehen (Maus, Finger) geht auch
  const found = win.eval('dragTargetAt')(preview().querySelector('.t'));
  expect(found && found[0] === win.eval('dragDayCard'), 'Wiederholung lässt sich nicht anfassen');

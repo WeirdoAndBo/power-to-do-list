@@ -355,9 +355,24 @@ function dragPreRowGrip(event) {
 // Kommende Wiederholungen (.rnext) merken sich ihren Platz pro Tag in task.repOrder = { 'JJJJ-MM-TT': Zahl },
 // in derselben Zählung wie todayOrder. Kommt der Tag, übernimmt applyRepeats den Platz als todayOrder.
 // moved = die gezogene Karte: Ist sie wiederholt, rückt sie an den anderen Tagen in denselben Abschnitt (followHeadPlace).
+// Wandert etwas Wiederholtes auf einen anderen Tag, gilt das nur für dieses eine Mal: Die Wiederholung und die anderen
+// Tage bleiben, auch der gemerkte Abschnitt (followHeadPlace). Dann mit Hinweis und „Rückgängig“.
 function saveDayOrder(moved = null) {
  const list = $('#daylist');
  if (!list) return;
+ const movedTask = moved && !moved.classList.contains('dhead') && getTask(moved.dataset.id);
+ const from = movedTask && (moved.classList.contains('rnext') ? moved.dataset.day : shownDayOf(movedTask));
+ const to = movedTask && (moved.closest('.dcards')?.dataset.day || from);
+ const repMove = movedTask && from !== to && isRepeating(movedTask);
+ if (repMove) {
+  undoSnapshot = snapshot();
+  const wasThere = to > todayKey() ? isRepeatOn(movedTask, to) : hasRepeatToday(movedTask);
+  if (moved.classList.contains('rnext')) { moveRepeatDay(movedTask, from, to); moved.dataset.day = to; }
+  const inText = day => esc(dayLabel(day).replace('Heute', 'heute').replace('Morgen', 'morgen'));
+  const name = `„${esc(shownTitle(movedTask) || cardLabel(movedTask))}“`;
+  toast(wasThere ? `${esc(dayLabel(from))} ausgelassen. ${esc(dayLabel(to))} steht ${name} schon.`
+   : `${name} von ${inText(from)} auf ${inText(to)} verschoben. Die Wiederholung bleibt, wie sie ist.`, true);
+ }
  // Liegt eine Karte jetzt in einer anderen Tagesspalte, wandert sie auf diesen Tag
  list.querySelectorAll('.dcards .card').forEach(cardEl => {
   const task = getTask(cardEl.dataset.id);
@@ -373,7 +388,9 @@ function saveDayOrder(moved = null) {
   }
   const task = getTask(cardEl.dataset.id);
   if (!task) return;
-  if (cardEl.classList.contains('rnext')) task.repOrder = { ...task.repOrder, [cardEl.dataset.day]: i + 1 };
+  // Eine kommende Wiederholung, die auf heute gezogen wurde, steht jetzt wirklich im Tagesplan
+  if (cardEl.classList.contains('rnext') && cardEl.dataset.day === todayKey()) placeInDay(task, i + 1);
+  else if (cardEl.classList.contains('rnext')) task.repOrder = { ...task.repOrder, [cardEl.dataset.day]: i + 1 };
   else {
    task.todayOrder = i + 1;
    // Die ganze Karte zieht mit: ihre To-Dos dieses Tages bekommen denselben Platz
@@ -381,8 +398,10 @@ function saveDayOrder(moved = null) {
    mates.forEach(t => { t.todayOrder = i + 1; });
   }
  });
- const movedTask = moved && !moved.classList.contains('dhead') && getTask(moved.dataset.id);
- if (movedTask) {
+ if (repMove) {
+  // Nur dieser Tag: von Hand platziert, damit ein Abschnittsset es dort nicht umsortiert
+  if (to > todayKey()) setDayInList(movedTask, 'headHand', to, true);
+ } else if (movedTask) {
   let above = moved.previousElementSibling;
   while (above && !above.matches('.dhead, .dsec')) above = above.previousElementSibling;
   if (above && !above.classList.contains('dhead')) above = null;
@@ -392,14 +411,22 @@ function saveDayOrder(moved = null) {
  save();
 }
 // Verschiebt ein To-Do im Tagesplan auf einen anderen Tag, mit allem, was es mitgenommen hat (todayBy)
-// und was am selben Tag in seiner Kette wartet oder auf seiner Karte steht.
+// und was am selben Tag in seiner Kette wartet oder auf seiner Karte steht. Wiederholtes fällt am alten Tag aus,
+// wenn er noch kommt (sonst stünde dort gleich wieder die kommende Wiederholung).
 function moveToDay(task, day) {
  const from = shownDayOf(task);
  const cardId = isCard(task) ? task.id : task.in;
- task.todayDay = day;
+ const move = item => {
+  item.todayDay = day;
+  if (!isRepeating(item)) return;
+  setDayInList(item, 'repSkip', day, false);
+  setDayInList(item, 'repMoved', day, false);
+  if (from > todayKey()) setRepeatDay(item, from, false, true);
+ };
+ move(task);
  allTasks().forEach(other => {
   if (other === task || !other.today || other.done || shownDayOf(other) !== from) return;
-  if (other.todayBy === task.id || other.in === cardId || [...taskAndAllBefore(other.id)].includes(task.id)) other.todayDay = day;
+  if (other.todayBy === task.id || other.in === cardId || [...taskAndAllBefore(other.id)].includes(task.id)) move(other);
  });
 }
 // Tagesspalte unter dem Zeiger (nur bei Mehrtagesplanung), sonst null
@@ -412,9 +439,11 @@ function dayColumnAt(x) {
 // Ziehen im Tagesplan. Hoch/runter = Reihenfolge im Tag, seitwärts = anderer Tag (bei Mehrtagesplanung).
 // Die Karte hebt sich beim Aufnehmen an und folgt dem Zeiger, die anderen Karten rücken sanft zur Seite.
 // Anheben, Folgen und Rand-Scrollen (auch das Blättern der Tage am Handy) macht startDrag.
-// Kommende Wiederholungen (.rnext) bleiben an ihrem Tag: Sie lassen sich nur innerhalb ihrer Spalte umsortieren.
+// Kommende Wiederholungen (.rnext) lassen sich genauso ziehen, nur nicht in Spalten außerhalb des Planungszeitraums:
+// Dort stünden sie nicht (repeatsOn).
 // Abschnitte (.dhead) werden genauso gezogen wie Karten, auch auf einen anderen Tag.
 const DAY_CARDS = '.card, .rnext, .dhead';
+const repeatFitsDay = day => day === todayKey() || planWindow().includes(day);
 function dragDayCard(event, grip) {
  const cardEl = grip.closest(DAY_CARDS);
  const preview = cardEl.classList.contains('rnext');
@@ -426,9 +455,9 @@ function dragDayCard(event, grip) {
   others: () => [...document.querySelectorAll('#daylist :is(.card, .rnext, .dhead)')],
   scrollX: () => cols,
   move(d) {
-   if (cols && !preview) {
+   if (cols) {
     const column = dayColumnAt(d.x);
-    if (column && column !== list) { list = column; d.slide(() => list.prepend(cardEl)); }
+    if (column && column !== list && (!preview || repeatFitsDay(column.dataset.day))) { list = column; d.slide(() => list.prepend(cardEl)); }
    }
    const target = itemBelow(list.querySelectorAll(DAY_CARDS), cardEl, d.ly);
    if (target) {
@@ -452,10 +481,10 @@ function dayCardGripKeys(event) {
  const cardEl = grip.closest(DAY_CARDS);
  if (event.key === 'ArrowUp' && cardEl.previousElementSibling) cardEl.previousElementSibling.before(cardEl);
  if (event.key === 'ArrowDown' && cardEl.nextElementSibling?.matches(DAY_CARDS)) cardEl.nextElementSibling.after(cardEl);
- // Pfeil links/rechts = in die Tagesspalte davor/danach (nicht bei kommenden Wiederholungen)
- const column = !cardEl.classList.contains('rnext') && cardEl.closest('.dcol');
+ // Pfeil links/rechts = in die Tagesspalte davor/danach
+ const column = cardEl.closest('.dcol');
  const next = column && (event.key === 'ArrowLeft' ? column.previousElementSibling : event.key === 'ArrowRight' ? column.nextElementSibling : null);
- if (next) next.querySelector('.dcards').prepend(cardEl);
+ if (next && (!cardEl.classList.contains('rnext') || repeatFitsDay(next.dataset.day))) next.querySelector('.dcards').prepend(cardEl);
  const day = cardEl.closest('.dcards')?.dataset.day;
  saveDayOrder(cardEl);
  render();

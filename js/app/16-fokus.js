@@ -645,7 +645,7 @@ function fokusVerschieben(day) {
  if (fokusIsCard(ref)) openTodosOf(ref).forEach(t => { if (t.today) t.todayBy = ref.id; });
  if (isRepeating(ref)) {
   setToday(ref.id, false);
-  if (!isDueOn(ref.rep, day)) setRepeatExtra(ref, day, true);
+  setRepeatDay(ref, day, true);
  } else {
   setToday(ref.id, false);
   const frei = ref.frei;

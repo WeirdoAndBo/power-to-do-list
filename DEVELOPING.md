@@ -63,6 +63,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Später einsortieren | `state.inbox`                           |                          |
 | Getimt (1.17.0): Datum, eingeplant für | `task.due` / `card.due` ('JJJJ-MM-TT'), `task.dueAuto` | |
 | Wiederkehrendes/Getimtes, das nicht in „Regelmäßig“/„Getimt“ steht: von Hand herausgezogen oder auf einer Karte mit anderen eingestellt | `task.frei` / `card.frei` (true, optional) | |
+| Einzelne Tage eines wiederholten To-Dos, von Hand geändert, `task.rep` bleibt (`setRepeatDay`, `moveRepeatDay`): zusätzlich / fällt aus / davon weggezogen | `task.repExtra`, `task.repSkip`, `task.repMoved` (Listen von 'JJJJ-MM-TT', optional) | |
 | Freischaltdatum: bis dahin ausgegraut und nicht abhakbar (`isLocked`) | `task.sperreBis` ('JJJJ-MM-TT' oder 'JJJJ-MM-TTTHH:MM', optional) | |
 | Abschnitt „Getimt“ der Spalte | `karte.zeit` (wie `karte.regel` für „Regelmäßig“) | |
 | Abschnitt im Tagesplan (Zwischenüberschrift eines Tages, „---“) | `state.dayHeads` (Liste `{id, t, day, order, set, gone}`, `order` zählt wie `todayOrder`) | Morgens |
@@ -138,7 +139,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | Datei | Inhalt | Wichtige Funktionen |
 |---|---|---|
 | `01-grundlagen.js` | Einstellungen (Version, Farben, Symbole), kleine Hilfen, `state`, wann ein Tag beginnt | `$`, `esc`, `uid`, `dayStart`, `planWindow`, `planDefaultDay`, `shownDayOf` |
-| `02-wiederholung.js` | Wiederholte und getimte To-Dos, neuer Tag, Leeren des Tagesplans | `isDueOn`, `repText`, `applyRepeats`, `isTimed`, `setDue`, `applyTimed`, `startNewDayIfNeeded`, `clearPastDays` |
+| `02-wiederholung.js` | Wiederholte und getimte To-Dos, neuer Tag, Leeren des Tagesplans | `isDueOn`, `repText`, `setRepeatDay`, `moveRepeatDay`, `applyRepeats`, `isTimed`, `setDue`, `applyTimed`, `startNewDayIfNeeded`, `clearPastDays` |
 | `03-speichern.js` | Beispieldaten, alte Daten umstellen, Laden und Speichern | `seed`, `migrate`, `load`, `save` |
 | `04-daten.js` | Wer gehört zu wem, Karten und Ketten, Planungsschalter, Ort (Bereich und Kategorie) | `openNeeds`, `taskAndAllBefore`, `cardOf`, `chainPreds`, `chainNexts`, `orderTree`, `hookTodo`, `unhook`, `placeTodo`, `normalizeCards`, `treeifyCard`, `setToday`, `kategorieIn`, `isIn`, `columnsOf`, `eingangOf` |
 | `05-ansichten.js` | Alles, was HTML baut: To-Do-Zeile, Karte, Spiegel, Spalte, Tagesplan (eine eingeplante Themenkarte steht dort als ein Päckchen ohne Kopf, `dayPackages`; einzeln geplante To-Dos derselben Karte stehen am selben Tag ebenfalls auf einer Karte, `bundles`), Bereich, dazu `render()` | `todoItemHtml`, `todoRowsHtml`, `todoCardHtml`, `mirrorIds`, `cardColumnHtml`, `heuteViewHtml`, `dayPackages`, `packageCardHtml`, `bereichOpenHtml`, `render` |
