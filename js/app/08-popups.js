@@ -122,6 +122,7 @@ async function askLeave() {
 // Zwei Arten, auf Handy und Desktop gleich:
 //   Overlay (Standard): fast ganzer Bildschirm, kleiner Rand rundum, X rechts oben. Einstellungen gelten sofort,
 //     das X schließt. Nur beim Neu anlegen bzw. Verschieben gibt es zusätzlich einen Hauptknopf (X = verwerfen).
+//     Der Hauptknopf steht mit seinen Nachbarn fest am unteren Rand (pinModalButtons).
 //   Frage ({ ask: true }): kleines Kästchen in der Mitte für Ja/Nein-Fragen wie „Löschen?“, ohne X.
 // Die Tastatur geht nie von selbst auf: Der Cursor kommt erst, wenn man ins Feld tippt (Handy und Desktop).
 // sticky = true: Klick daneben schließt nicht (Overlay mit Entwurf, sonst wäre alles weg).
@@ -134,6 +135,7 @@ function modal(html, { ask = false, sticky = false } = {}) {
   modalEl.classList.toggle('ask', ask);
   modalEl.innerHTML = `<div class="box${ask ? ' askbox' : ''}" role="${ask ? 'alertdialog' : 'dialog'}" aria-modal="true" tabindex="-1">`
    + `${ask ? '' : `<button type="button" class="mclose" aria-label="Schließen" title="Schließen">${ICON_CLOSE}</button>`}${html}</div>`;
+  if (!ask) pinModalButtons(modalEl.querySelector('.box'));
   modalEl.hidden = false;
   modalEl.querySelector('.box').scrollTop = 0;
   // Fokus aufs Popup selbst (nicht in ein Feld). Bei einer Frage auf den Hauptknopf, damit Enter antwortet.
@@ -183,6 +185,20 @@ function modal(html, { ask = false, sticky = false } = {}) {
    else if (event.target === modalEl && !sticky) close(null);
   };
  });
+}
+// Fußleiste: Die Zeile mit dem Hauptknopf („Anlegen“, „Fertig“ …) und allem daneben („Abbrechen“, „Löschen“) bleibt in
+// jedem Overlay unten stehen, nur der Inhalt (.mbody) scrollt darunter. Gestaltung: .mfoot in css/popups.css.
+// Overlays ohne Hauptknopf (Einstellungen, die sofort gelten) haben keine Fußleiste.
+function pinModalButtons(box) {
+ const foot = box.querySelector('.btns:has(>.btn.pri)');
+ if (!foot) return;
+ foot.classList.add('mfoot');
+ const body = document.createElement('div');
+ body.className = 'mbody';
+ body.append(...box.childNodes);
+ box.append(body, foot);
+ // Ein Feld, in das man tippt, rutscht nicht hinter die Leiste (sie kann zweizeilig werden)
+ new ResizeObserver(() => { box.style.scrollPaddingBottom = foot.offsetHeight + 16 + 'px'; }).observe(foot);
 }
 // Rückgängig: state auf den Stand vor der letzten Änderung (undoSnapshot) zurücksetzen.
 // Der Knopf „Rückgängig“ erscheint nur noch, wenn etwas gelöscht oder geändert wurde,

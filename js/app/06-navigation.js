@@ -384,6 +384,7 @@ function placeDockAboveKeyboard() {
  // gleich wieder, wenn die Tastatur vom vorigen Feld noch am Zugehen war (kurzes Aufflackern).
  // Auch nicht gleich nach dem Eintragen: Schließt die Eingabetaste die Tastatur, bleibt das Feld für das nächste offen.
  if (lastKeyboard > 80 && keyboard < 20 && isTyping() && Date.now() - typingSince > 1200) document.activeElement.blur();
+ const opened = keyboard > lastKeyboard;
  lastKeyboard = keyboard;
  const own = dock.contains(document.activeElement);
  dock.style.transform = own && covered ? `translateY(${-covered}px)` : '';
@@ -391,6 +392,8 @@ function placeDockAboveKeyboard() {
  document.documentElement.style.setProperty('--kb', covered + 'px');
  // Fokusmodus: Frage und Linie stehen in der Mitte, die mit der Tastatur schrumpft. Beim Tippen sichtbar halten
  if (keyboard > 0 && document.activeElement?.matches('#fokus .fkdavorin')) document.activeElement.scrollIntoView({ block: 'nearest' });
+ // Overlay: Geht die Tastatur auf, das Feld über die Knopfleiste (.mfoot) holen
+ if (opened && document.activeElement.matches('#modal .mbody *')) document.activeElement.scrollIntoView({ block: 'nearest' });
  followKindMenu();
 }
 window.visualViewport?.addEventListener('resize', placeDockAboveKeyboard);
