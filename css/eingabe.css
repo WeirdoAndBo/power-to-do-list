@@ -176,7 +176,7 @@
  .colnew.daynew:focus-within .cnplus{color:var(--ink)}
  /* Die Liste reicht 10px unter die letzte Karte (dort kann man noch etwas ablegen), der Rest ist Abstand zum Feld */
  #acc .cat.open .colkarten>.colnew{margin:calc(var(--colgap) - 10px) 0 12px}
- /* Feld am Spaltenende: Klick auch aufs „+“ setzt den Cursor (label); der Haken rechts kommt beim Tippen dazu */
+ /* Feld am Spaltenende: Klick neben den Text setzt den Cursor (focusFieldOnClick in js/app/06-navigation.js); der Haken rechts kommt beim Tippen dazu */
  .colnew .cnok{display:none;flex:none;width:32px;height:32px;padding:0;border-radius:50%;align-items:center;justify-content:center;background:var(--on,#fff);color:var(--c);margin-right:-2px}
  .colnew .cnok svg{display:block}
  /* Desktop: das „+“ am Spaltenende ist ein dezenter Knopf, gestrichelt wie das Feld */

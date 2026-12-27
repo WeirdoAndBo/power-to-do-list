@@ -462,12 +462,19 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 function keepFocusOnFieldButtons(event) {
  if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu, .fabok, .cnok, .cnplus, .fabplus, .kindmenu')) event.preventDefault();
  // Freie Fläche im aufgeklappten Feld (neben „+“ und Haken) genauso
- else if (event.target.matches?.('.qfield, .fabfield')) event.preventDefault();
+ else if (event.target.matches?.(ENTRY_BOXES)) event.preventDefault();
 }
+// Klick auf die freie Fläche eines Eingabefelds setzt den Cursor hinein. Hier landet auch der Klick ins Textfeld selbst,
+// wenn das Feld beim Drücken aufklappt und der Text unter der Maus wegrutscht (Feld fest am unteren Rand der Spalte).
+function focusFieldOnClick(event) {
+ if (event.target.matches?.(ENTRY_BOXES)) event.target.querySelector(ENTRY_FIELDS)?.focus({ preventScroll: true });
+}
+document.addEventListener('click', focusFieldOnClick);
 /* Eingaben für neue To-Dos sind aufgeklappt (.fopen: Text oben, darunter „+“ und Haken), solange der Cursor darin
    steht, und klappen zu, sobald man woanders hintippt, auch mit halb getipptem Text. Zugeklappt wird erst nach dem
    Loslassen: Sonst rutscht beim Drücken weg, was unter dem Feld steht, und der Klick geht daneben. */
 const ENTRY_FIELDS = '#qin, .fabin, .colnewin, .daynewin';
+const ENTRY_BOXES = '.qfield, .fabfield, .colnew';  // die Felder drumherum, mit „+“ und Haken
 let pointerIsDown = false;
 function syncOpenFields() {
  document.querySelectorAll(ENTRY_FIELDS).forEach(input => {

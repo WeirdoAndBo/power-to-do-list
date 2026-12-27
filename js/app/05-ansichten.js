@@ -705,15 +705,16 @@ function colHeadHtml(head, color) {
 // Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).
 // Ist die Spalte länger als der Bildschirm, steht das Feld fest an ihrem unteren Rand (pinColumnFields).
-// Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen steht
+// Kein <label>: Das gäbe einen Klick neben das Textfeld an seinen ersten Knopf weiter, das „+“. Den Cursor setzt dort
+// focusFieldOnClick (06). Beim Tippen steht
 // der Text oben, darunter das „+“ und rechts ein Haken (macht dasselbe wie Enter), wie bei der Schnelleingabe.
 // Haken einer Eingabe: tippen = unten einfügen, lange drücken = wählen (openPlaceMenu)
 const OK_LABEL = 'aria-label="Eintragen (lange drücken: oben oder unten einfügen)" title="Eintragen · lange drücken: oben oder unten"';
 function colNewHtml(bereich, kategorie) {
- return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
+ return `<div class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
   + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'}" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'} in ${esc(kategorie.name || bereich.name)}">`
-  + `<button type="button" class="cnok" data-act="cnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></label>`;
+  + `<button type="button" class="cnok" data-act="cnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></div>`;
 }
 // Was auf derselben Karte steht und für denselben Tag geplant ist, gehört im Tagesplan zusammen
 const dayMateKey = task => task.in + '|' + shownDayOf(task);
@@ -964,10 +965,10 @@ function packageCardHtml({ card, todos }, waiting, n, later) {
 // Übersicht (colNewHtml). Was man dort einträgt, steht für genau diesen Tag im Tagesplan (dayNewAdd). Am Handy
 // ausgeblendet (CSS), dort schreibt die Schnelleingabe unten in den Tag, der gerade zu sehen ist (shownPlanDay).
 function dayNewHtml(key, title) {
- return `<label class="colnew daynew" style="--c:${GRAY}">${kindButtonHtml('cnplus', 'day:' + key)}`
+ return `<div class="colnew daynew" style="--c:${GRAY}">${kindButtonHtml('cnplus', 'day:' + key)}`
   + `<input class="daynewin" data-day="${key}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="Neues To-Do im Tagesplan für ${esc(title)}">`
-  + `<button type="button" class="cnok" data-act="dnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></label>`;
+  + `<button type="button" class="cnok" data-act="dnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></div>`;
 }
 // Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
 // Lang (breite Fenster): „Samstag, 6. bis Montag, 8. Dezember“. Kurz (Handy, passt in den Kopf): „Sa 6. – Mo 8.12.“.
@@ -1073,7 +1074,7 @@ function bereichOpenHtml(bereich, primary = true) {
    ? `<button class="colgrip" data-cat="${bereich.id}" data-s="${kategorie.id}" aria-label="Kategorie ${esc(kategorie.name)} verschieben, mit Pfeil links oder rechts">${ICON_GRIP}</button>`
    : '';
   const columnHead = bereich.subs.length
-   ? `<div class="colhead">${isBibKategorie(kategorie) ? `<span class="colspine">${ICON_BOOKS}</span>` : ''}${columnGrip}<h2 style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2></div>`
+   ? `<div class="colhead">${isBibKategorie(kategorie) ? `<span class="colspine">${ICON_BOOKS}</span>` : ''}${columnGrip}<h2 data-id="${kategorie.id}" style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2></div>`
    : '';
   const content = cardColumnHtml(bereich, kategorie);
   return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}${isBibKategorie(kategorie) ? ' colbib' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}<div class="colkarten">${content}</div></section>`;
