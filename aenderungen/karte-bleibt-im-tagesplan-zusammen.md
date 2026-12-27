@@ -1,2 +1,0 @@
-stufe: fix
-- **Was zusammen auf einer Karte steht, steht auch im Tagesplan zusammen, ab {version}**: To-Dos, die in der Übersicht auf derselben Karte stehen und für denselben Tag geplant sind, stehen im Tagesplan jetzt immer auf einer Karte, egal wie viele davon geplant sind und ob die Karte einen Kopf hat. Vorher zerfielen ganz geplante Karten ohne Namen in einzelne To-Dos, seit leere Themenköpfe von selbst verschwinden. Die Karte wird als Ganzes gezogen und behält beim Abhaken ihren Platz.
