@@ -3,7 +3,7 @@
 /* ---------- Ein Overlay für alles. Das ⋯ öffnet es direkt (kein Zwischenmenü). ----------
    Grundaufbau, für jedes Ding gleich, nur verschieden „bestückt“ (ovShellHtml):
      1. oben klein in Großbuchstaben die Art: Bereich, Kategorie, Themenkarte, Einzel-To-Do, Liste, Tagesplan.
-        Bei To-Dos und Themenkarten ist das ein Auswahlmenü (mit Symbol): Art umstellen.
+        Bei To-Dos, Themenkarten und Kategorien ist das ein Auswahlmenü (mit Symbol): Art umstellen (ovKindMenuHtml).
      2. Name (bei Kategorie mit Symbol davor, bei Bereich mit Farbe davor), darunter Notiz bzw. Beschreibung
      3. „In: …“ bzw. „Position“ (Ort mit Auswahlmenüs, Reihenfolge per Ziehen), darunter inAfter (z. B. die
         aufklappbare Positionsliste). 1.16.1 (Bo): Name und Beschreibung stehen direkt unter der Art, der Ort danach.
@@ -65,6 +65,36 @@ function ovShellHtml({ kind, kindHtml = '', inHtml = '', inAfter = '', mainHtml 
   + `<h3 class="ovsec">Einstellungen</h3><div class="ovacc">${accHtml}</div>${afterAcc}`
   + `<div class="btns ovbtns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div></div>`;
 }
+/* ---- Auswahlmenü der Art, oben im Overlay ----
+   options = [[Wert, Name, Symbol, Erklärung (optional)]], label = { icon, name } auf dem Knopf, extra = was unter den
+   Arten steht. Das gewählte steht im versteckten Feld name. Ein Tipp daneben klappt es zu (ovRun). */
+const ovKindMenuHtml = ({ name, title, options, current, label, extra = '' }) =>
+ `<button type="button" class="ovkbtn" data-ov="kindmenu" data-title="${title}" aria-haspopup="true" aria-expanded="false" aria-label="${title}: ${label.name}. Ändern">`
+ + `<span class="ovkic">${label.icon}</span><span class="ovkname">${label.name}</span>${ICON_CHEVRON}</button>`
+ + `<div class="ovkmenu" hidden><div role="listbox" aria-label="${title}">${options.map(([value, text, icon, sub]) =>
+  `<button type="button" role="option" data-ov="kindpick" data-kind="${value}" aria-selected="${value === current}">`
+  + `${icon}<span>${text}${sub ? `<small>${sub}</small>` : ''}</span><b class="kmark" aria-hidden="true"></b></button>`).join('')}</div>${extra}</div>`
+ + `<input type="hidden" name="${name}" value="${current}">`;
+function ovKindMenuOpen(box, open) {
+ const menu = box.querySelector('.ovkmenu');
+ if (!menu || menu.hidden === !open) return;
+ menu.hidden = !open;
+ box.querySelector('.ovkbtn').setAttribute('aria-expanded', open);
+ if (open) menu.querySelector('[aria-selected=true]')?.focus();
+}
+function ovKindLabel(box, { icon, name }) {
+ const button = box.querySelector('.ovkbtn');
+ button.querySelector('.ovkic').innerHTML = icon;
+ button.querySelector('.ovkname').textContent = name;
+ button.setAttribute('aria-label', `${button.dataset.title}: ${name}. Ändern`);
+}
+// Gewählte Art merken (gilt mit „Fertig“)
+function ovKindSet(button, box) {
+ box.querySelector('.ovkind input[type=hidden]').value = button.dataset.kind;
+ box.querySelectorAll('.ovkmenu [role=option]').forEach(o => o.setAttribute('aria-selected', o === button));
+}
+const ovKindMenuHandler = (button, box) => ovKindMenuOpen(box, box.querySelector('.ovkmenu').hidden);
+
 // Öffnet das Overlay. handlers: { [data-ov]: (button, box) => … } für die Knöpfe im Overlay, onChange(event, box).
 // Gibt { v, vals } zurück (v = 'ok' bei „Fertig“, sonst eine Aktion oder null/'' = verwerfen).
 async function ovRun(html, handlers = {}, onChange = null, setup = null) {
@@ -73,6 +103,7 @@ async function ovRun(html, handlers = {}, onChange = null, setup = null) {
  const listening = new AbortController();
  const only = { signal: listening.signal };
  box.addEventListener('click', event => {
+  if (!event.target.closest('.ovkbtn, .ovkmenu')) ovKindMenuOpen(box, false);
   const button = event.target.closest('[data-ov]');
   if (!button || !box.contains(button)) return;
   const act = button.dataset.ov;
@@ -460,12 +491,16 @@ function headSwitchHtml(card, forTodo) {
 }
 
 /* ---- Bibliothek ----
-   Schalter in den Einstellungen einer Kategorie und einer Themenkarte (inBibliothek in 04-daten.js). Liegt die Karte in
-   einer Bibliotheks-Kategorie, gilt deren Einstellung (inKategorie). Gilt mit „Fertig“. */
-function bibSwitchHtml(on, inKategorie = false) {
- return `<div class="ovbib"><label class="ovkopfsw">${ICON_BOOKS}<span>Bibliothek<small>${inKategorie ? 'Die ganze Kategorie ist eine Bibliothek.' : 'Infos zum Nachschlagen: ohne Abhaken, nicht im Tagesplan.'}</small></span>`
+   Eingestellt wird sie oben bei der Art (inBibliothek in 04-daten.js): bei einer Themenkarte als Schalter unter den Arten,
+   bei einer Kategorie als eigene Art. Liegt die Karte in einer Bibliotheks-Kategorie, gilt deren Einstellung
+   (inKategorie). Gilt mit „Fertig“. */
+const BIB_TEXT = 'Infos zum Nachschlagen: ohne Abhaken, nicht im Tagesplan.';
+function bibSwitchHtml(on, inKategorie) {
+ return `<div class="ovbib"><label class="ovkopfsw">${ICON_BOOKS}<span>Bibliothek<small>${inKategorie ? 'Die ganze Kategorie ist eine Bibliothek.' : BIB_TEXT}</small></span>`
   + `<input type="checkbox" role="switch" name="bib"${on || inKategorie ? ' checked' : ''}${inKategorie ? ' disabled' : ''}><i aria-hidden="true"></i></label></div>`;
 }
+const kindLabel = (kind, bib) => kind === 'theme' && bib ? { icon: ICON_BOOKS, name: 'Bibliothekskarte' } : { icon: KIND_ICONS[kind], name: KIND_NAMES[kind] };
+const KATEGORIE_ARTEN = { todo: { icon: KIND_ICONS.single, name: 'Kategorie: To-Do' }, bib: { icon: ICON_BOOKS, name: 'Kategorie: Bibliothek' } };
 
 /* ---- Overlay eines To-Dos oder einer Themenkarte ----
    openSec = Akkordeon-Punkt, der gleich offen ist ('mark', 'rep', 'dep', 'del'; vom Rechtsklick-Menü). */
@@ -479,7 +514,7 @@ async function itemOverlay(id, openSec = '') {
  const card = cardOf(item);
  // Bibliothek: Wiederkehren, Getimt, Freischaltung, Listenart und Fokus gibt es dort nicht. Was eingestellt war, ruht.
  const bib = !item.done && inBibliothek(item);
- const bibFest = asCard && inBibKategorie(item);  // gilt für die ganze Kategorie, der Schalter ist gesperrt
+ const bibFest = !!card && inBibKategorie(card);  // gilt für die ganze Kategorie, der Schalter ist gesperrt
  const kindNow = kindOf(item);
  const [ownB, ownK] = placeOf(item).split('|');
  const ownC = !asCard && card && isTheme(card) ? card.id : '';
@@ -489,10 +524,8 @@ async function itemOverlay(id, openSec = '') {
  const kinds = ['single', 'list', 'theme'];
  const kindHtml = item.done
   ? `<span class="ovklbl">${KIND_ICONS[kindNow]}${KIND_NAMES[kindNow]}</span>`
-  : `<button type="button" class="ovkbtn" data-ov="kindmenu" aria-haspopup="listbox" aria-expanded="false" aria-label="Art: ${KIND_NAMES[kindNow]}. Ändern">`
-   + `<span class="ovkic">${KIND_ICONS[kindNow]}</span><span class="ovkname">${KIND_NAMES[kindNow]}</span>${ICON_CHEVRON}</button>`
-   + `<div class="ovkmenu" role="listbox" aria-label="Art" hidden>${kinds.map(k => `<button type="button" role="option" data-ov="kindpick" data-kind="${k}" aria-selected="${k === kindNow}">`
-    + `${KIND_ICONS[k]}<span>${KIND_NAMES[k]}</span><b class="kmark" aria-hidden="true"></b></button>`).join('')}</div><input type="hidden" name="kind" value="${kindNow}">`;
+  : ovKindMenuHtml({ name: 'kind', title: 'Art', options: kinds.map(k => [k, KIND_NAMES[k], KIND_ICONS[k]]), current: kindNow,
+   label: kindLabel(kindNow, item.bibliothek || bibFest), extra: bibSwitchHtml(!!item.bibliothek, bibFest) });
  // Fokusmodus (js/app/16-fokus.js): rechts in der Kopfzeile, bei einer Themenkarte mit ihrem ersten offenen To-Do
  const fokusHtml = item.done || bib || (asCard && !openTodos.length) ? ''
   : `<button type="button" class="ovfokus" data-ov="fokus" aria-label="Fokus starten" title="Fokus starten">${ICON_PLAY}<span>Fokus</span></button>`;
@@ -505,8 +538,7 @@ async function itemOverlay(id, openSec = '') {
  const mainHtml = `<p class="ovhint ovkhint" role="status" hidden></p>`
   + `<label class="lbl" for="o-text">${asCard ? 'Thema' : 'Text'}</label><input class="field ovname" id="o-text" name="text" value="${esc(text)}" autocomplete="off"${asCard ? ' placeholder="Kartenthema"' : ''}>`
   + `<label class="lbl" for="o-note">Notizen</label>` + noteFieldHtml(`<textarea class="field ovnote" id="o-note" name="note" rows="3" placeholder="Details, Links, Gedanken …">${esc(item.note || '')}</textarea>`, 'field ovnote', item.note || '')
-  + (headCard ? headSwitchHtml(headCard, !asCard) : '')
-  + (asCard && !item.done ? bibSwitchHtml(!!item.bibliothek, bibFest) : '');
+  + (headCard ? headSwitchHtml(headCard, !asCard) : '');
  const checked = new Set([...(item.important ? ['imp'] : []), ...tagsOf(item).map(g => g.id)]);
  const rep = validRep(item.rep) ? item.rep : null;
  const accHtml = ovAccHtml('mark', 'Markierung setzen', markBodyHtml(checked), { value: esc(markValueText(checked)), open: openSec === 'mark', icon: ICON_TAG_SMALL })
@@ -568,25 +600,19 @@ async function itemOverlay(id, openSec = '') {
   fokus: () => ovClose('fokus'),
   ...markHandlers,
   ...(asCard ? {} : unlockHandlers(item.id)),
-  kindmenu: (button, box) => {
-   const menu = box.querySelector('.ovkmenu');
-   menu.hidden = !menu.hidden;
-   button.setAttribute('aria-expanded', !menu.hidden);
-   if (!menu.hidden) menu.querySelector('[aria-selected=true]')?.focus();
-  },
+  kindmenu: ovKindMenuHandler,
   kindpick: (button, box) => {
    const k = button.dataset.kind;
-   box.querySelector('[name=kind]').value = k;
-   box.querySelectorAll('.ovkmenu [role=option]').forEach(o => o.setAttribute('aria-selected', o === button));
-   const head = box.querySelector('.ovkbtn');
-   head.querySelector('.ovkic').innerHTML = KIND_ICONS[k];
-   head.querySelector('.ovkname').textContent = KIND_NAMES[k];
-   head.setAttribute('aria-expanded', 'false');
-   box.querySelector('.ovkmenu').hidden = true;
+   const changed = box.querySelector('[name=kind]').value !== k;
+   ovKindSet(button, box);
+   ovKindLabel(box, kindLabel(k, box.querySelector('[name=bib]').checked));
    box.querySelector('.ov').dataset.kind = k;
    kindHint(box, k);
    fillIn(box);
-   head.focus();
+   // Neu auf Themenkarte gestellt: Das Menü bleibt offen, darunter erscheint der Schalter „Bibliothek“
+   if (k === 'theme' && changed) return;
+   ovKindMenuOpen(box, false);
+   box.querySelector('.ovkbtn').focus();
   },
   lcopy: async (button, box) => {
    const t = getTask(item.id);
@@ -632,6 +658,7 @@ async function itemOverlay(id, openSec = '') {
    const field = box.querySelector('[name=kname]');
    if (field) { field.hidden = !event.target.checked; if (event.target.checked) field.focus(); }
   }
+  if (name === 'bib') ovKindLabel(box, kindLabel(box.querySelector('[name=kind]').value, event.target.checked));
   if (name === 'lmode') box.querySelector('[data-sec=lmode] .accv').textContent = listModeName(readModalValues(box).lmode);
   if (event.target.closest('.tags')) box.querySelector('[data-sec=mark] .accv').textContent = markValueText(markChecked(box));
  };
@@ -653,7 +680,6 @@ async function itemOverlay(id, openSec = '') {
  if (asCard) {
   item.t = v.text;
   item.theme = true;
-  if (!bibFest && !item.done) { if (v.bib) item.bibliothek = true; else delete item.bibliothek; }
  } else if (v.text) {
   item.t = isList(item) ? 'Liste: ' + v.text : v.text;
   ensureList(item);
@@ -680,6 +706,7 @@ async function itemOverlay(id, openSec = '') {
   const result = changeKind(item.id, v.kind);
   if (result) item = result;
  }
+ if (isCard(item) && isTheme(item) && !bibFest && !item.done) { if (v.bib) item.bibliothek = true; else delete item.bibliothek; }
  if (v.lmode && isList(item) && !isCard(item)) {
   if (v.lmode === 'pick') item.listMode = 'pick'; else delete item.listMode;
   if (v.ltop === 'all') item.listTop = 'all'; else delete item.listTop;
@@ -727,7 +754,7 @@ async function applyPlace(item, d, ownC) {
 }
 
 /* ---- Overlay einer Kategorie ----
-   In: Bereich (Auswahl) · Position (Liste mit Nummern, eigene Zeile ziehen). Symbol (antippen = Auswahl) und Name,
+   Art: To-Do oder Bibliothek. In: Bereich (Auswahl) · Position (Liste mit Nummern, eigene Zeile ziehen). Symbol (antippen = Auswahl) und Name,
    Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Neue Kategorie, Löschen
    (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos in die Sammlung). Die Sammlung hat
    statt Löschen „Sammlung ausblenden“. */
@@ -751,8 +778,11 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  const mainHtml = `<label class="lbl" for="k-name">Name</label><div class="ovnamerow" style="--c:${bereich.color}"><button type="button" class="ovsym" data-ov="sym" aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">${symbolHtml(iconKey(kategorie))}</button>`
   + `<input class="field ovname" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off"></div>`
   + `<div class="ovsyms" hidden>${iconPickerHtml(kategorie.icon, bereich.color)}</div>`
-  + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`
-  + (kategorie.inbox ? '' : bibSwitchHtml(!!kategorie.bibliothek));
+  + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`;
+ // Art der Kategorie: To-Do oder Bibliothek. Die Sammlung kann keine Bibliothek sein und hat deshalb kein Menü.
+ const artNow = kategorie.bibliothek ? 'bib' : 'todo';
+ const kindHtml = kategorie.inbox ? '' : ovKindMenuHtml({ name: 'katart', title: 'Art der Kategorie', current: artNow, label: KATEGORIE_ARTEN[artNow],
+  options: [['todo', 'To-Do', KIND_ICONS.single, 'Aufgaben zum Abhaken und Planen.'], ['bib', 'Bibliothek', ICON_BOOKS, BIB_TEXT]] });
  const count = allTasks().filter(t => isIn(t, bereichId, kategorie.id)).length;
  const accHtml = ovAccHtml('dup', 'Kategorie duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diese Kategorie.</p><div class="ovqbtns">`
    + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup' })
@@ -761,9 +791,16 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
    : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
    count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos in die Sammlung', '']] : [['delall', 'Löschen', 'danger']],
    openSec === 'del'));
- const html = ovShellHtml({ kind: 'kategorie', inHtml, inAfter, mainHtml, accHtml });
+ const html = ovShellHtml({ kind: 'kategorie', kindHtml, inHtml, inAfter, mainHtml, accHtml });
  const handlers = {
   ...ovPosHandlers,
+  kindmenu: ovKindMenuHandler,
+  kindpick: (button, box) => {
+   ovKindSet(button, box);
+   ovKindLabel(box, KATEGORIE_ARTEN[button.dataset.kind]);
+   ovKindMenuOpen(box, false);
+   box.querySelector('.ovkbtn').focus();
+  },
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
   dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
   new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), sammlung: () => ovClose('sammlung')
@@ -795,7 +832,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  if (v.name) kategorie.name = v.name;
  setIcon(kategorie, v.icon);
  if (v.desc) kategorie.desc = v.desc; else delete kategorie.desc;
- if (v.bib && !kategorie.inbox) kategorie.bibliothek = true; else delete kategorie.bibliothek;
+ if (v.katart === 'bib' && !kategorie.inbox) kategorie.bibliothek = true; else delete kategorie.bibliothek;
  const toId = kategorie.inbox ? bereichId : v.ob || bereichId;
  let target = getBereich(toId);
  if (toId !== bereichId) moveKategorieTo(bereichId, kategorie.id, toId, index);

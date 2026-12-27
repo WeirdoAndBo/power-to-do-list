@@ -51,9 +51,13 @@
 .ovkbtn>svg:last-child{width:14px;height:14px;transform:rotate(90deg);transition:transform .15s}
 .ovkbtn[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
 .ovkic{display:inline-grid}
-.ovkmenu{position:absolute;left:-6px;top:34px;z-index:3;min-width:210px;background:var(--card);border-radius:14px;padding:5px;box-shadow:0 10px 30px light-dark(rgb(0 0 0/.22),rgb(0 0 0/.6))}
+.ovkmenu{position:absolute;left:-6px;top:34px;z-index:3;width:max-content;min-width:210px;max-width:min(320px,calc(100% + 44px));background:var(--card);border-radius:14px;padding:5px;box-shadow:0 10px 30px light-dark(rgb(0 0 0/.22),rgb(0 0 0/.6))}
 .ovkmenu[hidden]{display:none}
 .ovkmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border-radius:10px;font-size:15px;text-align:left}
+.ovkmenu button>span{flex:1}
+.ovkmenu button small{display:block;margin:1px 0 4px;font-size:13px;color:var(--mute)}
+.ovkmenu button:has(small){padding-block:6px}
+.ovkic .kico,.ovkmenu .kico{width:18px;height:18px;margin:0;stroke:currentColor}
 .ovkmenu button:hover{background:var(--soft)}
 .ovin{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:16px 0 4px}
 .ovinl{font-size:13px;color:var(--mute);margin-right:2px}
@@ -138,12 +142,13 @@
 .ovkopfsw input:focus-visible+i{outline:3px solid #5b8def}
 .ovkopf .field{margin-top:6px}
 .ovkopf .field[hidden],.ov[data-kind=theme] .ovkopf.vomtodo,.ov:not([data-kind=theme]) .ovkopf:not(.vomtodo){display:none}
-/* Schalter „Bibliothek“ in den Einstellungen von Kategorie und Themenkarte, mit dem Bücherstapel davor. In einer
-   Bibliothek ersetzt der Bücherstapel das eigene Symbol der Kategorie. */
-.ovbib{margin-top:14px}
-.ovbib .kico{width:22px;height:22px;margin:0;stroke:var(--ink)}
+/* Schalter „Bibliothek“ im Menü der Art, durch eine Linie von den Arten getrennt, nur bei „Themenkarte“. In einer
+   Bibliothek ersetzt der Bücherstapel das eigene Symbol der Kategorie, und einen Fokus gibt es dort nicht. */
+.ovbib{margin-top:5px;padding:8px 10px 6px;border-top:1px solid var(--line)}
+.ovbib .ovkopfsw{gap:10px}
+.ovbib .ovkopfsw span{font-size:15px}
 .ovbib .ovkopfsw:has(:disabled){opacity:.55;cursor:default}
-.ov[data-kind=single] .ovbib,.ov[data-kind=list] .ovbib,.ov:has([name=bib]:checked) :is(.ovsym,.ovsyms){display:none}
+.ov[data-kind=theme]:has([name=bib]:checked) .ovfokus,.ov[data-kind=single] .ovbib,.ov[data-kind=list] .ovbib,.ov:has([name=katart][value=bib]) :is(.ovsym,.ovsyms){display:none}
 
 /* ---------- Auswahlzeilen und Einstellungen ----------
    Auswahlzeilen mit rundem Kreis hinten (.hset .srow): Einstellungen des Tagesplans, Wiederholen, Getimt.
