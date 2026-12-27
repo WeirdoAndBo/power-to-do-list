@@ -1,4 +1,4 @@
-// Themenkarte im Fokusmodus: alle To-Dos mit Kettenlinien, Ziehen sortiert um (dazwischen = parallel, auf ein To-Do oder nach rechts = Kette)
+// Themenkarte im Fokusmodus: alle To-Dos mit Kettenlinien, Ziehen sortiert um (dazwischen = parallel, auf ein To-Do = Kette, nach rechts = neuer Zweig)
 test('Fokusmodus: To-Dos einer Themenkarte durch Ziehen in Ketten sortieren', async () => {
  const d = fokusData();
  d.tasks.t3.needs = [];
@@ -9,7 +9,7 @@ test('Fokusmodus: To-Dos einer Themenkarte durch Ziehen in Ketten sortieren', as
  const zeile = id => $(`#fokus .fkzeilen:not(.fkweg) .fkzeile[data-id="${id}"]`);
  const mitte = (id, teil = 0.5) => { const b = zeile(id).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * teil]; };
  expect(!$('#fokus .fkzeile.ku'), 'Unabhängige To-Dos haben eine Kettenlinie');
- // „Möbel abbauen“ unter „Kartons holen“ und ein Stück nach rechts: in die Kette
+ // „Möbel abbauen“ unter „Kartons holen“ und ein Stück nach rechts: Beide stehen für sich, also eine Kette
  const [x, y] = mitte('t1', 0.8);
  let vorschau = false;
  await dragPath(zeile('t3').querySelector('.fkztext'), [[x, y], [x + 15, y], [x + 40, y]], 'mouse', () => { vorschau = vorschau || !!$('#fokus .fkprobe'); });

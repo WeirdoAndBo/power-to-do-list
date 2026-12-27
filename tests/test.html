@@ -1977,14 +1977,14 @@ test('Glied aus der Mitte einer Kette löschen: die Kette schließt sich', async
  expect(!saved().tasks[d1.id] && [...saved().tasks[d2.id].needs].sort().join() === ['b', p.id].sort().join(), 'Kette ist nicht b (+ Nebenher) → Danach 2');
  await click('#undo');
 });
-test('Ziehen in einer Karte: einrücken = in die Kette, hinhalten = parallel', async () => {
+test('Ziehen in einer Karte: einrücken = neuer Zweig, hinhalten = parallel', async () => {
  await freshApp();
  await zeige(false);
- // „ex“ auf die obere Hälfte von g1 und ein Stück nach rechts: in die Kette zwischen b und g1
+ // „ex“ auf die obere Hälfte von g1 und ein Stück nach rechts: Zweig neben g1, beide nach b
  let g1 = $('.titem[data-id="g1"]').getBoundingClientRect();
  await dragPath($('.titem[data-id="ex"] .ttext'), [[g1.x + 60, g1.top + 4], [g1.x + 95, g1.top + 4]]);
  let s = saved();
- expect(s.tasks.ex.needs.join() === 'b' && s.tasks.g1.needs.includes('ex') && !s.tasks.g1.needs.includes('b'), 'ex ist nicht zwischen b und g1 in der Kette');
+ expect(s.tasks.ex.needs.join() === 'b' && s.tasks.g1.needs.includes('b') && !s.tasks.g1.needs.includes('ex'), 'ex ist kein Zweig neben g1');
  // „ex“ ohne Einrücken ganz nach oben: Kette schließt sich (b → g1), ex ist parallel
  const top = $('.titem[data-id="c"]').getBoundingClientRect();
  await dragTo($('.titem[data-id="ex"] .ttext'), top.x + 60, top.top + 4);
@@ -2023,7 +2023,7 @@ test('1.4.1: Dazwischen = parallel – in einer Kette ein weiterer Zweig (1.8.5)
  s = saved();
  expect(!s.tasks.ex.needs.length && g1Order() === 'ex,desk,c,a,b,g1' && !todos().some(t => t.needs.includes('ex')), 'ex steht nicht parallel über der Kette: ' + g1Order());
 });
-test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nach links = wieder parallel', async () => {
+test('Einrücken neben einem einzelnen To-Do = Kette, auf ein To-Do gezogen auch; zurück nach links = wieder parallel', async () => {
  await freshApp();
  await zeige(false);
  // Unter „c“, dann nach rechts: ex kommt in die Kette nach c
@@ -2036,9 +2036,9 @@ test('1.4.1: Einrücken = Kette – darunter danach, darüber davor; zurück nac
  let s = saved();
  expect(s.tasks.ex.needs.join() === 'c' && g1Order().startsWith('c,ex,'), 'ex hängt nicht in der Kette nach c: ' + g1Order());
  expect($('.titem[data-id="ex"]').classList.contains('lku') && $('.titem[data-id="ex"]').classList.contains('wait'), 'ex hat keine Linie nach oben oder ist nicht ausgegraut');
- // Über „desk“ einrücken: b kommt in die Kette vor desk (b → desk → a), g1 hängt nicht mehr an b
+ // Auf die obere Hälfte von „desk“: b kommt in die Kette vor desk (b → desk → a), g1 hängt nicht mehr an b
  const desk = $('.titem[data-id="desk"]').getBoundingClientRect();
- await dragPath($('.titem[data-id="b"] .ttext'), [[desk.x + 60, desk.top + 4], [desk.x + 90, desk.top + 4]]);
+ await dragPath($('.titem[data-id="b"] .ttext'), [[desk.x + 60, desk.top + desk.height * 0.35]]);
  s = saved();
  expect(s.tasks.desk.needs.includes('b') && !s.tasks.b.needs.length && !s.tasks.g1.needs.includes('b'), 'b steht nicht in der Kette vor desk');
  // Eingerückt, dann wieder nach links: parallel
@@ -2066,11 +2066,11 @@ test('1.4.1: Kette, die sich selbst blockieren würde, geht nicht', async () => 
  const before = JSON.stringify(saved().tasks);
  // desk in die Kette nach g4: g4 braucht aber schon desk
  const a = $('.titem:not(.mirror)[data-id="g4"]').getBoundingClientRect();
- await dragPath($('.titem:not(.mirror)[data-id="desk"] .ttext'), [[a.x + 60, a.bottom - 8], [a.x + 90, a.bottom - 8]]);
+ await dragPath($('.titem:not(.mirror)[data-id="desk"] .ttext'), [[a.x + 60, a.bottom - a.height * 0.35]]);
  expect(JSON.stringify(saved().tasks) === before, 'Die Liste hat sich verändert');
  expect(toastText().includes('Geht nicht'), 'Kein Hinweis „Geht nicht“');
 });
-test('1.4.1, Handy: halten, ziehen und einrücken = Kette, nur hinhalten = parallel', async () => {
+test('Handy: halten, ziehen und einrücken = neuer Zweig, nur hinhalten = parallel', async () => {
  frame.style.width = '360px';
  await sleep(250);
  try {
@@ -2079,7 +2079,7 @@ test('1.4.1, Handy: halten, ziehen und einrücken = Kette, nur hinhalten = paral
   const a = $('.titem[data-id="a"]').getBoundingClientRect();
   await dragPath($('.titem[data-id="ex"] .ttext'), [[a.x + 40, a.top + 4], [a.x + 70, a.top + 4]], 'touch');
   let s = saved();
-  expect(s.tasks.ex.needs.join() === 'desk' && s.tasks.a.needs.includes('ex') && !s.tasks.a.needs.includes('desk'), 'ex steht nicht in der Kette desk → ex → a');
+  expect(s.tasks.ex.needs.join() === 'desk' && s.tasks.a.needs.includes('desk') && !s.tasks.a.needs.includes('ex'), 'ex ist kein Zweig neben a');
   const c = $('.titem[data-id="c"]').getBoundingClientRect();
   await dragPath($('.titem[data-id="b"] .ttext'), [[c.x + 40, c.bottom - 4]], 'touch');
   s = saved();

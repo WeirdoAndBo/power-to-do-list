@@ -234,7 +234,7 @@ function fokusKarteHtml(card) {
   + `${fokusNotizHtml(card, 'Notiz zu dieser Themenkarte')}${fokusFrageHtml(card)}</div>`;
 }
 /* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): dazwischen = parallel,
-   auf ein To-Do oder ein Stück nach rechts = in die Kette. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
+   auf ein To-Do = in die Kette, ein Stück nach rechts = neuer Zweig. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
 function dragFokusZeile(event, item) {
  const id = item.dataset.id;
  const task = getTask(id);
@@ -255,7 +255,7 @@ function dragFokusZeile(event, item) {
   if (auf) fokusFolgeOffen.delete(auf);
   const zeile = tpl.content.querySelector(`.fkzeile[data-id="${CSS.escape(id)}"]`);
   zeile.classList.add('fkprobe');
-  zeile.querySelector('.fkzkopf').insertAdjacentHTML('beforeend', `<em>${esc(dropLabel(t))}</em>`);
+  zeile.querySelector('.fkzkopf').insertAdjacentHTML('beforeend', `<em>${esc(dropLabel(t, getTask(id)))}</em>`);
   return tpl.content.firstElementChild;
  });
  startDrag(event, {

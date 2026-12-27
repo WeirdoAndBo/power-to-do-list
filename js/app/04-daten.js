@@ -377,6 +377,7 @@ function unhook(task) {
 //   'before' = davor (in die Kette von ref), 'after' = danach (in die Kette nach ref, alles danach wartet dann darauf),
 //   'parallel' = direkt unter ref, als Zweig daneben: Es wartet auf dasselbe wie ref (Verzweigung), und was auf ref
 //   wartet, wartet auch darauf (Zusammenführung). Wartet ref auf nichts und nichts auf ref, ist es ganz unabhängig.
+//   'parabove' = wie 'parallel', aber direkt über ref.
 //   'join' = direkt unter ref, wartet selbst auf nichts, aber was auf ref wartet, wartet auch darauf.
 //   'beside' (Ziehen) = direkt unter ref, wartet selbst auf nichts, aber was auf ref wartet, wartet auch darauf. Ist ref
 //   Zweig einer Verzweigung (isBranch), wird es ein weiterer Zweig und wartet auf dasselbe.
@@ -388,7 +389,7 @@ function hookTodo(task, card, kind, refId) {
  const list = todosOf(card).filter(t => t !== task);
  let index = 0;
  // Bibliothek: nur die Reihenfolge, keine Ketten
- if (inBibliothek(card)) index = ref ? list.indexOf(ref) + (kind === 'before' || kind === 'above' ? 0 : 1) : 0;
+ if (inBibliothek(card)) index = ref ? list.indexOf(ref) + (['before', 'above', 'parabove'].includes(kind) ? 0 : 1) : 0;
  else if (kind === 'before' && ref) {
   index = list.indexOf(ref);
   // Das neue To-Do übernimmt alles, worauf ref wartete (auch mehrere Zweige), ref wartet dann darauf
@@ -399,9 +400,9 @@ function hookTodo(task, card, kind, refId) {
   index = list.indexOf(ref) + 1;
   chainNexts(ref).forEach(next => replaceNeed(next, ref.id, task.id));
   task.needs.push(ref.id);
- } else if (['parallel', 'join', 'beside'].includes(kind) && ref) {
-  const branch = kind === 'parallel' || (kind !== 'join' && isBranch(ref));
-  index = list.indexOf(ref) + 1;
+ } else if (['parallel', 'parabove', 'join', 'beside'].includes(kind) && ref) {
+  const branch = kind === 'parallel' || kind === 'parabove' || (kind !== 'join' && isBranch(ref));
+  index = list.indexOf(ref) + (kind === 'parabove' ? 0 : 1);
   if (branch) task.needs.push(...chainPreds(ref).map(p => p.id));
   chainNexts(ref).filter(next => next !== task).forEach(next => next.needs.push(task.id));
  } else if ((kind === 'free' || kind === 'above') && ref) {
@@ -456,10 +457,21 @@ function moveTodo(id, cardId, afterId) {
  hookTodo(task, card, 'at', afterId || '');
  return true;
 }
+// Wo ein neuer Zweig ansetzt, wenn task (schon ausgehängt) direkt über (side 'before') bzw. unter ref liegt: [kind, refId] für
+// hookTodo. Hängt das To-Do darunter an ref, kommt der Zweig neben dieses, sonst neben ref. Steht ref ganz für sich, gibt es
+// nichts zu verzweigen, dann wird es eine Kette.
+function branchSpot(task, card, ref, side) {
+ const open = openTodosOf(card).filter(t => t !== task);
+ const below = side === 'after' ? open[open.indexOf(ref) + 1] : null;
+ if (below && below.needs.includes(ref.id)) return ['parabove', below.id];
+ const linked = [...chainPreds(ref), ...chainNexts(ref)].some(t => t !== task && !t.done);
+ if (!linked) return [side, ref.id];
+ return [side === 'before' ? 'parabove' : 'parallel', ref.id];
+}
 // To-Do per Ziehen neben ein anderes To-Do (ref) setzen. side = 'before' (darüber) oder 'after' (darunter).
 // chain = true: in die Kette (davor bzw. danach, mit Linie). chain = false: parallel, ohne Linie zu ref. Zwischen zwei
 // Gliedern einer Kette wartet das untere dann auf beide, zwischen zwei Zweigen wird es ein weiterer Zweig, über dem ersten
-// und unter dem letzten To-Do einer Kette ist es ganz unabhängig. Ohne ref: ganz oben auf die Karte.
+// und unter dem letzten To-Do einer Kette ist es ganz unabhängig. chain = 'zweig': neuer Zweig (branchSpot). Ohne ref: ganz oben auf die Karte.
 // Gibt true (umgesetzt), false (geht nicht) oder 'cycle' (würde sich selbst blockieren, state ist dann verändert) zurück.
 function placeTodo(id, cardId, refId, side, chain) {
  const task = getTask(id);
@@ -469,6 +481,7 @@ function placeTodo(id, cardId, refId, side, chain) {
  if (!task || !isCard(card) || refId === id || (refId && !ref)) return false;
  unhook(task);
  if (!ref) hookTodo(task, card, 'at', '');
+ else if (chain === 'zweig' && !inBibliothek(card)) hookTodo(task, card, ...branchSpot(task, card, ref, side));
  else if (chain) hookTodo(task, card, side === 'before' ? 'before' : 'after', ref.id);
  else if (side === 'before') hookTodo(task, card, 'above', ref.id);
  else hookTodo(task, card, !chainNexts(ref).length && chainGroup(ref).at(-1) === ref ? 'free' : 'beside', ref.id);

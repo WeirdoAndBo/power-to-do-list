@@ -434,7 +434,7 @@ function anleitungHtml() {
   + anlWay('Ein bestehendes To-Do anhängen', 'Festhalten, bis es sich anhebt.', 'Auf das andere To-Do ziehen: auf die obere Hälfte für davor, auf die untere für danach. Die Karte zeigt schon die Linie.', 'Loslassen.'),
   anlWay('Neues To-Do davor oder danach', 'Rechtsklick auf das To-Do → „+ To-Do davor“ oder „+ To-Do danach“.', 'Oder: einmal auf den Text klicken und die Zeilen darüber und darunter nutzen. Mit der Tastatur: Umschalt + Enter (davor), Strg + Enter (danach).')
   + anlWay('Ein bestehendes To-Do anhängen', 'Auf das andere To-Do ziehen: auf die obere Hälfte für davor, auf die untere für danach. Die Karte zeigt schon die Linie.', 'Loslassen.'))
-  + '<p>Zwischen zwei To-Dos gezogen steht es dagegen parallel. Rückst du es dabei etwas nach rechts, wird auch daraus eine Kette.</p>'
+  + '<p>Zwischen zwei To-Dos gezogen steht es dagegen parallel. Rückst du es beim Ziehen etwas nach rechts, wird es ein neuer Zweig.</p>'
   + ANL_FIGS.pluslinien()),
 
  anlQ('Wie lasse ich ein To-Do auf mehrere andere warten (Zusammenführung)?',
@@ -451,6 +451,7 @@ function anleitungHtml() {
   anlSteps('Einmal auf den Text von „Umzugstermin finden“ tippen, „+ To-Do danach“ antippen und „Leuten Bescheid sagen“ eintippen.', 'Einmal auf den Text von „Leuten Bescheid sagen“ tippen und „+ To-Do parallel“ antippen.', 'Die anderen eintippen, nach jedem Haken geht das nächste Feld auf.'),
   anlSteps('Rechtsklick auf „Umzugstermin finden“ → „+ To-Do danach“ und „Leuten Bescheid sagen“ eintippen.', 'Rechtsklick auf „Leuten Bescheid sagen“ → „+ To-Do parallel“ (oder Alt + Enter).', 'Die anderen eintippen, nach jedem Enter geht das nächste Feld auf.'))
   + '<p>Beim Eintippen steht unter dem Feld ein Schalter „Erst nach …“. Er ist an. Soll das neue To-Do sofort startklar sein, schalte ihn aus.</p>'
+  + '<p>Mit einem bestehenden To-Do geht es durch Ziehen: unter „Umzugstermin finden“ ziehen und dabei ein Stück nach rechts rücken. Die Karte zeigt „neuer Zweig“ und schon die Linien. Kommt nach den Zweigen noch etwas, wartet es auch auf den neuen.</p>'
   + ANL_FIGS.verzweigung()),
 
  anlQ('Wie löse ich ein To-Do aus einer Kette?', anlFor(
