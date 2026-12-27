@@ -59,8 +59,8 @@ body.npopen:not(.dnd,.treedrag) #acc :is(
 .npnotiz:focus{outline:none}
 /* Eingeklappt: nur die erste Zeile. Der durchsichtige Rand unten schneidet die zweite ab. */
 .npanel.npklein:not(:has(textarea:focus)) .npnotiz.npnotiz.npnotiz{max-height:44px;padding-bottom:0;border-bottom:10px solid transparent;overflow:hidden}
-/* Hier ist der Scrollbalken auch am Handy zu sehen (sonst nirgends, siehe grundlagen.css): Er zeigt, dass die Notiz weitergeht */
-.npanel .npnotiz{scrollbar-width:auto!important}
+/* Hier ist der Scrollbalken immer zu sehen, auch am Handy (sonst nirgends, siehe grundlagen.css): Er zeigt, dass die Notiz weitergeht */
+.npanel .npnotiz{scrollbar-width:auto!important;scrollbar-color:auto}
 .npanel .npnotiz::-webkit-scrollbar{display:block!important;width:12px}
 .npanel .npnotiz::-webkit-scrollbar-track{margin:14px 0;background:transparent}
 .npanel .npnotiz::-webkit-scrollbar-thumb{border:4px solid transparent;border-radius:6px;background:color-mix(in srgb,var(--mute) 70%,transparent) content-box}

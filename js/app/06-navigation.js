@@ -252,6 +252,18 @@ document.addEventListener('scroll', event => {
  clearTimeout(dayScrollTimer);
  dayScrollTimer = setTimeout(() => { dayJump = null; updateQuickBar(); }, 60);
 }, true);
+// Scrollbalken am Desktop nur zeigen, während gescrollt wird: .rollt am scrollenden Element (css/grundlagen.css).
+// Das erste scroll-Ereignis eines Elements zählt nicht: So blitzt nichts auf, wenn render() die Spalten neu baut und
+// ihre Position zurückholt. Wer selbst scrollt, löst gleich weitere aus.
+const SCROLLBAR_MS = 900;  // so lange bleibt der Balken nach dem letzten Scrollen stehen
+const scrollbarTimers = new WeakMap();
+function markScrolling(event) {
+ const el = event.target === document ? document.documentElement : event.target;
+ if (scrollbarTimers.has(el)) el.classList.add('rollt');
+ clearTimeout(scrollbarTimers.get(el));
+ scrollbarTimers.set(el, setTimeout(() => el.classList.remove('rollt'), SCROLLBAR_MS));
+}
+document.addEventListener('scroll', markScrolling, { capture: true, passive: true });
 // Name der Ziel-Spalte über der Zeile, Pfeile aus/an
 function updateQuickBar() {
  const bar = $('#qbar');

@@ -134,9 +134,9 @@ body.vheute .daywrap.multi{padding-bottom:var(--dockzu,96px)}
 #daylist .dsec:first-child{margin-top:2px}
 /* Tagesspalten so breit wie die Kategorie-Spalten (.cat .col): Handy (bis 699px) genau eine volle Spalte mit
    Einrasten, breiter mindestens 300px, bei mehr Platz teilen sie sich die ganze Breite (1fr). */
-#daylist.daycols{display:grid;grid-auto-flow:column;grid-auto-columns:100%;gap:14px;align-items:start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 0 14px;scrollbar-width:none}
+#daylist.daycols{display:grid;grid-auto-flow:column;grid-auto-columns:100%;gap:14px;align-items:start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 0 14px}
 @media(min-width:700px){
- #daylist.daycols{grid-auto-columns:minmax(300px,1fr);gap:16px;scroll-snap-type:x proximity;scrollbar-width:thin}
+ #daylist.daycols{grid-auto-columns:minmax(300px,1fr);gap:16px;scroll-snap-type:x proximity}
 }
 .dcol{scroll-snap-align:start;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:18px;padding:8px 8px 10px;min-width:0}
 .dcol.dnow{background:color-mix(in srgb,var(--line) 85%,transparent)}
@@ -156,7 +156,7 @@ body.vheute .daywrap.multi{padding-bottom:var(--dockzu,96px)}
 .dcards:has(.rnext) .dempty{display:none}
 body.vheute #daylist.daycols>.dcol{display:flex;flex-direction:column;max-height:var(--daymax,none);padding-bottom:8px}
 body.vheute #daylist.daycols>.dcol>*{flex:none}
-body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;margin:0 -6px;padding:2px 6px 4px}
+body.vheute #daylist.daycols>.dcol>.dcards{flex:0 1 auto;min-height:64px;overflow-y:auto;overscroll-behavior-y:contain;margin:0 -6px;padding:2px 6px 4px}
 /* Desktop: Jede Tagesspalte ist immer so hoch wie der Platz bis zum unteren Rand (--daymax), auch mit wenigen
    To-Dos, wie die Spalten in der Übersicht. Das Feld „Neues To-Do“ bleibt direkt unter den Karten.
    Der runde „+“-Knopf liegt unten rechts über der letzten Spalte; nur sie hält unten Platz für ihn frei (--dayfab).
