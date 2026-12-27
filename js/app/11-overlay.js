@@ -481,14 +481,13 @@ const listModeBodyHtml = task => `<div class="hset lmodeset"><div class="sgrp">$
 const ICON_LIST_MODE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5l2 2 3.5-4M12 7.5h8.5M12 16.5h8.5M4 14h4.5v4.5H4z"/></svg>';
 
 /* ---- Kopf der Karte ----
-   Schalter in den Einstellungen der Themenkarte (nur aus) und jedes To-Dos, das mit anderen auf einer Karte steht. Beim
-   To-Do steht darunter das Feld für den Namen, solange der Schalter an ist. Gilt mit „Fertig“ (headOn, headOff). */
+   Schalter in den Einstellungen der Themenkarte (nur aus) und, solange die Karte keinen Kopf hat, in denen ihrer To-Dos
+   (nur ein). Beim To-Do erscheint nach dem Einschalten das Feld für den Namen. Gilt mit „Fertig“ (headOn, headOff). */
 function headSwitchHtml(card, forTodo) {
- const on = isTheme(card);
- const name = on ? card.t : (card.kopfAus && card.kopfAus.t) || '';
+ const name = (card.kopfAus && card.kopfAus.t) || '';
  return `<div class="ovkopf${forTodo ? ' vomtodo' : ''}"><label class="ovkopfsw"><span>Kopf der Karte<small>${forTodo ? 'Ein Name über allen To-Dos dieser Karte.' : 'Ausschalten: Die To-Dos bleiben zusammen, der Name wird gemerkt.'}</small></span>`
-  + `<input type="checkbox" role="switch" name="khead"${on ? ' checked' : ''}><i aria-hidden="true"></i></label>`
-  + (forTodo ? `<input class="field" name="kname" value="${esc(name)}" placeholder="Kartenthema" aria-label="Kartenthema" autocomplete="off"${on ? '' : ' hidden'}>` : '') + '</div>';
+  + `<input type="checkbox" role="switch" name="khead"${forTodo ? '' : ' checked'}><i aria-hidden="true"></i></label>`
+  + (forTodo ? `<input class="field" name="kname" value="${esc(name)}" placeholder="Kartenthema" aria-label="Kartenthema" autocomplete="off" hidden>` : '') + '</div>';
 }
 
 /* ---- Bibliothek ----
@@ -514,6 +513,24 @@ const katartHandlers = {
   box.querySelector('.ovkbtn').focus();
  }
 };
+
+/* Sortierung der Einträge einer Bibliothek (sortOf, columnSort in 04-daten.js). Der Punkt ist nur zu sehen, solange im Overlay
+   etwas gewählt ist, das sich sortieren lässt (sortAccShow). Gilt mit „Fertig“. */
+const SORTS = [
+ ['', 'Von Hand', 'Du ziehst alles selbst an seinen Platz.'],
+ ['az', 'A–Z', 'Alphabetisch aufsteigend, Neues sortiert sich ein.'],
+ ['za', 'Z–A', 'Alphabetisch absteigend, Neues sortiert sich ein.']
+];
+const sortName = mode => (SORTS.find(s => s[0] === mode) || SORTS[0])[1];
+const ICON_SORT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M14 10l3-6.5L20 10M15 8h4M14.5 14h5l-5 6h5"/></svg>';
+const sortAccHtml = item => ovAccHtml('sort', 'Sortierung', `<div class="hset"><div class="sgrp">${SORTS.map(([value, label, sub]) =>
+ `<label class="srow"><input type="radio" name="sort" value="${value}"${(item.sortierung || '') === value ? ' checked' : ''}>`
+ + `<span class="tx">${label}<small>${sub}</small></span><i aria-hidden="true"></i></label>`).join('')}</div>`
+ + `<p class="snote">Deine Reihenfolge von Hand bleibt gemerkt. Zwischenüberschriften bleiben stehen, sortiert wird darunter.</p></div>`,
+ { value: sortName(item.sortierung || ''), icon: ICON_SORT });
+const sortAccShow = (box, show) => { const sec = box.querySelector('[data-sec=sort]'); if (sec) sec.hidden = !show; };
+const sortAccValue = box => { box.querySelector('[data-sec=sort] .accv').textContent = sortName(readModalValues(box).sort); };
+const applySort = (item, mode) => { if (mode) item.sortierung = mode; else delete item.sortierung; };
 
 /* ---- Overlay eines To-Dos oder einer Themenkarte ----
    openSec = Akkordeon-Punkt, der gleich offen ist ('mark', 'rep', 'dep', 'del'; vom Rechtsklick-Menü).
@@ -547,7 +564,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   + (asCard ? '' : ovSelect('oc', 'Themenkarte', ''))
   + ovSelect('os', 'Zeitnah, Backlog oder Erledigt', '', 'ovstat');
  const headCard = asCard ? (canHideHead(item) ? item : null)
-  : card && !item.done && !card.done && (isTheme(card) || card.kopfAus || todosOf(card).length > 1) ? card : null;
+  : card && !item.done && !card.done && !isTheme(card) && (card.kopfAus || todosOf(card).length > 1) ? card : null;
  const text = asCard ? (item.t || '') : shownTitle(item);
  const mainHtml = `<p class="ovhint ovkhint" role="status" hidden></p>`
   + `<label class="lbl" for="o-text">${asCard ? 'Thema' : 'Text'}</label><input class="field ovname" id="o-text" name="text" value="${esc(text)}" autocomplete="off"${asCard ? ' placeholder="Kartenthema"' : ''}>`
@@ -560,6 +577,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   + ovAccHtml('due', 'Getimt', dueBodyHtml(item), { value: dueValueText(hasDue(item) ? item.due : null), open: openSec === 'due', icon: ICON_CLOCK_SMALL }))
   + (asCard || item.done || bib ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep', icon: ICON_LINK_SMALL }))
   + (asCard || item.done ? '' : ovAccHtml('lmode', 'Listenart', listModeBodyHtml(item), { value: listModeName(isPickList(item) ? 'pick' : 'check'), open: openSec === 'lmode', icon: ICON_LIST_MODE }))
+  + (item.done ? '' : sortAccHtml(item))
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
    asCard ? `Die Themenkarte${openTodos.length ? ` mit ${todosOf(item).length} To-Do${pluralS(todosOf(item).length)}` : ''} löschen?` : 'Dieses To-Do löschen?',
@@ -610,6 +628,9 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   hint.innerHTML = textHint;
   hint.hidden = !textHint;
  };
+ // Sortieren lassen sich Bibliothekskarten und Listen, die in einer Bibliothek liegen
+ const canSort = (kind, bibOn) => kind === 'theme' ? bibOn || bibFest : kind === 'list' && (bibFest || (!asCard && bib));
+ const showSort = box => sortAccShow(box, canSort(box.querySelector('[name=kind]')?.value, box.querySelector('[name=bib]')?.checked));
  const handlers = {
   fokus: () => ovClose('fokus'),
   ...markHandlers,
@@ -622,6 +643,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
    ovKindLabel(box, kindLabel(k, box.querySelector('[name=bib]').checked));
    box.querySelector('.ov').dataset.kind = k;
    kindHint(box, k);
+   showSort(box);
    fillIn(box);
    // Neu auf Themenkarte gestellt: Das Menü bleibt offen, darunter erscheint der Schalter „Bibliothek“
    if (k === 'theme' && changed) return;
@@ -672,12 +694,14 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
    const field = box.querySelector('[name=kname]');
    if (field) { field.hidden = !event.target.checked; if (event.target.checked) field.focus(); }
   }
-  if (name === 'bib') ovKindLabel(box, kindLabel(box.querySelector('[name=kind]').value, event.target.checked));
+  if (name === 'bib') { ovKindLabel(box, kindLabel(box.querySelector('[name=kind]').value, event.target.checked)); showSort(box); }
+  if (name === 'sort') sortAccValue(box);
   if (name === 'lmode') box.querySelector('[data-sec=lmode] .accv').textContent = listModeName(readModalValues(box).lmode);
   if (event.target.closest('.tags')) box.querySelector('[data-sec=mark] .accv').textContent = markValueText(markChecked(box));
  };
  const r = await run(html, handlers, onChange, box => {
   fillIn(box, { b: ownB, k: ownK, c: ownC, s: statusNow });
+  showSort(box);
  });
  if (r.v === 'still') return;  // Seitenpanel ohne Änderung geschlossen
  if (r.v === 'del') {
@@ -709,19 +733,16 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  // Neu wiederkehrend oder getimt: auf einer Karte mit anderen bleibt es dort, wo es ist
  const rescheduled = !isCard(item) && (wasRepeating !== isRepeating(item) || wasDue !== hasDue(item));
  if (rescheduled) keepOnCard(item);
- // Kopf der Karte, auf der das To-Do steht
+ // Kopf der Karte, auf der das To-Do steht, wieder einschalten
  const homeCard = !asCard && headCard && getTask(headCard.id);
- if (homeCard && v.kind !== 'theme') {
-  if (!v.khead) headOff(homeCard);
-  else if (!isTheme(homeCard)) headOn(homeCard, v.kname);
-  else homeCard.t = v.kname;
- }
+ if (homeCard && v.khead && v.kind !== 'theme') headOn(homeCard, v.kname);
  // Art (Einzel-To-Do, Liste, Themenkarte)
  if (v.kind && v.kind !== kindNow && !item.done) {
   const result = changeKind(item.id, v.kind);
   if (result) item = result;
  }
  if (isCard(item) && isTheme(item) && !bibFest && !item.done) { if (v.bib) item.bibliothek = true; else delete item.bibliothek; }
+ if (!item.done && canSort(kindOf(item), v.bib)) applySort(item, v.sort);
  if (v.lmode && isList(item) && !isCard(item)) {
   if (v.lmode === 'pick') item.listMode = 'pick'; else delete item.listMode;
   if (v.ltop === 'all') item.listTop = 'all'; else delete item.listTop;
@@ -800,6 +821,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  const count = allTasks().filter(t => isIn(t, bereichId, kategorie.id)).length;
  const accHtml = ovAccHtml('dup', 'Kategorie duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diese Kategorie.</p><div class="ovqbtns">`
    + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup', icon: ICON_COPY })
+  + (kategorie.inbox ? '' : sortAccHtml(kategorie))
   + ovActHtml('new', 'Neue Kategorie erstellen', ICON_PLUS_ROW)
   + (isSammlung ? (sammlungToggleLabel(bereich) ? ovActHtml('sammlung', sammlungToggleLabel(bereich), kategorie.hidden ? ICON_EYE : ICON_EYE_OFF) : '')
    : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
@@ -809,11 +831,13 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  const handlers = {
   ...ovPosHandlers,
   ...katartHandlers,
+  kindpick: (button, box) => { katartHandlers.kindpick(button, box); sortAccShow(box, button.dataset.kind === 'bib'); },
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
   dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
   new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), sammlung: () => ovClose('sammlung')
  };
  const onChange = (event, box) => {
+  if (event.target.name === 'sort') sortAccValue(box);
   if (event.target.name === 'icon') {
    box.querySelector('.ovsym').innerHTML = symbolHtml(event.target.value);
    box.querySelector('.ovsyms').hidden = true;
@@ -831,6 +855,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  let index = bereich.subs.indexOf(kategorie);
  const r = await ovRun(html, handlers, onChange, (box, only) => {
   ovPosSetup(box, only);
+  sortAccShow(box, isBibKategorie(kategorie));
   if (kategorie.inbox) box.querySelector('[name=ob]').disabled = true;
   ['pointerup', 'click', 'change'].forEach(type => box.addEventListener(type, () => { index = ovPosIndex(box); }, only));
  });
@@ -841,6 +866,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  setIcon(kategorie, v.icon);
  if (v.desc) kategorie.desc = v.desc; else delete kategorie.desc;
  if (v.katart === 'bib' && !kategorie.inbox) kategorie.bibliothek = true; else delete kategorie.bibliothek;
+ if (isBibKategorie(kategorie)) applySort(kategorie, v.sort);
  const toId = kategorie.inbox ? bereichId : v.ob || bereichId;
  let target = getBereich(toId);
  if (toId !== bereichId) moveKategorieTo(bereichId, kategorie.id, toId, index);
@@ -1179,7 +1205,7 @@ function duplicateKategorie(fromBereichId, kategorieId, toBereichId, index, with
  const to = getBereich(toBereichId);
  const kategorie = from.subs.find(k => k.id === kategorieId);
  undoSnapshot = snapshot();
- const copy = { id: uid(), name: `${kategorie.name} (Kopie)`, ...(kategorie.icon ? { icon: kategorie.icon } : {}), ...(kategorie.desc ? { desc: kategorie.desc } : {}), ...(kategorie.bibliothek ? { bibliothek: true } : {}) };
+ const copy = { id: uid(), name: `${kategorie.name} (Kopie)`, ...(kategorie.icon ? { icon: kategorie.icon } : {}), ...(kategorie.desc ? { desc: kategorie.desc } : {}), ...(kategorie.bibliothek ? { bibliothek: true } : {}), ...(kategorie.sortierung ? { sortierung: kategorie.sortierung } : {}) };
  if (withTodos) copyCardsInto(fromBereichId, kategorieId, toBereichId, copy.id);
  to.subs.splice(Math.min(index, to.subs.length), 0, copy);
  state.openCat = toBereichId;
