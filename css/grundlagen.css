@@ -79,6 +79,11 @@ color-scheme:light dark;
 /* ---------- Grundregeln für die ganze Seite ---------- */
 /* Nichts darf seitlich über den Bildschirm hinausragen (auf dem Handy sonst seitlich verschiebbar) */
 html{overflow-x:hidden}
+/* Mit der Maus federt die ganze Seite am Anfang und Ende nicht nach, sonst bewegen sich Leisten und Spaltenköpfe mit.
+   Die Listen darin (.colkarten, .dcards) federn weiter. Am Finger bleibt die Seite normal (Herunterziehen lädt neu). */
+@media(hover:hover) and (pointer:fine){
+ html{overscroll-behavior-y:none}
+}
 body{margin:0;max-width:100%;background:var(--bg);color:var(--ink);font:15px/1.5 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 /* Am Finger markiert langes Drücken nirgends Text, sonst stört es beim Anheben und Ziehen. Es gilt für die ganze Seite,
    weil manche Handys sonst den nächsten markierbaren Text daneben nehmen. Markieren und kopieren geht in Eingabefeldern

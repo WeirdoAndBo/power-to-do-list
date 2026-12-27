@@ -7,6 +7,13 @@
 const LONG_PRESS_MS = 450;
 let longPress = null;          // { timer, x, y, button } solange ein Pfeil gedrückt gehalten wird
 let swallowArrowClick = false; // Loslassen nach langem Drücken ist kein Klick
+// Knöpfe mit einem Menü beim langen Drücken: Pfeile (alle Kategorien) und der Haken einer Eingabe (oben oder unten
+// einfügen, openPlaceMenu). Ein leeres Feld hat nichts einzufügen, dort bleibt es beim Tippen.
+const OK_BUTTONS = '.qok, .fabok, .cnok';
+const HOLD_BUTTONS = '.colarrow, .qarrow, ' + OK_BUTTONS;
+const entryInputOf = button => button.parentElement.querySelector(ENTRY_FIELDS);
+const hasHoldMenu = button => !!button && (button.matches(OK_BUTTONS) ? !!entryInputOf(button)?.value.trim() : !!button.dataset.id);
+const openHoldMenu = button => button.matches(OK_BUTTONS) ? openPlaceMenu(button) : openKatMenu(button);
 function stepColumn(direction, button) {
  const count = columnsOf(visibleBereiche().find(b => b.id === state.openCat)).length;
  if (count < 2) { openKatMenu(button); return; }
@@ -112,13 +119,13 @@ function closeMenuOnOutsideTap(event) {
   if (anchor && menuKey(anchor) === popMenuKey) { skipMenuKey = popMenuKey; skipMenuUntil = Date.now() + 1000; }
   closeKatMenu();
  }
- const arrow = event.target.closest && event.target.closest('.colarrow, .qarrow');
- if (!arrow || event.button > 0 || !arrow.dataset.id) return;
+ const arrow = event.target.closest && event.target.closest(HOLD_BUTTONS);
+ if (!hasHoldMenu(arrow) || event.button > 0) return;
  swallowArrowClick = false;
  clearTimeout(longPress?.timer);
  longPress = {
   x: event.clientX, y: event.clientY, button: arrow,
-  timer: setTimeout(() => { swallowArrowClick = true; longPress = null; openKatMenu(arrow); }, LONG_PRESS_MS)
+  timer: setTimeout(() => { swallowArrowClick = true; longPress = null; openHoldMenu(arrow); }, LONG_PRESS_MS)
  };
 }
 document.addEventListener('pointermove', event => {
@@ -186,12 +193,12 @@ document.addEventListener('pointermove', event => {
 document.addEventListener('contextmenu', event => {
  if (isNarrow() && event.target.closest && event.target.closest('.cathead, .catbar:not(.new)')) event.preventDefault();
 });
-// Rechtsklick oder Kontextmenü-Taste auf einem Pfeil: gleiches Menü. Am Handy kein Browser-Menü beim langen Drücken.
+// Rechtsklick oder Kontextmenü-Taste auf einem Pfeil oder Haken: gleiches Menü. Am Handy kein Browser-Menü beim langen Drücken.
 document.addEventListener('contextmenu', event => {
- const arrow = event.target.closest && event.target.closest('.colarrow, .qarrow');
- if (!arrow || !arrow.dataset.id) return;
+ const arrow = event.target.closest && event.target.closest(HOLD_BUTTONS);
+ if (!hasHoldMenu(arrow)) return;
  event.preventDefault();
- if (!document.querySelector('.ctxmenu')) { swallowArrowClick = event.pointerType === 'touch' || !!longPress; openKatMenu(arrow); }
+ if (!document.querySelector('.ctxmenu')) { swallowArrowClick = event.pointerType === 'touch' || !!longPress; openHoldMenu(arrow); }
 });
 // Menü mit Escape schließen, mit Pfeiltasten durch die Einträge gehen
 function menuKeys(event) {
@@ -330,7 +337,7 @@ function fullWindowHeight() {
  if (keyboard) root.setProperty('--fensterh', fullWindow.h + 'px'); else root.removeProperty('--fensterh');
  return fullWindow.h;
 }
-addEventListener('resize', () => { syncDockHeight(); fitColumns(); fitDayColumns(); });
+addEventListener('resize', () => { syncDockHeight(); fitColumns(); fitDayColumns(); pinColumnFields(); clearFabFromFields(); });
 /* Eine Spalte endet genau über der Leiste unten (Handy) bzw. über dem Knopf „+ Neues To-Do“, gemessen von
    ihrer Oberkante auf der Seite (nicht im Fenster). So sieht man das Ende der Spalte, ohne die Seite zu schieben.
    Steht der Bereich weit unten, ist die Spalte mindestens 300 px hoch; dann schiebt man die Seite ein Stück. */
@@ -344,6 +351,42 @@ function fitColumns() {
  // Handy: Die Spalte reicht ohne Lücke bis an die Leiste unten, sogar etwas unter ihre runden Ecken
  const room = fullWindowHeight() - dockHeight - top + (isNarrow() ? DOCK_OVERLAP : -10);
  document.documentElement.style.setProperty('--colmax', Math.max(300, Math.round(room)) + 'px');
+}
+/* Desktop: Passt der Inhalt einer Spalte nicht auf einmal hinein, steht ihr Feld „Neues To-Do“ fest an ihrem unteren
+   Rand (im Streifen .colfuss, Aussehen in css/eingabe.css), auch wenn Backlog oder Erledigtes offen ist. Dafür rückt es aus dem
+   scrollenden Teil (.colkarten) heraus darunter. Sonst steht es wie immer direkt unter den Karten. Nicht, solange man darin tippt (Umhängen nähme den Cursor). */
+function pinColumnFields() {
+ const columns = [...document.querySelectorAll('#acc .cat.open .cols > .col:not(.coladd)')].map(col => ({ col, cards: col.querySelector('.colkarten'), field: col.querySelector('.colnew') }))
+  .filter(({ field }) => field && !field.contains(document.activeElement));
+ columns.forEach(c => {
+  const fixed = [':scope > .colhead', ':scope > .colfuss'].reduce((sum, part) => sum + (c.col.querySelector(part)?.offsetHeight || 0), 0);
+  c.long = !isNarrow() && fixed + c.cards.scrollHeight - parseFloat(getComputedStyle(c.cards).paddingBottom) > c.col.clientHeight - 8;
+ });
+ columns.forEach(({ col, cards, field, long }) => {
+  const foot = field.closest('.colfuss');
+  if (!!foot === long) return;
+  const top = cards.scrollTop;
+  if (long) {
+   const strip = document.createElement('div');
+   strip.className = 'colfuss';
+   strip.append(field);
+   col.append(strip);
+  } else {
+   cards.querySelector(':scope > .list').after(field);
+   foot.remove();
+  }
+  cards.scrollTop = top;
+ });
+}
+// Der runde „+“-Knopf liegt rechts unten über den Spalten: Ein festes Feld endet links von ihm (--fabraum)
+function clearFabFromFields() {
+ const fab = document.querySelector('.fabbtn')?.getBoundingClientRect();
+ document.querySelectorAll('#acc .colfuss').forEach(foot => {
+  const col = foot.parentElement.getBoundingClientRect();
+  const room = fab && fab.width && col.left < fab.right && col.right > fab.left ? col.right - fab.left : 0;
+  // Ragt die Spalte nur ein Stück herein, bliebe kein brauchbares Feld übrig
+  foot.style.setProperty('--fabraum', (room && col.width - room > 150 ? Math.round(room) : 0) + 'px');
+ });
 }
 /* Tagesplan mit mehreren Tagen. Die beiden Leisten oben (Umschalter und Tageskopf) bleiben stehen
    (CSS), jede Tagesspalte ist höchstens so hoch, dass sie über der Leiste unten endet, und scrollt in sich
@@ -419,12 +462,19 @@ window.visualViewport?.addEventListener('scroll', placeDockAboveKeyboard);
 function keepFocusOnFieldButtons(event) {
  if (event.target.closest && event.target.closest('.qadd, .qok, .qhmenu, .thmenu, .fabok, .cnok, .cnplus, .fabplus, .kindmenu')) event.preventDefault();
  // Freie Fläche im aufgeklappten Feld (neben „+“ und Haken) genauso
- else if (event.target.matches?.('.qfield, .fabfield')) event.preventDefault();
+ else if (event.target.matches?.(ENTRY_BOXES)) event.preventDefault();
 }
+// Klick auf die freie Fläche eines Eingabefelds setzt den Cursor hinein. Hier landet auch der Klick ins Textfeld selbst,
+// wenn das Feld beim Drücken aufklappt und der Text unter der Maus wegrutscht (Feld fest am unteren Rand der Spalte).
+function focusFieldOnClick(event) {
+ if (event.target.matches?.(ENTRY_BOXES)) event.target.querySelector(ENTRY_FIELDS)?.focus({ preventScroll: true });
+}
+document.addEventListener('click', focusFieldOnClick);
 /* Eingaben für neue To-Dos sind aufgeklappt (.fopen: Text oben, darunter „+“ und Haken), solange der Cursor darin
    steht, und klappen zu, sobald man woanders hintippt, auch mit halb getipptem Text. Zugeklappt wird erst nach dem
    Loslassen: Sonst rutscht beim Drücken weg, was unter dem Feld steht, und der Klick geht daneben. */
 const ENTRY_FIELDS = '#qin, .fabin, .colnewin, .daynewin';
+const ENTRY_BOXES = '.qfield, .fabfield, .colnew';  // die Felder drumherum, mit „+“ und Haken
 let pointerIsDown = false;
 function syncOpenFields() {
  document.querySelectorAll(ENTRY_FIELDS).forEach(input => {
@@ -472,14 +522,14 @@ function quickStep(direction) {
 // In „Heute“ fragt das „+“ (oder Enter), zu welchem Bereich das To-Do gehört.
 // Es landet in der Sammlung dieses Bereichs und steht für heute. Bei nur einem Bereich ohne Frage.
 // Genauso, wenn in der Übersicht kein Bereich aufgeklappt ist (dann nicht für heute).
-function quickAdd(bereichId, asTheme = false) {
+function quickAdd(bereichId, asTheme = false, top = false) {
  const input = $('#qin');
  if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
  const heuteMode = state.view === 'heute';
- if (heuteMode && enterDayHead(input, shownPlanDay())) { input.focus({ preventScroll: true }); return; }
+ if (heuteMode && enterDayHead(input, shownPlanDay(), top)) { input.focus({ preventScroll: true }); return; }
  const asks = quickAsksBereich();
- if (asks && bereichId === undefined) { askBereich(input, quickButton(), asTheme); return; }
+ if (asks && bereichId === undefined) { askBereich(input, quickButton(), asTheme, top); return; }
  closeKatMenu();
  let [cat, area] = currentPlace().split('|');
  if (asks) {
@@ -488,12 +538,13 @@ function quickAdd(bereichId, asTheme = false) {
   area = eingangOf(bereich);
  }
  const place = {
-  cat, area,
+  cat, area, top,
   today: heuteMode,
   todayDay: heuteMode ? shownPlanDay() : undefined
  };
  const task = enterEntry(input, place, asTheme);
  if (!task) return;
+ if (top) showEntry(task);
  // Kein Bereich offen: kurz sagen, wo es gelandet ist (man sieht es sonst nicht)
  if (asks && !heuteMode) toast(`„${esc(task.t)}“ liegt in ${placeName(cat, area)}.`);
  if (isCard(task) && task.theme) {
@@ -527,7 +578,7 @@ function fabRowsHtml() {
   return `<div class="fabfield" style="--c:${bereich.color}">${kindButtonHtml('fabplus', 'fab:' + bereich.id)}`
    + `<input class="fabin" data-cat="${bereich.id}" data-area="${kategorie ? kategorie.id : ''}" placeholder="Neues To-Do ${esc(bereich.name)}"`
    + ` aria-label="Neues To-Do in ${esc(bereich.name)}${kategorie && kategorie.name && kategorie.name !== bereich.name ? ' · ' + esc(kategorie.name) : ''}" autocomplete="off" enterkeyhint="enter">`
-   + `<button type="button" class="fabok" data-act="fabok" aria-label="In ${esc(bereich.name)} eintragen">${ICON_CHECK_SMALL}</button></div>`;
+   + `<button type="button" class="fabok" data-act="fabok" aria-label="In ${esc(bereich.name)} eintragen (lange drücken: oben oder unten einfügen)" title="Eintragen · lange drücken: oben oder unten">${ICON_CHECK_SMALL}</button></div>`;
  }).join('');
 }
 function setFabOpen(on, focus = true) {
@@ -559,10 +610,10 @@ function syncFabTyping() {
  });
 }
 ['focusin', 'focusout', 'input'].forEach(type => document.addEventListener(type, () => setTimeout(syncFabTyping, 0)));
-function fabAdd(input, asTheme = false) {
+function fabAdd(input, asTheme = false, top = false) {
  if (!input) return;
  const { cat, area } = input.dataset;
- const task = enterEntry(input, { cat, area }, asTheme);
+ const task = enterEntry(input, { cat, area, top }, asTheme);
  if (!task) return;
  const theme = isCard(task) && task.theme;
  // Im Fokusmodus auch am Handy: kurze Bestätigung, dass der Einfall gespeichert ist
@@ -637,17 +688,17 @@ function setHot(spot) {
  document.querySelectorAll('.rowins').forEach(el => { el.hidden = true; });
  hot = spot || null;
  if (!spot) return;
- const col = spot.col;
- let line = col.querySelector(':scope > .rowins');
+ const cards = spot.col.querySelector('.colkarten');
+ let line = cards.querySelector(':scope > .rowins');
  if (!line) {
   line = document.createElement('button');
   line.type = 'button';
   line.className = 'rowins';
   line.tabIndex = -1;
   line.innerHTML = '<i><span aria-hidden="true">+</span><b></b></i>';
-  col.append(line);
+  cards.append(line);
  }
- const box = col.getBoundingClientRect();
+ const box = cards.getBoundingClientRect();
  line.hidden = false;
  line.classList.toggle('onbg', spot.kind === 'root');
  line.dataset.act = spot.kind === 'root' ? 'rowroot' : 'hline';
@@ -656,9 +707,9 @@ function setHot(spot) {
  line.rootButton = spot.ins || null;
  line.querySelector('b').textContent = spot.kind === 'root' ? '' : spot.label;
  line.setAttribute('aria-label', spot.aria);
- line.style.left = (spot.x0 - box.left - col.clientLeft + col.scrollLeft) + 'px';
+ line.style.left = (spot.x0 - box.left) + 'px';
  line.style.width = Math.max(40, spot.x1 - spot.x0) + 'px';
- line.style.top = (spot.y - box.top - col.clientTop + col.scrollTop) + 'px';
+ line.style.top = (spot.y - box.top + cards.scrollTop) + 'px';
 }
 // Linie an einem To-Do auf einer Karte: davor / danach / parallel (null = Maus ist auf dem To-Do selbst)
 function rowSpot(col, card, event) {
@@ -838,6 +889,8 @@ function deskHover(event) {
  // Mit gedrückter Taste (Ziehen, Markieren) bleibt alles, wie es ist
  if (event.buttons) return;
  if (target.closest('.rowins')) return;
+ // Am festen Eingabefeld geht keine Linie auf
+ if (target.closest('.colfuss')) { setHot(null); return; }
  // Über gespiegelten To-Dos keine „+“-Linien
  if (target.closest('.titem.mirror')) { setHot(null); return; }
  const col = target.closest('#acc .cat.open .col:not(.coladd)');
@@ -846,7 +899,7 @@ function deskHover(event) {
  setHot(card ? rowSpot(col, card, event) : gapSpot(col, target, event));
  lastHoverY = event.clientY;
 }
-// Feld „+ Neues To-Do“ am Ende einer Spalte: Enter = neue Karte ganz unten, Escape = leeren
+// Feld „+ Neues To-Do“ am Ende einer Spalte: Enter = neue Karte ganz unten (oben: Haken lange drücken), Escape = leeren
 function colNewInputKeys(event) {
  const input = event.target;
  if (!input.matches || !input.matches('.colnewin')) return;

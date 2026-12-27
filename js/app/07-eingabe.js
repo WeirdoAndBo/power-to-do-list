@@ -28,7 +28,7 @@ function enterEntry(input, place, asTheme = false) {
   return head;
  }
  const extra = { goal: true, cat: cat || null, area: area || null, backlog, prio: entryPrio(cat, area, backlog, place.top) };
- if (place.today) Object.assign(extra, { today: true, todayDay: place.todayDay });
+ if (place.today) Object.assign(extra, { today: true, todayDay: place.todayDay, ...(place.top ? { todayOrder: firstTodayOrder(place.todayDay || planDefaultDay()) } : {}) });
  const task = createEntry(text, extra, asTheme, input);
  input.value = '';
  typingSince = Date.now();
@@ -38,11 +38,11 @@ function enterEntry(input, place, asTheme = false) {
 }
 // Im Tagesplan: Ein Eintrag, der mit „---“ beginnt, wird kein To-Do, sondern ein Abschnitt (Zwischenüberschrift)
 // für diesen Tag, einer mit „Pause:“ ein Pausenbalken (addDayHead). Gibt true zurück, wenn es einer war.
-function enterDayHead(input, day) {
+function enterDayHead(input, day, top = false) {
  const text = input.value.trim();
  if (!isDayHeadText(text) && !isPauseText(text)) return false;
  undoSnapshot = snapshot();
- addDayHead(text, day);
+ addDayHead(text, day, top ? firstTodayOrder(day) : undefined);
  input.value = '';
  typingSince = Date.now();
  save();
@@ -56,35 +56,81 @@ function entryPrio(cat, area, backlog, top = false) {
   ...colHeadsIn(cat, area).filter(h => !!h.backlog === backlog)].map(c => c.prio);
  return top ? Math.max(0, ...prios) + 1 : Math.min(0, ...prios);
 }
+// Eine neue Karte in den sichtbaren Teil ihrer Spalte holen (.colkarten bzw. im Tagesplan .dcards)
+function showEntry(entry) {
+ const id = entry.in || entry.id;
+ const el = id && [...document.querySelectorAll(`#acc :is(.card, .titem, .colsec, .dhead)[data-id="${CSS.escape(id)}"], #acc .titem[data-id="${CSS.escape(entry.id)}"]`)].find(e => e.offsetParent);
+ const box = el?.closest('.dcards, .colkarten');
+ if (!box) return;
+ const edge = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+ const first = edge.top + 10, last = edge.bottom - 8;
+ if (r.top < first) box.scrollTop -= first - r.top;
+ else if (r.bottom > last) box.scrollTop += Math.min(r.bottom - last, r.top - first);
+}
 // Nach dem Eintragen am Spaltenende bzw. unter einer Tagesspalte: Themenkarte → Feld für ihr erstes To-Do, Liste →
 // Feld für ihren ersten Punkt, sonst wieder ins selbe Feld (es wurde neu aufgebaut, darum per Selektor suchen)
 function refocusAfterEntry(task, selector) {
+ showEntry(task);
  if (isCard(task) && task.theme && openTodoInsertIfShown(task)) return;
  if (isList(task) && focusListInput(task.id)) return;
  const again = document.querySelector(selector);
- if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: 'nearest' }); }
+ if (!again) return;
+ again.focus({ preventScroll: true });
+ again.scrollIntoView({ block: 'nearest' });
+ showEntry(task);  // noch einmal: Mit dem Cursor ist das Feld aufgeklappt und verdeckt mehr
 }
 // „Zu welchem Bereich?“ über dem Haken bzw. „+“ des Felds, rechtsbündig (auch wenn die Tastatur offen ist).
 // Die Wahl trägt aus genau diesem Feld ein (enterWithBereich).
 let bereichAskSource = null;
-function askBereich(input, anchor, asTheme) {
+function askBereich(input, anchor, asTheme, top = false) {
  const bereiche = state.cats;
- if (bereiche.length < 2) { enterWithBereich(input, bereiche[0] ? bereiche[0].id : '', asTheme); return; }
+ if (bereiche.length < 2) { enterWithBereich(input, bereiche[0] ? bereiche[0].id : '', asTheme, top); return; }
  bereichAskSource = input;
- const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}"${asTheme ? ' data-theme="1"' : ''} style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
+ const items = `<p class="qhq">Zu welchem Bereich?</p>` + bereiche.map(b => `<button role="menuitem" data-act="qheute" data-id="${b.id}"${asTheme ? ' data-theme="1"' : ''}${top ? ' data-top="1"' : ''} style="--c:${b.color}"><i></i>${esc(b.name)}</button>`).join('');
  openPopMenu(anchor, items, 'Bereich wählen');
  const menu = document.querySelector('.ctxmenu');
  if (!menu) return;
  menu.classList.add('qhmenu');
+ placeMenuAbove(menu, anchor);
+ if (document.activeElement !== input && input.value) input.focus({ preventScroll: true });
+}
+function enterWithBereich(input, bereichId, asTheme, top) {
+ if (!input || !input.isConnected) return;
+ if (input.id === 'qin') quickAdd(bereichId, asTheme, top);
+ else if (input.matches('.daynewin')) dayNewAdd(input, bereichId, asTheme, top);
+}
+// Menü über einem Knopf, rechtsbündig mit ihm
+function placeMenuAbove(menu, anchor) {
  const r = anchor.getBoundingClientRect();
  menu.style.top = Math.max(8, r.top - menu.offsetHeight - 10) + 'px';
  menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
- if (document.activeElement !== input && input.value) input.focus({ preventScroll: true });
 }
-function enterWithBereich(input, bereichId, asTheme) {
+/* Haken einer Eingabe lange gedrückt (oder Rechtsklick): Menü „oben oder unten einfügen“. Die Wahl trägt gleich ein und
+   gilt nur für diesen Eintrag. Kurz tippen und Enter fügen immer unten ein. Im Tagesplan heißt oben: ganz oben an dem Tag.
+   Wichtige Karten bleiben in der Übersicht darüber (byImportantThenPrio). */
+let placeMenuSource = null;
+const placeIcon = up => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${up ? 'M5 4h14M12 20V9M7 13.5L12 8.5l5 5' : 'M5 20h14M12 4v11M7 10.5l5 5 5-5'}"/></svg>`;
+function openPlaceMenu(button) {
+ const input = entryInputOf(button);
+ const item = (top, label) => `<button role="menuitem" data-act="addplace" data-top="${top ? 1 : 0}">${placeIcon(top)}${label}</button>`;
+ openPopMenu(button, item(true, 'Oben einfügen') + item(false, 'Unten einfügen'), 'Wo einfügen?', document.activeElement !== input);
+ const menu = document.querySelector('.ctxmenu');
+ if (!menu) return;
+ placeMenuSource = input;
+ menu.classList.add('thmenu', 'placemenu');
+ const color = button.closest('[style*="--c"]')?.style.getPropertyValue('--c');
+ if (color) menu.style.setProperty('--c', color);
+ placeMenuAbove(menu, button);
+ if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+}
+function addAtPlace(top) {
+ const input = placeMenuSource;
+ placeMenuSource = null;
  if (!input || !input.isConnected) return;
- if (input.id === 'qin') quickAdd(bereichId, asTheme);
- else if (input.matches('.daynewin')) dayNewAdd(input, bereichId, asTheme);
+ if (input.id === 'qin') quickAdd(undefined, false, top);
+ else if (input.matches('.fabin')) fabAdd(input, false, top);
+ else if (input.matches('.daynewin')) dayNewAdd(input, undefined, false, top);
+ else colNewAdd(input, false, top);
 }
 // source = Eingabefeld, aus dem eingetragen wird: Seine Wahl im Menü am „+“ (entryChoice) gilt einmal und ist danach
 // verbraucht. asTheme (Umschalt+Enter) geht vor. Eine Themenkarte wird keine Aufgabe, sondern eine leere Karte mit dem
@@ -95,7 +141,7 @@ function createEntry(text, extra, asTheme, source) {
  let entry;
  if (kind === 'theme') {
   entry = newCard({ t: text, theme: true, cat: extra.cat || null, area: extra.area || null, backlog: !!extra.backlog, prio: extra.prio || 0 });
-  if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); }
+  if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); if (extra.todayOrder !== undefined) entry.todayOrder = extra.todayOrder; }
  } else entry = createTask(kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
  if (choice && choice.rep) {
   entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
@@ -276,27 +322,27 @@ function shiftEnterAsTheme(event) {
 document.addEventListener('focusin', event => {
  if (event.target.matches?.('.colnewin, .daynewin')) event.target.parentElement.scrollIntoView({ block: 'nearest' });
 });
-function colNewAdd(input, asTheme = false) {
+function colNewAdd(input, asTheme = false, top = false) {
  const { cat, area } = input.dataset;
- const task = enterEntry(input, { cat, area }, asTheme);
+ const task = enterEntry(input, { cat, area, top }, asTheme);
  if (!task) return;
  refocusAfterEntry(task, `#acc .colnewin[data-cat="${CSS.escape(cat)}"][data-area="${CSS.escape(area)}"]`);
 }
 
-// Desktop: Feld unter einer Tagesspalte. Enter = neues To-Do für diesen Tag, unten in der Spalte. Wie die
+// Desktop: Feld unter einer Tagesspalte. Enter = neues To-Do für diesen Tag, unten in der Spalte (oben: Haken lange drücken). Wie die
 // Schnelleingabe im Tagesplan fragt es (bei mehr als einem Bereich) zuerst nach dem Bereich und legt das To-Do in
 // dessen Sammlung (ohne Sammlung: erste Kategorie).
-function dayNewAdd(input, bereichId, asTheme = false) {
+function dayNewAdd(input, bereichId, asTheme = false, top = false) {
  if (!input.value.trim()) { input.focus({ preventScroll: true }); return; }
  const headDay = input.dataset.day;
- if (enterDayHead(input, headDay)) { refocusAfterEntry({}, `#daylist .daynewin[data-day="${CSS.escape(headDay)}"]`); return; }
+ if (enterDayHead(input, headDay, top)) { refocusAfterEntry({}, `#daylist .daynewin[data-day="${CSS.escape(headDay)}"]`); return; }
  asTheme = asTheme || choiceKindOf(input) === 'theme';
  const bereiche = state.cats;
- if (bereichId === undefined && bereiche.length > 1) { askBereich(input, input.parentElement.querySelector('.cnok'), asTheme); return; }
+ if (bereichId === undefined && bereiche.length > 1) { askBereich(input, input.parentElement.querySelector('.cnok'), asTheme, top); return; }
  closeKatMenu();
  const bereich = getBereich(bereichId) || (bereiche.length === 1 ? bereiche[0] : null);
  const day = input.dataset.day;
- const task = enterEntry(input, { cat: bereich ? bereich.id : '', area: eingangOf(bereich), today: true, todayDay: day }, asTheme);
+ const task = enterEntry(input, { cat: bereich ? bereich.id : '', area: eingangOf(bereich), today: true, todayDay: day, top }, asTheme);
  if (!task) return;
  refocusAfterEntry(task, `#daylist .daynewin[data-day="${CSS.escape(day)}"]`);
 }
@@ -369,22 +415,25 @@ function editInPlace(el, o) {
  el.textContent = '';
  el.append(field);
  let finished = false;
+ let icon = o.symbol?.value;    // gewähltes Symbol, gilt wie der Text erst beim Speichern
  const store = () => {
-  const text = field.value.trim();
-  if (text === o.value || (!text && o.empty !== 'allow')) return null;
+  const text = field.value.trim() || (o.empty === 'allow' ? '' : o.value);
+  if (text === o.value && icon === o.symbol?.value) return null;
   undoSnapshot = snapshot();
-  o.save(text);
+  o.save(text, icon);
   save();
   return text;
  };
  const commit = () => {
   if (finished) return null;
   finished = true;
+  closeSymbolMenu();
   return store();
  };
  const finish = keep => {
   if (finished) return;
   finished = true;
+  closeSymbolMenu();
   const text = keep ? store() : null;
   render();
   if (text !== null && o.after) o.after(text);
@@ -399,6 +448,11 @@ function editInPlace(el, o) {
   el.append(b);
   return b;
  };
+ if (o.symbol) {
+  const b = button('mini editsym', symbolHtml(icon), 'Symbol wählen', '', () => toggleSymbolMenu(b, icon, o.symbol.color, next => { icon = next; b.innerHTML = symbolHtml(icon); }));
+  b.setAttribute('aria-haspopup', 'true');
+  el.prepend(b);
+ }
  if (o.menu) {
   const m = o.menu;
   button(m.cls || 'mini linkbtn editpen editdots', ICON_DOTS, m.title || 'Alle Aktionen', m.label, () => { commit(); render(); m.run(); })
@@ -418,6 +472,37 @@ function editInPlace(el, o) {
  field.addEventListener('blur', () => finish(true));
  ['click', 'pointerdown', 'dblclick'].forEach(type => field.addEventListener(type, event => event.stopPropagation()));
  return { field, commit };
+}
+// Symbolauswahl am Knopf links neben dem Namen (Kategorie am Desktop). Das Textfeld behält dabei den Cursor, sonst wäre
+// das Bearbeiten beendet. Deshalb wird das Symbol hier von Hand gewählt, statt den Klick an das Auswahlfeld zu geben.
+let symbolMenu = null;       // { el, stop } solange die Auswahl offen ist
+function closeSymbolMenu() {
+ symbolMenu?.stop.abort();
+ symbolMenu?.el.remove();
+ symbolMenu = null;
+}
+function toggleSymbolMenu(button, icon, color, onPick) {
+ if (symbolMenu) { closeSymbolMenu(); return; }
+ const el = document.createElement('div');
+ el.className = 'symmenu';
+ el.innerHTML = iconPickerHtml(icon, color);
+ el.addEventListener('mousedown', event => event.preventDefault());
+ el.addEventListener('pointerdown', event => event.stopPropagation());
+ el.addEventListener('click', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  const choice = event.target.closest('label');
+  if (!choice) return;
+  onPick(choice.querySelector('input').value);
+  closeSymbolMenu();
+ });
+ document.body.append(el);
+ const at = button.getBoundingClientRect(), box = el.getBoundingClientRect();
+ el.style.left = Math.max(8, Math.min(at.left, document.documentElement.clientWidth - box.width - 8)) + 'px';
+ el.style.top = Math.max(8, Math.min(at.bottom + 6, innerHeight - box.height - 8)) + 'px';
+ symbolMenu = { el, stop: new AbortController() };
+ // Scrollt die Liste darunter, stünde die Auswahl nicht mehr am Knopf
+ document.addEventListener('scroll', event => { if (!el.contains(event.target)) closeSymbolMenu(); }, { capture: true, signal: symbolMenu.stop.signal });
 }
 function startItemEdit(el) {
  const task = getTask(el.dataset.id);
@@ -476,10 +561,10 @@ function startHeadingEdit(el) {
 }
 /* ---------- Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
    Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen (editInPlace, leer = alter Name). */
-function renameInPlace(el, value, label, commit, { onMenu, onDelete } = {}) {
+function renameInPlace(el, value, label, commit, { onMenu, onDelete, symbol } = {}) {
  if (!el || el.querySelector('.renin')) return;
  editInPlace(el, {
-  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit,
+  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit, symbol,
   menu: onMenu && { run: onMenu, cls: 'mini linkbtn editdots' },
   trash: onDelete && { run: onDelete }
  });
@@ -495,11 +580,19 @@ function startBereichRename(id) {
  renameInPlace(el, bereich.name, 'Name des Bereichs', text => { bereich.name = text; },
   { onMenu: () => bereichActions(id), onDelete: () => deleteBereich(id) });
 }
+// Kategorie: Handy mit ⋯ und Mülleimer. Am Desktop nur Symbol und Name, alles andere steht im Seitenpanel (19).
 function startKategorieRename(bereichId, kategorieId) {
+ // Offenes Seitenpanel erst speichern und schließen. Das baut die Ansicht neu, das Feld käme sonst gleich wieder weg.
+ if (seite) { leaveNotizpanel(); setTimeout(() => startKategorieRename(bereichId, kategorieId)); return; }
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  if (!kategorie) return;
  const head = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"] .col[data-area="${CSS.escape(kategorieId)}"] > .colhead h2`);
+ if (seiteWanted()) {
+  renameInPlace(head, kategorie.name, 'Name der Kategorie', (text, icon) => { kategorie.name = text; if (icon !== iconKey(kategorie)) setIcon(kategorie, icon); },
+   { symbol: { value: iconKey(kategorie), color: bereich.color } });
+  return;
+ }
  renameInPlace(head, kategorie.name, 'Name der Kategorie', text => { kategorie.name = text; },
   { onMenu: () => kategorieActions(bereichId, kategorieId),
    onDelete: kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });

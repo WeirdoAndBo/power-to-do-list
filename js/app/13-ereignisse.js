@@ -172,6 +172,8 @@ document.addEventListener('toggle', event => {
   if (details.open) openBacklogs.add(details.dataset.k);
   else openBacklogs.delete(details.dataset.k);
  }
+ // Die Spalte ist jetzt länger oder kürzer
+ if (details.closest('.cat .col')) { pinColumnFields(); clearFabFromFields(); }
 }, true);
 // Planungsschalter geklickt
 // Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
@@ -423,12 +425,15 @@ document.addEventListener('click', event => {
  // den Namen = „Bereich bearbeiten“ (wie Doppeltipp am Handy). Ins Eingabefeld klicken tut nichts.
  const deskBar = event.target.closest('#acc .catbar:not(.new)');
  if (deskBar && event.target.closest('.catbar > b')) { headTap(deskBar.dataset.cat); return; }
- // Doppeltipp auf den Kopf einer Kategorie-Spalte = umbenennen an Ort und Stelle
+ // Kopf einer Kategorie-Spalte: Doppeltipp = umbenennen an Ort und Stelle, am Desktop zeigt ein Klick das Seitenpanel (tapKatHead)
  const colHead = event.target.closest('.cat .col > .colhead');
  if (colHead && !button) {
   const h2 = colHead.querySelector('h2');
   const section = colHead.closest('.cat');
-  if (h2 && section && !h2.querySelector('.renin') && secondTap(h2) && getBereich(section.dataset.cat)?.subs.length) startKategorieRename(section.dataset.cat, colHead.closest('.col').dataset.area);
+  if (h2 && section && !h2.querySelector('.renin') && getBereich(section.dataset.cat)?.subs.length) {
+   const place = [section.dataset.cat, colHead.closest('.col').dataset.area];
+   if (secondTap(h2)) startKategorieRename(...place); else tapKatHead(...place);
+  }
   return;
  }
  if (!button) {
@@ -439,6 +444,8 @@ document.addEventListener('click', event => {
  }
  const id = button.dataset.id;
  if (button.closest('.ctxmenu') && !button.matches('.animitem') && !button.closest('.kindmenu')) closeKatMenu();  // Schalter im Menü ⋯: Menü bleibt offen
+ // Haken einer Eingabe losgelassen, nachdem langes Drücken sein Menü geöffnet hat
+ if (swallowArrowClick && button.matches(OK_BUTTONS)) { swallowArrowClick = false; return; }
  switch (button.dataset.act) {
   case 'check': toggleDone(id, button.closest('.mirror')); break;
   case 'closemenu': break;  // ⋯ im offenen Menü schließt es (schon oben erledigt)
@@ -472,7 +479,7 @@ document.addEventListener('click', event => {
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;
   case 'hoverlinien': toggleHoverLinien(button); break;
-  case 'qheute': { const source = bereichAskSource || $('#qin'); bereichAskSource = null; enterWithBereich(source, button.dataset.id, button.dataset.theme === '1'); break; }
+  case 'qheute': { const source = bereichAskSource || $('#qin'); bereichAskSource = null; enterWithBereich(source, button.dataset.id, button.dataset.theme === '1', button.dataset.top === '1'); break; }
   case 'kindmenu': openKindMenu(button); break;
   case 'kindpick': case 'kindrep': case 'kinddue': case 'kindmode': case 'kindday': changeKindChoice(button); break;
   case 'planen': setPlanen(!state.planen); break;
@@ -501,6 +508,7 @@ document.addEventListener('click', event => {
    if (swallowArrowClick) { swallowArrowClick = false; break; }
    quickStep(+button.dataset.d);
    break;
+  case 'addplace': addAtPlace(button.dataset.top === '1'); break;
   case 'qadd': quickAdd(); break;
   // Keine Zeile ist gleich aktiv, so zeigt jede ihr „+“ mit der Auswahl der Kartenart
   // Im Fokusmodus steht der Cursor gleich im Feld des Bereichs, aus dem das To-Do im Fokus stammt
@@ -718,6 +726,7 @@ function todoKey(event, title) {
  const inHeute = !!item.closest('.hc');
  if ((key === 'ArrowDown' || key === 'ArrowUp') && event.altKey) {
   if (!card || inHeute) return false;
+  if (sortOf(card)) { sortHint(sortOf(card)); return true; }
   const open = todosOf(card).filter(t => !t.done);
   const i = open.indexOf(task);
   const afterId = key === 'ArrowUp' ? (i >= 2 ? open[i - 2].id : '') : open[i + 1]?.id;

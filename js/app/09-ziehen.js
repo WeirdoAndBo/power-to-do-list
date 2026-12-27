@@ -513,10 +513,19 @@ function dragListItem(event, row) {
   cancel: () => render()
  });
 }
+// Neue Reihenfolge von task.list nach dem Ziehen. Alphabetisch sortiert zählt nur, in welchem Abschnitt der Punkt steht.
+function listOrderDropped(task, ids) {
+ const next = listOrderFromShown(task, ids);
+ return sortOf(task) ? keepManualOrder(next, task.list, isListHeading) : next;
+}
+// Gezogen, aber die alphabetische Sortierung bestimmt den Platz: sagen, wie man wieder von Hand sortiert
+function sortHint(mode) {
+ if (mode) toast(`Hier ist ${sortName(mode)} sortiert. Zum Verschieben in den Einstellungen „${sortName('')}“ wählen.`, false, true);
+}
 // Übernimmt die neue angezeigte Reihenfolge (Liste von Punkt-IDs) in task.list
 function moveListItems(task, order) {
- const next = listOrderFromShown(task, order);
- if (next.every((item, i) => item === task.list[i])) { render(); return; }
+ const next = listOrderDropped(task, order);
+ if (next.every((item, i) => item === task.list[i])) { render(); sortHint(sortOf(task)); return; }
  undoSnapshot = snapshot();
  task.list = next;
  save();
@@ -537,7 +546,7 @@ function moveListItemTo(task, itemId, target, order, at) {
  const ids = order.filter(id => old.some(x => x.id === id));
  ids.splice(Math.max(0, Math.min(at, ids.length)), 0, moved.id);
  target.list = [...old, moved];
- target.list = listOrderFromShown(target, ids);
+ target.list = listOrderDropped(target, ids);
  save();
  render();
  toast(`Verschoben nach „${shownTitle(target)}“.`, true);
@@ -576,8 +585,21 @@ function gapList(zone) {
    schließen, rutschte die Karte unter dem Zeiger weg, und die Lücke ginge auf und zu.
    Wichtige Karten stehen immer oben (byImportantThenPrio): Die Lücke geht deshalb für eine nicht wichtige Karte
    nie über eine wichtige und für eine wichtige nie unter eine nicht wichtige.
-   d = startDrag-Objekt, height = Höhe der Lücke, important = das Gezogene ist wichtig. */
-function dropGap(d, { height, important, hide = null }) {
+   In einer alphabetisch sortierten Spalte steht die Lücke dort, wo name einsortiert wird (im Abschnitt unter dem Zeiger).
+   d = startDrag-Objekt, height = Höhe der Lücke, important = das Gezogene ist wichtig, name = sein Name (null =
+   Zwischenüberschrift, wird nicht einsortiert). */
+function sortedGapBefore(items, beforeEl, mode, name, important) {
+ const isHead = el => el.matches('.colsec');
+ const at = beforeEl ? items.indexOf(beforeEl) : items.length;
+ const start = items.slice(0, at).findLastIndex(isHead) + 1;
+ const next = items.findIndex((el, i) => i >= at && isHead(el));
+ const section = items.slice(start, next < 0 ? items.length : next);
+ return section.find(el => {
+  const card = getTask(el.dataset.id);
+  return hasImportant(card) === important ? compareNames(mode, name, cardSortName(card)) < 0 : important;
+ }) || items[next] || null;
+}
+function dropGap(d, { height, important, hide = null, name = null }) {
  const el = document.createElement('div');
  el.className = 'dropgap';
  el.style.height = height + 'px';
@@ -616,6 +638,7 @@ function dropGap(d, { height, important, hide = null }) {
    const firstPlain = items.find(c => !isImportant(c)) || null;
    if (!important && beforeEl && isImportant(beforeEl)) beforeEl = firstPlain;
    if (important && firstPlain && (!beforeEl || items.indexOf(beforeEl) > items.indexOf(firstPlain))) beforeEl = firstPlain;
+   if (zone.dataset.sort && name !== null) beforeEl = sortedGapBefore(items, beforeEl, zone.dataset.sort, name, important);
    const last = items.at(-1);
    const there = beforeEl ? el.nextElementSibling === beforeEl : last ? last.nextElementSibling === el : el.parentNode === list;
    if (!there || gap.zone !== zone) {
@@ -688,7 +711,7 @@ function dragCard(event, grip) {
   bodyClass: 'dnd',
   scrollX: () => colsAt(event.clientY),
   move(d) {
-   gap ||= dropGap(d, { height: source.offsetHeight, important: !!card && hasImportant(card), hide: source });
+   gap ||= dropGap(d, { height: source.offsetHeight, important: !!card && hasImportant(card), hide: source, name: card ? cardSortName(card) : null });
    zone = dropZoneAt(document.elementFromPoint(d.x, d.y), d.y);
    // Regelmäßig und Getimt sortieren sich selbst, dort hat eine Zwischenüberschrift keinen Platz
    if (head && zone?.dataset.sec) zone = null;
@@ -711,7 +734,8 @@ function dragCard(event, grip) {
    } else if (drop.bl !== undefined) {
     // In Zeitnah, Backlog oder Sammlung einer Spalte: an die Stelle der Lücke
     const order = dropOrder(gap, zone, id, source);
-    if (!sameOrder(zone, order, id, id)) dropCard(id, { cat: drop.cat, area: drop.area, bl: drop.bl === '1', sec: drop.sec || '' }, order);
+    if (sameOrder(zone, order, id, id)) sortHint(drop.sort);
+    else dropCard(id, { cat: drop.cat, area: drop.area, bl: drop.bl === '1', sec: drop.sec || '' }, order);
    } else {
     moveToPlace(id, { cat: drop.cat, area: drop.area });
    }
@@ -965,7 +989,8 @@ function dragTodo(event, item) {
    gap ||= dropGap(d, {
     height: alone ? srcCardEl.offsetHeight : Math.max(48, item.offsetHeight + 14),
     important: alone ? hasImportant(srcCard) : !!task.important,
-    hide: alone ? srcCardEl : null
+    hide: alone ? srcCardEl : null,
+    name: alone ? cardSortName(srcCard) : shownTitle(task)
    });
    const under = document.elementFromPoint(x, y);
    const zone = dropZoneAt(under, y);
@@ -1032,6 +1057,7 @@ function dragTodo(event, item) {
    if (!target) return;
    const before = snapshot();
    if (target.cardId) {
+    if (target.cardId === srcCard.id && sortOf(srcCard)) { sortHint(sortOf(srcCard)); return; }
     const placed = placeTodo(id, target.cardId, target.refId, target.side, target.chain);
     if (placed === 'cycle') { state = JSON.parse(before); toast('Geht nicht: Das würde sich selbst blockieren.'); return; }
     if (!placed || snapshot() === before) return;
@@ -1051,7 +1077,8 @@ function dragTodo(event, item) {
    if (alone) {
     // Die Karte selbst zieht um (gleiche Karte, nur anderer Platz)
     if (!order) moveToPlace(srcCard.id, { cat: drop.cat, area });
-    else if (!sameOrder(target.zone, order, id, srcCard.id)) dropCard(srcCard.id, { cat: drop.cat, area, bl, sec: drop.sec || '' }, order.map(x => x === id ? srcCard.id : x));
+    else if (sameOrder(target.zone, order, id, srcCard.id)) sortHint(drop.sort);
+    else dropCard(srcCard.id, { cat: drop.cat, area, bl, sec: drop.sec || '' }, order.map(x => x === id ? srcCard.id : x));
     return;
    }
    const card = todoToNewCard(id, { cat: drop.cat, area, bl }, order);
@@ -1070,7 +1097,7 @@ function dragTodo(event, item) {
 //    Knöpfe, Schalter, Häkchen und Eingabefelder starten kein Ziehen, Weblinks im Text schon. Doppeltipp auf den Text bearbeitet ihn.
 // .titem.mirror = gespiegeltes To-Do, wird nicht gezogen (das Original schon).
 // Im Tagesplan zieht man am Spiegel die ganze Karte (dort wird nie ein einzelnes To-Do gezogen).
-const NO_DRAG = 'button, input, select, textarea, summary, a:not(.weblink), label, details.chain, .tinput, .eline, .tc:not(.hc) .titem.mirror';
+const NO_DRAG = 'button, input, select, textarea, summary, a:not(.weblink), label, .colnew, details.chain, .tinput, .eline, .tc:not(.hc) .titem.mirror';
 document.addEventListener('touchmove', event => { if (touchDragging) event.preventDefault(); }, { passive: false });
 // Was würde hier gezogen? Gibt [Funktion, Element] zurück oder null.
 function dragTargetAt(target) {
