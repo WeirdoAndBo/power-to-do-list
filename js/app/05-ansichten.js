@@ -574,7 +574,7 @@ function packSideHtml(card) {
 }
 function todoCardHtml(card, color, { collapse = false } = {}) {
  card = asShown(card);
- const all = todosOf(card);
+ const all = shownTodosOf(card);
  const open = all.filter(t => !t.done || looksOpen(t));
  const doneCount = all.length - open.length;
  const pct = all.length ? Math.round(doneCount / all.length * 100) : (card.done ? 100 : 0);
@@ -663,9 +663,10 @@ function cardColumnHtml(bereich, kategorie) {
  // Bibliothek: eine einzige Liste zum Nachschlagen, ohne Zeitnah, Regelmäßig, Getimt und Backlog. „Erledigt“ steht nur
  // da, wenn von früher noch etwas darin liegt.
  if (isBibKategorie(kategorie)) {
-  const items = [...shownCards, ...heads].sort(byImportantThenPrio);
+  const sort = columnSort({ cat: bereich.id, area: kategorie.id });
+  const items = sortByName([...shownCards, ...heads].sort(byImportantThenPrio), sort, cardSortName, x => !isCard(x), hasImportant);
   const empty = items.length ? '' : `<div class="empty" style="--c:${bereich.color}">Platz für alles, was du nachschlagen willst.</div>`;
-  return `<div class="list zone bibliste" data-drop="zone" data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0">${cardsHtml(items, false)}${empty}</div>`
+  return `<div class="list zone bibliste" data-drop="zone"${sort ? ` data-sort="${sort}"` : ''} data-cat="${bereich.id}" data-area="${kategorie.id}" data-bl="0">${cardsHtml(items, false)}${empty}</div>`
    + `${colNewHtml(bereich, kategorie)}${doneBoxHtml(doneItems, bereich.color, '', { cat: bereich.id, area: kategorie.id })}`;
  }
  const regular = shownCards.filter(c => c.regel);
@@ -703,13 +704,16 @@ function colHeadHtml(head, color) {
 }
 // Desktop: Am Ende jeder Spalte ein Eingabefeld „+ Neues To-Do“. Enter legt eine neue Karte unten in der
 // Spalte an (Zeitnah bzw. Sammlung), das Feld bleibt für das nächste offen. Am Handy ausgeblendet (CSS).
+// Ist die Spalte länger als der Bildschirm, steht das Feld fest an ihrem unteren Rand (pinColumnFields).
 // Das ganze Feld ist ein <label>: Ein Klick auch auf das „+“ setzt den Cursor hinein. Beim Tippen steht
 // der Text oben, darunter das „+“ und rechts ein Haken (macht dasselbe wie Enter), wie bei der Schnelleingabe.
+// Haken einer Eingabe: tippen = unten einfügen, lange drücken = wählen (openPlaceMenu)
+const OK_LABEL = 'aria-label="Eintragen (lange drücken: oben oder unten einfügen)" title="Eintragen · lange drücken: oben oder unten"';
 function colNewHtml(bereich, kategorie) {
  return `<label class="colnew" style="--c:${bereich.color}">${kindButtonHtml('cnplus', `col:${bereich.id}|${kategorie.id}`)}`
   + `<input class="colnewin" data-cat="${bereich.id}" data-area="${kategorie.id}" placeholder="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'}" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="${isBibKategorie(kategorie) ? 'Neuer Eintrag' : 'Neues To-Do'} in ${esc(kategorie.name || bereich.name)}">`
-  + `<button type="button" class="cnok" data-act="cnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
+  + `<button type="button" class="cnok" data-act="cnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></label>`;
 }
 // Was auf derselben Karte steht und für denselben Tag geplant ist, gehört im Tagesplan zusammen
 const dayMateKey = task => task.in + '|' + shownDayOf(task);
@@ -963,7 +967,7 @@ function dayNewHtml(key, title) {
  return `<label class="colnew daynew" style="--c:${GRAY}">${kindButtonHtml('cnplus', 'day:' + key)}`
   + `<input class="daynewin" data-day="${key}" placeholder="Neues To-Do" autocomplete="off" enterkeyhint="enter"`
   + ` aria-label="Neues To-Do im Tagesplan für ${esc(title)}">`
-  + `<button type="button" class="cnok" data-act="dnok" aria-label="Eintragen">${ICON_CHECK_SMALL}</button></label>`;
+  + `<button type="button" class="cnok" data-act="dnok" ${OK_LABEL}>${ICON_CHECK_SMALL}</button></label>`;
 }
 // Zeitraum des Tagesplans für den Kopf, vom ersten bis zum letzten Tag des Planungszeitraums.
 // Lang (breite Fenster): „Samstag, 6. bis Montag, 8. Dezember“. Kurz (Handy, passt in den Kopf): „Sa 6. – Mo 8.12.“.
@@ -1230,6 +1234,7 @@ function render(keepKindMenu = false) {
  }
  lastRenderedBereich = state.openCat;
  restoreScrollAnchor();
+ pinColumnFields();
  updateColumnEdges();
  markTouchStrips();
  deskSyncTarget(true);
@@ -1268,6 +1273,7 @@ function updateColumnEdges() {
   bereichEl.classList.toggle('ovf-r', overflows && cols.scrollLeft < cols.scrollWidth - cols.clientWidth - 4);
   bereichEl.classList.toggle('ovf-l', overflows && cols.scrollLeft > 4);
  });
+ clearFabFromFields();
 }
 // Markiert den Knopf der sichtbaren Kategorie-Spalte in der Kategorie-Navigation als aktuell
 function markCurrentTab() {

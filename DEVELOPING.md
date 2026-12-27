@@ -56,6 +56,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Karte mit mehreren To-Dos, mit oder ohne Kopf | `karte.mehrere` (true, optional, setzt `normalizeCards`) | |
 | Ausgeschalteter Kopf: Name, Notiz, Wiederholung, Datum … ruhen, bis er wieder an ist (`headOff`, `headOn`) | `karte.kopfAus` (Objekt, optional) | |
 | Bibliothek: Kategorie oder Themenkarte zum Nachschlagen, ohne Tagesplan und ohne Abhaken, außer bei Listenpunkten (`inBibliothek`) | `kategorie.bibliothek`, `karte.bibliothek` (true, optional) | |
+| Sortierung in der Bibliothek, nur für die Anzeige, die Reihenfolge von Hand bleibt gespeichert (`sortOf`, `columnSort`) | `kategorie.sortierung`, `karte.sortierung`, `task.sortierung` bei Listen ('az' / 'za', fehlt = von Hand) | |
 | Markierungen (1.15.0) | `state.tags` (Liste `{id, name, color}`), am To-Do bzw. an der Themenkarte `task.tags` (IDs) | Anrufen, Fristen |
 | Notiz (1.15.0) | `task.note` | |
 | Beschreibung (1.15.0) | `bereich.desc`, `kategorie.desc` | |
@@ -157,7 +158,11 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
+<<<<<<< HEAD
 **Welche Geste was tut (überall gleich):** Einmal tippen benutzt nur sichtbare Knöpfe, Felder und Menüpunkte; auf dem Text eines To-Dos zeigt es die „+“-Linien davor, danach und parallel (`tapTodoText`) und unten die Notiz mit dem Menü ⋯ und × zum Schließen (`openNotizpanel`), auf dem Kopf einer Themenkarte nur deren Notiz mit ⋯ und × (`tapCardHead`), auf dem Kopf einer Kategorie nur am Desktop das Seitenpanel (`tapKatHead`), auf anderem Text passiert nichts. Doppeltipp bearbeitet (`secondTap`, am Bereichskopf `headTap`). Lange drücken hebt zum Ziehen an, auf Knöpfen zeigt es mehr Möglichkeiten (Pfeile: alle Spalten), auf dem Kreis tut es nichts. Wischen blättert nur. Maus: Klick = Tippen, Doppelklick = Doppeltipp, Rechtsklick = Menü.
+=======
+**Welche Geste was tut (überall gleich):** Einmal tippen benutzt nur sichtbare Knöpfe, Felder und Menüpunkte; auf dem Text eines To-Dos zeigt es die „+“-Linien davor, danach und parallel (`tapTodoText`) und unten die Notiz mit dem Menü ⋯ und × zum Schließen (`openNotizpanel`), auf dem Kopf einer Themenkarte nur deren Notiz mit ⋯ und × (`tapCardHead`), auf anderem Text passiert nichts. Doppeltipp bearbeitet (`secondTap`, am Bereichskopf `headTap`). Lange drücken hebt zum Ziehen an, auf Knöpfen zeigt es mehr Möglichkeiten (Pfeile: alle Spalten, Haken einer Eingabe: oben oder unten einfügen), auf dem Kreis tut es nichts. Wischen blättert nur. Maus: Klick = Tippen, Doppelklick = Doppeltipp, Rechtsklick = Menü.
+>>>>>>> origin/main
 
 **Wie ein Knopf funktioniert:** Knöpfe haben im HTML `data-act="…"` und meist `data-id="<To-Do-ID>"`. Ein einziger Klick-Listener im Abschnitt „Ereignisse“ liest das aus und ruft die passende Funktion auf. Für einen neuen Knopf: im HTML `data-act="meinknopf"` setzen und im `switch` ein `case 'meinknopf':` ergänzen.
 
