@@ -146,17 +146,14 @@ body.fokus-on{overflow:hidden}
 /* Schalter oben: Uhr eingeblendet = hinterlegt, ausgeblendet = durchgestrichenes Symbol ohne Fläche */
 .pzschalter[aria-checked=true]{background:var(--fsoft)}
 .pzschalter[aria-checked=false]{opacity:.7}
-/* „Fokus starten“ oben rechts im Overlay eines To-Dos */
-.ovfokus{margin-left:auto;display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px 0 9px;border-radius:16px;
- background:color-mix(in srgb,var(--c,var(--ink)) 14%,var(--card));color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}
-.ovfokus svg{width:15px;height:15px;color:var(--ct,var(--c))}
-.ovfokus:hover{background:color-mix(in srgb,var(--c,var(--ink)) 22%,var(--card))}
-/* Play-Knopf rechts an jedem offenen To-Do im Tagesplan (startet den Fokus mit genau diesem To-Do) */
+/* Runder Play-Knopf ohne Text: rechts an jedem offenen To-Do im Tagesplan (.fkplay, startet den Fokus mit genau diesem To-Do)
+   und oben rechts im Overlay eines To-Dos (.ovfokus) */
 /* Abstand rechts zum Kartenrand = Abstand oben und unten (6px: die 6px rechts aus .trow, kein Ausgleich nach außen) */
-.fkplay{flex:none;align-self:center;width:34px;height:34px;margin:0 0 0 2px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
- background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--ct,var(--c));cursor:pointer}
-.fkplay svg{width:20px;height:20px;margin-left:2px}
-.fkplay:hover{background:color-mix(in srgb,var(--c) 24%,var(--card))}
+.fkplay,.ovfokus{flex:none;align-self:center;width:34px;height:34px;margin:0 0 0 2px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
+ background:color-mix(in srgb,var(--c,var(--ink)) 13%,var(--card));color:var(--ct,var(--c,var(--ink)));cursor:pointer}
+.ovfokus{margin-left:auto}
+:is(.fkplay,.ovfokus) svg{width:20px;height:20px;margin-left:2px}
+:is(.fkplay,.ovfokus):hover{background:color-mix(in srgb,var(--c,var(--ink)) 24%,var(--card))}
 .titem.wait .fkplay{opacity:.6}
 /* Pfeil „nächstes To-Do“: rechts in der Mitte des Fokus, am Handy unten in der Mitte auf Höhe des „+“-Knopfs */
 .fkweiter{position:absolute;right:max(6px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);opacity:.8}
