@@ -39,17 +39,19 @@ body:has(#modal:not([hidden])>.npauf) .npanel{transition:none}
 @keyframes npdunkel{from{background-color:transparent}}
 
 /* ---------- Alles andere gedämpft ----------
-   Nur das gewählte To-Do bzw. der Kopf der gewählten Themenkarte (.npwahl) und seine „+“-Linien bleiben kräftig. Beim Ziehen ist alles wieder normal. */
-#acc :is(.card,.tc,.dhead,.zlabel,.chd,.colnew,details.done>summary){transition:opacity .2s}
+   Nur das gewählte To-Do bzw. der Kopf der gewählten Themenkarte (.npwahl) und seine „+“-Linien bleiben kräftig. Beim Ziehen ist alles wieder normal.
+   Weich nur beim Öffnen und Schließen (.npblende). Baut sich die Ansicht zwischendurch neu, darf nichts aufblenden, das
+   sähe aus wie ein Flackern. */
+body.npblende #acc :is(.card,.tc,.dhead,.zlabel,.chd,.colnew,details.done>summary){transition:opacity .2s}
 body.npopen:not(.dnd,.treedrag) #acc :is(
  :is(.card,.tc):not(:has(.npwahl)),
  .tc:has(.npwahl) :is(.titem:not(.npwahl,:has(.npwahl)),.chd:not(.npwahl)),
  .dhead,.zlabel,.colnew,details.done>summary){opacity:.5}
 
 /* ---------- Notiz ----------
-   Das Feld wächst mit dem Text bis 9 Zeilen (236px), längere Notizen scrollen darin. Auf kleinen Bildschirmen und über der
+   Das Feld wächst mit dem Text bis 13 Zeilen (332px), längere Notizen scrollen darin. Auf kleinen Bildschirmen und über der
    Tastatur bleibt das ganze Panel knapp unter der halben Höhe des sichtbaren Platzes, 48px davon sind Titel und Ränder. */
-.npanel{--npmax:clamp(92px,calc((100dvh - var(--kb,0px))*.48 - 48px - env(safe-area-inset-bottom)),236px)}
+.npanel{--npmax:clamp(92px,calc((100dvh - var(--kb,0px))*.48 - 48px - env(safe-area-inset-bottom)),332px)}
 .npanel .notebox>.noteview{max-height:var(--npmax)}
 .npnotiz{field-sizing:content;flex:1;min-width:0;display:block;min-height:44px;max-height:var(--npmax);margin:0;padding:10px 16px;border:0;border-radius:22px;
  background:light-dark(var(--card),var(--soft));color:var(--ink);font:inherit;font-size:16px;line-height:24px;resize:none;overflow-y:auto;overscroll-behavior:contain}

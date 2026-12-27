@@ -193,7 +193,7 @@ test('Notizpanel: Tipp auf den Kopf einer Themenkarte zeigt ihre Notiz, auf- und
  expect(!panelOffen(), 'Der Pfeil öffnet das Panel');
  await freshApp();
 });
-test('Notizpanel: lange Notiz zeigt höchstens 9 Zeilen und scrollt mit sichtbarem Balken', async () => {
+test('Notizpanel: lange Notiz zeigt höchstens 13 Zeilen und scrollt mit sichtbarem Balken', async () => {
  const breite = frame.style.width;
  try {
   frame.style.width = '390px';
@@ -211,7 +211,7 @@ test('Notizpanel: lange Notiz zeigt höchstens 9 Zeilen und scrollt mit sichtbar
   for (const [art, note, sel] of [['Text', zeilen, 'textarea'], ['mit Link', zeilen + '\nikea.de', '.noteview']]) {
    await oeffne(note);
    const feld = $('#npanel ' + sel);
-   expect(hoehe() < win.innerHeight / 2 && hoehe() > kurz * 2 && feld.clientHeight === Math.min(236, feld.clientHeight) && (win.innerHeight < 600 || feld.clientHeight === 236), `Panel ist ${hoehe()} von ${win.innerHeight} hoch (${art})`);
+   expect(hoehe() < win.innerHeight / 2 && hoehe() > kurz * 2 && feld.clientHeight <= 332 && (win.innerHeight < 800 || feld.clientHeight === 332), `Panel ist ${hoehe()} von ${win.innerHeight} hoch (${art})`);
    expect(feld.scrollHeight > feld.clientHeight && win.getComputedStyle(feld).scrollbarWidth !== 'none', `Feld scrollt nicht mit Balken (${art})`);
    if (sel === 'textarea') {
     feld.focus();
@@ -287,29 +287,62 @@ test('Notizpanel: Tipp auf den Namen klappt die Notiz auf eine Zeile ein und wie
   await freshApp();
  }
 });
-test('Notizpanel zeigt Notizen bis 9 Zeilen ganz, erst ab der 10. scrollt es', async () => {
+test('Notizpanel zeigt Notizen bis 13 Zeilen ganz, erst ab der 14. scrollt es', async () => {
  const breite = frame.style.width;
  const hoch = frame.style.height;
  try {
   frame.style.width = '390px';
-  frame.style.height = '760px';
+  frame.style.height = '900px';
   await freshApp();
   await zeige(false);
   for (const ende of ['Ende', 'ikea.de']) {
-   for (const n of [2, 3, 5, 9, 10]) {
+   for (const n of [2, 3, 9, 13, 14]) {
     const note = [...Array.from({ length: n - 1 }, (_, i) => 'Zeile ' + (i + 1)), ende].join('\n');
     win.eval(`getTask('b').note = ${JSON.stringify(note)}; save(); render()`);
     await plusLinien(titleOf('b'));
     const feld = $(ende === 'Ende' ? '#npanel textarea' : '#npanel .noteview');
-    const zeilen = Math.min(n, 9);
+    const zeilen = Math.min(n, 13);
     expect(feld.clientHeight === zeilen * 24 + 20, `${n} Zeilen (${ende}): Feld ist ${feld.clientHeight}px hoch`);
-    expect((feld.scrollHeight > feld.clientHeight) === (n > 9), `${n} Zeilen (${ende}): scrollt falsch, ${feld.scrollHeight} in ${feld.clientHeight}`);
+    expect((feld.scrollHeight > feld.clientHeight) === (n > 13), `${n} Zeilen (${ende}): scrollt falsch, ${feld.scrollHeight} in ${feld.clientHeight}`);
     await plusLinien(titleOf('b'));
    }
   }
  } finally {
   frame.style.width = breite;
   frame.style.height = hoch;
+  await freshApp();
+ }
+});
+test('Notizpanel: Neuaufbau im Hintergrund flackert nicht und verschiebt nichts', async () => {
+ const breite = frame.style.width;
+ try {
+  frame.style.width = '390px';
+  await freshApp();
+  await zeige(false);
+  win.eval(`state.anim = true; for (let i = 0; i < 25; i++) createTask('Füllung ' + i, { goal: true, cat: 'arbeit', area: 'akq' });
+   getTask('K5').t = 'Buchhaltung'; getTask('K5').note = getTask('b').note = Array(30).fill('Zeile').join('\\n'); save(); render()`);
+  const letztes = $$('#cols > .col .titem').filter(x => x.closest('.col').dataset.area === 'akq').at(-1).dataset.id;
+  const ziele = { 'To-Do': '#acc .titem[data-id="b"]:not(.mirror) .t', 'letztes To-Do': `#acc .titem[data-id="${letztes}"] .t`, 'Kartenkopf': '#acc .tc[data-id="K5"] > .chd .t' };
+  for (const [name, sel] of Object.entries(ziele)) {
+   $(sel).scrollIntoView({ block: 'end' });
+   await plusLinien(sel);
+   await sleep(1000);
+   const feld = $('#npanel textarea');
+   feld.scrollTop = 60;
+   const zeile = () => $(sel).closest('.titem, .chd');
+   const stand = () => [Math.round(zeile().getBoundingClientRect().top), win.getComputedStyle(zeile()).opacity, win.getComputedStyle(zeile().closest('.card')).opacity, $('#npanel textarea').scrollTop].join(' ');
+   const vorher = stand();
+   win.eval('renderInBackground()');
+   for (const ms of [0, 0, 30, 50, 100, 400]) {
+    expect(stand() === vorher, `${name}: Bild ändert sich beim Neuaufbau: ${vorher} → ${stand()}`);
+    await sleep(ms);
+   }
+   expect($('#npanel textarea') === feld, `${name}: Das Panel wird neu gebaut`);
+   await pressKey($(sel), 'Escape');
+   await sleep(500);
+  }
+ } finally {
+  frame.style.width = breite;
   await freshApp();
  }
 });
