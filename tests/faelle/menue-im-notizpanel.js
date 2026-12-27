@@ -1,6 +1,6 @@
 // Das Menü ⋯ von To-Dos, Listen und Themenkarten steht im Notizpanel und öffnet das Overlay von dort nach oben.
 // Der Bearbeitungsmodus (Doppeltipp) hat nur noch Textfeld und Mülleimer.
-test('Menü ⋯ im Notizpanel: rechts auf Höhe des Namens, öffnet die Einstellungen (To-Do, Liste, Themenkarte)', async () => {
+test('Menü ⋯ im Notizpanel: rechts auf Höhe des Namens neben ×, öffnet die Einstellungen (To-Do, Liste, Themenkarte)', async () => {
  const breite = frame.style.width;
  await freshApp();
  try {
@@ -16,8 +16,8 @@ test('Menü ⋯ im Notizpanel: rechts auf Höhe des Namens, öffnet die Einstell
     await plusLinien(ziel());
     const name = $('#npanel .nptitel'), knopf = $('#npanel.on .npmenu');
     expect(knopf, `⋯ fehlt im Panel (${wo})`);
-    const n = name.getBoundingClientRect(), k = knopf.getBoundingClientRect(), p = $('#npanel').getBoundingClientRect();
-    expect(k.left >= n.right && p.right - k.right <= 16 && Math.abs((k.top + k.bottom) / 2 - (n.top + n.bottom) / 2) <= 4, `⋯ steht nicht rechts auf Höhe des Namens (${wo})`);
+    const n = name.getBoundingClientRect(), k = knopf.getBoundingClientRect(), x = $('#npanel .npclose').getBoundingClientRect();
+    expect(k.left >= n.right && x.left >= k.right && x.left - k.right <= 16 && Math.abs((k.top + k.bottom) / 2 - (n.top + n.bottom) / 2) <= 4, `⋯ steht nicht zwischen Name und × auf einer Höhe (${wo})`);
     const text = name.textContent;
     await click(knopf);
     expect(modalOpen() && $('#modal [name=text]').value === text, `Einstellungen gehören nicht zu „${text}“ (${wo})`);

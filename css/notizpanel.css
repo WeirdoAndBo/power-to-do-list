@@ -20,17 +20,17 @@ body:is(.dnd,.treedrag) .npanel{visibility:hidden}
 /* ---------- Text des To-Dos ----------
    Eine Zeile über der Notiz, damit klar ist, wozu sie gehört. Zu langer Text endet mit „…“. Hat die Notiz mehr als eine
    Zeile (.npmehr), steht dahinter ein Pfeil: Ein Tipp klappt sie auf eine Zeile ein (.npklein) und wieder aus.
-   Die Tippfläche ragt wie beim ⋯ in den Rand des Panels. */
-.nptitel{flex:1 0 calc(100% - 52px);display:flex;align-items:center;gap:4px;height:36px;margin:-8px 0 -6px;padding:2px 16px 0;text-align:left;font-size:14px;font-weight:600;line-height:20px;color:color-mix(in srgb,var(--ct,var(--c)) 65%,var(--ink));white-space:nowrap}
+   Die Tippfläche ragt wie bei ⋯ und × in den Rand des Panels. */
+.nptitel{flex:1 0 calc(100% - 104px);display:flex;align-items:center;gap:4px;height:36px;margin:-8px 0 -6px;padding:2px 16px 0;text-align:left;font-size:14px;font-weight:600;line-height:20px;color:color-mix(in srgb,var(--ct,var(--c)) 65%,var(--ink));white-space:nowrap}
 .nptitel span{overflow:hidden;text-overflow:ellipsis}
 .nptitel svg{display:none;flex:none;transform:rotate(90deg);transition:transform .2s}
 .npanel.npmehr:not(:has(textarea:focus)) .nptitel svg{display:block}
 .npanel.npklein .nptitel svg{transform:rotate(-90deg)}
 
-/* ---------- Menü ⋯ ----------
-   Rechts auf Höhe des Textes. Die Tippfläche ragt in den Rand des Panels, damit die Zeile nicht höher wird. */
-.npmenu{flex:none;display:grid;place-items:center;width:44px;height:36px;margin:-8px 0 -6px;border-radius:18px;color:color-mix(in srgb,var(--c,var(--ink)) 30%,var(--ink))}
-.npmenu svg{width:20px;height:20px}
+/* ---------- Menü ⋯ und Schließen × ----------
+   Rechts auf Höhe des Textes, × ganz in der Ecke. Die Tippflächen ragen in den Rand des Panels, damit die Zeile nicht höher wird. */
+.npmenu,.npclose{flex:none;display:grid;place-items:center;width:44px;height:36px;margin:-8px 0 -6px;border-radius:18px;color:color-mix(in srgb,var(--c,var(--ink)) 30%,var(--ink))}
+:is(.npmenu,.npclose) svg{width:20px;height:20px}
 /* Das Overlay dahinter fährt von der Höhe des Panels nach oben, das Panel selbst ist sofort weg */
 #modal .box.npauf{animation:npauf .3s cubic-bezier(.2,.8,.3,1)}
 #modal:has(>.npauf){overflow:hidden;animation:npdunkel .3s}
