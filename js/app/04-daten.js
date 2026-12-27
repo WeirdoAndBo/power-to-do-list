@@ -236,7 +236,7 @@ const todosOf = card => card ? allTasks().filter(t => t.in === card.id).sort(byO
 const openTodosOf = card => todosOf(card).filter(t => !t.done);
 const hasHead = card => !!(card && typeof card.t === 'string' && card.t.trim());
 // Themenkarte = Karte mit Kopf. Mehrere To-Dos auf einer Karte (Kette oder parallel) machen noch keine: Den Kopf schaltet
-// man selbst ein, in den Einstellungen jedes To-Dos der Karte (headOn), und am Kopf wieder aus (headOff).
+// man selbst ein, in den Einstellungen ihrer To-Dos (headOn, nur solange er fehlt), und am Kopf wieder aus (headOff).
 const isTheme = card => !!(card && (card.theme || hasHead(card)));
 // Karte, deren To-Dos zusammenbleiben: Themenkarte oder Karte ohne Kopf mit mehreren To-Dos (card.mehrere, setzt normalizeCards)
 const staysTogether = card => isTheme(card) || !!card.mehrere;
