@@ -33,7 +33,7 @@ test('Themenkarte ohne Namen: nach dem Herunterziehen wieder ein normales To-Do'
  await k5Laden();
  // auf eine andere Karte
  await zeige(false);
- const auf = win.eval("placeTodo('r1', 'K8', 'g8', 'after', false)");
+ const auf = win.eval("placeTodo('r1', 'K8', 'free', 'g8')");
  win.eval('save(); render()');
  expect(auf === true && k5Plain(), 'Auf eine andere Karte gezogen: bleibt Themenkarte');
  expect(!saved().tasks.K8.theme && saved().tasks.r1.in === 'K8', 'Die Zielkarte hat von selbst einen Kopf bekommen');

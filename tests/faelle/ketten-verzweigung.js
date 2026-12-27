@@ -42,7 +42,7 @@ test('Parallel zu einem startklaren To-Do ist startklar, Ziehen unter die Kette 
  win.eval(`insertTodo('Frei', getTask('UM'), 'parallel', 't'); save(); render()`);
  const frei = Object.values(saved().tasks).find(t => t.t === 'Frei').id;
  expect(!wartetAuf(frei) && !umzugZeile(frei).classList.contains('wait') && saved().tasks.a.needs.includes(frei), 'Paralleles zum startklaren ist nicht startklar, oder das danach wartet nicht auf beide');
- win.eval(`placeTodo('${frei}', 'UM', 'a', 'after', false); save(); render()`);
+ win.eval(`placeTodo('${frei}', 'UM', 'free', 'a'); save(); render()`);
  expect(!wartetAuf(frei) && wartetAuf('a') === 't' && umzugOrdnung() === 't,a,' + frei, 'Unter die Kette gezogen ist es nicht unabhängig');
 });
 test('Verzweigung mit gemeinsamem Ende: Zweige öffnen und schließen sich an einer Linie', async () => {

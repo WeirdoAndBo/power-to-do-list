@@ -233,19 +233,20 @@ function fokusKarteHtml(card) {
  return `<div class="fkmitte fkkarte"><p class="fkart">Themenkarte</p><h2 class="fktitel">${fokusTextHtml(card)}</h2>${fokusZeilenHtml(card)}`
   + `${fokusNotizHtml(card, 'Notiz zu dieser Themenkarte')}${fokusFrageHtml(card)}</div>`;
 }
-/* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): dazwischen = parallel,
-   auf ein To-Do oder ein Stück nach rechts = in die Kette. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
+/* Zeile einer Themenkarte im Fokus ziehen, wie auf der Karte in der Übersicht (dragTodo): Die Höhe bestimmt die
+   Stelle, links und rechts die Kette. Schon beim Ziehen steht die Karte so da, wie sie nach dem Loslassen aussähe. */
 function dragFokusZeile(event, item) {
  const id = item.dataset.id;
  const task = getTask(id);
  const card = getTask(fokusId);
  const liste = item.closest('.fkzeilen');
  if (!task || !fokusIsCard(card) || fokusBusy) return;
- let target = null, indent = null, vorschau = null, key = '';
+ const home = { x: event.clientX, level: chainPlace(task).level };
+ let target = null, level = null, vorschau = null, key = '';
  const weg = () => { vorschau?.remove(); vorschau = null; liste.classList.remove('fkweg'); };
  // Ablegen zur Probe, zeichnen, zurück (trialRun). null = geht nicht
  const probe = t => trialRun(() => {
-  if (placeTodo(id, card.id, t.refId, t.side, t.chain) !== true) return null;
+  if (placeTodo(id, card.id, t.kind, t.ref) !== true) return null;
   normalizeCards();
   if (getTask(id)?.in !== card.id) return null;
   const tpl = document.createElement('template');
@@ -265,11 +266,10 @@ function dragFokusZeile(event, item) {
   move({ x, y }) {
    const items = [...(vorschau || liste).querySelectorAll('.fkzeile')].filter(el => el.dataset.id !== id);
    if (!items.length) return;
-   indent = dropIndent(indent, card.id, x);
-   target = todoDropAt(id, card.id, items, vorschau?.querySelector('.fkprobe').getBoundingClientRect(), indent, target, y);
-   const jetzt = [target.refId, target.side, target.chain].join('|');
-   if (jetzt === key) return;
-   key = jetzt;
+   level = dropLevel(level, card.id, x, home);
+   target = todoDropAt(id, card.id, items, vorschau?.querySelector('.fkprobe').getBoundingClientRect(), level, target, y);
+   if (target.key === key) return;
+   key = target.key;
    const neu = probe(target);
    weg();
    if (!neu) { target = null; return; }
@@ -281,7 +281,7 @@ function dragFokusZeile(event, item) {
   drop() {
    if (!target) return;
    const before = snapshot();
-   if (placeTodo(id, card.id, target.refId, target.side, target.chain) !== true) { state = JSON.parse(before); return; }
+   if (placeTodo(id, card.id, target.kind, target.ref) !== true) { state = JSON.parse(before); return; }
    normalizeCards();
    if (snapshot() === before) return;
    undoSnapshot = before;

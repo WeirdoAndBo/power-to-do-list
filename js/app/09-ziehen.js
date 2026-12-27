@@ -133,6 +133,7 @@ function colsAt(y) {
     followX    bei 'lift': false = folgt nur senkrecht (Vorher-Liste: waagerecht wählt man dort die Ebene)
     bodyClass  Klasse am body während des Ziehens (für die Gestaltung der Ablageziele)
     scrollX    () => Element, das seitlich mitscrollt (oder null)
+    edgeX, pageMs  wie nah am Rand und nach welcher Zeit das beginnt (sonst DRAG_EDGE, DRAG_PAGE_MS)
     move(d)    nach jeder Bewegung und nach jedem Mitscrollen (d.x, d.y = Zeiger; d.ly = Höhe zum Einsortieren
                bei 'lift', am Rand des scrollenden Bereichs festgehalten)
     drop(d)    beim Loslassen, wenn gezogen und nicht abgebrochen wurde
@@ -179,6 +180,7 @@ function startDrag(event, o) {
  const ghost = o.ghost || null;
  const home = { parent: source.parentNode, next: source.nextSibling };
  const scroller = o.scrollX ? o.scrollX() : null;
+ const edgeX = o.edgeX || DRAG_EDGE;
  // Abstand zwischen Zeiger und Element, damit es nicht zum Zeiger springt
  const box0 = source.getBoundingClientRect();
  const grabX = d.x - (box0.left + box0.width / 2), grabY = d.y - (box0.top + box0.height / 2);
@@ -238,19 +240,19 @@ function startDrag(event, o) {
   let scrolled = dragScrollY(d.x, d.y, source);
   if (scroller) {
    const box = scroller.getBoundingClientRect();
-   const side = d.x < box.left + DRAG_EDGE ? -1 : d.x > box.right - DRAG_EDGE ? 1 : 0;
+   const side = d.x < box.left + edgeX ? -1 : d.x > box.right - edgeX ? 1 : 0;
    const single = scroller.firstElementChild && scroller.firstElementChild.getBoundingClientRect().width > box.width * 0.8;
    if (side !== d.edgeSide) { d.edgeSide = side; d.edgeSince = now; }
    if (side && single) {
     // Handy: eine Spalte pro Bildschirm → nach kurzem Hinhalten genau eine weiter
-    if (now - d.edgeSince > DRAG_PAGE_MS && pageColumns(scroller, side)) {
+    if (now - d.edgeSince > (o.pageMs || DRAG_PAGE_MS) && pageColumns(scroller, side)) {
      d.paging = true;
      setTimeout(() => { d.paging = false; d.edgeSince = performance.now(); if (d.running) o.move?.(d); }, state.anim ? 380 : 30);
     }
    } else if (side) {
     // Desktop: stufenlos, schneller je näher am Rand
     const before = scroller.scrollLeft;
-    scroller.scrollLeft += side * edgeStep(side < 0 ? box.left + DRAG_EDGE - d.x : d.x - box.right + DRAG_EDGE);
+    scroller.scrollLeft += side * edgeStep(side < 0 ? box.left + edgeX - d.x : d.x - box.right + edgeX);
     scrolled = scrolled || scroller.scrollLeft !== before;
    }
   }
@@ -849,21 +851,29 @@ function bereichOrderKeys(event) {
 // 5b) Ein To-Do ziehen. Auf eine Karte (dieselbe oder eine andere): an die markierte Stelle; liegt sie
 //     mitten in einer Kette, kommt es in die Kette. Unter/zwischen die Karten einer Spalte, auf einen Kategorie-Knopf
 //     oder eine Bereich-Leiste: wird eine eigene Karte (steht es allein auf einer Karte ohne Kopf, zieht die Karte um).
-// Einsortieren beim Ziehen. Zwischen zwei To-Dos (und ganz oben oder unten) = parallel. Auf ein To-Do gezogen (Andocken)
-// = in die Kette, von oben davor, von unten danach. Eine kleine Bewegung nach rechts (Einrücken, INDENT_ON px ab der Stelle,
-// an der man auf der Karte am weitesten links war) = überall in die Kette, zurück nach links (unter INDENT_OFF) nicht mehr.
+// Einsortieren beim Ziehen. Die Höhe bestimmt die Stelle, links und rechts die Kette (dropSpots):
+//   gerade = es bleibt auf seiner Ebene: zwischen zwei Gliedern in die Kette, über dem ersten und unter dem letzten daneben
+//   nach rechts = in die Kette weiter rechts, gibt es dort keine: neuer Zweig
+//   nach links = in die Kette weiter links, gibt es dort keine: für sich unter der Kette
+//   auf ein To-Do gezogen (Andocken) = in dessen Kette, auf dem ersten Glied als neuer Anfang, auf dem letzten als neues Ende
 const GAP_EDGE = 10;       // so nah am Rand einer Zeile (höchstens ein Viertel ihrer Höhe) gilt es als „dazwischen“
-const INDENT_ON = 22;
-const INDENT_OFF = 12;
-const CHAIN_INDENT = 26;   // so weit rückt die Ziel-Linie für „in die Kette“ ein
-function dropIndent(prev, key, x) {
- if (!prev || prev.key !== key) return { key, anchor: x, chain: false };
- if (!prev.chain) {
-  const anchor = Math.min(prev.anchor, x);
-  return { key, anchor, chain: x - anchor >= INDENT_ON };
+const LEVEL_STEP = 22;     // so weit (px) zur Seite bewegen = eine Ebene weiter
+const LEVEL_BACK = 10;     // so weit zurück, bis die Ebene davor wieder gilt
+const LEVEL_SETTLE = 300;  // auf einer anderen Karte zählt Seitwärts erst nach dieser Zeit (ms), vorher kommt man ja gerade an
+const CHAIN_INDENT = 26;   // so weit rückt die Ziel-Linie für Kette und Zweig ein
+// Wie viele Ebenen nach rechts (plus) oder links (minus) gezogen wurde. home = { x, level }: Start auf der eigenen Karte.
+// Auf einer anderen Karte zählt es ab der Stelle, an der man dort am weitesten links war, und nur nach rechts.
+function dropLevel(prev, cardId, x, home) {
+ const now = performance.now();
+ const next = prev && prev.cardId === cardId ? { ...prev } : { cardId, anchor: home ? home.x : x, level: home ? home.level : 0, steps: 0, since: now };
+ if (!home) {
+  if (now - next.since < LEVEL_SETTLE) { next.anchor = x; next.steps = 0; }
+  next.anchor = Math.min(next.anchor, x);
  }
- if (x - prev.anchor < INDENT_OFF) return { key, anchor: x, chain: false };
- return prev;
+ const moved = x - next.anchor;
+ while (moved >= (next.steps + 1) * LEVEL_STEP || (next.steps < 0 && moved > next.steps * LEVEL_STEP + LEVEL_BACK)) next.steps++;
+ while (moved <= (next.steps - 1) * LEVEL_STEP || (next.steps > 0 && moved < next.steps * LEVEL_STEP - LEVEL_BACK)) next.steps--;
+ return next;
 }
 /* Vorschau beim Ziehen eines To-Dos auf eine Karte. Statt nur einer Linie mit Haken zeigt die Karte
    schon beim Ziehen, wie sie nach dem Loslassen aussähe: Das To-Do steht als blasse Zeile (.dropph) genau an seiner
@@ -885,12 +895,12 @@ function trialRun(fn) {
   });
  }
 }
-const dropLabel = t => !t.refId ? 'hierher' : t.chain ? (t.side === 'before' ? 'Kette · davor' : 'Kette · danach') : 'parallel';
+const dropLabel = t => !t.refId ? 'hierher' : t.art === 'zweig' ? 'neuer Zweig' : t.art === 'kette' ? (t.side === 'before' ? 'Kette · davor' : 'Kette · danach') : 'parallel';
 // Die To-Do-Liste (.tlist) der Karte t.cardId, so wie sie nach dem Ablegen von id an t aussähe, mit der Zeile des
 // To-Dos als Vorschau. null = geht nicht (würde sich selbst blockieren o. Ä.).
 function dropPreview(id, t, color, collapse) {
  return trialRun(() => {
-  if (placeTodo(id, t.cardId, t.refId, t.side, t.chain) !== true) return null;
+  if (placeTodo(id, t.cardId, t.kind, t.ref) !== true) return null;
   normalizeCards();
   const card = getTask(t.cardId);
   const task = getTask(id);
@@ -915,33 +925,69 @@ function dropPreview(id, t, color, collapse) {
  });
 }
 // Wohin das gezogene To-Do id auf einer Karte käme: items = ihre Zeilen (ohne das Gezogene), phBox = Lage der Vorschau-Zeile
-// (falls schon eine da ist), indent = Einrück-Bewegung (dropIndent), target = bisheriges Ziel, y = Höhe des Zeigers.
-// Ergebnis: { cardId, refId, side, chain } für placeTodo. dock = angedockt (Kette ohne Einrücken), link / gap = dieselbe Stelle
-// als Kettenglied (am To-Do unter dem Zeiger) bzw. parallel, damit Einrücken und Zurückrücken auf der Vorschau-Zeile wechseln.
-function todoDropAt(id, cardId, items, phBox, indent, target, y) {
- const at = (link, gap, dock) => {
-  const chain = !!gap && (dock || indent.chain);
-  return { cardId, ...(chain || !gap ? link : gap), chain, dock, link, gap };
- };
- // Zeiger auf der Vorschau-Zeile selbst: Stelle bleibt, nur Einrücken kann daran noch etwas ändern
- if (phBox && target && target.cardId === cardId && y >= phBox.top && y <= phBox.bottom) return at(target.link, target.gap, target.dock);
- if (!items.length) return at({ refId: '', side: 'after' }, null, false);
- // Ziel = das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
+// (falls schon eine da ist), move = Bewegung zur Seite (dropLevel), target = bisheriges Ziel, y = Höhe des Zeigers.
+// Ergebnis: { cardId, kind, ref } für placeTodo, dazu refId, side und art für Hinweis und Linie, key = erkennt dasselbe Ziel
+// wieder, spot = die Stelle in der Höhe: { el = ID der Zeile, side, dock = auf der Zeile, above = To-Do über der Lücke }
+function todoDropAt(id, cardId, items, phBox, move, target, y) {
+ const result = (kind, ref, refId, side, art, spot) =>
+  ({ cardId, kind, ref, refId, side, art, spot, key: [cardId, kind, refId, side, art, JSON.stringify(ref)].join('|') });
+ if (!items.length) return result('at', '', '', 'after', '', null);
+ // Zeiger auf der Vorschau-Zeile selbst: Stelle bleibt, nur die Bewegung zur Seite kann daran noch etwas ändern
+ const stays = phBox && target && target.cardId === cardId && target.spot && y >= phBox.top && y <= phBox.bottom;
+ const spot = stays ? target.spot : dropSpotAt(id, items, y);
+ // Bibliothek: nur die Reihenfolge, keine Ketten
+ if (inBibliothek(getTask(cardId))) return result(spot.side, spot.el, spot.el, spot.side, '', spot);
+ const { level, steps } = move;
+ const wanted = level + steps;
+ if (spot.dock) {
+  const at = chainPlace(getTask(spot.el));
+  if (steps > 0 ? wanted <= at.level : steps < 0 ? wanted >= at.level : true) {
+   const side = at.first === at.last ? spot.side : at.first ? 'before' : 'after';
+   return result(side, spot.el, spot.el, side, 'kette', spot);
+  }
+ }
+ // An seinem alten Platz, nicht zur Seite bewegt: bleibt, wie es ist
+ const task = getTask(id);
+ if (!steps && task.in === cardId) {
+  const open = openTodosOf(getTask(cardId));
+  if ((open[open.indexOf(task) - 1]?.id || '') === spot.above) {
+   const linked = [...chainPreds(task), ...chainNexts(task)].some(t => !t.done);
+   return result('stay', '', spot.above || spot.el, spot.above ? 'after' : 'before', linked ? 'kette' : '', spot);
+  }
+ }
+ const { here, left, right } = dropSpots(id, cardId, spot.above);
+ const nearest = list => list.reduce((best, s) => {
+  const gain = Math.abs(best.level - wanted) - Math.abs(s.level - wanted);
+  return gain > 0 || (!gain && s.side === spot.side && best.side !== spot.side) ? s : best;
+ });
+ let found = nearest(here);
+ if (steps > 0 && right && wanted > Math.max(...here.map(s => s.level))) found = right;
+ // Nach links: die Kette weiter links, auch wenn sie erst hinter dieser Lücke weitergeht. „Für sich“ steht ganz links davon
+ else if (steps < 0 && left.length) found = nearest([...here.filter(s => s.art !== 'frei'), ...left]);
+ return result('spot', found, found.after || found.before, found.after ? 'after' : 'before', found.art === 'frei' ? '' : found.art, spot);
+}
+// Die Stelle in der Höhe y: das To-Do unter dem Finger (sonst das nächste). Obere Hälfte = davor, untere = danach.
+function dropSpotAt(id, items, y) {
  const boxes = items.map(el => [el, el.getBoundingClientRect()]);
  const [el, box] = boxes.find(([, b]) => y >= b.top && y <= b.bottom)
   || boxes.reduce((best, cur) => Math.abs(y - (cur[1].top + cur[1].height / 2)) < Math.abs(y - (best[1].top + best[1].height / 2)) ? cur : best);
- const link = { refId: el.dataset.id, side: y < box.top + box.height / 2 ? 'before' : 'after' };
- // Bibliothek: nur die Reihenfolge, keine Ketten
- if (inBibliothek(getTask(cardId))) return at(link, null, false);
+ const side = y < box.top + box.height / 2 ? 'before' : 'after';
  const edge = Math.min(GAP_EDGE, box.height / 4);
- const dock = y > box.top + edge && y < box.bottom - edge;
- // Dazwischen: immer als „unter dem oberen“ ausgedrückt, damit beide Ränder einer Lücke dasselbe bedeuten
- const above = getTask((link.side === 'after' ? el : items[items.indexOf(el) - 1])?.dataset.id);
- if (!above) return at(link, link, dock);
+ let above = getTask((side === 'after' ? el : items[items.indexOf(el) - 1])?.dataset.id);
  // Hängt an der oberen Zeile etwas Eingeklapptes, kommt es darunter, nicht mitten hinein
  const shown = new Set(items.map(x => x.dataset.id));
- const hidden = chainNexts(above).some(t => !t.done && t.id !== id && !shown.has(t.id));
- return at(link, { refId: hidden ? chainGroup(above).filter(t => t.id !== id).at(-1).id : above.id, side: 'after' }, dock);
+ if (above && chainNexts(above).some(t => !t.done && t.id !== id && !shown.has(t.id))) above = chainGroup(above).filter(t => t.id !== id).at(-1);
+ return { el: el.dataset.id, side, dock: y > box.top + edge && y < box.bottom - edge, above: above?.id || '' };
+}
+// Ein To-Do verlässt seine Karte zur Seite erst nach CARD_HOLD px: Seitwärts wählt man ja die Kette. Bis dahin zählt der
+// Zeiger wie am Rand der Karte. Aus demselben Grund blättert es am Bildschirmrand später um als bei Karten.
+const CARD_HOLD = 60;
+const TODO_EDGE = 18;
+const TODO_PAGE_MS = 800;
+function heldInCard(cardEl, x, y) {
+ const box = cardEl?.isConnected && cardEl.getBoundingClientRect();
+ if (!box || y < box.top || y > box.bottom || x < box.left - CARD_HOLD || x > box.right + CARD_HOLD) return x;
+ return Math.max(box.left + 2, Math.min(box.right - 2, x));
 }
 function dragTodo(event, item) {
  const id = item.dataset.id;
@@ -960,7 +1006,9 @@ function dragTodo(event, item) {
   over = el;
   over?.classList.add('over');
  };
- let indent = null;   // Einrück-Bewegung über dem Ziel (dropIndent)
+ const home = { x: event.clientX, level: chainPlace(task).level };
+ let level = null;    // Bewegung zur Seite auf der Karte unter dem Zeiger (dropLevel)
+ let lastCard = srcCardEl;
  let gap = null;      // Lücke zwischen den Karten (dropGap)
  // Vorschau auf einer Karte: { cardEl, key, list } (list = Vorschau-Liste, die echte ist ausgeblendet)
  let preview = null;
@@ -972,17 +1020,16 @@ function dragTodo(event, item) {
  };
  // Zeigt die Vorschau für target auf cardEl. false = keine Vorschau möglich (dann die Linie zeigen).
  const showPreview = (cardEl, t) => {
-  const key = [t.cardId, t.refId, t.side, t.chain].join('|');
-  if (preview && preview.cardEl === cardEl && preview.key === key) return true;
+  if (preview && preview.cardEl === cardEl && preview.key === t.key) return true;
   const real = cardEl.querySelector('.tlist:not(.dropsim)');
   if (!real || cardEl.classList.contains('cclosed')) return false;
   const list = dropPreview(id, t, cardEl.style.getPropertyValue('--c') || color, state.view === 'jetzt');
   if (!list) return false;
-  if (preview && preview.cardEl === cardEl && preview.list.innerHTML === list.innerHTML) { preview.key = key; return true; }
+  if (preview && preview.cardEl === cardEl && preview.list.innerHTML === list.innerHTML) { preview.key = t.key; return true; }
   clearPreview();
   real.classList.add('simhide');
   real.after(list);
-  preview = { cardEl, key, list };
+  preview = { cardEl, key: t.key, list };
   return true;
  };
  startDrag(event, {
@@ -992,8 +1039,11 @@ function dragTodo(event, item) {
   color,
   bodyClass: 'treedrag',
   scrollX: () => colsAt(event.clientY),
+  edgeX: TODO_EDGE,
+  pageMs: TODO_PAGE_MS,
   move(d) {
-   const { x, y } = d;
+   const { y } = d;
+   const x = heldInCard(lastCard, d.x, y);
    gap ||= dropGap(d, {
     height: alone ? srcCardEl.offsetHeight : Math.max(48, item.offsetHeight + 14),
     important: alone ? hasImportant(srcCard) : !!task.important,
@@ -1008,16 +1058,15 @@ function dragTodo(event, item) {
     gap.idle();
     setOver(null);
     document.body.classList.remove('dnd');
+    lastCard = cardEl;
     const cardId = cardEl.dataset.id;
     // Steht schon eine Vorschau auf dieser Karte, zählen deren Zeilen (die echte Liste ist ausgeblendet)
     const list = preview && preview.cardEl === cardEl ? preview.list : cardEl.querySelector('.tlist');
     const items = list ? [...list.querySelectorAll('.titem:not(.mirror):not(.dropph)')].filter(el => el !== item) : [];  // nicht neben einen Spiegel
-    // Die Einrück-Bewegung gilt für die ganze Karte: Sonst würde die Vorschau beim
-    // Weiterrücken zur Nachbarzeile wieder auf „parallel“ springen und die Zeilen hin- und herschieben.
-    indent = dropIndent(indent, cardId, x);
+    level = dropLevel(level, cardId, d.x, cardId === srcCard.id ? home : null);
     const placeholder = preview && preview.cardEl === cardEl ? preview.list.querySelector('.dropph') : null;
     const phBox = placeholder && placeholder.getBoundingClientRect();
-    target = todoDropAt(id, cardId, items, phBox, indent, target, y);
+    target = todoDropAt(id, cardId, items, phBox, level, target, y);
     // Vorschau = die Karte so, wie sie nach dem Loslassen aussähe, mit dem To-Do als blasser Zeile
     // samt seinen Verbindungslinien (dropPreview). Nur wenn das nicht geht (würde sich selbst blockieren,
     // zugeklappte Karte), die farbige Linie.
@@ -1030,18 +1079,19 @@ function dragTodo(event, item) {
       const listBox = (cardEl.querySelector('.tlist') || cardEl).getBoundingClientRect();
       d.showLine(cardBox.left + 10, cardBox.width - 20, listBox.top, 'hierher');
      } else {
-      const { side, chain } = target;
+      const { side, art } = target;
       const refBox = ref.getBoundingClientRect();
       // in einem eingerückten Zweig beginnt die Linie auf dessen Höhe
       const depth = +(ref.style.getPropertyValue('--d') || 0);
-      const left = cardBox.left + 10 + depth * 22 + (chain ? CHAIN_INDENT : 0);
+      const left = cardBox.left + 10 + depth * 22 + (art ? CHAIN_INDENT : 0);
       const lineY = side === 'before' ? refBox.top : refBox.bottom;
-      d.showLine(left, cardBox.right - 10 - left, lineY, dropLabel(target), chain);
+      d.showLine(left, cardBox.right - 10 - left, lineY, dropLabel(target), !!art);
      }
     }
    } else {
     // Zwischen die Karten (Lücke), auf einen Kategorie-Knopf oder eine Bereich-Leiste
-    indent = null;
+    level = null;
+    lastCard = null;
     clearPreview();
     d.hideLine();
     document.body.classList.toggle('dnd', !!zone);
@@ -1060,14 +1110,15 @@ function dragTodo(event, item) {
    const before = snapshot();
    if (target.cardId) {
     if (target.cardId === srcCard.id && sortOf(srcCard)) { sortHint(sortOf(srcCard)); return; }
-    const placed = placeTodo(id, target.cardId, target.refId, target.side, target.chain);
+    const placed = placeTodo(id, target.cardId, target.kind, target.ref);
     if (placed === 'cycle') { state = JSON.parse(before); toast('Geht nicht: Das würde sich selbst blockieren.'); return; }
     if (!placed || snapshot() === before) return;
     undoSnapshot = before;
     save();
     render();
     const ref = getTask(target.refId);
-    toast(target.chain && ref ? `In der Kette ${target.side === 'before' ? 'vor' : 'nach'} „${esc(shownTitle(ref))}“.`
+    toast(target.art === 'zweig' ? 'Als neuer Zweig einsortiert.'
+     : target.art === 'kette' && ref ? `In der Kette ${target.side === 'before' ? 'vor' : 'nach'} „${esc(shownTitle(ref))}“.`
      : target.cardId === srcCard.id ? 'Parallel einsortiert.' : `„${esc(task.t)}“ steht jetzt parallel auf einer anderen Karte.`, true);
     return;
    }

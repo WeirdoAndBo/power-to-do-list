@@ -434,7 +434,11 @@ function anleitungHtml() {
   + anlWay('Ein bestehendes To-Do anhängen', 'Festhalten, bis es sich anhebt.', 'Auf das andere To-Do ziehen: auf die obere Hälfte für davor, auf die untere für danach. Die Karte zeigt schon die Linie.', 'Loslassen.'),
   anlWay('Neues To-Do davor oder danach', 'Rechtsklick auf das To-Do → „+ To-Do davor“ oder „+ To-Do danach“.', 'Oder: einmal auf den Text klicken und die Zeilen darüber und darunter nutzen. Mit der Tastatur: Umschalt + Enter (davor), Strg + Enter (danach).')
   + anlWay('Ein bestehendes To-Do anhängen', 'Auf das andere To-Do ziehen: auf die obere Hälfte für davor, auf die untere für danach. Die Karte zeigt schon die Linie.', 'Loslassen.'))
-  + '<p>Zwischen zwei To-Dos gezogen steht es dagegen parallel. Rückst du es dabei etwas nach rechts, wird auch daraus eine Kette.</p>'
+  + '<p>Beim Ziehen auf einer Karte bestimmt die Höhe die Stelle, links und rechts die Kette:</p><ul>'
+  + '<li><b>Gerade:</b> Zwischen zwei Gliedern kommt es genau dort in die Kette, über dem ersten und unter dem letzten steht es parallel.</li>'
+  + '<li><b>Nach rechts:</b> Es wird ein neuer Zweig oder kommt in die Kette weiter rechts.</li>'
+  + '<li><b>Nach links:</b> Es kommt in die Kette weiter links. Gibt es dort keine, steht es für sich unter der Kette.</li>'
+  + '<li><b>Auf das letzte Glied:</b> Es wird das neue Ende. Auf das erste gezogen wird es der neue Anfang.</li></ul>'
   + ANL_FIGS.pluslinien()),
 
  anlQ('Wie lasse ich ein To-Do auf mehrere andere warten (Zusammenführung)?',
@@ -451,12 +455,13 @@ function anleitungHtml() {
   anlSteps('Einmal auf den Text von „Umzugstermin finden“ tippen, „+ To-Do danach“ antippen und „Leuten Bescheid sagen“ eintippen.', 'Einmal auf den Text von „Leuten Bescheid sagen“ tippen und „+ To-Do parallel“ antippen.', 'Die anderen eintippen, nach jedem Haken geht das nächste Feld auf.'),
   anlSteps('Rechtsklick auf „Umzugstermin finden“ → „+ To-Do danach“ und „Leuten Bescheid sagen“ eintippen.', 'Rechtsklick auf „Leuten Bescheid sagen“ → „+ To-Do parallel“ (oder Alt + Enter).', 'Die anderen eintippen, nach jedem Enter geht das nächste Feld auf.'))
   + '<p>Beim Eintippen steht unter dem Feld ein Schalter „Erst nach …“. Er ist an. Soll das neue To-Do sofort startklar sein, schalte ihn aus.</p>'
+  + '<p>Mit einem bestehenden To-Do geht es durch Ziehen: unter „Umzugstermin finden“ ziehen und dabei ein Stück nach rechts rücken. Die Karte zeigt „neuer Zweig“ und schon die Linien. Kommt nach den Zweigen noch etwas, wartet es auch auf den neuen.</p>'
   + ANL_FIGS.verzweigung()),
 
  anlQ('Wie löse ich ein To-Do aus einer Kette?', anlFor(
-  anlWay('Ziehen', 'Festhalten und ganz nach oben oder unter das letzte To-Do ziehen, ohne es nach rechts zu rücken. Dann hängt es an nichts mehr.')
+  anlWay('Ziehen', 'Festhalten und nach links ziehen, bis die Karte „parallel“ zeigt. Dann steht es für sich unter der Kette und hängt an nichts mehr.')
   + anlWay('Über die Einstellungen', ANL_SET_HANDY, '„Freischaltung und Abhängigkeit“ aufklappen und die Verbindung entfernen.', 'Fertig.'),
-  anlWay('Ziehen', 'Ganz nach oben oder unter das letzte To-Do ziehen, ohne es nach rechts zu rücken. Dann hängt es an nichts mehr.')
+  anlWay('Ziehen', 'Nach links ziehen, bis die Karte „parallel“ zeigt. Dann steht es für sich unter der Kette und hängt an nichts mehr.')
   + anlWay('Über die Einstellungen', 'Rechtsklick → Freischaltung und Abhängigkeit …', 'Die Verbindung entfernen, Fertig.'))),
 
  anlQ('Wie lasse ich ein To-Do auf eines aus einer anderen Karte warten?', anlFor(
