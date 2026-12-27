@@ -165,7 +165,7 @@ const anlFor = (handy, desktop) => `<div class="anl-ans"><div class="anl-for">${
  + `<div class="anl-for">${anlDev('Desktop')}${desktop}</div></div>`;
 // Wiederkehrende Wege: Einstellungen eines To-Dos öffnen
 const ANL_SET_HANDY = 'Einmal auf den Text des To-Dos tippen, dann unten rechts auf ⋯.';
-const ANL_SET_DESK = 'Einmal auf den Text des To-Dos klicken, die Einstellungen kommen rechts herein. Oder: Rechtsklick auf das To-Do.';
+const ANL_SET_DESK = 'Doppelklick auf den Text des To-Dos, die Einstellungen kommen rechts herein. Oder: Rechtsklick auf das To-Do.';
 
 function anleitungHtml() {
  anlCount = 0;
@@ -264,7 +264,7 @@ function anleitungHtml() {
 
  anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
   <ul>
-   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy unten die Notiz mit dem Menü ⋯ für alle Einstellungen, am Desktop rechts Notiz und Einstellungen zusammen, auch bei einem Tipp auf den Kopf einer Themenkarte. Am Desktop zeigt auch ein Klick auf einen Spaltenkopf rechts die Einstellungen der Kategorie. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy dazu unten die Notiz mit dem Menü ⋯ für alle Einstellungen. Auf dem Kopf einer Themenkarte zeigt es die Notiz, am Desktop rechts zusammen mit allen Einstellungen, genauso auf dem Kopf einer Spalte. Bei To-Dos kommen sie am Desktop mit dem Doppelklick. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
    <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ einer Eingabe, ob das To-Do oben oder unten eingefügt wird. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
@@ -307,8 +307,8 @@ function anleitungHtml() {
   + `<p>In den Einstellungen findest du: oben die Art (Einzel-To-Do, Liste, Themenkarte), darunter <b>wo</b> es liegt (Bereich, Kategorie, Karte, Zeitnah, Backlog oder Erledigt), den Namen und Notizen. Darunter zum Aufklappen: Markierung, Wiederkehren, Getimt, Freischaltung und bei Listen die Listenart. Ganz unten: Löschen.</p>
   <p>Erst <b>Fertig</b> übernimmt die Änderungen. <b>Abbrechen</b> oder das X verwerfen sie.</p>`),
 
- anlQ('Wie schreibe ich eine Notiz zu einem To-Do?', anlWay('Schnell', 'Einmal auf den Text des To-Dos oder auf den Kopf einer Themenkarte tippen. Unten erscheint die Notiz oder „Notiz hinzufügen“.', 'Hineintippen, schreiben, Haken.') + anlFor(
-  anlSteps(ANL_SET_HANDY, 'Ins Feld „Notizen“ schreiben.', 'Fertig.'),
+ anlQ('Wie schreibe ich eine Notiz zu einem To-Do?', anlFor(
+  anlWay('Schnell', 'Einmal auf den Text des To-Dos oder auf den Kopf einer Themenkarte tippen. Unten erscheint die Notiz oder „Notiz hinzufügen“.', 'Hineintippen, schreiben, Haken.') + anlSteps(ANL_SET_HANDY, 'Ins Feld „Notizen“ schreiben.', 'Fertig.'),
   anlSteps(ANL_SET_DESK + ' Im Menü: Einstellungen …', 'Ins Feld „Notizen“ schreiben.', 'Fertig.'))),
 
  anlQ('Wie hake ich ein To-Do ab, und wie hole ich es zurück?', anlFor(

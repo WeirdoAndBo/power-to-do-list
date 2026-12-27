@@ -1,0 +1,2 @@
+stufe: fix
+- **Seitenpanel bei To-Dos erst mit Doppelklick, ab {version}**: Am Computer zeigt ein Klick auf den Text eines To-Dos wieder nur die Linien „+ To-Do davor“, „danach“ und „parallel“. So kommt beim Anlegen kein Panel mehr dazwischen. Ein Doppelklick schiebt das Seitenpanel herein und öffnet zugleich das Textfeld auf der Karte. Köpfe von Themenkarten und Kategorien, Rechtsklick und Handy bleiben, wie sie waren.

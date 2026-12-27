@@ -33,9 +33,9 @@ test('Seitenpanel Kategorie: Verlassen speichert, „Abbrechen“ und Escape ver
   await click('#npanel [name=sort][value=za]');
   await click('#npanel [data-ov="pos"]');
   await click('#npanel [data-ov="posdown"]');
-  await plusLinien(titleOf('r1'));
+  await seiteAuf(titleOf('r1'));
   const k = katVon('akq');
-  expect(k.name === 'Kunden' && k.desc === 'Neue Leute' && k.bibliothek && k.sortierung === 'za', 'Klick auf ein To-Do speichert nicht');
+  expect(k.name === 'Kunden' && k.desc === 'Neue Leute' && k.bibliothek && k.sortierung === 'za', 'Doppelklick auf ein To-Do speichert nicht');
   expect(/Finanzen,Kunden,Orga$/.test(katNamen()), 'Position nicht übernommen: ' + katNamen());
   expect(seiteOffen() && win.eval('seite.id') === 'r1', 'Das To-Do ist danach nicht offen');
   await undoLast();

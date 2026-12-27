@@ -1,24 +1,26 @@
 // Meine Power-Liste, Teil 19: Seitenpanel am Desktop (Test).
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
 /* ---------- Seitenpanel (Test) ----------
-   Nur am Desktop: Statt des Notizpanels unten fährt nach einem Klick auf den Text eines To-Dos (oder den Kopf einer
-   Themenkarte) rechts ein Panel über die volle Höhe herein, mit Notiz und allen Einstellungen auf einen Blick. Am Handy
-   bleibt das Notizpanel unten.
+   Nur am Desktop: Statt des Notizpanels unten fährt nach einem Doppelklick auf den Text eines To-Dos rechts ein Panel über
+   die volle Höhe herein, mit Notiz und allen Einstellungen auf einen Blick. Gleichzeitig lässt sich der Text auf der Karte
+   bearbeiten (startRename in 07). Ein einfacher Klick zeigt nur die „+“-Linien (showPlusLines in 07). Beim Kopf einer
+   Themenkarte kommt es schon nach einem Klick. Am Handy bleibt das Notizpanel unten.
    Genauso kommt es nach einem Klick auf den Kopf einer Kategorie, mit ihren Einstellungen (kategorieActions in 11, geöffnet
    von tapKatHead in 18). Doppelklick bearbeitet dort nur Name und Symbol an Ort und Stelle (startKategorieRename in 07).
    Es ist dasselbe Element #npanel (18) mit der Klasse .npseitig. Wann es auf- und zugeht, entscheidet weiter Teil 18. Der
    Inhalt ist das Overlay hinter ⋯ (itemOverlay in 11), nur läuft es hier in runSeite statt in einem Popup. Die Liste
    daneben bleibt bedienbar und macht dem Panel Platz (css/seitenpanel.css).
-   Entwurf wie im Overlay, aber jedes Verlassen speichert (×, noch ein Klick auf den Text, ein anderes To-Do, Klick
+   Entwurf wie im Overlay, aber jedes Verlassen speichert (×, „Fertig“, ein anderes To-Do, Klick
    daneben). Nur „Abbrechen“ und Escape verwerfen. Weil sich die Liste nebenbei ändern kann, wird das Panel vor dem
    Speichern aus dem aktuellen Stand neu gebaut und bekommt nur die selbst geänderten Felder zurück (rebuildSeite).
    Zum Ausbauen: diese Datei, css/seitenpanel.css, ihre Einträge in index.html und sw.js,
-   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startKategorieRename), 11 (itemOverlay, kategorieActions), 13 (tapKatHead), 15 (ANL_SET_DESK),
+   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startKategorieRename, startRename, startHeadEdit, showPlusLines), 11 (itemOverlay, kategorieActions), 13 (tapKatHead, Escape), 15 (ANL_SET_DESK),
    18 (auch „kat“) und
    tests/test.html (SEITE_KEY) entfernen. Dann ist überall wieder das Notizpanel unten. */
 // 'aus' in diesem Schlüssel = am Desktop das Notizpanel unten (für die Tests, die es dort prüfen)
 const SEITE_KEY = 'powerliste-seitenpanel';
 let seite = null;            // { id, form, close, handlers, base, key } solange das Seitenpanel offen ist
+let seiteFest = null;        // Was gerade offen ist und worin schon geklickt oder getippt wurde: bleibt offen, bis man es verlässt
 let seitePressed = false;    // Maustaste im Panel unten: nicht neu bauen, sonst geht der Klick verloren
 function seiteWanted() {
  if (isNarrow()) return false;
@@ -32,12 +34,13 @@ function runSeite(html, handlers, onChange, setup) {
   const form = document.createElement('form');  // eigenes Formular, damit sich Auswahlfelder nicht mit einem Popup vermischen
   form.className = 'box npseite';
   form.noValidate = true;
- form.tabIndex = -1;  // ein Klick daneben im Panel behält den Fokus darin (inSeite)
+  form.tabIndex = -1;  // ein Klick neben die Felder zählt als Klick ins Panel (seiteFest)
   form.innerHTML = html;
   panel.append(form);
   pinModalButtons(form);
   seite = { id: notizId, form, handlers, close: v => { seite = null; resolve({ v, vals: readModalValues(form) }); } };
   form.addEventListener('submit', event => event.preventDefault());
+  form.addEventListener('focusin', () => { if (seite) seiteFest = seite.id; });
   form.addEventListener('click', onSeiteClick);
   form.addEventListener('keydown', onSeiteKey);
   ['change', 'input'].forEach(type => form.addEventListener(type, event => onChange(event, form)));
@@ -207,6 +210,14 @@ function saveSeite() {
  if (seiteChanges().length) rebuildSeite();
  seite?.close(seiteChanges().length ? 'ok' : 'still');
 }
+// Vor dem Bearbeiten an Ort und Stelle: Geändertes im offenen Panel zuerst speichern. Das baut die Ansicht neu, das Textfeld
+// käme sonst gleich wieder weg. true = then läuft gleich danach
+function saveSeiteFirst(then) {
+ if (!seite || !seiteChanges().length) return false;
+ saveSeite();
+ setTimeout(then);
+ return true;
+}
 function closeSeite() {
  saveSeite();
  if (!document.body.classList.contains('npseitig')) return;
@@ -221,9 +232,18 @@ function keepSeite() {
  saveSeite();
  setTimeout(() => { if (notizId && !seite && notizZiel(notizId) && document.body.classList.contains('npseitig')) showSeite(notizId); });
 }
-const inSeite = () => !!seite && seite.form.contains(document.activeElement);
+// Nicht mehr festhalten: Es schließt, wenn nicht noch der Text auf der Karte bearbeitet wird. true = es war festgehalten
+function releaseSeite(wait = 0) {
+ const held = !!seiteFest;
+ seiteFest = null;
+ if (held) syncNotizpanel(wait);
+ return held;
+}
+// Klick daneben. Wartet wie die Linien, ob es ein Doppelklick auf ein anderes To-Do wird, dann wechselt nur der Inhalt.
+document.addEventListener('click', event => { if (!event.target.closest?.('.npanel')) releaseSeite(PLUS_TAP_MS + 60); }, true);
 document.addEventListener('pointerdown', event => {
  seitePressed = !!event.target.closest?.('.npseite');
+ if (seitePressed && seite) seiteFest = seite.id;
  // Rechtsklick in die Liste: Geändertes sichern, bevor das Menü aufgeht
  if (event.button === 2 && !event.target.closest?.('.npanel')) keepSeite();
 }, true);
