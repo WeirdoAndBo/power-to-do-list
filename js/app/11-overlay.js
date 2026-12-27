@@ -495,7 +495,7 @@ function headSwitchHtml(card, forTodo) {
    Eingestellt wird sie oben bei der Art (inBibliothek in 04-daten.js): bei einer Themenkarte als Schalter unter den Arten,
    bei einer Kategorie als eigene Art. Liegt die Karte in einer Bibliotheks-Kategorie, gilt deren Einstellung
    (inKategorie). Gilt mit „Fertig“. */
-const BIB_TEXT = 'Infos zum Nachschlagen: ohne Abhaken, nicht im Tagesplan.';
+const BIB_TEXT = 'Infos zum Nachschlagen, nicht im Tagesplan. Abhaken geht nur in Listen.';
 function bibSwitchHtml(on, inKategorie) {
  return `<div class="ovbib"><label class="ovkopfsw">${ICON_BOOKS}<span>Bibliothek<small>${inKategorie ? 'Die ganze Kategorie ist eine Bibliothek.' : BIB_TEXT}</small></span>`
   + `<input type="checkbox" role="switch" name="bib"${on || inKategorie ? ' checked' : ''}${inKategorie ? ' disabled' : ''}><i aria-hidden="true"></i></label></div>`;
@@ -525,7 +525,7 @@ async function itemOverlay(id, openSec = '') {
  const before = snapshot();
  const asCard = isCard(item);
  const card = cardOf(item);
- // Bibliothek: Wiederkehren, Getimt, Freischaltung, Listenart und Fokus gibt es dort nicht. Was eingestellt war, ruht.
+ // Bibliothek: Wiederkehren, Getimt, Freischaltung und Fokus gibt es dort nicht. Was eingestellt war, ruht.
  const bib = !item.done && inBibliothek(item);
  const bibFest = !!card && inBibKategorie(card);  // gilt für die ganze Kategorie, der Schalter ist gesperrt
  const kindNow = kindOf(item);
@@ -558,7 +558,7 @@ async function itemOverlay(id, openSec = '') {
   + (bib ? '' : ovAccHtml('rep', 'Wiederkehren einstellen', repBodyHtml(item), { value: repValueText(rep), open: openSec === 'rep', icon: ICON_REPEAT_SMALL })
   + ovAccHtml('due', 'Getimt', dueBodyHtml(item), { value: dueValueText(hasDue(item) ? item.due : null), open: openSec === 'due', icon: ICON_CLOCK_SMALL }))
   + (asCard || item.done || bib ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', unlockBodyHtml(item), { value: unlockValueText(item), open: openSec === 'dep', icon: ICON_LINK_SMALL }))
-  + (asCard || item.done || bib ? '' : ovAccHtml('lmode', 'Listenart', listModeBodyHtml(item), { value: listModeName(isPickList(item) ? 'pick' : 'check'), open: openSec === 'lmode', icon: ICON_LIST_MODE }))
+  + (asCard || item.done ? '' : ovAccHtml('lmode', 'Listenart', listModeBodyHtml(item), { value: listModeName(isPickList(item) ? 'pick' : 'check'), open: openSec === 'lmode', icon: ICON_LIST_MODE }))
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
    asCard ? `Die Themenkarte${openTodos.length ? ` mit ${todosOf(item).length} To-Do${pluralS(todosOf(item).length)}` : ''} löschen?` : 'Dieses To-Do löschen?',

@@ -11,7 +11,8 @@ const isCard = task => !!task && task.kind === 'card';
 const allTasks = () => Object.values(state.tasks).filter(t => !isCard(t));
 const allCards = () => Object.values(state.tasks).filter(isCard);
 /* Bibliothek: eine Kategorie (kategorie.bibliothek) oder Themenkarte (card.bibliothek) mit Infos zum Nachschlagen. Was darin
-   liegt, ist kein To-Do: kein Abhak-Kreis, nicht im Tagesplan, keine Ketten, zählt nirgends mit. Wiederholung, Datum und
+   liegt, ist kein To-Do: kein Abhak-Kreis, nicht im Tagesplan, keine Ketten, zählt nirgends mit. Nur die Punkte einer Liste
+   lassen sich auch hier ab- bzw. anhaken, die Liste selbst nicht. Wiederholung, Datum und
    Verbindungen ruhen nur (isRepeating, hasDue, openNeeds) und gelten wieder, sobald es woanders liegt. Die Sammlung kann
    keine Bibliothek sein, dort landet Neues. */
 const isBibKategorie = kategorie => !!(kategorie && kategorie.bibliothek && !kategorie.inbox);

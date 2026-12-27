@@ -83,12 +83,11 @@
 /* ---------- Karte in der Bibliothek ----------
    .bib = Karte zum Nachschlagen (inBibliothek in 04-daten.js). Sieht aus wie ein Buch: links ein Buchrücken in dunklerer
    Bereichsfarbe, der Kopf ohne Tönung, mit Bücherstapel und einer Trennlinie zum ersten Eintrag (zugeklappt keine).
-   .solo = einzelner Eintrag ohne Punkt davor. */
+   Einzelne Einträge stehen ohne Punkt davor. */
 .card.tc.bib{padding-left:12px;border-radius:6px 14px 14px 6px}
 .card.tc.bib::after{display:block;top:0;bottom:0;width:10px;border-radius:0;opacity:1;background:linear-gradient(to right,color-mix(in srgb,var(--c) 72%,#000) 0 8px,color-mix(in srgb,var(--c) 45%,#000) 8px 10px)}
 .card.tc.bib>.chd{gap:8px;background:none}
 .card.tc.bib:not(.cclosed)>.chd{border-bottom:1.5px solid color-mix(in srgb,var(--c) 35%,var(--card))}
-.titem.solo>.llist{margin-left:12px}
 .card.tc.bib>.chd>.kico{width:18px;height:18px;margin:0;stroke:color-mix(in srgb,var(--c) 60%,var(--ink))}
 
 /* ---------- To-Do-Zeile ---------- */

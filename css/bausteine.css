@@ -213,10 +213,9 @@ span.check.ring:hover{background:transparent}
 
 /* ---------- Punkt in der Bibliothek ----------
    .bibdot steht in einer Bibliothek anstelle des Abhak-Knopfs, vor jedem Eintrag einer Karte mit
-   mehreren und vor jedem Listenpunkt. Einzelne Einträge haben keinen. */
+   mehreren. Einzelne Einträge haben keinen, Listen den Fortschrittsring (nur Anzeige). */
 .bibdot{flex:none;width:22px;height:22px;display:grid;place-items:center}
 .bibdot::before{content:'';width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--c) 75%,var(--ink))}
-.litem .bibdot{width:16px;height:16px;margin-top:7px}
 
 /* ---------- Symbole der Kategorien ---------- */
 /* Linien-Symbole der Kategorien in der Farbe des Bereichs */
