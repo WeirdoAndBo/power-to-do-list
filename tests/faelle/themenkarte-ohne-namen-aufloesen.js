@@ -16,7 +16,7 @@ const k5Theme = () => !!saved().tasks.K5.theme && k5El().classList.contains('has
 const k5Plain = () => !saved().tasks.K5.theme && !!k5El() && !k5El().classList.contains('hashead') && !k5El().querySelector('.chd');
 async function todoLoeschen(id) {
  await dblclick(titleOf(id));
- await click(`.titem[data-id="${id}"] .editdel`);
+ await trash(`.titem[data-id="${id}"] .editdel`);
 }
 test('Themenkarte ohne Namen: nach dem Löschen bis auf eins wieder ein normales To-Do, Rückgängig holt sie zurück', async () => {
  await k5Laden(tasks => { tasks.x1 = { ...tasks.r1, id: 'x1', t: 'Belege sortieren', ord: 2 }; });

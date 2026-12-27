@@ -21,7 +21,7 @@
 .btn.ghost{background:none;color:var(--mute);font-weight:500}
 .link{color:var(--mute);font-size:15px;min-height:40px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
 /* Roter Knopf in der Sicherheitsfrage „… löschen?“ */
-.btn.pri.danger{background:#c8463b;color:#fff}
+.btn.pri.danger,.askbox .btn.danger{background:#c8463b;color:#fff}
 .linkbtn{flex:none;width:30px;height:30px;border-radius:8px;font-size:15px;display:grid;place-items:center;background:var(--soft)}
 .linkbtn:hover{background:color-mix(in srgb,var(--c,var(--acc)) 18%,var(--card))}
 .btn.ghost.danger{color:#b8392e}

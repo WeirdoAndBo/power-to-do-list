@@ -141,7 +141,7 @@ test('Seitenpanel: Löschen, Fokus und Rechtsklick-Menü', async () => {
   await ovCancel();
   await plusLinien(titleOf('ex'));
   await click('#npanel .danger .acch');
-  await click('#npanel [data-ov="delok"]');
+  await click('#npanel [data-ov="delall"]');
   await sleep(400);
   expect(!saved().tasks.ex && !seiteOffen(), 'Löschen geht nicht');
   await undoLast();
