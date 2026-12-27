@@ -516,12 +516,13 @@ const katartHandlers = {
 };
 
 /* ---- Overlay eines To-Dos oder einer Themenkarte ----
-   openSec = Akkordeon-Punkt, der gleich offen ist ('mark', 'rep', 'dep', 'del'; vom Rechtsklick-Menü). */
-async function itemOverlay(id, openSec = '') {
+   openSec = Akkordeon-Punkt, der gleich offen ist ('mark', 'rep', 'dep', 'del'; vom Rechtsklick-Menü).
+   run = wo es läuft: als Popup (ovRun) oder am Desktop im Seitenpanel (runSeite in 19). */
+async function itemOverlay(id, openSec = '', run = ovRun) {
  let item = getTask(id);
  if (!item) return;
  // Karte ohne Kopf = Einzel-To-Do darauf
- if (isCard(item) && !isTheme(item)) { const first = todosOf(item)[0]; if (first) itemOverlay(first.id, openSec); return; }
+ if (isCard(item) && !isTheme(item)) { const first = todosOf(item)[0]; if (first) itemOverlay(first.id, openSec, run); return; }
  const before = snapshot();
  const asCard = isCard(item);
  const card = cardOf(item);
@@ -675,9 +676,10 @@ async function itemOverlay(id, openSec = '') {
   if (name === 'lmode') box.querySelector('[data-sec=lmode] .accv').textContent = listModeName(readModalValues(box).lmode);
   if (event.target.closest('.tags')) box.querySelector('[data-sec=mark] .accv').textContent = markValueText(markChecked(box));
  };
- const r = await ovRun(html, handlers, onChange, box => {
+ const r = await run(html, handlers, onChange, box => {
   fillIn(box, { b: ownB, k: ownK, c: ownC, s: statusNow });
  });
+ if (r.v === 'still') return;  // Seitenpanel ohne Änderung geschlossen
  if (r.v === 'del') {
   ovDiscard(before);
   deleteWithUndo(item.id);
@@ -734,7 +736,8 @@ async function itemOverlay(id, openSec = '') {
  if (asCard && headCard && !v.khead && isCard(getTask(item.id)) && canHideHead(getTask(item.id))) headOff(getTask(item.id));
  applyRepeats();
  save();
- render();
+ // Seitenpanel: Tippt man in der Liste schon das Nächste, zeichnet erst dessen Ende neu, sonst wäre das Feld weg
+ if (run === ovRun || !document.querySelector('#acc .tinput')) render();
  if (fokusAfter) { if (snapshot() !== before) undoSnapshot = before; startFokus(item.id); return; }
  if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
 }
