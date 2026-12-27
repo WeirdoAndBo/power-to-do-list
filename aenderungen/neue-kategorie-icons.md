@@ -1,0 +1,2 @@
+stufe: neu
+- **Neue Symbole für Kategorien, ab {version}**: Zur Auswahl stehen jetzt auch Auge, Brille, Zauberstab, Einhorn, Entspannung, Kuss, Video, offenes Buch, Couch, Coding (spitze Klammern), Hammer, Zauberbesen, Straßenbesen und Nähen (Nadel mit Faden). Die Blume ist jetzt eine einfache Blüte mit weniger Linien und dadurch auch klein gut zu erkennen. Wer sie schon benutzt, sieht automatisch die neue Form.
