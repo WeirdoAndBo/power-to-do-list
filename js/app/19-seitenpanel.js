@@ -46,8 +46,36 @@ function runSeite(html, handlers, onChange, setup) {
   form.addEventListener('keydown', onSeiteKey);
   ['change', 'input'].forEach(type => form.addEventListener(type, event => onChange(event, form)));
   setup(form);
+  keepNoteHeight(form, notizZiel(notizId).id);
   seite.base = seiteValues(form);
  });
+}
+// ---- Höhe des Notizfelds ----
+// Von Hand aufgezogen (Ecke unten rechts) bleibt das Feld so hoch, für jedes To-Do, jede Themenkarte und jede Kategorie
+// einzeln. Gespeichert nur auf diesem Gerät: { id: '240px' }
+const SEITE_NOTIZ_KEY = 'powerliste-notizhoehen';
+function noteHeights() {
+ try { return JSON.parse(localStorage.getItem(SEITE_NOTIZ_KEY)) || {}; } catch (e) { return {}; }
+}
+function saveNoteHeight(id, height) {
+ const exists = key => getTask(key) || state.cats.some(b => b.subs.some(k => k.id === key));
+ const kept = Object.entries(noteHeights()).filter(([key]) => exists(key));  // Gelöschtes vergessen
+ try { localStorage.setItem(SEITE_NOTIZ_KEY, JSON.stringify({ ...Object.fromEntries(kept), [id]: height })); } catch (e) {}
+}
+function keepNoteHeight(form, id) {
+ const field = form.querySelector('textarea.ovnote');
+ if (!field) return;
+ const view = field.parentElement.querySelector('.noteview');  // dieselbe Notiz mit antippbaren Links
+ const apply = height => { if (view) Object.assign(view.style, { height, maxHeight: 'none' }); };
+ let height = noteHeights()[id] || '';
+ if (height) { field.style.height = height; apply(height); }
+ // Der Browser schreibt die Höhe beim Aufziehen in style.height
+ new ResizeObserver(() => {
+  if (!field.isConnected || field.style.height === height) return;
+  height = field.style.height;
+  apply(height);
+  saveNoteHeight(id, height);
+ }).observe(field);
 }
 function onSeiteClick(event) {
  const form = event.currentTarget;
