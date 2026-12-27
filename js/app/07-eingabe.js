@@ -480,7 +480,7 @@ function editInPlace(el, o) {
  ['click', 'pointerdown', 'dblclick'].forEach(type => field.addEventListener(type, event => event.stopPropagation()));
  return { field, commit };
 }
-// Symbolauswahl am Knopf links neben dem Namen (Kategorie am Desktop). Das Textfeld behält dabei den Cursor, sonst wäre
+// Symbolauswahl am Knopf links neben dem Namen einer Kategorie. Das Textfeld behält dabei den Cursor, sonst wäre
 // das Bearbeiten beendet. Deshalb wird das Symbol hier von Hand gewählt, statt den Klick an das Auswahlfeld zu geben.
 let symbolMenu = null;       // { el, stop } solange die Auswahl offen ist
 function closeSymbolMenu() {
@@ -504,9 +504,12 @@ function toggleSymbolMenu(button, icon, color, onPick) {
   closeSymbolMenu();
  });
  document.body.append(el);
- const at = button.getBoundingClientRect(), box = el.getBoundingClientRect();
- el.style.left = Math.max(8, Math.min(at.left, document.documentElement.clientWidth - box.width - 8)) + 'px';
- el.style.top = Math.max(8, Math.min(at.bottom + 6, innerHeight - box.height - 8)) + 'px';
+ // Unter dem Knopf und ganz im sichtbaren Teil. Reicht der Platz über der Handytastatur nicht, wird sie niedriger und scrollt.
+ const view = window.visualViewport, at = button.getBoundingClientRect(), top = at.bottom + 6;
+ const last = (view ? view.offsetTop + view.height : innerHeight) - 8;
+ if (top + el.offsetHeight > last) el.style.maxHeight = Math.max(120, last - top) + 'px';
+ el.style.left = Math.max(8, Math.min(at.left, document.documentElement.clientWidth - el.offsetWidth - 8)) + 'px';
+ el.style.top = Math.max(8, Math.min(top, last - el.offsetHeight)) + 'px';
  symbolMenu = { el, stop: new AbortController() };
  // Scrollt die Liste darunter, stünde die Auswahl nicht mehr am Knopf
  document.addEventListener('scroll', event => { if (!el.contains(event.target)) closeSymbolMenu(); }, { capture: true, signal: symbolMenu.stop.signal });
@@ -589,7 +592,7 @@ function startBereichRename(id) {
  renameInPlace(el, bereich.name, 'Name des Bereichs', text => { bereich.name = text; },
   { onMenu: () => bereichActions(id), onDelete: () => deleteBereich(id) });
 }
-// Kategorie: Handy mit ⋯ und Mülleimer. Am Desktop nur Symbol und Name, alles andere steht im Seitenpanel (19), das beim
+// Kategorie: Symbol und Name, am Handy dazu ⋯ und Mülleimer. Am Desktop steht alles andere im Seitenpanel (19), das beim
 // Doppelklick mit aufgeht (withPanel). „Umbenennen“ im Rechtsklick-Menü bearbeitet nur an Ort und Stelle.
 function startKategorieRename(bereichId, kategorieId, withPanel = false) {
  const again = () => startKategorieRename(bereichId, kategorieId, withPanel);
@@ -602,15 +605,12 @@ function startKategorieRename(bereichId, kategorieId, withPanel = false) {
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  if (!kategorie) return;
  const head = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"] .col[data-area="${CSS.escape(kategorieId)}"] > .colhead h2`);
- if (seiteWanted()) {
-  renameInPlace(head, kategorie.name, 'Name der Kategorie', (text, icon) => { kategorie.name = text; if (icon !== iconKey(kategorie)) setIcon(kategorie, icon); },
-   { symbol: { value: iconKey(kategorie), color: bereich.color } });
-  if (withPanel) openNotizpanel(katKey(bereichId, kategorieId), bereich.color);
-  return;
- }
- renameInPlace(head, kategorie.name, 'Name der Kategorie', text => { kategorie.name = text; },
-  { onMenu: () => kategorieActions(bereichId, kategorieId),
-   onDelete: kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });
+ const desk = seiteWanted();
+ renameInPlace(head, kategorie.name, 'Name der Kategorie', (text, icon) => { kategorie.name = text; if (icon !== iconKey(kategorie)) setIcon(kategorie, icon); },
+  { symbol: { value: iconKey(kategorie), color: bereich.color },
+   onMenu: desk ? undefined : () => kategorieActions(bereichId, kategorieId),
+   onDelete: desk || kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });
+ if (desk && withPanel) openNotizpanel(katKey(bereichId, kategorieId), bereich.color);
 }
 // Text eines To-Dos direkt an Ort und Stelle bearbeiten (editInPlace), daneben der Mülleimer. Das Menü ⋯ steht unten im
 // Notizpanel; nur wo es keins gibt (Vorschau kommender Wiederholungen), steht ⋯ neben dem Feld.
