@@ -297,8 +297,9 @@
 @media(min-width:601px){
  .cat.open>.colwrap{grid-column:1/-1;flex:1 1 auto;min-height:0;position:relative}
  /* Spalten ganz in der Bereichsfarbe, Name oben klein in Großbuchstaben, bleibt beim Scrollen stehen */
- .cat .col{background:var(--c);padding-top:0}
- .cat .col.colsammlung{background:color-mix(in srgb,var(--c) 75%,var(--bg))}
+ /* --grund = Fläche der Spalte, auch hinter dem festen Eingabefeld (.colfuss in eingabe.css) */
+ .cat .col{--grund:var(--c);background:var(--grund);padding-top:0}
+ .cat .col.colsammlung{--grund:color-mix(in srgb,var(--c) 75%,var(--bg));background:var(--grund)}
  /* etwas blasser als die anderen Spalten, aber kräftig genug für die Kartenköpfe */
  .cat .col>.colhead{position:sticky;top:0;margin:0 -10px 8px;padding:12px 30px 10px;min-height:0;justify-content:center;background:inherit;border-bottom:1px solid color-mix(in srgb,var(--on,#fff) 35%,transparent)}
  .cat .col>.colhead h2{font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1.3;gap:6px;color:var(--on,#fff);cursor:default}
@@ -342,7 +343,7 @@
    bei dunklen Farben heller, bei hellen dunkler (Schwelle 0,65 wie bei --on), das Symbol darin (--rueckon) umgekehrt.
    Er ist der Hintergrund der Spalte und geht deshalb beim Scrollen über die ganze Höhe. Oben darin steht der
    Bücherstapel (.colspine) im Spaltenkopf und bleibt mit ihm stehen. Das eigene Symbol der Kategorie steht vor dem Namen. */
-.cat .col.colbib{--spine:26px;--rueck:color-mix(in srgb,var(--c) 65%,#fff);--rueckon:color-mix(in srgb,var(--c) 45%,#000);padding-left:calc(var(--spine) + 8px);border-radius:8px 20px 20px 8px;background:linear-gradient(to right,var(--rueck) var(--spine),var(--c) var(--spine))}
+.cat .col.colbib{--spine:26px;--rueck:color-mix(in srgb,var(--c) 65%,#fff);--rueckon:color-mix(in srgb,var(--c) 45%,#000);padding-left:calc(var(--spine) + 8px);border-radius:8px 20px 20px 8px;--grund:linear-gradient(to right,var(--rueck) var(--spine),var(--c) var(--spine));background:var(--grund)}
 @supports (color: oklch(from red calc(l * 1) c h)){
  .cat .col.colbib{--rueck:oklch(from var(--c) calc(l + clamp(-.17,(.65 - l) * 1000,.17)) calc(c * .9) h / 1);--rueckon:oklch(from var(--c) clamp(.28,(l - .65) * 1000,1) calc(c * .6) h / 1)}
 }

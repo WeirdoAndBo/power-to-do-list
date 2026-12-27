@@ -255,7 +255,7 @@ function anleitungHtml() {
   <ul>
    <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, Unten erscheint dazu die Notiz mit dem Menü ⋯ für alle Einstellungen, auch bei einem Tipp auf den Kopf einer Themenkarte. Das × rechts unten, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
-   <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl. Auf dem Kreis passiert dabei nichts.</li>
+   <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ einer Eingabe, ob das To-Do oben oder unten eingefügt wird. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
   <p>Mit der Maus ist es genauso: Klick, Doppelklick, und zum Ziehen gleich mit gedrückter Taste bewegen. Der Rechtsklick öffnet zusätzlich ein Menü.</p>`))
 
@@ -265,7 +265,8 @@ function anleitungHtml() {
   anlWay('In der Eingabezeile unten',
    'Den Bereich aufklappen und zur Kategorie wischen, in die es soll.',
    'Unten in die Eingabezeile tippen. Im leeren Feld steht, wohin es kommt, zum Beispiel „in „Verwaltung““.',
-   'Text eintippen und auf den Haken ✓ tippen.')
+   'Text eintippen und auf den Haken ✓ tippen. Es kommt nach unten.',
+   'Soll es nach oben: den Haken lange drücken und „Oben einfügen“ wählen.')
   + ANL_FIGS.eingabe()
   + anlWay('An eine andere Stelle',
    'Mit den Pfeilen ‹ › neben der Eingabezeile die Kategorie wechseln, dann eintippen.',
@@ -273,7 +274,9 @@ function anleitungHtml() {
   + '<p>Sind alle Bereiche zu, fragt die App nach dem Eintragen, wohin es soll.</p>',
   anlWay('Am Ende einer Spalte',
    'Auf „+ Neues To-Do“ unter den Karten klicken.',
-   'Text eintippen, Enter. Das Feld bleibt für das nächste offen.')
+   'Text eintippen, Enter. Es kommt nach unten, und das Feld bleibt für das nächste offen.',
+   'Soll es nach oben: den Haken ✓ lange gedrückt halten (oder Rechtsklick) und „Oben einfügen“ wählen.')
+  + '<p>In langen Spalten steht das Feld immer fest am unteren Rand.</p>'
   + anlWay('Zwischen zwei Karten',
    'Einmalig im Menü ⋯ oben rechts „Mouseover-Linien“ einschalten.',
    'Mit der Maus zwischen die Karten fahren. Dort erscheint ein „+“.',
