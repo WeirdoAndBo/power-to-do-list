@@ -1,0 +1,2 @@
+stufe: neu
+- **Seitenpanel auch für Kategorien, ab {version}**: Am Computer schiebt ein Klick auf den Kopf einer Kategorie rechts das Panel mit ihren Einstellungen herein: Art, Name, Symbol, Beschreibung, Bereich und Position, dazu Duplizieren und Löschen. Es speichert beim Verlassen, nur „Abbrechen“ und Escape verwerfen. Ein Doppelklick auf den Kopf bearbeitet dort nur noch Name und Symbol: Links neben dem Namen steht ein Knopf für die Symbolauswahl. Der Rechtsklick öffnet weiter das Menü, am Handy bleibt alles wie bisher.

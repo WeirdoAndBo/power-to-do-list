@@ -159,9 +159,10 @@ function ovPosRenumber(box) {
  const cur = items.findIndex(li => li.classList.contains('cur'));
  const button = box.querySelector('.ovposbtn b');
  if (button) button.textContent = cur + 1;
+ const field = box.querySelector('[name=pos]');
+ if (field) field.value = cur;
  return cur;
 }
-const ovPosIndex = box => [...box.querySelectorAll('.ovpos li')].findIndex(li => li.classList.contains('cur'));
 const ovPosHandlers = {
  pos: (button, box) => {
   const list = box.querySelector('.ovpos');
@@ -171,8 +172,17 @@ const ovPosHandlers = {
  posup: (button, box) => { const li = button.closest('li'); if (li.previousElementSibling) li.previousElementSibling.before(li); ovPosRenumber(box); button.focus(); },
  posdown: (button, box) => { const li = button.closest('li'); if (li.nextElementSibling) li.nextElementSibling.after(li); ovPosRenumber(box); button.focus(); }
 };
-// Ziehen am Griff (Maus und Finger)
+// Ziehen am Griff (Maus und Finger). Die Stelle steht im versteckten Feld „pos“; wird es von außen gesetzt
+// (rebuildSeite in 19), rückt die eigene Zeile dorthin.
 function ovPosSetup(box, only) {
+ box.addEventListener('change', event => {
+  if (event.target.name !== 'pos') return;
+  const list = box.querySelector('.ovpos'), li = list.querySelector('.cur');
+  const to = Number(event.target.value);
+  li.remove();
+  list.insertBefore(li, list.children[to] || null);
+  ovPosRenumber(box);
+ }, only);
  box.addEventListener('pointerdown', event => {
   const li = event.target.closest('.ovpos li.cur');
   if (!li || event.target.closest('button')) return;
@@ -198,7 +208,7 @@ function ovPosSetup(box, only) {
 }
 const ovPosRowHtml = (list, ownId, label) => {
  const index = list.findIndex(x => x.id === ownId);
- return `<span class="ovinl">Position</span><button type="button" class="ovposbtn" data-ov="pos" aria-expanded="false" aria-label="${label}: Position ändern"><b>${index + 1}</b>${ICON_CHEVRON}</button>`;
+ return `<span class="ovinl">Position</span><button type="button" class="ovposbtn" data-ov="pos" aria-expanded="false" aria-label="${label}: Position ändern"><b>${index + 1}</b>${ICON_CHEVRON}</button><input type="hidden" name="pos" value="${index}">`;
 };
 
 /* ---- Wiederkehren (Wiederholung) im Akkordeon ----
@@ -758,7 +768,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  applyRepeats();
  save();
  // Seitenpanel: Tippt man in der Liste schon das Nächste, zeichnet erst dessen Ende neu, sonst wäre das Feld weg
- if (run === ovRun || !document.querySelector('#acc .tinput')) render();
+ if (run === ovRun || !document.querySelector('#acc :is(.tinput, .renin)')) render();
  if (fokusAfter) { if (snapshot() !== before) undoSnapshot = before; startFokus(item.id); return; }
  if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
 }
@@ -794,13 +804,12 @@ async function applyPlace(item, d, ownC) {
    Art: To-Do oder Bibliothek. In: Bereich (Auswahl) · Position (Liste mit Nummern, eigene Zeile ziehen). Symbol (antippen = Auswahl) und Name,
    Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Neue Kategorie, Löschen
    (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos in die Sammlung). Die Sammlung hat
-   statt Löschen „Sammlung ausblenden“. */
-async function kategorieActions(bereichId, kategorieId, openSec = '') {
+   statt Löschen „Sammlung ausblenden“. run wie bei itemOverlay. */
+async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRun) {
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  if (!kategorie) return;
  const before = snapshot();
- const symbolHtml = icon => icon && KATEGORIE_ICONS[icon] ? iconSvg(icon) : '<span class="nosym">–</span>';
  const posList = bId => {
   const subs = getBereich(bId).subs.filter(k => k.id !== kategorie.id).map(k => ({ id: k.id, name: k.name + (k.hidden ? ' (ausgeblendet)' : '') }));
   const index = bId === bereichId ? bereich.subs.indexOf(kategorie) : subs.length;
@@ -828,13 +837,14 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
    count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos in die Sammlung', '']] : [['delall', 'Löschen', 'danger']],
    openSec === 'del'));
  const html = ovShellHtml({ kind: 'kategorie', kindHtml, inHtml, inAfter, mainHtml, accHtml });
+ const close = run === ovRun ? ovClose : endSeite;
  const handlers = {
   ...ovPosHandlers,
   ...katartHandlers,
   kindpick: (button, box) => { katartHandlers.kindpick(button, box); sortAccShow(box, button.dataset.kind === 'bib'); },
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
-  dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
-  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), sammlung: () => ovClose('sammlung')
+  dupwith: () => close('dup:1'), dupwithout: () => close('dup:0'),
+  new: () => close('new'), delall: () => close('delall'), delkeep: () => close('delkeep'), sammlung: () => close('sammlung')
  };
  const onChange = (event, box) => {
   if (event.target.name === 'sort') sortAccValue(box);
@@ -852,13 +862,12 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
   }
   if (event.target.name === 'name') { const cur = box.querySelector('.ovpos li.cur .ovpname'); if (cur) cur.textContent = event.target.value; }
  };
- let index = bereich.subs.indexOf(kategorie);
- const r = await ovRun(html, handlers, onChange, (box, only) => {
+ const r = await run(html, handlers, onChange, (box, only) => {
   ovPosSetup(box, only);
   sortAccShow(box, isBibKategorie(kategorie));
   if (kategorie.inbox) box.querySelector('[name=ob]').disabled = true;
-  ['pointerup', 'click', 'change'].forEach(type => box.addEventListener(type, () => { index = ovPosIndex(box); }, only));
  });
+ if (r.v === 'still') return;  // Seitenpanel ohne Änderung geschlossen
  if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeKategorie(bereichId, kategorie.id, r.v === 'delkeep'); return; }
  if (!r.v || (!['ok', 'new', 'sammlung'].includes(r.v) && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
  const v = r.vals;
@@ -866,6 +875,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
  setIcon(kategorie, v.icon);
  if (v.desc) kategorie.desc = v.desc; else delete kategorie.desc;
  if (v.katart === 'bib' && !kategorie.inbox) kategorie.bibliothek = true; else delete kategorie.bibliothek;
+ const index = Number(v.pos);
  if (isBibKategorie(kategorie)) applySort(kategorie, v.sort);
  const toId = kategorie.inbox ? bereichId : v.ob || bereichId;
  let target = getBereich(toId);
@@ -878,7 +888,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '') {
   duplicateKategorie(target.id, kategorie.id, target.id, target.subs.indexOf(kategorie) + 1, r.v === 'dup:1');
  }
  save();
- render();
+ if (run === ovRun || !document.querySelector('#acc :is(.tinput, .renin)')) render();
  if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Kategorie dupliziert.' : 'Gespeichert.', true); }
  if (r.v === 'sammlung') { toggleSammlung(bereichId); undoSnapshot = before; }
  if (r.v === 'new') kategorieDialog(target.id, null, kategorie.id);
@@ -954,10 +964,8 @@ async function bereichActions(id, openSec = '') {
   }
   if (event.target.name === 'name') { const cur = box.querySelector('.ovpos li.cur .ovpname'); if (cur) cur.textContent = event.target.value; }
  };
- let index = state.cats.indexOf(bereich);
  const r = await ovRun(html, handlers, onChange, (box, only) => {
   ovPosSetup(box, only);
-  ['pointerup', 'click', 'change'].forEach(type => box.addEventListener(type, () => { index = ovPosIndex(box); }, only));
  });
  if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeBereich(id, r.v === 'delkeep'); return; }
  if (!r.v || (!['ok', 'new', 'sammlung'].includes(r.v) && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
@@ -965,7 +973,8 @@ async function bereichActions(id, openSec = '') {
  if (v.name) bereich.name = v.name;
  if (v.color) bereich.color = v.color;
  if (v.desc) bereich.desc = v.desc; else delete bereich.desc;
- if (index >= 0 && index !== state.cats.indexOf(bereich)) {
+ const index = Number(v.pos);
+ if (index !== state.cats.indexOf(bereich)) {
   state.cats.splice(state.cats.indexOf(bereich), 1);
   state.cats.splice(index, 0, bereich);
  }
