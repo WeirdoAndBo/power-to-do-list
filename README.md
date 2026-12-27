@@ -14,6 +14,8 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Notizpanel ohne Flackern und wieder höher, ab 1.51.5**: Baut sich die Liste bei offenem Panel im Hintergrund neu, z. B. nach einem Abgleich, blinkt und springt nichts mehr. Notizen stehen jetzt bis 13 Zeilen ganz da, längere scrollen.
+- **Neuladen bleibt in der Spalte, ab 1.51.5**: Wenn sich die App aktualisiert oder du sie neu lädst, bleibst du in der Kategorie, in der du warst. Seit 1.46.0 landete man nach einem Update manchmal wieder in der ersten Spalte des Bereichs. Auch wenn du die App schließt und wieder öffnest, steht jetzt die letzte Kategorie da.
 - **Notizpanel kleiner, Links ganz, ab 1.51.4**: Notizen bis 9 Zeilen stehen im Notizpanel ganz da, längere scrollen darin. Ein Tipp auf den Namen des To-Dos im Panel klappt die Notiz auf eine Zeile ein und wieder aus, das bleibt so gemerkt. Weblinks stehen dort jetzt ungekürzt, auch über mehrere Zeilen.
 - **Lange Notizen im Notizpanel besser lesbar, ab 1.51.3**: Das Panel wächst mit der Notiz bis knapp unter die halbe Bildschirmhöhe. Ist sie noch länger, scrollt sie im Feld, mit sichtbarem Scrollbalken.
 - **Fokus-Knopf im Menü wieder mit Wort, ab 1.51.2**: Oben rechts im Menü eines To-Dos und einer Themenkarte steht neben dem Play-Symbol jetzt „Fokus“. Symbol und Wort sitzen genau mittig im Knopf.
