@@ -26,8 +26,7 @@ test('Wiederkehrendes To-Do zusätzlich an einem anderen Tag planen: erscheint d
  expect(s.rep && s.rep.days.length === 1, 'Die Wiederholung hat sich verändert');
  expect(repPreview('g8', extra), 'Am zusätzlich geplanten Tag steht das To-Do nicht im Mehrtagesplan');
  expect(repPreview('g8', extra).querySelector('[data-act="repskip"][aria-checked="true"]'), 'Zusätzlicher Tag ohne eingeschalteten Schalter');
- // Die Tagesauswahl zeigt beide Tage angehakt
- await click(`#daylist .card [data-act="today"][data-id="g8"]`);
+ // Die Tagesauswahl bleibt offen und zeigt beide Tage angehakt
  const checked = $$('.ctxmenu .dpick[aria-checked="true"]').map(b => b.dataset.day).sort().join();
  expect(checked === [today, extra].sort().join(), 'Tagesauswahl zeigt nicht heute und den zusätzlichen Tag: ' + checked);
  // Nochmal tippen nimmt den zusätzlichen Tag wieder heraus, heute bleibt
@@ -35,9 +34,10 @@ test('Wiederkehrendes To-Do zusätzlich an einem anderen Tag planen: erscheint d
  expect(!saved().tasks.g8.repExtra && saved().tasks.g8.today, 'Zusätzlicher Tag lässt sich nicht wieder herausnehmen');
  expect(!repPreview('g8', extra), 'Herausgenommener Tag steht noch im Mehrtagesplan');
  // Auch der Schalter an der kommenden Wiederholung nimmt ihn heraus
- win.eval(`setRepeatExtra(getTask('g8'), ${JSON.stringify(extra)}, true); save(); render();`);
+ win.eval(`closeKatMenu(); setRepeatDay(getTask('g8'), ${JSON.stringify(extra)}, true); save(); render();`);
  await sleep(50);
  await click(repPreview('g8', extra).querySelector('[data-act="repskip"]'));
+ await click(`.ctxmenu .dpick[data-day="${extra}"]`);
  expect(!saved().tasks.g8.repExtra && !saved().tasks.g8.repSkip, 'Schalter am zusätzlichen Tag nimmt ihn nicht heraus');
  await freshApp();
 });

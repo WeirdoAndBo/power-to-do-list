@@ -372,7 +372,7 @@ const KIND_ICONS = {
  theme: ICON_CARD_SMALL
 };
 const kindOf = task => isCard(task) ? 'theme' : isList(task) ? 'list' : 'single';
-const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
+const KIND_FIELDS = ['rep', 'repDone', 'repAuto', 'repSkip', 'repMoved', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto', 'important', 'today', 'todayDay', 'todayOrder', 'tags', 'note'];
 // Wiederholung, Wichtig und Tagesplan von from auf to übertragen (bei from danach weg)
 function passKindFields(from, to) {
  KIND_FIELDS.forEach(key => {
@@ -393,7 +393,7 @@ function cardToSingle(card, only) {
  });
  // Wiederholung, Wichtig, Tagesplan der Karte gehen auf das To-Do, wenn es selbst keine eigenen hat.
  // Wiederholung und Datum schließen sich aus: Hat das To-Do eins davon, gilt nur das eigene.
- if (validRep(only.rep) || hasDue(only)) ['rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'].forEach(key => { delete card[key]; });
+ if (validRep(only.rep) || hasDue(only)) ['rep', 'repDone', 'repAuto', 'repSkip', 'repMoved', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'].forEach(key => { delete card[key]; });
  KIND_FIELDS.forEach(key => {
   if (card[key] !== undefined && card[key] !== null && card[key] !== false && (only[key] === undefined || only[key] === null || only[key] === false)) only[key] = card[key];
   delete card[key];

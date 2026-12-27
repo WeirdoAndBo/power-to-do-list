@@ -205,43 +205,29 @@ document.addEventListener('toggle', event => {
 }, true);
 // Planungsschalter geklickt
 // Mehrere Tage im Planungszeitraum: erst die Tagesschalter aufklappen. day = gewählter Tag aus diesem Menü.
-// Kommende Wiederholung an einem Tag auslassen oder doch einplanen (Schalter im Mehrtagesplan)
-// Ist es dort nur zusätzlich von Hand eingeplant (task.repExtra), nimmt Ausschalten den Tag wieder heraus.
-function toggleRepeatSkip(id, day) {
- const task = getTask(id);
- if (!task || !DAY_KEY_PATTERN.test(day || '')) return;
- if (repExtraOf(task).includes(day) && !isDueOn(task.rep, day)) { toggleRepeatExtra(task, day); return; }
+// Wiederholtes To-Do an einem einzelnen Tag nach heute ein- oder ausschalten (Tagesauswahl). Alle anderen Tage und die
+// Wiederholung selbst bleiben, wie sie sind.
+function toggleRepeatDay(task, day) {
  undoSnapshot = snapshot();
- const skip = new Set(task.repSkip || []);
- if (skip.has(day)) skip.delete(day); else skip.add(day);
- if (skip.size) task.repSkip = [...skip].sort(); else delete task.repSkip;
+ const on = !isRepeatOn(task, day);
+ setRepeatDay(task, day, on);
  save();
- render();
- toast(skip.has(day) ? `${dayLabel(day)} ausgelassen.` : `${dayLabel(day)} wieder eingeplant.`, true);
-}
-// Wiederholtes To-Do zusätzlich an einem späteren Tag einplanen, an dem es sonst nicht dran ist (task.repExtra),
-// oder diesen Tag wieder herausnehmen. Die Wiederholung und ein Platz im heutigen Tagesplan bleiben.
-function toggleRepeatExtra(task, day) {
- undoSnapshot = snapshot();
- const on = !repExtraOf(task).includes(day);
- setRepeatExtra(task, day, on);
- if (on) task.backlog = false;
- if (on && cardOf(task)) cardOf(task).backlog = false;
- save();
- render();
- toast(on ? `Zusätzlich ${dayLabel(day)} eingeplant. Die Wiederholung bleibt.` : `${dayLabel(day)} wieder herausgenommen.`, true);
+ render(true);  // Tagesauswahl bleibt offen
+ toast(on ? `${dayLabel(day)} eingeplant. Die Wiederholung bleibt, wie sie ist.` : `${dayLabel(day)} ausgelassen. Danach geht es weiter wie eingestellt.`, true);
 }
 function toggleToday(id, button, day) {
  const task = getTask(id);
  if (!task || inBibliothek(task)) return;
  if (day === undefined && planWindow().length > 1 && button && button.isConnected) { openDayPicker(button, id); return; }
- if (day !== undefined && canPlanRepeatExtra(task, day)) { toggleRepeatExtra(task, day); return; }
+ if (day !== undefined && day > todayKey() && isRepeating(task)) { toggleRepeatDay(task, day); return; }
+ const keepPicker = day !== undefined && isRepeating(task);
  const wasInBacklog = !!(cardOf(task) || task).backlog;
  const on = day === undefined ? !task.today : !(task.today && shownDayOf(task) === day);
  // Abgehakt und wartet auf den nächsten Tag: für heute eingeplant ist es heute zusätzlich dran (wieder offen),
  // wieder herausgenommen wartet es wieder abgehakt
  const forToday = (on ? day || planDefaultDay() : shownDayOf(task)) <= todayKey();
  if (forToday && (on ? canReopenRepeatToday(task) : wasReopenedToday(task))) setRepeatOpenToday(task, on);
+ if (on && forToday && isRepeating(task)) keepLaterDay(task);
  const count = setToday(id, on, day);
  if (count > 0 && task.today) {
   toast(`Mit ${count} To-Do${pluralS(count)} davor im Tagesplan.` + (wasInBacklog ? ` Aus dem Backlog${wideNarrow(' nach Zeitnah', '')} geholt.` : ''));
@@ -254,26 +240,38 @@ function toggleToday(id, button, day) {
   const cardEl = button?.closest('.card');
   if (cardEl && state.anim) {
    cardEl.classList.add('leaving');
-   setTimeout(render, 280);
+   setTimeout(() => render(keepPicker), 280);
    return;
   }
  }
- render();
+ render(keepPicker);
 }
 // Tagesschalter. Der Schalter faltet sich nach links zu einem Schalter pro Tag des Planungszeitraums auf.
 // Antippen eines Tages plant das To-Do dort ein (oder nimmt es, wenn es dort schon steht, wieder heraus) und faltet
 // alles wieder zu dem einen Schalter zusammen. Tippen daneben schließt, ohne etwas zu ändern.
-// Ein wiederholtes To-Do kann zusätzlich an weiteren Tagen eingeplant sein (task.repExtra), die sind mit angehakt.
-function openDayPicker(button, id) {
+// Ein wiederholtes To-Do kann an mehreren Tagen stehen. Dort ist jeder Tag ein eigener Schalter, und die Auswahl bleibt
+// offen (.dkeep, syncDayPicker), damit man es an einem Tag aus- und an einem anderen einschalten kann.
+// ownDay = Tag der kommenden Wiederholung, an deren Schalter getippt wurde.
+const dayPicked = (task, key) => isRepeating(task) ? isRepeatOn(task, key) : !!task.today && shownDayOf(task) === key;
+const dayPickLabel = (key, on, many) => `${dayLabel(key)}${on ? ` (${many ? 'an' : 'ausgewählt'}, nochmal tippen = herausnehmen)` : ''}`;
+function syncDayPicker(id) {
+ const task = getTask(id);
+ document.querySelectorAll('.ctxmenu .dkeep').forEach(pick => {
+  if (!task || pick.dataset.id !== id) return;
+  const on = dayPicked(task, pick.dataset.day);
+  pick.setAttribute('aria-checked', on);
+  pick.setAttribute('aria-label', dayPickLabel(pick.dataset.day, on, true));
+ });
+}
+function openDayPicker(button, id, ownDay = '') {
  const task = getTask(id);
  if (!task) return;
- const current = task.today ? shownDayOf(task) : '';
- const extra = repExtraOf(task);
+ const many = isRepeating(task);
  const html = planWindow().map(key => {
   const date = dateOfKey(key);
-  const on = key === current || extra.includes(key);
-  return `<button role="menuitemradio" class="dpick" data-act="todayday" data-id="${id}" data-day="${key}" aria-checked="${on}"`
-   + ` aria-label="${esc(dayLabel(key))}${on ? ' (ausgewählt, nochmal tippen = herausnehmen)' : ''}">`
+  const on = dayPicked(task, key);
+  return `<button role="${many ? 'menuitemcheckbox' : 'menuitemradio'}" class="dpick${many ? ' dkeep' : ''}" data-act="todayday" data-id="${id}" data-day="${key}" aria-checked="${on}"`
+   + ` aria-label="${esc(dayPickLabel(key, on, many))}">`
    + `<b>${esc(dayLabel(key, true))}</b><small>${date.getDate()}.${date.getMonth() + 1}.</small><i></i></button>`;
  }).join('');
  openPopMenu(button, html, `${task.t}: Tag wählen`);
@@ -287,7 +285,7 @@ function openDayPicker(button, id) {
  menu.style.left = Math.max(8, Math.min(r.right + 6 - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
  menu.style.top = Math.max(8, Math.min(r.top + r.height / 2 - menu.offsetHeight / 2, innerHeight - menu.offsetHeight - 8)) + 'px';
  menu.style.transformOrigin = `${r.left + r.width / 2 - parseFloat(menu.style.left)}px 50%`;
- (menu.querySelector('[aria-checked=true]') || menu.querySelector('button'))?.focus({ preventScroll: true });
+ ((ownDay && menu.querySelector(`[data-day="${ownDay}"]`)) || menu.querySelector('[aria-checked=true]') || menu.querySelector('button'))?.focus({ preventScroll: true });
 }
 // Ansicht wechseln: 'baum' (Übersicht, Alles), 'jetzt' (Übersicht, Nur Startklares), 'heute' (Tagesplan).
 // „Nur Startklares“ zeigt immer nur die startklaren To-Dos, alle aufgeklappten Ketten gehen zu.
@@ -480,14 +478,14 @@ document.addEventListener('click', event => {
   return;
  }
  const id = button.dataset.id;
- if (button.closest('.ctxmenu') && !button.matches('.animitem') && !button.closest('.kindmenu')) closeKatMenu();  // Schalter im Menü ⋯: Menü bleibt offen
+ if (button.closest('.ctxmenu') && !button.matches('.animitem, .dkeep') && !button.closest('.kindmenu')) closeKatMenu();  // Schalter im Menü ⋯ und Tage eines wiederholten To-Dos: Menü bleibt offen
  // Haken einer Eingabe losgelassen, nachdem langes Drücken sein Menü geöffnet hat
  if (swallowArrowClick && button.matches(OK_BUTTONS)) { swallowArrowClick = false; return; }
  switch (button.dataset.act) {
   case 'check': toggleDone(id, button.closest('.mirror')); break;
   case 'closemenu': break;  // ⋯ im offenen Menü schließt es (schon oben erledigt)
   case 'today': toggleToday(id, button); break;
-  case 'repskip': toggleRepeatSkip(id, button.dataset.day); break;
+  case 'repskip': openDayPicker(button, id, button.dataset.day); break;
   case 'del': if (button.matches('[role=menuitem]')) deleteWithUndo(id); else askDelete(id); break;
   case 'cleardone': clearDone(button.dataset.cat, button.dataset.area); break;
   case 'rename':
@@ -582,7 +580,7 @@ document.addEventListener('click', event => {
    break;
   }
   case 'ttoday': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
-  case 'todayday': toggleToday(id, document.querySelector(`#acc [data-act="today"][data-id="${CSS.escape(id)}"]`), button.dataset.day); break;
+  case 'todayday': toggleToday(id, document.querySelector(`#acc [data-act="today"][data-id="${CSS.escape(id)}"]`), button.dataset.day); syncDayPicker(id); break;
   case 'keys': closeKatMenu(); shortcutsDialog(); break;
   // Kopf einer Themenkarte: leer = gleich eingeben, sonst zeigt ein Tipp am Handy ihre Notiz und Doppeltipp bearbeitet
   case 'hren': if (button.classList.contains('tph')) startHeadEdit(id); else tapCardHead(button); break;

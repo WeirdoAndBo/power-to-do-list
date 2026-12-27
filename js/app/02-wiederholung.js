@@ -41,21 +41,13 @@ function isDueOn(rep, key) {
  return key >= rep.from && (!last || key <= last) && rep.days.includes(weekdayOfKey(key))
   && daysBetweenKeys(rep.from, key) % repEvery(rep) === 0;
 }
-// Der letzte fällige Tag bis einschließlich key (null = keiner)
-function lastDueOnOrBefore(rep, key) {
- for (let back = 0; back < 7; back++) {
-  const day = addDaysToKey(key, -back);
-  if (day < rep.from) return null;
-  if (isDueOn(rep, day)) return day;
- }
- return null;
-}
-// Wiederholt sich das To-Do (noch)? Nach dem letzten Tag nicht mehr.
+// Wiederholt sich das To-Do (noch)? Nach dem letzten Tag nicht mehr, außer es ist danach noch von Hand eingeplant
+// (repExtra, z. B. die letzte Wiederholung auf einen Tag später verschoben).
 // Auch Themenkarten können sich wiederholen (card.rep, gleiches Format)
 function isRepeating(task) {
  if (!task || !validRep(task.rep) || inBibliothek(task)) return false;
- const last = repLastDay(task.rep);
- return !last || todayKey() <= last;
+ const last = repLastDay(task.rep), today = todayKey();
+ return !last || today <= last || repExtraOf(task).some(day => day >= today);
 }
 // Nächster fälliger Tag nach key ('JJJJ-MM-TT'); null = keiner mehr, die Wiederholung endet vorher.
 // Das Muster wiederholt sich spätestens nach 21 Tagen (Wochentage × jeder 2. oder 3. Tag).
@@ -69,43 +61,84 @@ function nextDueAfter(rep, key) {
  }
  return null;
 }
-/* task.repExtra = Tage ('JJJJ-MM-TT'), an denen ein wiederholtes To-Do zusätzlich zur Wiederholung von Hand eingeplant
-   ist: über die Tagesauswahl am Planungsschalter (toggleRepeatExtra) oder weil es schon für einen späteren Tag im
-   Tagesplan stand, als es heute fällig wurde (applyRepeats). An diesen Tagen ist es dran wie an einem fälligen Tag:
-   Es ist wieder offen, kommt von selbst in den Tagesplan und steht vorher als kommende Wiederholung im Mehrtagesplan.
-   Die Wiederholung selbst bleibt, wie sie ist. Vergangene Tage fallen wieder heraus. */
+/* Einzelne Tage von Hand ändern, ohne die Wiederholung (task.rep) anzufassen. An jedem anderen Tag gilt sie wie eingestellt.
+   task.repExtra = Tage ('JJJJ-MM-TT'), an denen es zusätzlich dran ist: über die Tagesauswahl am Planungsschalter,
+                   dorthin gezogen, oder weil es schon für einen späteren Tag im Tagesplan stand, als es heute fällig
+                   wurde (applyRepeats). An diesen Tagen ist es dran wie an einem fälligen Tag: Es ist wieder offen, kommt
+                   von selbst in den Tagesplan und steht vorher als kommende Wiederholung im Mehrtagesplan.
+                   Vergangene Tage fallen wieder heraus.
+   task.repSkip  = fällige Tage, an denen es diesmal ausfällt: Es kommt nicht in den Tagesplan und wird nicht wieder
+                   offen. Vergangene Tage bleiben noch REP_LOOKBACK Tage stehen, sonst gälte es nachträglich als fällig.
+   task.repMoved = die Tage aus repSkip, von denen es weggezogen wurde. Dort steht es nicht mehr. Nur
+                   ausgeschaltete Tage zeigen im Mehrtagesplan weiter eine blasse Karte zum Wiedereinschalten.
+   Alle drei ändert nur setRepeatDay. */
+const REP_LOOKBACK = 21;
 function repExtraOf(task) {
  if (!Array.isArray(task.repExtra) || !validRep(task.rep)) return [];
- const last = repLastDay(task.rep);
- return task.repExtra.filter(day => DAY_KEY_PATTERN.test(day) && day >= task.rep.from && (!last || day <= last)).sort();
+ return task.repExtra.filter(day => DAY_KEY_PATTERN.test(day) && day >= task.rep.from).sort();
 }
-// Ist das To-Do an diesem Tag dran: laut Wiederholung oder zusätzlich von Hand eingeplant?
+// Ist das To-Do an diesem Tag dran: laut Wiederholung oder zusätzlich von Hand eingeplant? (auch, wenn es ausfällt)
 const isRepDay = (task, key) => isDueOn(task.rep, key) || repExtraOf(task).includes(key);
+const isRepSkipped = (task, key) => (task.repSkip || []).includes(key);
+const isRepMoved = (task, key) => isRepSkipped(task, key) && (task.repMoved || []).includes(key);
 // Nächster Tag nach key, an dem es wieder dran ist (Wiederholung oder zusätzlich eingeplant); null = keiner mehr
 function nextRepDayAfter(task, key) {
- const next = nextDueAfter(task.rep, key);
- const extra = repExtraOf(task).find(day => day > key) || null;
+ let next = nextDueAfter(task.rep, key);
+ while (next && isRepSkipped(task, next)) next = nextDueAfter(task.rep, next);
+ const extra = repExtraOf(task).find(day => day > key && !isRepSkipped(task, day)) || null;
  return !next ? extra : !extra || next < extra ? next : extra;
-}
-// Wiederholtes To-Do zusätzlich an einem späteren Tag einplanen (oder den Tag wieder herausnehmen). Gibt true zurück,
-// wenn es dafür zuständig war: nur bei Tagen nach heute, an denen die Wiederholung es nicht ohnehin bringt, und
-// wenn es nicht schon selbst (task.today) an diesem Tag im Plan steht.
-function setRepeatExtra(task, day, on) {
- const days = new Set(Array.isArray(task.repExtra) ? task.repExtra : []);
- if (on) days.add(day); else days.delete(day);
- if (days.size) task.repExtra = [...days].sort(); else delete task.repExtra;
 }
 // Letzter Tag bis key, an dem es dran war (laut Wiederholung oder zusätzlich eingeplant); null = keiner
 function lastRepDayOnOrBefore(task, key) {
- const extra = repExtraOf(task).filter(day => day <= key).at(-1) || null;
- const rule = lastDueOnOrBefore(task.rep, key);
- return !rule ? extra : !extra || extra < rule ? rule : extra;
+ for (let back = 0; back < REP_LOOKBACK; back++) {
+  const day = addDaysToKey(key, -back);
+  if (day < task.rep.from) return null;
+  if (isRepDay(task, day) && !isRepSkipped(task, day)) return day;
+ }
+ return null;
+}
+// Liste von Tagen am To-Do ergänzen oder kürzen (leer = Feld weg)
+function setDayInList(task, field, day, on) {
+ const days = new Set(Array.isArray(task[field]) ? task[field] : []);
+ if (on) days.add(day); else days.delete(day);
+ if (days.size) task[field] = [...days].sort(); else delete task[field];
+}
+// Steht ein wiederholtes To-Do an diesem Tag im Plan? Heute zählt nur, was wirklich im Tagesplan liegt, an späteren
+// Tagen auch die kommende Wiederholung.
+const isPlannedOn = (task, day) => !!task.today && shownDayOf(task) === day && (day === todayKey() || !task.done);
+const isRepeatOn = (task, day) => isPlannedOn(task, day)
+ || (day > todayKey() && isRepDay(task, day) && !isRepSkipped(task, day));
+// Wiederholtes To-Do an einem einzelnen Tag nach heute ein- oder ausschalten. moved = es wurde von dort weggezogen.
+function setRepeatDay(task, day, on, moved = false) {
+ if (!on && isPlannedOn(task, day)) setToday(task.id, false);
+ const due = isDueOn(task.rep, day);
+ setDayInList(task, 'repExtra', day, on && !due);
+ setDayInList(task, 'repSkip', day, !on && due);
+ setDayInList(task, 'repMoved', day, !on && due && moved);
+ if (on) (cardOf(task) || task).backlog = task.backlog = false;
+}
+// Kommt es heute von Hand in den Tagesplan und steht dort schon für einen späteren Tag, bleibt es an dem Tag eingeplant
+function keepLaterDay(task) {
+ if (task.today && !task.done && shownDayOf(task) > todayKey()) setRepeatDay(task, shownDayOf(task), true);
+}
+// Ist es heute schon dran gewesen oder steht es noch im heutigen Tagesplan?
+const hasRepeatToday = task => isPlannedOn(task, todayKey()) || (task.done && task.repDone === todayKey());
+// Eine kommende Wiederholung (from, nach heute) auf einen anderen Tag verschieben, auch auf heute. Steht es dort schon,
+// fällt nur from aus.
+function moveRepeatDay(task, from, to) {
+ if (to > todayKey()) setRepeatDay(task, to, true);
+ else if (!hasRepeatToday(task)) {
+  keepLaterDay(task);
+  if (canReopenRepeatToday(task)) setRepeatOpenToday(task, true);
+  setToday(task.id, true, todayKey());
+ }
+ setRepeatDay(task, from, false, true);
 }
 // Für heute von Hand eingeplant, obwohl es heute nicht dran ist und seit seinem letzten Tag abgehakt auf den nächsten
 // wartet: Heute ist es dann zusätzlich dran, also wieder offen (wie an einem fälligen Tag). Wer es wieder aus dem
 // Tagesplan nimmt, ohne es abgehakt zu haben, findet es wieder abgehakt (wartet auf den nächsten Tag).
 const canReopenRepeatToday = task => isRepeating(task) && task.done && (task.repDone || '') < todayKey();
-const wasReopenedToday = task => isRepeating(task) && !task.done && !isRepDay(task, todayKey())
+const wasReopenedToday = task => isRepeating(task) && !task.done && (!isRepDay(task, todayKey()) || isRepSkipped(task, todayKey()))
  && DAY_KEY_PATTERN.test(task.repDone || '') && task.repDone < todayKey()
  && task.repDone >= (lastRepDayOnOrBefore(task, todayKey()) || '');
 function setRepeatOpenToday(task, open) {
@@ -113,8 +146,6 @@ function setRepeatOpenToday(task, open) {
  // Wieder abgehakt: zählt für den Tag, an dem es zuletzt abgehakt wurde (nicht für „Heute geschafft“)
  task.doneAt = open ? null : dateOfKey(task.repDone).getTime();
 }
-const canPlanRepeatExtra = (task, day) => isRepeating(task) && DAY_KEY_PATTERN.test(day || '') && day > todayKey()
- && !isDueOn(task.rep, day) && !(task.today && !task.done && shownDayOf(task) === day);
 // Abgehakt, kommt aber noch einmal wieder: bleibt abgehakt an seiner Stelle (meist „Regelmäßig“) stehen und kommt
 // nicht nach „Erledigt“. Erst wer es am letzten fälligen Tag einer begrenzten Wiederholung abhakt, findet es in
 // „Erledigt“ (dann gibt es keinen nächsten fälligen Tag mehr).
@@ -144,8 +175,6 @@ function repDaysText(rep) {
 // steht mit allen ihren offenen To-Dos im Tagesplan (über den Schalter am Kopf, setToday). Die To-Dos darin sind
 // normale To-Dos (einmal erledigt = erledigt) oder haben eine eigene Wiederholung (dann zuerst die To-Dos, damit
 // die heute fälligen schon wieder offen sind, wenn die Karte sie mitnimmt).
-// task.repSkip = Tage ('JJJJ-MM-TT'), an denen es nicht von selbst in den Tagesplan kommt (Schalter in der
-// Mehrtagesplanung ausgeschaltet). Vergangene Tage fallen wieder heraus.
 // task.repOrder = { 'JJJJ-MM-TT': Zahl }: Platz, an den die kommende Wiederholung in der Mehrtagesplanung gezogen
 // wurde (saveDayOrder). Kommt sie an dem Tag in den Tagesplan, steht sie dort (todayOrder). Vergangene Tage fallen heraus.
 function applyRepeats() {
@@ -161,10 +190,11 @@ function applyRepeats() {
    task.doneAt = null;
    changed = true;
   }
-  if (Array.isArray(task.repSkip)) {
-   const keep = task.repSkip.filter(day => DAY_KEY_PATTERN.test(day) && day >= today);
-   if (keep.length !== task.repSkip.length) { changed = true; if (keep.length) task.repSkip = keep; else delete task.repSkip; }
-  }
+  ['repSkip', 'repMoved'].forEach(field => {
+   if (!Array.isArray(task[field])) return;
+   const keep = task[field].filter(day => DAY_KEY_PATTERN.test(day) && day > addDaysToKey(today, -REP_LOOKBACK));
+   if (keep.length !== task[field].length) { changed = true; if (keep.length) task[field] = keep; else delete task[field]; }
+  });
   if (task.repExtra !== undefined) {
    const keep = Array.isArray(task.repExtra) ? task.repExtra.filter(day => DAY_KEY_PATTERN.test(day) && day >= today) : [];
    if (keep.length !== (Array.isArray(task.repExtra) ? task.repExtra.length : -1)) { changed = true; if (keep.length) task.repExtra = keep; else delete task.repExtra; }
@@ -185,10 +215,10 @@ function applyRepeats() {
   if (!isCard(task) && (repWaitsOnNormal(task) || isLocked(task))) return;
   if (isRepDay(task, today) && !task.done && task.repAuto !== today) {
    task.repAuto = today;
-   if ((task.repSkip || []).includes(today)) { changed = true; return; }
+   if (isRepSkipped(task, today)) { changed = true; return; }
    // Stand es schon von Hand für einen späteren Tag im Plan, an dem die Wiederholung es nicht bringt, bleibt es
    // dort zusätzlich eingeplant und kommt heute trotzdem
-   if (task.today && (task.todayDay || '') > today && !isDueOn(task.rep, task.todayDay)) setRepeatExtra(task, task.todayDay, true);
+   if (task.today && (task.todayDay || '') > today && !isDueOn(task.rep, task.todayDay)) setDayInList(task, 'repExtra', task.todayDay, true);
    // Wiederkommendes landet im Tagesplan an seinem alten Platz (todayOrder bleibt nach dem Leeren des Tages
    // gespeichert), nicht unten. Was neu dazukam, steht danach weiter unten.
    const place = task.today ? null : task.todayOrder;
@@ -241,7 +271,7 @@ function setDue(task, key) {
  if (!old || !next) delete task.frei;
  if (next) {
   task.due = next;
-  delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repOrder; delete task.repExtra;
+  delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repMoved; delete task.repOrder; delete task.repExtra;
  } else delete task.due;
  return true;
 }
