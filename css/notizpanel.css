@@ -18,8 +18,14 @@
 body:is(.dnd,.treedrag) .npanel{visibility:hidden}
 
 /* ---------- Text des To-Dos ----------
-   Eine Zeile über der Notiz, damit klar ist, wozu sie gehört. Zu langer Text endet mit „…“. */
-.nptitel{flex:1 0 calc(100% - 52px);margin:0;padding:2px 16px 0;font-size:14px;font-weight:600;line-height:20px;color:color-mix(in srgb,var(--ct,var(--c)) 65%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   Eine Zeile über der Notiz, damit klar ist, wozu sie gehört. Zu langer Text endet mit „…“. Hat die Notiz mehr als eine
+   Zeile (.npmehr), steht dahinter ein Pfeil: Ein Tipp klappt sie auf eine Zeile ein (.npklein) und wieder aus.
+   Die Tippfläche ragt wie beim ⋯ in den Rand des Panels. */
+.nptitel{flex:1 0 calc(100% - 52px);display:flex;align-items:center;gap:4px;height:36px;margin:-8px 0 -6px;padding:2px 16px 0;text-align:left;font-size:14px;font-weight:600;line-height:20px;color:color-mix(in srgb,var(--ct,var(--c)) 65%,var(--ink));white-space:nowrap}
+.nptitel span{overflow:hidden;text-overflow:ellipsis}
+.nptitel svg{display:none;flex:none;transform:rotate(90deg);transition:transform .2s}
+.npanel.npmehr:not(:has(textarea:focus)) .nptitel svg{display:block}
+.npanel.npklein .nptitel svg{transform:rotate(-90deg)}
 
 /* ---------- Menü ⋯ ----------
    Rechts auf Höhe des Textes. Die Tippfläche ragt in den Rand des Panels, damit die Zeile nicht höher wird. */
@@ -41,17 +47,16 @@ body.npopen:not(.dnd,.treedrag) #acc :is(
  .dhead,.zlabel,.colnew,details.done>summary){opacity:.5}
 
 /* ---------- Notiz ----------
-   Das Feld wächst mit dem Text. Das ganze Panel bleibt knapp unter der halben Höhe (über der Tastatur: des Rests darüber),
-   48px davon sind Titel und Ränder. Längere Notizen scrollen im Feld. */
-.npanel{--npmax:max(92px,calc((100dvh - var(--kb,0px))*.48 - 48px - env(safe-area-inset-bottom)))}
-@media(min-width:601px){
- .npanel{--npmax:min(340px,calc(48dvh - 48px))}
-}
+   Das Feld wächst mit dem Text bis 9 Zeilen (236px), längere Notizen scrollen darin. Auf kleinen Bildschirmen und über der
+   Tastatur bleibt das ganze Panel knapp unter der halben Höhe des sichtbaren Platzes, 48px davon sind Titel und Ränder. */
+.npanel{--npmax:clamp(92px,calc((100dvh - var(--kb,0px))*.48 - 48px - env(safe-area-inset-bottom)),236px)}
 .npanel .notebox>.noteview{max-height:var(--npmax)}
-.npnotiz{flex:1;min-width:0;display:block;min-height:44px;max-height:var(--npmax);margin:0;padding:10px 16px;border:0;border-radius:22px;
+.npnotiz{field-sizing:content;flex:1;min-width:0;display:block;min-height:44px;max-height:var(--npmax);margin:0;padding:10px 16px;border:0;border-radius:22px;
  background:light-dark(var(--card),var(--soft));color:var(--ink);font:inherit;font-size:16px;line-height:24px;resize:none;overflow-y:auto;overscroll-behavior:contain}
 .npnotiz::placeholder{color:var(--mute);opacity:1}
 .npnotiz:focus{outline:none}
+/* Eingeklappt: nur die erste Zeile. Der durchsichtige Rand unten schneidet die zweite ab. */
+.npanel.npklein:not(:has(textarea:focus)) .npnotiz.npnotiz.npnotiz{max-height:44px;padding-bottom:0;border-bottom:10px solid transparent;overflow:hidden}
 /* Hier ist der Scrollbalken auch am Handy zu sehen (sonst nirgends, siehe grundlagen.css): Er zeigt, dass die Notiz weitergeht */
 .npanel .npnotiz{scrollbar-width:auto!important}
 .npanel .npnotiz::-webkit-scrollbar{display:block!important;width:12px}

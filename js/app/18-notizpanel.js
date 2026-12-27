@@ -21,6 +21,20 @@ let notizSyncTimer = null;
 let notizScrollTimers = [];
 let notizPads = [];          // Elemente, die unten Platz bekommen haben, damit sich weit genug scrollen lässt
 
+// Ein Tipp auf den Namen im Panel klappt die Notiz auf eine Zeile ein und wieder aus. Gilt für alle Notizen, bis man wieder
+// tippt, und bleibt nur auf diesem Gerät gemerkt. Beim Schreiben ist das Feld immer ausgeklappt.
+const NOTIZ_KLEIN_KEY = 'powerliste-notiz-klein';
+let notizKlein = false;
+try { notizKlein = localStorage.getItem(NOTIZ_KLEIN_KEY) === '1'; } catch (e) {}
+function toggleNotizKlein() {
+ if (notizTyping() || !notizPanel().classList.contains('npmehr')) return;
+ notizKlein = !notizKlein;
+ try { if (notizKlein) localStorage.setItem(NOTIZ_KLEIN_KEY, '1'); else localStorage.removeItem(NOTIZ_KLEIN_KEY); } catch (e) {}
+ document.querySelectorAll('#npanel .npnotiz').forEach(el => { el.scrollTop = 0; });
+ fitNotizpanel();
+ showNotizItem();
+}
+
 const notizPanel = () => $('#npanel');
 const notizField = () => $('#npanel textarea');
 const notizTyping = () => !!notizId && document.activeElement === notizField();
@@ -50,6 +64,7 @@ function buildNotizpanel() {
    const title = notizItem()?.querySelector('.t[data-act="rename"]');
    if (title) startRename(title);
   } else if (event.target.closest('.npmenu')) openNotizMenu();
+  else if (event.target.closest('.nptitel')) toggleNotizKlein();
   else if (event.target.closest('.npok')) notizField().blur();
  });
  panel.addEventListener('focusin', event => {
@@ -65,7 +80,7 @@ function buildNotizpanel() {
   notizSaveTimer = setTimeout(saveNotiz, 500);
  });
  panel.addEventListener('focusout', event => {
-  if (event.target.matches('textarea')) finishNotiz();
+  if (event.target.matches('textarea')) { finishNotiz(); fitNotizpanel(); }
   syncNotizpanel(NOTIZ_CLOSE_MS);
  });
  panel.addEventListener('keydown', event => {
@@ -90,8 +105,8 @@ function openNotizpanel(id, color) {
   notizId = id;
   const note = task.note || '';
   panel.style.setProperty('--c', color || GRAY);
-  panel.innerHTML = `<p class="nptitel"></p><button type="button" class="npmenu" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="dialog">${ICON_DOTS}</button>`
-   + noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note)
+  panel.innerHTML = `<button type="button" class="nptitel"><span></span>${ICON_CHEVRON}</button><button type="button" class="npmenu" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="dialog">${ICON_DOTS}</button>`
+   + noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note, true)
    + `<button type="button" class="npok" aria-label="Notiz fertig">${NOTIZ_OK_ICON}</button>`;
  }
  panel.inert = false;
@@ -154,7 +169,7 @@ function markNotizItem() {
  const task = getTask(notizId);
  const title = shownTitle(task) || (isCard(task) ? cardLabel(task) : '');
  notizPanel().setAttribute('aria-label', `Notiz zu „${title}“`);
- $('#npanel .nptitel').textContent = title;
+ $('#npanel .nptitel span').textContent = title;
  document.querySelectorAll('#acc .npwahl').forEach(el => el.classList.remove('npwahl'));
  notizItem()?.classList.add('npwahl');
  // Notiz inzwischen geändert (Rückgängig, anderes Gerät)
@@ -164,15 +179,26 @@ function markNotizItem() {
  showNoteLinks(field.parentElement, field.value);
  fitNotizpanel();
 }
+const NOTIZ_AUTO_HOEHE = CSS.supports('field-sizing', 'content');
 const NOTIZ_OK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-// Feld so hoch wie sein Text (Obergrenze in css/notizpanel.css). --nph = Höhe des Panels, der Hinweis (Toast) steht darüber.
+// Feld so hoch wie sein Text (Obergrenze in css/notizpanel.css). Das macht der Browser selbst (field-sizing), nur ältere
+// brauchen die gemessene Höhe. --nph = Höhe des Panels, der Hinweis (Toast) steht darüber.
 function fitNotizpanel() {
  const field = notizField();
  if (!field) return;
+ const panel = notizPanel();
+ panel.classList.remove('npklein');  // eingeklappt ließe sich die Höhe des Textes nicht messen
  const top = field.scrollTop;
- field.style.height = 'auto';
- if (field.scrollHeight) field.style.height = field.scrollHeight + 'px';
+ if (!NOTIZ_AUTO_HOEHE) {
+  field.style.height = 'auto';
+  if (field.scrollHeight) field.style.height = field.scrollHeight + 'px';
+ }
  field.scrollTop = top;  // sonst springt eine lange Notiz beim Tippen nach oben
+ // Mehr als eine Zeile (44px): Der Name bekommt einen Pfeil und klappt die Notiz ein und aus
+ const text = field.parentElement.classList.contains('shown') ? $('#npanel .noteview') : field;
+ panel.classList.toggle('npmehr', text.scrollHeight > 50);
+ panel.classList.toggle('npklein', notizKlein);
+ $('#npanel .nptitel').setAttribute('aria-expanded', !notizKlein);
  document.documentElement.style.setProperty('--nph', notizPanel().offsetHeight + 'px');
 }
 // Notiz speichern, ohne neu zu zeichnen (die Tastatur bleibt offen)
@@ -234,6 +260,7 @@ function clearNotizPads() {
  notizPads = [];
 }
 function scrollNotizItem() {
+ if (notizId) fitNotizpanel();  // Schrift oder Breite können sich nach dem Öffnen noch geändert haben
  const item = notizId && !activeDrag && notizItem();
  if (!item) return;
  let last = item;

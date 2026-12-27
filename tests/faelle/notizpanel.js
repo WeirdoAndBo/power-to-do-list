@@ -118,7 +118,7 @@ test('Notizpanel zeigt, wozu die Notiz gehört: Text des To-Dos oben, alles ande
  win.eval(`getTask('b').t = ${JSON.stringify(lang)}; save(); render()`);
  const vorher = deckkraft(zeile('ex'));
  await plusLinien(titleOf('b'));
- const titel = () => $('#npanel .nptitel');
+ const titel = () => $('#npanel .nptitel span');
  expect(titel().textContent === lang && titel().offsetHeight <= 24 && titel().scrollWidth > titel().clientWidth, 'Text steht nicht abgeschnitten in einer Zeile');
  const pruefe = wann => {
   expect(deckkraft(zeile('b')) === 1 && deckkraft(zeile('b').closest('.card')) === 1, `Gewähltes To-Do ist gedämpft (${wann})`);
@@ -193,7 +193,7 @@ test('Notizpanel: Tipp auf den Kopf einer Themenkarte zeigt ihre Notiz, auf- und
  expect(!panelOffen(), 'Der Pfeil öffnet das Panel');
  await freshApp();
 });
-test('Notizpanel: lange Notiz nutzt am Handy fast die halbe Höhe und scrollt mit sichtbarem Balken', async () => {
+test('Notizpanel: lange Notiz zeigt höchstens 9 Zeilen und scrollt mit sichtbarem Balken', async () => {
  const breite = frame.style.width;
  try {
   frame.style.width = '390px';
@@ -211,7 +211,7 @@ test('Notizpanel: lange Notiz nutzt am Handy fast die halbe Höhe und scrollt mi
   for (const [art, note, sel] of [['Text', zeilen, 'textarea'], ['mit Link', zeilen + '\nikea.de', '.noteview']]) {
    await oeffne(note);
    const feld = $('#npanel ' + sel);
-   expect(hoehe() < win.innerHeight / 2 && hoehe() > win.innerHeight * 0.4 && hoehe() > kurz * 2, `Panel ist ${hoehe()} von ${win.innerHeight} hoch (${art})`);
+   expect(hoehe() < win.innerHeight / 2 && hoehe() > kurz * 2 && feld.clientHeight === Math.min(236, feld.clientHeight) && (win.innerHeight < 600 || feld.clientHeight === 236), `Panel ist ${hoehe()} von ${win.innerHeight} hoch (${art})`);
    expect(feld.scrollHeight > feld.clientHeight && win.getComputedStyle(feld).scrollbarWidth !== 'none', `Feld scrollt nicht mit Balken (${art})`);
    if (sel === 'textarea') {
     feld.focus();
@@ -224,6 +224,92 @@ test('Notizpanel: lange Notiz nutzt am Handy fast die halbe Höhe und scrollt mi
   }
  } finally {
   frame.style.width = breite;
+  await freshApp();
+ }
+});
+test('Notizpanel zeigt Weblinks ganz, auf der Karte bleiben sie gekürzt', async () => {
+ await freshApp();
+ await zeige(false);
+ const link = 'https://www.beispiel.de/ein/ziemlich/langer/pfad/zu/einer/seite?mit=noch&mehr=dahinter';
+ win.eval(`getTask('b').t = 'Lesen ${link}'; getTask('b').note = 'Siehe ${link}'; save(); render()`);
+ expect(titleOf('b').querySelector('a').textContent.endsWith('…'), 'Link auf der Karte ist nicht mehr gekürzt');
+ await plusLinien(titleOf('b').closest('.ttext'));
+ const a = () => $('#npanel .noteview a');
+ const ganz = () => a().textContent === link && a().href === link && $('#npanel .noteview').scrollWidth <= $('#npanel .noteview').clientWidth;
+ expect(ganz(), 'Link steht nicht ganz im Panel: ' + a()?.textContent);
+ // Nach dem Schreiben genauso
+ $('#npanel textarea').parentElement.classList.remove('shown');
+ $('#npanel textarea').focus();
+ $('#npanel textarea').blur();
+ await sleep(350);
+ expect(ganz(), 'Link ist nach dem Schreiben gekürzt');
+ await freshApp();
+});
+test('Notizpanel: Tipp auf den Namen klappt die Notiz auf eine Zeile ein und wieder aus', async () => {
+ const alt = localStorage.getItem('powerliste-notiz-klein');
+ localStorage.removeItem('powerliste-notiz-klein');
+ try {
+  await freshApp();
+  await zeige(false);
+  const name = () => $('#npanel .nptitel');
+  const pfeil = () => win.getComputedStyle(name().querySelector('svg')).display !== 'none';
+  const hoehe = () => $('#npanel').offsetHeight;
+  await plusLinien(titleOf('b'));
+  const schmal = hoehe();
+  expect(!pfeil(), 'Pfeil auch ohne Notiz');
+  await plusLinien(titleOf('b'));
+  for (const note of ['Eins\nZwei\nDrei\nVier', 'Eins\nZwei\nDrei\nikea.de']) {
+   win.eval(`getTask('b').note = ${JSON.stringify(note)}; save(); render()`);
+   await plusLinien(titleOf('b'));
+   const gross = hoehe();
+   expect(pfeil() && gross > schmal + 40, 'Lange Notiz ist nicht ausgeklappt');
+   await sleep(100);
+   await click(name());
+   expect(panelOffen() && hoehe() === schmal && $('.eline') && name().getAttribute('aria-expanded') === 'false', `Tipp auf den Namen klappt nicht auf eine Zeile ein: ${hoehe()} statt ${schmal}`);
+   // Bleibt für das nächste To-Do so
+   await plusLinien(titleOf('b'));
+   await plusLinien(titleOf('b'));
+   expect(hoehe() === schmal, 'Eingeklappt bleibt nicht gemerkt');
+   // Schreiben klappt auf, danach wieder zu
+   if (!note.includes('ikea')) {
+    $('#npanel textarea').focus();
+    expect(hoehe() === gross, 'Beim Schreiben ist das Feld nicht ausgeklappt');
+    $('#npanel textarea').blur();
+    expect(hoehe() === schmal, 'Nach dem Schreiben ist es nicht wieder eingeklappt');
+   }
+   await sleep(500);
+   await click(name());
+   expect(hoehe() === gross, `Noch ein Tipp klappt nicht wieder aus: ${hoehe()} statt ${gross}, ${$('#npanel').className} (${note.slice(-7)})`);
+   await plusLinien(titleOf('b'));
+  }
+ } finally {
+  if (alt === null) localStorage.removeItem('powerliste-notiz-klein'); else localStorage.setItem('powerliste-notiz-klein', alt);
+  await freshApp();
+ }
+});
+test('Notizpanel zeigt Notizen bis 9 Zeilen ganz, erst ab der 10. scrollt es', async () => {
+ const breite = frame.style.width;
+ const hoch = frame.style.height;
+ try {
+  frame.style.width = '390px';
+  frame.style.height = '760px';
+  await freshApp();
+  await zeige(false);
+  for (const ende of ['Ende', 'ikea.de']) {
+   for (const n of [2, 3, 5, 9, 10]) {
+    const note = [...Array.from({ length: n - 1 }, (_, i) => 'Zeile ' + (i + 1)), ende].join('\n');
+    win.eval(`getTask('b').note = ${JSON.stringify(note)}; save(); render()`);
+    await plusLinien(titleOf('b'));
+    const feld = $(ende === 'Ende' ? '#npanel textarea' : '#npanel .noteview');
+    const zeilen = Math.min(n, 9);
+    expect(feld.clientHeight === zeilen * 24 + 20, `${n} Zeilen (${ende}): Feld ist ${feld.clientHeight}px hoch`);
+    expect((feld.scrollHeight > feld.clientHeight) === (n > 9), `${n} Zeilen (${ende}): scrollt falsch, ${feld.scrollHeight} in ${feld.clientHeight}`);
+    await plusLinien(titleOf('b'));
+   }
+  }
+ } finally {
+  frame.style.width = breite;
+  frame.style.height = hoch;
   await freshApp();
  }
 });
