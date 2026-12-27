@@ -106,6 +106,10 @@
 .ovsub{font-size:12px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 0!important}
 .ovsub small{font-weight:400;letter-spacing:0;text-transform:none}
 .ovnote{min-height:72px;resize:vertical;font:inherit;font-size:16px;line-height:1.4}
+/* Handy: Steht eine Notiz darin, ist das Feld mindestens 8 Zeilen hoch, zum Lesen und Scrollen. Mit und ohne Links gleich hoch. */
+@media(max-width:600px){
+ .notebox>.ovnote:not(:placeholder-shown){box-sizing:border-box;height:calc(8lh + 28px);min-height:calc(8lh + 28px);max-height:none}
+}
 .ovsec{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:22px 0 8px}
 .ovacc{display:grid;gap:6px}
 .acc{border-radius:16px;background:var(--bg)}
