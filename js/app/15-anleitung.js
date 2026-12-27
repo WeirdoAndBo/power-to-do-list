@@ -526,6 +526,13 @@ function anleitungHtml() {
   + anlWay('Themenkarte', 'Den Kopf der Karte anklicken, dann unten ⋯.', 'Ganz oben auf „Themenkarte“, darunter „Bibliothek“ einschalten, Fertig.'))
   + '<p>Bei einer neuen Kategorie wählst du die Art gleich beim Anlegen, an derselben Stelle. Zurückgestellt werden daraus wieder To-Dos. Die Sammlung kann keine Bibliothek sein.</p>'),
 
+ anlQ('Wie sortiere ich eine Bibliothek alphabetisch?', anlFor(
+  anlWay('Kategorie', 'Spaltenkopf doppelt antippen, dann ⋯.', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.')
+  + anlWay('Themenkarte oder Liste', 'Den Kopf der Karte oder den Text der Liste antippen, dann unten ⋯.', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.'),
+  anlWay('Kategorie', 'Rechtsklick auf den Spaltenkopf → Einstellungen …', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.')
+  + anlWay('Themenkarte oder Liste', 'Den Kopf der Karte oder den Text der Liste anklicken, dann unten ⋯.', 'Unter „Sortierung“ „A–Z“ oder „Z–A“ wählen, Fertig.'))
+  + '<p>Neues sortiert sich von selbst ein. Zwischenüberschriften bleiben stehen, sortiert wird darunter. Wichtige Karten stehen weiter ganz oben. Mit „Von Hand“ gilt wieder deine eigene Reihenfolge.</p>'),
+
  anlQ('Wie räume ich Erledigtes weg?', anlSteps('Unten in der Spalte „Erledigt“ aufklappen.', 'Ganz unten darin „Erledigt leeren“ wählen und bestätigen.')
   + '<p>Das löscht alles Erledigte dieser einen Spalte. Andere Spalten bleiben, wie sie sind.</p>'))
 

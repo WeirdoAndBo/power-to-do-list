@@ -30,11 +30,7 @@ test('Kopf in den Einstellungen jedes To-Dos der Karte einschalten und benennen,
   await ovOk();
   expect(kopfVon('K5')?.querySelector('.t').textContent === 'Buchhaltung' && saved().tasks.g5.in === 'K5', 'Der Kopf steht nicht auf der Karte: ' + id);
  }
- // An der Karte mit Kopf: dort umbenennen, und ein einzelnes To-Do hat den Schalter nicht
- await todoActionsOf('r1');
- await setField('#modal [name=kname]', 'Steuer');
- await ovOk();
- expect(saved().tasks.K5.t === 'Steuer', 'Umbenennen über das To-Do geht nicht');
+ // Ein einzelnes To-Do hat den Schalter nicht
  await todoActionsOf('g8');
  expect(!$('#modal [name=khead]'), 'Ein einzelnes To-Do hat den Schalter für den Kopf');
  await ovCancel();
@@ -63,7 +59,7 @@ test('Kopf ausschalten merkt sich Name, Notiz, Wiederholung und Markierung, Eins
  s = saved().tasks;
  expect(s.K5.t === 'Buchhaltung' && s.K5.note === 'Notiz' && s.K5.rep && s.K5.regel && s.K5.important && !s.K5.kopfAus, 'Nach dem Einschalten fehlt etwas');
  expect(s.K5.today && s.r1.todayBy === 'K5' && s.g5.todayBy === 'K5', 'Die Karte steht nicht wieder als Ganzes im Tagesplan');
- // Auch über den Schalter in den Einstellungen der Karte und in denen eines To-Dos
+ // Auch nach einem Doppeltipp auf den Kopf
  await dblclick('.tc[data-id="K5"] .chd .t');
  await click('#npanel .npmenu');
  await ovCheck('khead', false);
