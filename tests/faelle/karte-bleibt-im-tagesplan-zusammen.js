@@ -60,10 +60,10 @@ test('Tagesplan über mehrere Tage: zusammen steht nur, was am selben Tag geplan
  await freshApp();
 });
 test('Tagesplan: Kette über zwei Karten reißt die geplanten To-Dos einer Karte nicht auseinander', async () => {
- // t4 wartet auf „Unterkunft“ (andere Karte), t2 ist startklar: t4 bleibt bei t2, eingeklappt
- await zusammenLaden('Umzug', tasks => { fuerHeute(tasks, ['t2', 't4']); tasks.t4.needs = ['u']; });
- expect(planKarten() === 'f1,t2,u,s' && zeilenVon('t2') === 't2', 'Die Karte stimmt nicht: ' + planKarten() + ' / ' + zeilenVon('t2'));
- await click('#daylist .titem[data-id="t2"] .fcount');
- expect(zeilenVon('t2').includes('t4'), 't4 steht nicht bei t2: ' + zeilenVon('t2'));
+ // t4 wartet auf „Unterkunft“ (andere Karte), t1 ist startklar: t4 bleibt bei t1, eingeklappt
+ await zusammenLaden('Umzug', tasks => { fuerHeute(tasks, ['t1', 't4']); tasks.t4.needs = ['u']; });
+ expect(planKarten() === 'f1,t1,u,s' && zeilenVon('t1') === 't1', 'Die Karte stimmt nicht: ' + planKarten() + ' / ' + zeilenVon('t1'));
+ await click('#daylist .titem[data-id="t1"] .fcount');
+ expect(zeilenVon('t1').includes('t4'), 't4 steht nicht bei t1: ' + zeilenVon('t1'));
  await freshApp();
 });
