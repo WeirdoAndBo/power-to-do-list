@@ -533,6 +533,7 @@ function anleitungHtml() {
   + ANL_FIGS.planen()
   + `<ul>
    <li><b>Ganze Themen:</b> Der Planungsschalter am Kopf einer Themenkarte nimmt alle ihre offenen To-Dos mit. Steht nichts Offenes darauf, erscheint sie nicht im Tagesplan. Im Tagesplan stehen die startklaren zusammen auf einer Karte, was noch wartet, klappt der kleine Pfeil auf. Der Play-Knopf rechts nimmt die ganze Karte in den Fokus.</li>
+   <li><b>Einzelne To-Dos einer Karte:</b> Was in der Übersicht zusammen auf einer Karte steht, steht am selben Tag auch im Tagesplan zusammen, egal wie viele To-Dos davon du geplant hast.</li>
    <li><b>Ketten kommen mit:</b> Planst du ein To-Do, das noch auf etwas wartet, kommt das davor mit.</li>
   </ul>`),
 

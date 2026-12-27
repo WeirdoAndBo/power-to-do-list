@@ -1458,22 +1458,24 @@ async function dragCardTo(id, targetId, below = false) {
  const y = below ? box.bottom - 4 : box.top + 4;
  await dragPath(el, [[box.left + 30, y], [box.left + 32, y]]);
 }
-test('1.7.2 Tagesplan: Reihenfolge frei ziehen, auch zwischen To-Dos derselben Themenkarte, bleibt nach Neuladen', async () => {
+test('1.7.2 Tagesplan: Reihenfolge frei ziehen, To-Dos derselben Karte ziehen zusammen, bleibt nach Neuladen', async () => {
  await freshApp();
  planToday(['c', 'desk', 'k1', 'r1']);
  await loadApp();
- expect(dayIds() === 'c,desk,k1,r1', 'Startreihenfolge stimmt nicht: ' + dayIds());
- // k1 (andere Karte) zwischen c und desk (beide auf derselben Karte)
- await dragCardTo('k1', 'desk');
- expect(dayIds() === 'c,k1,desk,r1', 'k1 bleibt nicht zwischen c und desk: ' + dayIds());
- // r1 ganz nach oben
- await dragCardTo('r1', 'c');
- expect(dayIds() === 'r1,c,k1,desk', 'r1 steht nicht oben: ' + dayIds());
+ // c und desk stehen auf derselben Karte, also auch hier (die Karte trägt die ID des ersten To-Dos)
+ expect(dayIds() === 'c,k1,r1', 'Startreihenfolge stimmt nicht: ' + dayIds());
+ await dragCardTo('k1', 'c');
+ expect(dayIds() === 'k1,c,r1', 'k1 steht nicht über der Karte: ' + dayIds());
+ // r1 ganz nach oben, dann die Karte mit c und desk ganz nach unten und wieder in die Mitte
+ await dragCardTo('r1', 'k1');
+ expect(dayIds() === 'r1,k1,c', 'r1 steht nicht oben: ' + dayIds());
+ await dragCardTo('c', 'k1');
+ expect(dayIds() === 'r1,c,k1', 'Die Karte mit zwei To-Dos lässt sich nicht ziehen: ' + dayIds());
  await loadApp();
- expect(dayIds() === 'r1,c,k1,desk', 'Reihenfolge nach Neuladen verloren: ' + dayIds());
+ expect(dayIds() === 'r1,c,k1', 'Reihenfolge nach Neuladen verloren: ' + dayIds());
  // Gespeichert wird sie am To-Do selbst (todayOrder), damit sie mit synchronisiert wird
  const parts = win.PowerStore.split(saved());
- expect(parts['tasks:r1'].todayOrder < parts['tasks:c'].todayOrder && parts['tasks:k1'].todayOrder < parts['tasks:desk'].todayOrder, 'Reihenfolge steht nicht in den To-Do-Einträgen der Synchronisation');
+ expect(parts['tasks:r1'].todayOrder < parts['tasks:c'].todayOrder && parts['tasks:desk'].todayOrder < parts['tasks:k1'].todayOrder, 'Reihenfolge steht nicht in den To-Do-Einträgen der Synchronisation');
  // Wartendes To-Do (a wartet auf desk, das nicht im Tagesplan steht) lässt sich ebenfalls nach oben ziehen
  planToday(['k1', 'r1', 'a']);
  await loadApp();
@@ -1487,15 +1489,15 @@ test('1.7.2 Tagesplan: Reihenfolge frei ziehen, auch zwischen To-Dos derselben T
  await loadApp();
  await dragCardTo('k1', 'c');
  const first = $$('#daylist .dcol')[0];
- expect([...first.querySelectorAll('.card')].map(c => c.dataset.id).join(',') === 'k1,c,desk', 'Bei mehreren Tagen geht Umsortieren im Tag nicht: ' + dayIds());
+ expect([...first.querySelectorAll('.card')].map(c => c.dataset.id).join(',') === 'k1,c', 'Bei mehreren Tagen geht Umsortieren im Tag nicht: ' + dayIds());
 });
-test('1.7.2 Tagesplan: Auf einen anderen Tag ziehen ändert die Reihenfolge der Themenkarte nicht, im Tag schon', async () => {
+test('1.7.2 Tagesplan: Auf einen anderen Tag ziehen nimmt alle To-Dos der Karte mit und ändert ihre Reihenfolge nicht', async () => {
  await freshApp();
  planToday(['c', 'desk', 'k1'], { planDays: '3' });
  await loadApp();
  const cardOrder = () => todos().filter(t => t.in === cardIdOf('c') && ['c', 'desk'].includes(t.id)).sort((a, b) => a.ord - b.ord).map(t => t.id).join(',');
  expect(cardOrder() === 'c,desk', 'Startreihenfolge auf der Karte stimmt nicht');
- // c in den zweiten Tag: Tag ändert sich, Karte bleibt
+ // c in den zweiten Tag: desk steht auf derselben Karte und kommt mit, die Reihenfolge auf der Karte bleibt
  const cols = $$('#daylist .dcol');
  const day2 = cols[1].dataset.day;
  $('#daylist').scrollLeft = 0;
@@ -1513,13 +1515,8 @@ test('1.7.2 Tagesplan: Auf einen anderen Tag ziehen ändert die Reihenfolge der 
   });
  }
  expect(saved().tasks.c.todayDay === day2, 'c ist nicht auf dem zweiten Tag: ' + saved().tasks.c.todayDay);
+ expect(saved().tasks.desk.todayDay === day2, 'desk ist nicht mitgekommen: ' + saved().tasks.desk.todayDay);
  expect(cardOrder() === 'c,desk', 'Tageswechsel hat die Reihenfolge auf der Karte geändert: ' + cardOrder());
- // Am selben Tag umsortieren: jetzt gilt die Reihenfolge auch auf der Karte (1.1.9)
- planToday(['c', 'desk'], { planDays: '3' });
- await loadApp();
- await dragCardTo('c', 'desk', true);
- expect(dayIds() === 'desk,c', 'c steht nicht unter desk: ' + dayIds());
- expect(cardOrder() === 'desk,c', 'Umsortieren im Tag gilt nicht auf der Karte: ' + cardOrder());
 });
 test('1.7.2 Handy: Karte halten, an den Rand ziehen, Tage blättern weiter, Loslassen setzt den Tag', async () => {
  await freshApp();
@@ -2978,33 +2975,34 @@ test('1.7.7 Tagesplan: wartende Glieder derselben Kette sind eine Karte, Ziehen 
  await sleep(500);
  expect(dayIds() === 'u1,w3' && numOf('w3') === '2', 'w3 rückt nicht auf die 2: ' + dayIds());
 });
-test('1.8.5 Tagesplan: Zusammenführung hängt am Zweig, der am spätesten dran ist, und rückt erst nach dem letzten auf', async () => {
+test('1.8.5 Tagesplan: Zusammenführung steht mit ihren Zweigen auf einer Karte, und die behält beim Abhaken ihren Platz', async () => {
  // g1 wartet auf desk → a und auf b. Im Plan: desk 1, a 2, ex 3, g1 4, b 5
  const d = testData();
  d.tasks.g1.needs = ['b', 'a'];
- d.tasks.ex.in = 'K2'; d.tasks.ex.ord = 5;   // andere Karte (To-Dos derselben Karte behalten im Plan die Kartenreihenfolge)
+ d.tasks.ex.in = 'K2'; d.tasks.ex.ord = 5;   // andere Karte
  [['desk', 1], ['a', 2], ['ex', 3], ['g1', 4], ['b', 5]].forEach(([id, n]) => Object.assign(d.tasks[id], { today: true, todayOrder: n }));
  d.tasks.c.today = false; d.tasks.k1.today = false;
  Object.assign(d, { view: 'heute', heuteNumbers: true });
  localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
- expect(dayIds() === 'desk,ex,b', 'g1 hängt nicht unter b (Position 5): ' + dayIds());
- // Kette desk → a erledigen: g1 bleibt bei b, rückt nicht auf die 1
+ const zeilen = () => [...$('#daylist > .card').querySelectorAll('.titem')].map(r => r.dataset.id).join();
+ expect(dayIds() === 'desk,ex' && zeilen() === 'desk,b', 'Die Zweige stehen nicht zusammen: ' + dayIds() + ' / ' + zeilen());
+ // Kette desk → a erledigen: b bleibt, die Karte behält ihren Platz
  await click('#daylist .card[data-id="desk"] .titem[data-id="desk"] .check');
  await sleep(500);
- await click('#daylist .card[data-id="a"] .titem[data-id="a"] .check');
+ await click('#daylist .titem[data-id="a"] .check');
  await sleep(500);
- expect(dayIds() === 'ex,b' && numOf('b') === '2', 'g1 rückt vor, obwohl b noch offen ist: ' + dayIds());
- // b erledigen: jetzt rückt g1 auf die Stelle von b
+ expect(dayIds() === 'b,ex' && numOf('b') === '1', 'Die Karte rutscht beim Abhaken nach unten: ' + dayIds());
+ // b erledigen: jetzt ist g1 dran, am selben Platz
  await click('#daylist .card[data-id="b"] .titem[data-id="b"] .check');
  await sleep(500);
- expect(dayIds() === 'ex,g1' && saved().tasks.g1.todayOrder === 5, 'g1 rückt nicht auf die Stelle von b: ' + dayIds());
- // Andersherum: erst b erledigen, dann hängt g1 an der Kette desk → a und bekommt nicht die Stelle von b
+ expect(dayIds() === 'g1,ex', 'g1 rückt nicht auf die Stelle der Karte: ' + dayIds());
+ // Andersherum: erst b erledigen, dann hängt g1 an der Kette desk → a
  localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
- await click('#daylist .card[data-id="b"] .titem[data-id="b"] .check');
+ await click('#daylist .titem[data-id="b"] .check');
  await sleep(500);
- expect(dayIds() === 'desk,ex' && saved().tasks.g1.todayOrder === 4, 'g1 hängt nach b nicht an desk → a: ' + dayIds());
+ expect(dayIds() === 'desk,ex' && zeilen() === 'desk', 'g1 hängt nach b nicht an desk → a: ' + dayIds());
 });
 test('1.7.7 Tagesplan: mehrere Tage zählen je Tag, Glieder auf anderen Tagen rücken nicht mit', async () => {
  await mirrorApp(d => Object.assign(d, { view: 'heute', heuteNumbers: true, planDays: '3' }));
