@@ -101,7 +101,7 @@ async function bereichEdit(id) {
  if (!$('.cathead .renin')) throw new Error('Doppeltipp auf den Bereichsnamen öffnet keinen Bearbeitungsmodus');
 }
 async function bereichActions(id) { await bereichEdit(id); await click('.cathead .renaming .editdots'); }
-async function todoActionsOf(id) { await dblclick(titleOf(id)); await click(`.titem[data-id="${id}"] .editdots`); }
+async function todoActionsOf(id) { await dblclick(titleOf(id)); await click('#npanel .npmenu'); }
 // Feld im Overlay ändern (gilt sofort)
 async function setField(sel, value) { const f = $(sel); f.value = value; f.dispatchEvent(new win.Event('input', { bubbles: true })); await sleep(30); }
 async function closeModal() { await click('#modal .mclose'); }
@@ -838,7 +838,7 @@ test('Planungsschalter aus nimmt Mitgenommene wieder raus', async () => {
 });
 test('Ins Backlog verschieben (⋯ im Bearbeitungsmodus eines einzelnen To-Dos) und zurück', async () => {
  await dblclick(titleOf('g8'));
- await click('.titem[data-id="g8"] .editdots');
+ await click('#npanel .npmenu');
  // 1.15.0: Auswahl „Zeitnah / Backlog / Erledigt“ in der Zeile „In“, gilt mit „Fertig“
  await ovPick('os', 'bl');
  await ovOk();
@@ -955,10 +955,10 @@ test('Liste: „Liste:“ vor den Text, Punkte eintippen, abhaken, löschen', as
  await pressKey($('.titem[data-id="g8"] .tinput'), 'Enter');
  expect(!$('.titem[data-id="g8"] .llist') && saved().tasks.g8.list.length === 1, 'Ohne „Liste:“ soll die Liste ausgeblendet, aber nicht gelöscht sein');
 });
-test('Stift im Bearbeitungsfeld (früher 🔗): ein vorhandenes To-Do muss vorher erledigt sein', async () => {
+test('Menü ⋯ beim Bearbeiten: ein vorhandenes To-Do muss vorher erledigt sein', async () => {
  await dblclick('.titem[data-id="g8"] h3 .t');
- const link = $('.titem[data-id="g8"] .linkbtn');
- expect(link, 'Drei Punkte im Bearbeitungsfeld fehlen');
+ const link = $('#npanel.on .npmenu');
+ expect(link, 'Drei Punkte im Notizpanel fehlen');
  await click(link);
  // 1.15.0: Overlay → Akkordeon „Freischaltung und Abhängigkeit ändern“ → „+ Erst freischalten nach …“
  expect($('#modal [data-sec="dep"]'), 'Punkt „Freischaltung und Abhängigkeit“ fehlt');
@@ -1619,7 +1619,7 @@ test('Mülleimer im Bearbeitungsfeld löscht das To-Do (mit Rückgängig)', asyn
  await freshApp();
  await dblclick('.titem[data-id="g8"] h3 .t');
  const trash = $('.titem[data-id="g8"] h3 .t.editing .editdel');
- expect(trash && $('.titem[data-id="g8"] h3 .t.editing .linkbtn'), 'Mülleimer oder Stift im Bearbeitungsfeld fehlt');
+ expect(trash, 'Mülleimer im Bearbeitungsfeld fehlt');
  await click(trash);
  expect(!saved().tasks.g8, '„g8“ wurde nicht gelöscht');
  await click('#undo');
@@ -1823,7 +1823,7 @@ test('Kein Bereich offen: Plus der Schnelleingabe ist neutral, sonst in Bereichs
 test('1.15.0: To-Do-Overlay: Art oben, „In“, Text, Notiz, Akkordeon, Abbrechen und Fertig; Abhängigkeit lösen mit ×', async () => {
  await freshApp();
  await dblclick('.titem[data-id="g8"] h3 .t');
- await click('.titem[data-id="g8"] h3 .t.editing .editpen');
+ await click('#npanel .npmenu');
  expect($('#modal .ovkbtn') && $('#modal .ovkbtn').textContent.includes('Einzel-To-Do'), 'Art „Einzel-To-Do“ steht nicht oben');
  expect($('#modal [name=ob]') && $('#modal [name=ok]') && $('#modal [name=oc]') && $('#modal [name=os]'), 'Zeile „In“ mit Bereich, Kategorie, Themenkarte und Zeitnah/Backlog/Erledigt fehlt');
  expect($('#modal [name=text]') && $('#modal textarea[name=note]'), 'Text oder Notizen fehlen');
@@ -2089,7 +2089,7 @@ test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), 
  await click(ph);
  const input = cardEl().querySelector('.chd .tinput');
  expect(input && doc.activeElement === input && input.placeholder === 'Kartenthema', 'Feld für das Kartenthema ist nicht offen');
- expect(cardEl().querySelector('.chd .editdots') && cardEl().querySelector('.chd .editdel'), 'Im Kopf fehlen ⋯ oder Mülleimer');
+ expect($('#npanel.on .npmenu') && !cardEl().querySelector('.chd .editdots') && cardEl().querySelector('.chd .editdel'), 'Im Kopf fehlen ⋯ oder Mülleimer');
  input.value = 'Postfach';
  await pressKey(input, 'Enter');
  expect(saved().tasks[cardId].t === 'Postfach', 'Kopf wurde nicht gespeichert');
@@ -2110,7 +2110,7 @@ test('1.1.12: Paralleles To-Do macht eine Themenkarte (Kopf „Kartenthema“), 
  await click('.drow [data-act="check"][data-id="g8"]');
  // Kopf bearbeiten: ⋯ = Overlay der Themenkarte (Ort oben), Mülleimer = ganze Karte löschen
  await dblclick(cardEl().querySelector('.chd .t'));
- await click(cardEl().querySelector('.chd .editdots'));
+ await click('#npanel .npmenu');
  expect($('#modal .ovkbtn') && $('#modal .ovkbtn').textContent.includes('Themenkarte') && $('#modal [name=ob]') && !$('#modal [name=oc]'), 'Overlay der Themenkarte mit Ort fehlt');
  expect(!$('#modal [data-sec="dep"]'), 'Themenkarte hat einen Punkt „Freischaltung“');
  await ovCancel();
@@ -2138,7 +2138,7 @@ test('Stift: „Erst freischalten nach …“ setzt ein paralleles To-Do hinter 
  await zeige(false);
  // ex (parallel) erst nach g1 (Ende der Kette)
  await dblclick(titleOf('ex'));
- await click('.titem[data-id="ex"] .editpen');
+ await click('#npanel .npmenu');
  await ovSec('dep');
  await ovAct('linknew');
  const pick = $('#modal [name=_lo]');
@@ -2246,7 +2246,7 @@ test('1.15.0: Ort in der Zeile „In“: andere Kategorie = eigene Karte, mit R�
  await freshApp();
  await zeige(false);
  await dblclick(titleOf('ex'));
- await click('.titem[data-id="ex"] .editpen');
+ await click('#npanel .npmenu');
  const kat = $('#modal [name=ok]');
  const other = [...kat.options].find(o => o.value !== where('ex').area);
  await ovPick('ok', other.value);
@@ -3062,7 +3062,7 @@ test('1.7.5: Ganze Themenkarte wichtig: rote linke Kante, oben in der Spalte', a
  const zone = () => $$('.zone[data-area="akq"][data-bl="0"] > .tc');
  expect(zone().length > 1 && zone()[0].dataset.id !== id, 'Testdaten: Karte steht schon oben oder fehlt');
  await dblclick(`.tc[data-id="${id}"] .chd .t`);
- await click(`.tc[data-id="${id}"] .chd .editdots`);
+ await click('#npanel .npmenu');
  const box = $('#modal [name="important"]');
  expect(box && !box.checked, '„Wichtig!“ fehlt im Overlay der Themenkarte');
  box.click();
@@ -3242,7 +3242,7 @@ test('1.8.5: Menü ⋯: Machbar von Hand (seit 1.15.0 Augen-Schalter unter „Fr
  // value: 'yes' = startklar, 'no' = ausgegraut, 'auto' = automatisch
  const setReady = async (id, value) => {
   await dblclick(titleOf(id));
-  await click(`.titem[data-id="${id}"] .editdots`);
+  await click('#npanel .npmenu');
   await ovSec('dep');
   const eye = $('#modal .uself [data-ov="eye"]');
   expect(eye, 'Augen-Schalter fehlt');
@@ -3273,7 +3273,7 @@ test('1.8.2: „Erst freischalten nach …“ auf ein To-Do weiter oben macht ke
  await zeige(false);
  // b (parallel) soll erst nach c: kommt direkt unter c, mit Linie
  await dblclick(titleOf('b'));
- await click('.titem[data-id="b"] .editpen');
+ await click('#npanel .npmenu');
  await ovSec('dep');
  await ovAct('linknew');
  $('#modal [name=_lo]').value = 'c';
@@ -3618,7 +3618,7 @@ test('1.12.0: Art ändern: Einzel → Liste → Themenkarte (Punkte werden To-Do
  await freshApp();
  await zeige(false);
  const openKind = async id => {
-  if (saved().tasks[id].kind === 'card') { await zeige(false); await dblclick($(`.tc[data-id="${id}"] .chd .t`)); await click(`.tc[data-id="${id}"] .chd .editdots`); }
+  if (saved().tasks[id].kind === 'card') { await zeige(false); await dblclick($(`.tc[data-id="${id}"] .chd .t`)); await click('#npanel .npmenu'); }
   else { await zeige(false); await todoActionsOf(id); }
   // 1.15.0: Art oben im Overlay als Auswahlmenü
   await ovAct('kindmenu');
@@ -3792,7 +3792,7 @@ test('1.12.0: Themenkarte mit einem offenen To-Do → Einzel-To-Do; Zähler am P
  const count = $('.tc[data-id="K3"] .cfold .lcount');
  expect(count && count.textContent === '1', 'Zähler am Pfeil zeigt nicht nur die offenen To-Dos: ' + (count && count.textContent));
  await dblclick($('.tc[data-id="K3"] .chd .t'));
- await click('.tc[data-id="K3"] .chd .editdots');
+ await click('#npanel .npmenu');
  await ovAct('kindmenu');
  await click('#modal .ovkmenu [data-kind="single"]');
  await ovOk();
@@ -3835,7 +3835,7 @@ test('1.15.0: Themenkarte mit mehreren offenen To-Dos wird in Einzel-To-Dos zerl
  const open = todos().filter(t => t.in === 'K3' && !t.done).map(t => t.id);
  expect(open.length > 1, 'Testdaten: K3 hat nicht mehrere offene To-Dos');
  await dblclick($('.tc[data-id="K3"] .chd .t'));
- await click('.tc[data-id="K3"] .chd .editdots');
+ await click('#npanel .npmenu');
  await ovAct('kindmenu');
  await click('#modal .ovkmenu [data-kind="single"]');
  expect(/zerlegt/.test($('#modal .ovkhint').textContent), 'Hinweis „wird zerlegt“ fehlt: ' + $('#modal .ovkhint').textContent);
@@ -3943,7 +3943,7 @@ test('1.15.1: Nachträglich davor verknüpftes To-Do wird mitgeplant, bewusst Au
  await zeige(false);
  // g8 ist geplant; über das Overlay muss jetzt „f1“ (andere Karte, anderer Bereich) vorher erledigt sein
  await dblclick('.titem[data-id="g8"] h3 .t');
- await click($('.titem[data-id="g8"] .linkbtn'));
+ await click('#npanel .npmenu');
  await ovSec('dep');
  await ovAct('linknew');
  const lb = $('#modal [name=_lb]');

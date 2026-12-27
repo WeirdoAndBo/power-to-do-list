@@ -6,9 +6,11 @@
    Tastatur, ein Tipp hinein schreibt die Notiz. Ohne Notiz ist es nur eine schmale Zeile „Notiz hinzufügen“.
    Zu welchem To-Do die Notiz gehört, zeigen sein Text oben im Panel und die Liste: Alles andere ist gedämpft (.npwahl).
    Ein Tipp auf den Kopf einer Themenkarte (ein- oder aufgeklappt) zeigt genauso die Notiz der Karte (tapCardHead).
+   Rechts neben dem Text steht ⋯: Das Panel fährt hoch und wird zum Overlay mit allen Einstellungen (openNotizMenu).
    Offen bleibt es, solange die Linien oder das Textfeld da sind oder man in der Notiz schreibt (syncNotizpanel).
    Zum Ausbauen: diese Datei, css/notizpanel.css, ihre Einträge in index.html und sw.js und die Aufrufe von
-   openNotizpanel, syncNotizpanel, tapCardHead, hideCardNotiz und „.npanel“ in den anderen Dateien entfernen. */
+   openNotizpanel, syncNotizpanel, tapCardHead, hideCardNotiz und „.npanel“ in den anderen Dateien entfernen.
+   ⋯ steht dann wieder neben dem Textfeld, wenn startRename und startHeadEdit (07) editInPlace ein menu mitgeben. */
 const NOTIZ_CLOSE_MS = 300;  // nach dem Schreiben kurz warten, damit unter dem Finger nichts wegrutscht
 let notizId = null;          // To-Do, dessen Notiz das Panel zeigt (null = zu)
 let notizCard = null;        // Themenkarte, deren Notiz nach einem Tipp auf ihren Kopf offen ist
@@ -39,7 +41,7 @@ function buildNotizpanel() {
  let lateTap = false;
  panel.addEventListener('mousedown', event => {
   lateTap = Date.now() - plusTapAt < DOUBLE_TAP_MS;
-  if (lateTap || event.target.closest('.npok, .nptitel')) event.preventDefault();
+  if (lateTap || event.target.closest('.npok, .nptitel, .npmenu')) event.preventDefault();
  });
  panel.addEventListener('click', event => {
   if (lateTap) {
@@ -47,7 +49,8 @@ function buildNotizpanel() {
    if (notizCard) { startHeadEdit(notizCard); return; }
    const title = notizItem()?.querySelector('.t[data-act="rename"]');
    if (title) startRename(title);
-  } else if (event.target.closest('.npok')) notizField().blur();
+  } else if (event.target.closest('.npmenu')) openNotizMenu();
+  else if (event.target.closest('.npok')) notizField().blur();
  });
  panel.addEventListener('focusin', event => {
   if (!event.target.matches('textarea')) return;
@@ -87,7 +90,8 @@ function openNotizpanel(id, color) {
   notizId = id;
   const note = task.note || '';
   panel.style.setProperty('--c', color || GRAY);
-  panel.innerHTML = `<p class="nptitel"></p>` + noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note)
+  panel.innerHTML = `<p class="nptitel"></p><button type="button" class="npmenu" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="dialog">${ICON_DOTS}</button>`
+   + noteFieldHtml(`<textarea class="npnotiz" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz">${esc(note)}</textarea>`, 'npnotiz', note)
    + `<button type="button" class="npok" aria-label="Notiz fertig">${NOTIZ_OK_ICON}</button>`;
  }
  panel.inert = false;
@@ -96,6 +100,16 @@ function openNotizpanel(id, color) {
  markNotizItem();
  fitNotizpanel();
  showNotizItem();
+}
+/* ⋯ im Panel: Getipptes sichern (Text oder Notiz), dann nimmt das Overlay den Platz des Panels ein und fährt von dort
+   nach oben (.npauf in css/notizpanel.css). Nach dem Schließen ist auch das Panel zu. */
+function openNotizMenu() {
+ const id = notizId;
+ document.activeElement?.blur();
+ hidePlusLines();
+ closeNotizpanel();
+ itemOverlay(id);
+ $('#modal .box')?.classList.add('npauf');
 }
 /* Kopf einer Themenkarte: ein Tipp (auch neben den Text) zeigt ihre Notiz, noch einer schließt sie, Doppeltipp bearbeitet.
    Knöpfe im Kopf (Kreis, Pfeil, Planungsschalter) und ein leerer Kopf gehören nicht dazu. */

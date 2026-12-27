@@ -19,7 +19,18 @@ body:is(.dnd,.treedrag) .npanel{visibility:hidden}
 
 /* ---------- Text des To-Dos ----------
    Eine Zeile über der Notiz, damit klar ist, wozu sie gehört. Zu langer Text endet mit „…“. */
-.nptitel{flex:1 0 100%;margin:0;padding:2px 16px 0;font-size:14px;font-weight:600;line-height:20px;color:color-mix(in srgb,var(--ct,var(--c)) 65%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nptitel{flex:1 0 calc(100% - 52px);margin:0;padding:2px 16px 0;font-size:14px;font-weight:600;line-height:20px;color:color-mix(in srgb,var(--ct,var(--c)) 65%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- Menü ⋯ ----------
+   Rechts auf Höhe des Textes. Die Tippfläche ragt in den Rand des Panels, damit die Zeile nicht höher wird. */
+.npmenu{flex:none;display:grid;place-items:center;width:44px;height:36px;margin:-8px 0 -6px;border-radius:18px;color:color-mix(in srgb,var(--c,var(--ink)) 30%,var(--ink))}
+.npmenu svg{width:20px;height:20px}
+/* Das Overlay dahinter fährt von der Höhe des Panels nach oben, das Panel selbst ist sofort weg */
+#modal .box.npauf{animation:npauf .3s cubic-bezier(.2,.8,.3,1)}
+#modal:has(>.npauf){overflow:hidden;animation:npdunkel .3s}
+body:has(#modal:not([hidden])>.npauf) .npanel{transition:none}
+@keyframes npauf{from{transform:translateY(calc(100% + 10px - var(--nph,60px)))}}
+@keyframes npdunkel{from{background-color:transparent}}
 
 /* ---------- Alles andere gedämpft ----------
    Nur das gewählte To-Do bzw. der Kopf der gewählten Themenkarte (.npwahl) und seine „+“-Linien bleiben kräftig. Beim Ziehen ist alles wieder normal. */

@@ -33,7 +33,7 @@ test('Ein Tipp zeigt nur die „+“-Linien, Doppeltipp nur das Bearbeiten', asy
     await sleep(100);
     await dblclick(text());
     expect(!$('.eline'), `Beim Bearbeiten stehen noch „+“-Linien da (${wo})`);
-    expect(item().querySelector('.tinput') && item().querySelector('.editdots') && item().querySelector('.editdel'), `Textfeld, ⋯ oder Mülleimer fehlt (${wo})`);
+    expect(item().querySelector('.tinput') && !item().querySelector('.editdots') && item().querySelector('.editdel'), `Nicht genau Textfeld und Mülleimer (${wo})`);
     await sleep(450);
     expect(!$('.eline') && item().querySelector('.tinput'), `Nach dem Doppeltipp kommen doch noch Linien (${wo})`);
     await pressKey(item().querySelector('.tinput'), 'Escape');

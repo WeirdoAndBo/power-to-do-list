@@ -124,8 +124,8 @@ const ANL_FIGS = {
  // Bearbeitungsmodus nach einem Doppeltipp auf den Text
  bearbeiten: () => anlFig('ad-bearb',
   adCol('Verwaltung', adCard(
-   `<div class="ad-row e0">${adCk()}<span class="ad-fld">Steuererklärung abgeben${AD_TAP}</span><i class="ad-dots">⋯</i><i class="ad-bin">${AD_BIN}</i></div>`)),
-  'Doppelt auf den Text tippen: Jetzt kannst du ihn ändern, mit ⋯ einstellen oder löschen.'),
+   `<div class="ad-row e0">${adCk()}<span class="ad-fld">Steuererklärung abgeben${AD_TAP}</span><i class="ad-bin">${AD_BIN}</i></div>`)),
+  'Doppelt auf den Text tippen: Jetzt kannst du ihn ändern oder löschen.'),
 
  // Ziehen: Karte anheben und an eine andere Stelle legen
  ziehen: () => anlFig('ad-ziehen',
@@ -154,8 +154,8 @@ const anlWay = (title, ...steps) => `<p class="anl-way">${title}</p>` + anlSteps
 const anlFor = (handy, desktop) => `<div class="anl-ans"><div class="anl-for">${anlDev('Handy')}${handy}</div>`
  + `<div class="anl-for">${anlDev('Desktop')}${desktop}</div></div>`;
 // Wiederkehrende Wege: Einstellungen eines To-Dos öffnen
-const ANL_SET_HANDY = 'Doppelt auf den Text des To-Dos tippen, dann auf ⋯ neben dem Textfeld.';
-const ANL_SET_DESK = 'Doppelt auf den Text des To-Dos klicken, dann auf ⋯ daneben. Oder: Rechtsklick auf das To-Do.';
+const ANL_SET_HANDY = 'Einmal auf den Text des To-Dos tippen, dann unten rechts auf ⋯.';
+const ANL_SET_DESK = 'Einmal auf den Text des To-Dos klicken, dann unten auf ⋯. Oder: Rechtsklick auf das To-Do.';
 
 function anleitungHtml() {
  anlCount = 0;
@@ -253,7 +253,7 @@ function anleitungHtml() {
 
  anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
   <ul>
-   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, ein Tipp daneben blendet sie wieder aus. Auf anderen Texten passiert nichts.</li>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, ein Tipp daneben blendet sie wieder aus. Unten erscheint dazu die Notiz mit dem Menü ⋯ für alle Einstellungen, auch bei einem Tipp auf den Kopf einer Themenkarte. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen.</li>
    <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
@@ -349,12 +349,12 @@ function anleitungHtml() {
 
  anlQ('Wie sortiere ich ein, was in der Sammlung liegt?', anlFor(
   anlSteps('In der Sammlung die Karte festhalten.', 'Zum rechten Rand ziehen und halten, bis die richtige Kategorie kommt.', 'Loslassen.')
-  + '<p>Oder über die Einstellungen (Text doppelt antippen, ⋯) bei „wo“ die Kategorie wählen.</p>',
+  + '<p>Oder über die Einstellungen (Text antippen, unten ⋯) bei „wo“ die Kategorie wählen.</p>',
   anlSteps('Die Karte aus der Sammlung in die richtige Spalte ziehen.')
   + '<p>Oder Rechtsklick → Einstellungen … und bei „wo“ die Kategorie wählen.</p>')),
 
  anlQ('Wie lege ich etwas ins Backlog, und wie hole ich es zurück?', anlFor(
-  anlWay('Ins Backlog', 'Die Karte auf „Backlog“ unten in der Spalte ziehen.', 'Oder: Einstellungen (Text doppelt antippen, ⋯), bei „wo“ Backlog wählen, Fertig.')
+  anlWay('Ins Backlog', 'Die Karte auf „Backlog“ unten in der Spalte ziehen.', 'Oder: Einstellungen (Text antippen, unten ⋯), bei „wo“ Backlog wählen, Fertig.')
   + anlWay('Zurück', '„Backlog“ unten in der Spalte aufklappen.', 'Die Karte nach oben zu den anderen ziehen, oder in den Einstellungen „Zeitnah“ wählen.'),
   anlWay('Ins Backlog', 'Die Karte auf „Backlog“ unten in der Spalte ziehen.', 'Oder: Rechtsklick → Einstellungen …, bei „wo“ Backlog wählen, Fertig.')
   + anlWay('Zurück', '„Backlog“ aufklappen.', 'Die Karte nach oben ziehen, oder in den Einstellungen „Zeitnah“ wählen.'))
