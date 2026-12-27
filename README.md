@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Lange Notizen im Notizpanel besser lesbar, ab 1.51.3**: Das Panel wächst mit der Notiz bis knapp unter die halbe Bildschirmhöhe. Ist sie noch länger, scrollt sie im Feld, mit sichtbarem Scrollbalken.
 - **Fokus-Knopf im Menü wieder mit Wort, ab 1.51.2**: Oben rechts im Menü eines To-Dos und einer Themenkarte steht neben dem Play-Symbol jetzt „Fokus“. Symbol und Wort sitzen genau mittig im Knopf.
 - **„Fokus starten“ im Menü nur noch als Symbol, ab 1.51.1**: Oben rechts im Menü eines To-Dos und einer Themenkarte steht statt „Fokus starten“ nur noch der runde Play-Knopf, genau wie im Tagesplan. So bleibt in der Kopfzeile mehr Platz.
 - **Menü ⋯ im Notizpanel zum Ausprobieren, ab 1.51.0**: Das Menü ⋯ von To-Dos, Listen und Themenkarten steht nicht mehr neben dem Textfeld, sondern unten im Notizpanel, rechts auf Höhe des Namens. Ein Tipp auf den Text oder den Kartenkopf genügt, dann ⋯: Von dort fahren die Einstellungen nach oben auf. Doppelt tippen ist nur noch zum Ändern des Textes und zum Löschen da. Bei Bereichen und Kategorien bleibt ⋯, wo es war. Den Kopf einer Karte schaltest du deshalb in den Einstellungen aus, nicht mehr mit dem Auge neben dem Textfeld.
