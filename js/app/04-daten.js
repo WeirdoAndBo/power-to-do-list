@@ -184,10 +184,11 @@ function cardOf(task) {
 const todosOf = card => card ? allTasks().filter(t => t.in === card.id).sort(byOrd) : [];
 const openTodosOf = card => todosOf(card).filter(t => !t.done);
 const hasHead = card => !!(card && typeof card.t === 'string' && card.t.trim());
-// Themenkarte = Karte mit Kopf (der Kopf darf leer sein). Aus einem einzelnen To-Do wird eine, sobald ein
-// zweites To-Do dazukommt (Kette oder parallel). Mit Namen bleibt sie Themenkarte, auch wenn nur noch ein To-Do darauf
-// steht. Ohne Namen wird sie dann wieder ein normales To-Do (shrinkUnnamedThemes).
+// Themenkarte = Karte mit Kopf. Mehrere To-Dos auf einer Karte (Kette oder parallel) machen noch keine: Den Kopf schaltet
+// man selbst ein, in den Einstellungen jedes To-Dos der Karte (headOn), und am Kopf wieder aus (headOff).
 const isTheme = card => !!(card && (card.theme || hasHead(card)));
+// Karte, deren To-Dos zusammenbleiben: Themenkarte oder Karte ohne Kopf mit mehreren To-Dos (card.mehrere, setzt normalizeCards)
+const staysTogether = card => isTheme(card) || !!card.mehrere;
 // Lesbarer Name einer Karte: Kopf, sonst das erste offene To-Do
 const cardLabel = card => hasHead(card) ? card.t : ((openTodosOf(card)[0] || todosOf(card)[0] || {}).t || 'Karte');
 function newCard(extra = {}) {
@@ -215,6 +216,13 @@ function chainNext(task) {
  if (!card || isCard(task)) return null;
  const below = todosOf(card).filter(t => byOrd(t, task) > 0 && t.needs.includes(task.id));
  return below.find(t => !t.done) || below[0] || null;
+}
+// Das unterste offene To-Do der Kette, in der task steht (task selbst, wenn nichts darauf wartet)
+function chainEnd(task) {
+ let end = task;
+ const seen = new Set([end]);
+ for (let next = chainNext(end); next && !next.done && !seen.has(next); next = chainNext(end)) { seen.add(next); end = next; }
+ return end;
 }
 // task und alles auf seiner Karte, worauf es (über beliebig viele Schritte) wartet, von oben nach unten
 function subtreeOf(task) {
@@ -378,6 +386,56 @@ function todoToNewCard(id, { cat, area, bl }, order) {
  if (order) setListOrder(order.map(x => x === id ? card.id : x));
  return card;
 }
+/* Kopf einer Karte aus- und einschalten. Aus: Die To-Dos bleiben zusammen auf der Karte. Name, Notiz und alles, was am Kopf
+   eingestellt war (Wiederholung, Datum, Markierungen …), ruht in card.kopfAus und gilt wieder, sobald der Kopf an ist.
+   Geplante To-Dos bleiben im Tagesplan, jetzt jedes für sich. */
+const HEAD_FIELDS = ['t', 'closed', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
+function headOff(card) {
+ if (!isTheme(card)) return;
+ const todos = todosOf(card);
+ // Stand die Karte als Ganzes in „Regelmäßig“ oder „Getimt“, verlässt sie den Abschnitt. Eigene Wiederholungen und
+ // Daten ihrer To-Dos sollen sie dabei nicht auseinanderreißen (frei).
+ if (isRepeating(card) || hasDue(card)) {
+  if (todos.length > 1) todos.filter(t => isRepeating(t) || hasDue(t)).forEach(t => { t.frei = true; });
+  delete card.regel;
+  delete card.zeit;
+ }
+ const kept = {};
+ HEAD_FIELDS.forEach(key => {
+  if (card[key]) kept[key] = card[key];
+  delete card[key];
+ });
+ if (card.today) kept.today = true;
+ ['today', 'todayDay', 'todayOrder', 'todayBy'].forEach(key => { delete card[key]; });
+ todos.forEach(t => { if (t.todayBy === card.id) t.todayBy = null; });
+ card.t = '';
+ delete card.theme;
+ if (Object.keys(kept).length) card.kopfAus = kept; else delete card.kopfAus;
+ if (todos.length > 1) card.mehrere = true;
+}
+// name leer = der Name, den sie vorher hatte. Ganz ohne Namen bleibt der Kopf aus (dropEmptyHeads).
+function headOn(card, name = '') {
+ if (isTheme(card)) return;
+ const { today, ...kept } = card.kopfAus || {};
+ Object.assign(card, kept);
+ card.t = name || kept.t || '';
+ card.theme = true;
+ delete card.kopfAus;
+ // War die ganze Karte geplant und steht noch alles Offene am selben Tag: wieder als Ganzes
+ const open = openTodosOf(card);
+ if (!today || !open.length || !open.every(t => t.today && shownDayOf(t) === shownDayOf(open[0]))) return;
+ const order = Math.min(...open.map(t => t.todayOrder ?? 1e12));
+ Object.assign(card, { today: true, todayDay: open[0].todayDay || null, todayOrder: order, todayBy: null });
+ open.forEach(t => { t.todayBy = card.id; t.todayOrder = order; });
+}
+// Einen Kopf ohne Namen gibt es auf einer Karte mit mehreren To-Dos nicht. Ausnahme: Die ganze Karte wiederholt sich oder
+// hat ein Datum, das soll nicht unbemerkt aufhören.
+function dropEmptyHeads() {
+ allCards().forEach(card => {
+  if (!card.theme || hasHead(card) || card.done || isRepeating(card) || hasDue(card) || todosOf(card).length < 2) return;
+  headOff(card);
+ });
+}
 /* Eine Themenkarte ohne Namen, auf der nur noch ein To-Do steht, wird wieder ein normales To-Do. Erledigte To-Dos liegen
    weiter auf der Karte (Fortschritt), Abhaken allein löst sie deshalb nicht auf. Wurde aber gerade ein To-Do gelöscht
    oder heruntergezogen (leftCards, gilt bis zum nächsten Speichern), zählt nur, was noch zu sehen ist.
@@ -405,6 +463,7 @@ function normalizeCards() {
  migrateFree();
  shrinkUnnamedThemes();
  leftCards.clear();
+ dropEmptyHeads();
  sortRegular();
  sortTimed();
  // Nochmal: Wiederholtes und Getimtes ist eben vielleicht auf eigene Karten gerutscht
@@ -412,10 +471,9 @@ function normalizeCards() {
  allCards().forEach(card => {
   const todos = todosOf(card);
   if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
-  // Ab zwei To-Dos ist eine Karte eine Themenkarte. Ausnahme: ein Paar, das im Tagesplan mit „To-Do davor“ entstanden ist
-  // (card.paar, siehe openTodoInsert), bleibt eine Karte ohne Kopf, solange nichts Drittes dazukommt.
-  if (card.paar && (todos.length !== 2 || isTheme(card))) delete card.paar;
-  if ((todos.length > 1 && !card.paar) || hasHead(card)) card.theme = true;
+  if (hasHead(card)) card.theme = true;
+  if (todos.length > 1) card.mehrere = true; else delete card.mehrere;
+  delete card.paar;   // aus älteren Ständen: zwei To-Dos ohne Kopf
   if (card.done && todos.some(t => !t.done)) { card.done = false; card.doneAt = null; }
   card.needs = [];
   card.soft = [];
@@ -431,7 +489,7 @@ function normalizeCards() {
    frei: Das gilt für alles, was auf einer Karte mit anderen wiederkehrend gestellt (keepOnCard) oder von Hand dorthin
    gezogen wurde (placeTodo). Ohne frei kommt es beim Speichern auf eine eigene Karte in derselben Spalte.
    Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah. Auf einer
-   Themenkarte bleibt es: Sie steht mit allem, was darauf liegt, weiter in „Regelmäßig“.
+   Themenkarte oder Karte mit mehreren To-Dos (staysTogether) bleibt es: Sie steht mit allem, was darauf liegt, weiter in „Regelmäßig“.
    Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale.
    Ausnahme: Wartet ein wiederholtes To-Do noch auf ein normales To-Do davor (repWaitsOnNormal), bleibt es an seiner
    Stelle auf der Karte (ausgegraut, nicht im Tagesplan) und zählt wie ein normales To-Do. Erst wenn alles davor
@@ -467,7 +525,7 @@ function sortRegular() {
   const others = todos.filter(t => !reps.includes(t) && (!t.done || isRepeating(t)));
   if (!reps.length) { if (card.regel) delete card.regel; return; }
   if (!others.length) { card.regel = true; card.backlog = false; return; }
-  if (card.regel) { if (!isTheme(card)) splitOffCard(card, others.filter(t => !t.frei), { backlog: false }); }
+  if (card.regel) { if (!staysTogether(card)) splitOffCard(card, others.filter(t => !t.frei), { backlog: false }); }
   else splitOffCard(card, reps, { regel: true, backlog: false });
  });
 }
@@ -489,7 +547,7 @@ function sortTimed() {
   const others = todos.filter(t => !timed.includes(t) && !t.done);
   if (!timed.length) { if (card.zeit) delete card.zeit; return; }
   if (!others.length) { card.zeit = true; card.backlog = false; return; }
-  if (card.zeit) { if (!isTheme(card)) splitOffCard(card, others.filter(t => !t.frei), { backlog: false }); }
+  if (card.zeit) { if (!staysTogether(card)) splitOffCard(card, others.filter(t => !t.frei), { backlog: false }); }
   else splitOffCard(card, timed, { zeit: true, backlog: false });
  });
 }

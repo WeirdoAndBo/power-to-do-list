@@ -617,7 +617,7 @@ document.addEventListener('click', event => {
  if (plusLines().length) plusTimer = setTimeout(hidePlusLines, PLUS_TAP_MS);
 }, true);
 // Kopf einer Karte bearbeiten (oder neu anlegen) mit editInPlace. Leer = kein Kopf.
-// Daneben der Mülleimer (ganze Karte löschen), das Menü ⋯ der Karte steht unten im Notizpanel.
+// Daneben der Mülleimer (ganze Karte löschen), das Menü ⋯ der Karte (auch „Kopf der Karte“ ausschalten) steht unten im Notizpanel.
 function startHeadEdit(cardId) {
  const card = getTask(cardId);
  const cardEl = document.querySelector(`#acc .tc[data-id="${cardId}"]`);
@@ -722,8 +722,6 @@ function openTodoInsert(cardId, kind, refId) {
   undoSnapshot = snapshot();
   const target = getTask(cardId);
   const task = insertTodo(text, target, kind, refId);
-  // Im Tagesplan vor ein Einzel-To-Do gesetzt: Die beiden bleiben ein Paar ohne Kopf (normalizeCards)
-  if (inHeute && kind === 'before' && !isTheme(target) && todosOf(target).length === 2) target.paar = true;
   if (inHeute) planInsertedLikeRef(task, getTask(refId), kind, getTask(cardEl.dataset.id));
   save();
   if (isList(task)) { render(); focusListInput(task.id); return; }

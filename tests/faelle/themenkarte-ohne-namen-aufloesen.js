@@ -1,8 +1,11 @@
-// Eine Themenkarte ohne Namen, auf der nach Löschen oder Herunterziehen nur noch ein To-Do steht, wird wieder ein
-// normales To-Do. Mit Namen bleibt sie Themenkarte, und Abhaken allein löst sie nicht auf.
+// Eine Themenkarte ohne Namen gibt es nur noch, wenn sich die ganze Karte wiederholt oder ein Datum hat. Steht nach Löschen
+// oder Herunterziehen nur noch ein To-Do darauf, wird sie wieder ein normales To-Do. Mit Namen bleibt sie Themenkarte, und
+// Abhaken allein löst sie nicht auf.
+const K5_REP = { days: [0, 1, 2, 3, 4, 5, 6], from: '2000-01-01', end: 'never' };
 // Karte K5 (Arbeit, Finanzen): r1 → g5
 async function k5Laden(change = () => {}) {
  const d = testData();
+ d.tasks.K5.rep = K5_REP;
  change(d.tasks);
  localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp();
@@ -33,7 +36,7 @@ test('Themenkarte ohne Namen: nach dem Herunterziehen wieder ein normales To-Do'
  const auf = win.eval("placeTodo('r1', 'K8', 'g8', 'after', false)");
  win.eval('save(); render()');
  expect(auf === true && k5Plain(), 'Auf eine andere Karte gezogen: bleibt Themenkarte');
- expect(saved().tasks.K8.theme, 'Die Zielkarte ist keine Themenkarte geworden');
+ expect(!saved().tasks.K8.theme && saved().tasks.r1.in === 'K8', 'Die Zielkarte hat von selbst einen Kopf bekommen');
  // in eine andere Spalte, als eigene Karte (mit der Maus, breites Fenster)
  frame.style.width = '1100px';
  await sleep(200);
@@ -79,8 +82,7 @@ test('Themenkarte ohne Namen: Abhaken löst sie nicht auf, Löschen neben Erledi
  await freshApp();
 });
 test('Themenkarte ohne Namen: Tagesplan, Wiederholung und Markierung gehen auf das übrige To-Do über', async () => {
- const rep = { days: [0, 1, 2, 3, 4, 5, 6], from: '2000-01-01', end: 'never' };
- await k5Laden(tasks => { Object.assign(tasks.K5, { rep, important: true }); });
+ await k5Laden(tasks => { tasks.K5.important = true; });
  expect(saved().tasks.K5.today, 'Die wiederholte Karte steht nicht im Tagesplan');
  await todoLoeschen('r1');
  const s = saved().tasks;
