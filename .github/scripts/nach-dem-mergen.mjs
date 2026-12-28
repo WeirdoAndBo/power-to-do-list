@@ -23,7 +23,7 @@ const MARKE = '<!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs';
 // Dateien, deren Änderung keine neue Version braucht (sie kommen nicht in die App).
 const ohneVersion = f =>
   f.endsWith('.md') || f.startsWith('.github/') || f.startsWith('tests/') ||
-  f.startsWith('archiv/') || f.startsWith(NOTIZEN + '/') || f === '.gitignore' || f === '.nojekyll';
+  f.startsWith('archiv/') || f.startsWith('android/') || f.startsWith(NOTIZEN + '/') || f === '.gitignore' || f === '.nojekyll';
 
 const geaendert = readFileSync(process.argv[2], 'utf8').split('\n').map(s => s.trim()).filter(Boolean);
 

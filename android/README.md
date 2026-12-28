@@ -1,0 +1,64 @@
+# Android-App mit Widget
+
+Eine kleine Android-Hülle um die Web-App. Sie zeigt <https://weirdoandbo.github.io/power-to-do-list/> ohne Browser und bringt das Widget „Heute“ mit. Am Web-Code ändert sie nichts.
+
+- **Neue Versionen der Liste** kommen wie bisher von selbst. Eine neue APK braucht es nur, wenn sich hier in `android/` etwas ändert.
+- **Ohne Internet** geht sie wie die installierte Web-App. Nur beim allerersten Start braucht sie einmal Netz.
+- **Eigener Speicher:** Die App sieht die Liste aus Chrome nicht. Übernehmen geht über die Synchronisation oder über „Sicherung speichern“ und „Sicherung laden“.
+- **Ab Android 11.** Kein Play Store nötig.
+
+## Das Widget
+
+Es zeigt die offenen To-Dos des heutigen Tagesplans (Wartendes grau) in der Farbe ihres Bereichs. Antippen öffnet die App, „+“ öffnet gleich das Eingabefeld.
+
+Woher es die Daten hat: Nach jedem Speichern gibt die App eine kleine Kopie des Tagesplans an das Widget (`assets/bruecke.js`), für heute und die nächsten sechs Tage. Die Kopie liegt nur im geschützten Speicher der App. Das Widget gleicht nicht selbst ab: Was du auf einem anderen Gerät änderst, steht dort erst, wenn du die App auf dem Handy geöffnet hast.
+
+## Datenschutz
+
+Keine Google-Dienste, keine Werbung, keine Statistik in der App. Abgeschaltet sind außerdem die Google-Sicherung für diese App, die Adressprüfung (Safe Browsing) und die Nutzungsstatistik der Web-Ansicht. Verbindungen gibt es wie bei der Web-App zu GitHub Pages und, wenn eingerichtet, zur Synchronisation.
+
+Nicht in der Hand der App: Google Play Protect kann auf dem Handy beim Installieren anbieten, die APK zum Prüfen an Google zu schicken. Das lässt sich dort ablehnen.
+
+## Einmal einrichten: Signierschlüssel
+
+Android nimmt Updates nur an, wenn sie mit demselben Schlüssel signiert sind. Er liegt nicht im Repository.
+
+1. Schlüssel erzeugen (braucht Java), dabei ein langes Passwort wählen:
+   ```
+   keytool -genkeypair -keystore powerliste.keystore -storetype PKCS12 -alias powerliste -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=Power-Liste"
+   base64 -w0 powerliste.keystore > powerliste.keystore.txt
+   ```
+   (macOS: `base64 -i powerliste.keystore -o powerliste.keystore.txt`)
+2. Auf GitHub unter **Settings → Secrets and variables → Actions → New repository secret** zwei Secrets anlegen: `ANDROID_KEYSTORE` mit dem Inhalt von `powerliste.keystore.txt` und `ANDROID_KEYSTORE_PASSWORT` mit dem Passwort.
+3. Datei und Passwort zusätzlich sicher aufheben, z. B. im Passwortmanager. Ohne sie gibt es keine Updates mehr, nur noch eine Neuinstallation.
+4. **Actions → Android-App → Run workflow**. Nach ein paar Minuten steht die APK unter **Releases**.
+
+Danach baut jeder Merge, der `android/` ändert, von selbst ein neues Release.
+
+## Installieren (du und Freunde)
+
+1. Auf dem Handy <https://github.com/WeirdoAndBo/power-to-do-list/releases/latest/download/power-liste.apk> öffnen und die Datei antippen.
+2. Android fragt einmal, ob der Browser Apps installieren darf: erlauben.
+3. Widget: lange auf den Startbildschirm drücken → Widgets → Power-Liste → „Heute“.
+
+Updates installiert man genauso darüber, die Liste bleibt erhalten. Nicht vorher deinstallieren, das löscht sie auf diesem Gerät.
+
+**Apps ohne Registrierung bei Google:** Google führt ab 2027 schrittweise weltweit ein, dass Android nur noch Apps registrierter Entwickler*innen ohne Umweg installiert. Diese App ist nicht registriert. Sobald das Handy sie deshalb ablehnt, gibt es drei Wege:
+
+- Auf jedem Handy einmal umstellen: Einstellungen → System → Entwickleroptionen → „Allow apps from unverified developers“ (deutscher Name kann abweichen), 24 Stunden warten, dauerhaft erlauben. Dabei erfährt Google nichts über dich als Entwickler*in. ([Google-Hilfe](https://support.google.com/android/answer/17588095))
+- Kostenloses Google-Konto für kleine Verteilung, ohne Ausweis, bis 50 Geräte. Dafür kennt Google das Konto und die App. ([Google](https://developer.android.com/blog/posts/android-developer-verification-2027))
+- Mit Kabel und `adb install power-liste.apk` vom Computer.
+
+## Selbst bauen und ändern
+
+Den Ordner `android/` in Android Studio öffnen, oder mit installiertem Android SDK `./gradlew assembleDebug`. Die Testfassung heißt intern anders und liegt neben der echten App.
+
+| Datei | Inhalt |
+| --- | --- |
+| `app/src/main/assets/bruecke.js` | liest den Tagesplan aus der Web-App, Sicherungsdatei, „App verlassen“ |
+| `…/MainActivity.java` | Fenster mit der Web-App: Zurück-Taste, Links, Dateien, Leistenfarben |
+| `…/HeuteWidget.java`, `HeuteZeilen.java` | Widget und seine Zeilen |
+| `…/Stand.java` | gespeicherte Kopie des Tagesplans |
+| `app/src/androidTest/…/AppTest.java` | Prüfung im Emulator, läuft bei jedem Pull Request |
+
+Braucht die Brücke eine Funktion, die in `js/` umbenannt wurde, schlägt `tests/faelle/android-widget.js` fehl. Die Paketkennung `io.github.weirdoandbo.powerliste` nie ändern, sonst ist es für Android eine andere App mit leerer Liste.
