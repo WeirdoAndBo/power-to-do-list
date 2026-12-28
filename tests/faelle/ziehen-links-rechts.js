@@ -6,37 +6,37 @@ const seitwaerts = async (id, ref, teil, seite, art = 'mouse', zurueck = false) 
  const x = text.getBoundingClientRect().x + 5;
  const y = teil === 0 ? b.top + 2 : teil === 1 ? b.bottom - 2 : b.top + b.height * teil;
  let label = '';
- await dragPath(text, [[x, y], [x + seite, y], ...(zurueck ? [[x, y]] : [])], art, () => { label = $('.tlist.dropsim .phtag')?.textContent; });
+ await dragPath(text, [[x, y], [x + seite, y], ...(zurueck ? [[x, y]] : [])], art, () => { label = $('.tlist.dropsim .dropph')?.dataset.ziel; });
  return label;
 };
 const KETTE = [['a'], ['b', 'a'], ['c', 'b']];
 const GABEL = [['t'], ['a', 't'], ['a2', 'a'], ['b', 't'], ['z', 'a2', 'b']];
 const SEITE_FAELLE = [
  // [Name, Karte, gezogen, auf welche Zeile, Höhe, zur Seite, erwartet: Reihenfolge mit needs, Hinweis]
- ['rechts am eigenen Platz: neuer Zweig', KETTE, 'b', 'a', 1, 26, 'a b:a c:a', 'neuer Zweig'],
+ ['rechts am eigenen Platz: neuer Zweig', KETTE, 'b', 'a', 1, 26, 'a b:a c:a', 'zweig'],
  ['links am eigenen Platz: für sich unter der Kette', KETTE, 'b', 'a', 1, -26, 'a c:a b', 'parallel'],
- ['gerade am eigenen Platz: bleibt', KETTE, 'b', 'a', 1, 0, 'a b:a c:b', 'Kette · danach'],
+ ['gerade am eigenen Platz: bleibt', KETTE, 'b', 'a', 1, 0, 'a b:a c:b', 'danach'],
  ['letztes Glied nach links: für sich', KETTE, 'c', 'b', 1, -26, 'a b:a c', 'parallel'],
- ['Zweig zurück nach links: in die Kette', [['a'], ['x', 'a'], ['b', 'a']], 'x', 'a', 1, -26, 'a x:a b:x', 'Kette · danach'],
- ['letzter Zweig nach links: Ende der Kette links', [['a'], ['b', 'a'], ['x', 'a']], 'x', 'b', 1, -26, 'a b:a x:b', 'Kette · danach'],
+ ['Zweig zurück nach links: in die Kette', [['a'], ['x', 'a'], ['b', 'a']], 'x', 'a', 1, -26, 'a x:a b:x', 'danach'],
+ ['letzter Zweig nach links: Ende der Kette links', [['a'], ['b', 'a'], ['x', 'a']], 'x', 'b', 1, -26, 'a b:a x:b', 'danach'],
  ['Zweig ganz nach links: für sich', [['a'], ['b', 'a'], ['x', 'a']], 'x', 'b', 1, -48, 'a b:a x', 'parallel'],
- ['zwischen zwei Glieder, rechts', [...KETTE, ['x']], 'x', 'a', 1, 26, 'a x:a b:a c:b,x', 'neuer Zweig'],
+ ['zwischen zwei Glieder, rechts', [...KETTE, ['x']], 'x', 'a', 1, 26, 'a x:a b:a c:b,x', 'zweig'],
  ['unter das letzte, gerade', [...KETTE, ['y'], ['x']], 'x', 'c', 1, 0, 'a b:a c:b x y', 'parallel'],
- ['unter das letzte, rechts', [...KETTE, ['y'], ['x']], 'x', 'c', 1, 26, 'a b:a c:b x:b y', 'neuer Zweig'],
+ ['unter das letzte, rechts', [...KETTE, ['y'], ['x']], 'x', 'c', 1, 26, 'a b:a c:b x:b y', 'zweig'],
  ['über das erste, gerade', [...KETTE, ['x']], 'x', 'a', 0, 0, 'x a b:a c:b', 'parallel'],
- ['auf das letzte (obere Hälfte): neues Ende', [...KETTE, ['x']], 'x', 'c', 0.35, 0, 'a b:a c:b x:c', 'Kette · danach'],
- ['auf das erste (untere Hälfte): neuer Anfang', [...KETTE, ['x']], 'x', 'a', 0.65, 0, 'x a:x b:a c:b', 'Kette · davor'],
- ['Gabel: vor die Zweige, gerade', [...GABEL, ['x']], 'x', 't', 1, 0, 't x:t a:x a2:a b:x z:a2,b', 'Kette · danach'],
- ['Gabel: vor die Zweige, rechts', [...GABEL, ['x']], 'x', 't', 1, 26, 't x:t a:t a2:a b:t z:a2,b,x', 'neuer Zweig'],
- ['Gabel: in die Kette rechts', [...GABEL, ['x']], 'x', 'a', 1, 26, 't a:t x:a a2:x b:t z:a2,b', 'Kette · danach'],
- ['Gabel: zwischen die Zweige', [...GABEL, ['x']], 'x', 'a2', 1, 0, 't a:t a2:a x:t b:t z:a2,b,x', 'neuer Zweig'],
- ['Gabel: hinter die Zweige, gerade', [...GABEL, ['x']], 'x', 'b', 1, 0, 't a:t a2:a b:t x:a2,b z:x', 'Kette · danach'],
- ['Gabel: hinter die Zweige, rechts', [...GABEL, ['x']], 'x', 'b', 1, 26, 't a:t a2:a b:t x:t z:a2,b,x', 'neuer Zweig'],
- ['Gabel: Glied eines Zweigs nach links in die Hauptkette', GABEL, 'a2', 'a', 1, -26, 't a:t b:t a2:a,b z:a2', 'Kette · danach'],
- ['über das erste, rechts: Zweig daneben', [['u'], ['a', 'u'], ['p', 'a']], 'a', 'u', 0, 26, 'a u p:a,u', 'neuer Zweig'],
- ['einer von zwei Zweigen gerade unter den anderen', [['t'], ['a', 't'], ['b', 't']], 'a', 'b', 1, 0, 't b:t a:t', 'neuer Zweig'],
- ['einer von zwei Zweigen vor einem Ende, unter eine Kette', [['u'], ['t'], ['a', 't'], ['p', 'u', 'a']], 'u', 'a', 1, 0, 't a:t u p:a,u', 'neuer Zweig'],
- ['neben einem ganz für sich, rechts: Kette', [['a'], ['x']], 'x', 'a', 1, 26, 'a x:a', 'Kette · danach']
+ ['auf das letzte (obere Hälfte): neues Ende', [...KETTE, ['x']], 'x', 'c', 0.35, 0, 'a b:a c:b x:c', 'danach'],
+ ['auf das erste (untere Hälfte): neuer Anfang', [...KETTE, ['x']], 'x', 'a', 0.65, 0, 'x a:x b:a c:b', 'davor'],
+ ['Gabel: vor die Zweige, gerade', [...GABEL, ['x']], 'x', 't', 1, 0, 't x:t a:x a2:a b:x z:a2,b', 'danach'],
+ ['Gabel: vor die Zweige, rechts', [...GABEL, ['x']], 'x', 't', 1, 26, 't x:t a:t a2:a b:t z:a2,b,x', 'zweig'],
+ ['Gabel: in die Kette rechts', [...GABEL, ['x']], 'x', 'a', 1, 26, 't a:t x:a a2:x b:t z:a2,b', 'danach'],
+ ['Gabel: zwischen die Zweige', [...GABEL, ['x']], 'x', 'a2', 1, 0, 't a:t a2:a x:t b:t z:a2,b,x', 'zweig'],
+ ['Gabel: hinter die Zweige, gerade', [...GABEL, ['x']], 'x', 'b', 1, 0, 't a:t a2:a b:t x:a2,b z:x', 'danach'],
+ ['Gabel: hinter die Zweige, rechts', [...GABEL, ['x']], 'x', 'b', 1, 26, 't a:t a2:a b:t x:t z:a2,b,x', 'zweig'],
+ ['Gabel: Glied eines Zweigs nach links in die Hauptkette', GABEL, 'a2', 'a', 1, -26, 't a:t b:t a2:a,b z:a2', 'danach'],
+ ['über das erste, rechts: Zweig daneben', [['u'], ['a', 'u'], ['p', 'a']], 'a', 'u', 0, 26, 'a u p:a,u', 'zweig'],
+ ['einer von zwei Zweigen gerade unter den anderen', [['t'], ['a', 't'], ['b', 't']], 'a', 'b', 1, 0, 't b:t a:t', 'zweig'],
+ ['einer von zwei Zweigen vor einem Ende, unter eine Kette', [['u'], ['t'], ['a', 't'], ['p', 'u', 'a']], 'u', 'a', 1, 0, 't a:t u p:a,u', 'zweig'],
+ ['neben einem ganz für sich, rechts: Kette', [['a'], ['x']], 'x', 'a', 1, 26, 'a x:a', 'danach']
 ];
 test('Ziehen: gerade bleibt auf der Ebene, rechts neuer Zweig, links heraus', async () => {
  const fehler = [];
@@ -72,6 +72,14 @@ test('Ziehen: neuer Zweig mit dem Finger, zurück nach links, Rückgängig', asy
  expect(andockBraucht('c') === 'b', 'Rückgängig nimmt den Zweig nicht zurück');
  await seitwaerts('x', 'a', 1, 40, 'mouse', true);
  expect(andockBraucht('x') === 'a' && andockBraucht('b') === 'x', 'Zurück nach links ist es nicht wieder in der Kette');
+});
+test('Ziehen: Vorschau zeigt nur To-Do und Linien, keine Bezeichnung', async () => {
+ await andockKarte([...KETTE, ['x']]);
+ const text = andockZeile('x').querySelector('.ttext');
+ const a = andockZeile('a').getBoundingClientRect();
+ let zeile = '';
+ await dragPath(text, [[text.getBoundingClientRect().x + 5, a.bottom - 2]], 'touch', () => { zeile = $('.dropsim .dropph').textContent.trim(); });
+ expect(zeile === 'To-Do x', 'In der Vorschau steht mehr als das To-Do: ' + zeile);
 });
 test('Ziehen: ein To-Do verlässt seine Karte zur Seite erst nach einem deutlichen Stück', async () => {
  await andockKarte(KETTE);

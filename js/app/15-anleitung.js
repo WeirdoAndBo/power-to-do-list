@@ -455,13 +455,13 @@ function anleitungHtml() {
   anlSteps('Einmal auf den Text von „Umzugstermin finden“ tippen, „+ To-Do danach“ antippen und „Leuten Bescheid sagen“ eintippen.', 'Einmal auf den Text von „Leuten Bescheid sagen“ tippen und „+ To-Do parallel“ antippen.', 'Die anderen eintippen, nach jedem Haken geht das nächste Feld auf.'),
   anlSteps('Rechtsklick auf „Umzugstermin finden“ → „+ To-Do danach“ und „Leuten Bescheid sagen“ eintippen.', 'Rechtsklick auf „Leuten Bescheid sagen“ → „+ To-Do parallel“ (oder Alt + Enter).', 'Die anderen eintippen, nach jedem Enter geht das nächste Feld auf.'))
   + '<p>Beim Eintippen steht unter dem Feld ein Schalter „Erst nach …“. Er ist an. Soll das neue To-Do sofort startklar sein, schalte ihn aus.</p>'
-  + '<p>Mit einem bestehenden To-Do geht es durch Ziehen: unter „Umzugstermin finden“ ziehen und dabei ein Stück nach rechts rücken. Die Karte zeigt „neuer Zweig“ und schon die Linien. Kommt nach den Zweigen noch etwas, wartet es auch auf den neuen.</p>'
+  + '<p>Mit einem bestehenden To-Do geht es durch Ziehen: unter „Umzugstermin finden“ ziehen und dabei ein Stück nach rechts rücken. Die Karte zeigt schon beim Ziehen die Linien. Kommt nach den Zweigen noch etwas, wartet es auch auf den neuen.</p>'
   + ANL_FIGS.verzweigung()),
 
  anlQ('Wie löse ich ein To-Do aus einer Kette?', anlFor(
-  anlWay('Ziehen', 'Festhalten und nach links ziehen, bis die Karte „parallel“ zeigt. Dann steht es für sich unter der Kette und hängt an nichts mehr.')
+  anlWay('Ziehen', 'Festhalten und nach links ziehen, bis die Vorschau unter der Kette steht und keine Linie mehr hat. Dann steht es für sich unter der Kette und hängt an nichts mehr.')
   + anlWay('Über die Einstellungen', ANL_SET_HANDY, '„Freischaltung und Abhängigkeit“ aufklappen und die Verbindung entfernen.', 'Fertig.'),
-  anlWay('Ziehen', 'Nach links ziehen, bis die Karte „parallel“ zeigt. Dann steht es für sich unter der Kette und hängt an nichts mehr.')
+  anlWay('Ziehen', 'Nach links ziehen, bis die Vorschau unter der Kette steht und keine Linie mehr hat. Dann steht es für sich unter der Kette und hängt an nichts mehr.')
   + anlWay('Über die Einstellungen', 'Rechtsklick → Freischaltung und Abhängigkeit …', 'Die Verbindung entfernen, Fertig.'))),
 
  anlQ('Wie lasse ich ein To-Do auf eines aus einer anderen Karte warten?', anlFor(

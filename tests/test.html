@@ -2002,8 +2002,8 @@ test('Ziehen in einer Karte: einrücken = neuer Zweig, hinhalten = parallel', as
   await click('#undo');
  } finally { frame.style.width = ''; await sleep(200); }
 });
-// 1.10.1: Hinweis beim Ziehen eines To-Dos (an der Vorschau-Zeile, sonst an der Linie)
-const dropLabelNow = () => $('.dropph .phtag')?.textContent || $('.treeline')?.dataset.label || '';
+// 1.10.1: Hinweis beim Ziehen eines To-Dos (Merkmal an der Vorschau-Zeile)
+const dropLabelNow = () => $('.dropph')?.dataset.ziel || '';
 // 1.4.1: Reihenfolge der To-Dos auf der Karte von g1 (c, desk → a, ex, b → g1 in den Testdaten)
 const g1Order = () => todos().filter(t => t.in === cardIdOf('g1')).sort((x, y) => x.ord - y.ord).map(t => t.id).join(',');
 test('Dazwischen: in einer Kette genau dort hinein, ganz oben unabhängig', async () => {
@@ -2013,7 +2013,7 @@ test('Dazwischen: in einer Kette genau dort hinein, ganz oben unabhängig', asyn
  let desk = $('.titem[data-id="desk"]').getBoundingClientRect();
  let label = '';
  await dragPath($('.titem[data-id="c"] .ttext'), [[desk.x + 60, desk.bottom - 3]], 'mouse', () => { label = dropLabelNow(); });
- expect(label === 'Kette · danach', 'Vorschau zeigt nicht „Kette · danach“: ' + label);
+ expect(label === 'danach', 'Vorschau zeigt nicht „Kette · danach“: ' + label);
  let s = saved();
  expect(s.tasks.c.needs.join() === 'desk' && g1Order() === 'desk,c,a,ex,b,g1', 'c steht nicht in der Kette unter desk: ' + g1Order());
  expect(s.tasks.a.needs.join() === 'c' && $('.titem[data-id="c"]').classList.contains('lku'), 'a wartet nicht auf c oder c hat keine Linie');
@@ -2032,7 +2032,7 @@ test('Einrücken neben einem einzelnen To-Do = Kette, auf ein To-Do gezogen auch
  await dragPath($('.titem[data-id="ex"] .ttext'), [[c.x + 60, c.bottom - 4], [c.x + 90, c.bottom - 4]], 'mouse', () => {
   label = dropLabelNow();
  });
- expect(label === 'Kette · danach', 'Ziel-Linie zeigt nicht „Kette · danach“: ' + label);
+ expect(label === 'danach', 'Ziel-Linie zeigt nicht „Kette · danach“: ' + label);
  let s = saved();
  expect(s.tasks.ex.needs.join() === 'c' && g1Order().startsWith('c,ex,'), 'ex hängt nicht in der Kette nach c: ' + g1Order());
  expect($('.titem[data-id="ex"]').classList.contains('lku') && $('.titem[data-id="ex"]').classList.contains('wait'), 'ex hat keine Linie nach oben oder ist nicht ausgegraut');
@@ -3494,7 +3494,7 @@ test('1.10.1: Vorschau beim Ziehen = die Karte, wie sie nach dem Ablegen aussieh
   unchanged = win.localStorage.getItem(KEY) === before;
  });
  expect(ph && ph.dataset.id === 'ex' && ph.classList.contains('lku'), 'Vorschau-Zeile fehlt oder hat keine Linie nach oben');
- expect(label === 'Kette · danach', 'Hinweis an der Vorschau stimmt nicht: ' + label);
+ expect(label === 'danach', 'Hinweis an der Vorschau stimmt nicht: ' + label);
  expect(unchanged, 'Die Vorschau hat schon etwas gespeichert');
  const card = $(`.card[data-id="${cardIdOf('g1')}"] .tlist`);
  expect(preview && preview === shape(card), `Vorschau (${preview}) sieht anders aus als das Ergebnis (${shape(card)})`);

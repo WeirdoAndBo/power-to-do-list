@@ -20,18 +20,18 @@ const andocken = async (id, ref, teil, art = 'mouse') => {
  let bild = null;
  await dragPath(andockZeile(id).querySelector('.ttext'), [[x, y]], art, () => {
   const zeile = $('.tlist.dropsim .dropph');
-  bild = zeile && { text: zeile.querySelector('.phtag').textContent, oben: zeile.matches('.lku') || !!zeile.querySelector('.rl'), unten: zeile.classList.contains('lkd') };
+  bild = zeile && { text: zeile.dataset.ziel, oben: zeile.matches('.lku') || !!zeile.querySelector('.rl'), unten: zeile.classList.contains('lkd') };
  });
  return bild;
 };
 test('Ziehen: auf ein To-Do gezogen (Andocken) = Kette, von oben davor, von unten danach', async () => {
  await andockKarte([['a'], ['b'], ['x']]);
  let bild = await andocken('x', 'a', 0.65);
- expect(bild?.text === 'Kette · danach' && bild.oben, 'Vorschau zeigt die Verbindung nach oben nicht: ' + JSON.stringify(bild));
+ expect(bild?.text === 'danach' && bild.oben, 'Vorschau zeigt die Verbindung nach oben nicht: ' + JSON.stringify(bild));
  expect(andockBraucht('x') === 'a' && !andockBraucht('b') && andockOrdnung() === 'a,x,b', 'x hängt nicht nach a: ' + andockOrdnung());
  await click('#undo');
  bild = await andocken('x', 'a', 0.35, 'touch');
- expect(bild?.text === 'Kette · davor' && bild.unten, 'Vorschau zeigt die Verbindung nach unten nicht: ' + JSON.stringify(bild));
+ expect(bild?.text === 'davor' && bild.unten, 'Vorschau zeigt die Verbindung nach unten nicht: ' + JSON.stringify(bild));
  expect(andockBraucht('a') === 'x' && !andockBraucht('x') && andockOrdnung() === 'x,a,b', 'x steht nicht vor a: ' + andockOrdnung());
 });
 test('Ziehen: zwischen zwei To-Dos = parallel, zwischen zwei Gliedern = in die Kette, von beiden Seiten der Lücke gleich', async () => {

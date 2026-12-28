@@ -186,7 +186,6 @@ body.fokus-on{overflow:hidden}
 .fkzeilen.fkweg{display:none}
 .fkprobe .fkzkopf{border-radius:15px;background:var(--fsoft)}
 .fkprobe .fkztext{opacity:.6}
-.fkprobe em{flex:none;margin-left:auto;padding:5px 12px 0 0;font-size:12px;font-style:normal;font-weight:600}
 .fkzeile.geht{opacity:.5;transition:opacity .3s}
 /* Wartendes hat denselben Schriftschnitt wie Startklares. Weniger Deckkraft wird auf mittleren Bereichsfarben unleserlich */
 .fkzeile.wartet .fkztext{opacity:.62}

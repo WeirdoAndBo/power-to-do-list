@@ -146,16 +146,15 @@ function startDrag(event, o) {
   x: event.clientX, y: event.clientY, ly: event.clientY, startX: event.clientX, startY: event.clientY,
   touch: event.pointerType && event.pointerType !== 'mouse',
   moved: false, cancelled: false, running: true, paging: false, edgeSide: 0, edgeSince: 0,
-  // Linie, die zeigt, wo etwas landet (farbig, optional mit Beschriftung)
+  // Linie, die zeigt, wo etwas landet (farbig)
   line: null,
-  showLine(left, width, top, label = '', chain = false) {
+  showLine(left, width, top, chain = false) {
    if (!this.line) {
     this.line = document.createElement('div');
     this.line.className = 'treeline';
     this.line.style.setProperty('--c', o.color || getComputedStyle(source).getPropertyValue('--c'));
    }
    Object.assign(this.line.style, { left: left + 'px', width: width + 'px', top: top - 1 + 'px' });
-   if (label) this.line.dataset.label = label; else delete this.line.dataset.label;
    this.line.classList.toggle('chain', chain);
    if (!this.line.isConnected) document.body.append(this.line);
   },
@@ -924,7 +923,8 @@ function trialRun(fn) {
   });
  }
 }
-const dropLabel = t => !t.refId ? 'hierher' : t.art === 'zweig' ? 'neuer Zweig' : t.art === 'kette' ? (t.side === 'before' ? 'Kette · davor' : 'Kette · danach') : 'parallel';
+// Was beim Loslassen passiert, nur als Merkmal an der Vorschau-Zeile (data-ziel, für die Tests). Zu sehen sind die Linien.
+const dropArt = t => t.art === 'kette' ? (t.side === 'before' ? 'davor' : 'danach') : t.art || 'parallel';
 // Die To-Do-Liste (.tlist) der Karte t.cardId, so wie sie nach dem Ablegen von id an t aussähe, mit der Zeile des
 // To-Dos als Vorschau. null = geht nicht (würde sich selbst blockieren o. Ä.).
 function dropPreview(id, t, color, collapse) {
@@ -947,7 +947,7 @@ function dropPreview(id, t, color, collapse) {
   const row = list && list.querySelector(`.titem:not(.mirror)[data-id="${CSS.escape(id)}"]`);
   if (!row) return null;
   row.classList.add('dropph');
-  row.querySelector('.trow')?.insertAdjacentHTML('beforeend', `<em class="phtag">${esc(dropLabel(t))}</em>`);
+  row.dataset.ziel = dropArt(t);
   list.classList.add('dropsim');
   list.setAttribute('aria-hidden', 'true');
   return list;
@@ -955,7 +955,7 @@ function dropPreview(id, t, color, collapse) {
 }
 // Wohin das gezogene To-Do id auf einer Karte käme: items = ihre Zeilen (ohne das Gezogene), phBox = Lage der Vorschau-Zeile
 // (falls schon eine da ist), move = Bewegung zur Seite (dropLevel), target = bisheriges Ziel, y = Höhe des Zeigers.
-// Ergebnis: { cardId, kind, ref } für placeTodo, dazu refId, side und art für Hinweis und Linie, key = erkennt dasselbe Ziel
+// Ergebnis: { cardId, kind, ref } für placeTodo, dazu refId, side und art für Meldung und Linie, key = erkennt dasselbe Ziel
 // wieder, spot = die Stelle in der Höhe: { el = ID der Zeile, side, dock = auf der Zeile, above = To-Do über der Lücke,
 // over / under = dasselbe für die Lücke über bzw. unter der Zeile }
 function todoDropAt(id, cardId, items, phBox, move, target, y) {
@@ -1112,7 +1112,7 @@ function dragTodo(event, item) {
      const ref = target.refId && cardEl.querySelector(`.tlist .titem:not(.mirror)[data-id="${CSS.escape(target.refId)}"]`);
      if (!ref) {
       const listBox = (cardEl.querySelector('.tlist') || cardEl).getBoundingClientRect();
-      d.showLine(cardBox.left + 10, cardBox.width - 20, listBox.top, 'hierher');
+      d.showLine(cardBox.left + 10, cardBox.width - 20, listBox.top);
      } else {
       const { side, art } = target;
       const refBox = ref.getBoundingClientRect();
@@ -1120,7 +1120,7 @@ function dragTodo(event, item) {
       const depth = +(ref.style.getPropertyValue('--d') || 0);
       const left = cardBox.left + 10 + depth * 22 + (art ? CHAIN_INDENT : 0);
       const lineY = side === 'before' ? refBox.top : refBox.bottom;
-      d.showLine(left, cardBox.right - 10 - left, lineY, dropLabel(target), !!art);
+      d.showLine(left, cardBox.right - 10 - left, lineY, !!art);
      }
     }
    } else {
