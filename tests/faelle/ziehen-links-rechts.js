@@ -73,6 +73,28 @@ test('Ziehen: neuer Zweig mit dem Finger, zurück nach links, Rückgängig', asy
  await seitwaerts('x', 'a', 1, 40, 'mouse', true);
  expect(andockBraucht('x') === 'a' && andockBraucht('b') === 'x', 'Zurück nach links ist es nicht wieder in der Kette');
 });
+test('Ziehen: langsam auf den Nachbarn, der Streifen zum Andocken ist breit genug', async () => {
+ // Zwei Zweige nebeneinander: einen gerade auf den anderen ziehen macht daraus eine Kette
+ for (const [id, richtung, ziel, ordnung] of [['a', 1, 'davor', 't,a,b,p'], ['b', -1, 'danach', 't,a,b,p']]) {
+  await andockKarte([['t'], ['a', 't'], ['b', 't'], ['p', 'a', 'b']]);
+  const text = andockZeile(id).querySelector('.ttext');
+  const box = text.getBoundingClientRect();
+  const reihe = () => [...$('.tlist.dropsim')?.querySelectorAll('.titem') || []].map(el => el.dataset.id).join();
+  pointer(text, 'pointerdown', box.x + 5, box.y + 5);
+  let breite = 0, y = box.y + 5;
+  for (let i = 0; i < 60; i++) {
+   y += richtung;
+   pointer(doc.body, 'pointermove', box.x + 5, y);
+   const jetzt = $('.dropsim .dropph')?.dataset.ziel;
+   if (jetzt === ziel && reihe() === ordnung && !$('.dropsim .rails')) { if (++breite === 15) break; }
+   else if (breite) break;
+  }
+  pointer(doc.body, 'pointerup', box.x + 5, y);
+  await sleep(400);
+  expect(breite >= 15, `${id}: Andocken gilt nur auf ${breite} px`);
+  expect(andockOrdnung() === ordnung && andockBraucht('b') === 'a' && andockBraucht('a') === 't' && andockBraucht('p') === 'b', `${id}: keine Kette: ` + andockOrdnung() + ' / ' + andockBraucht('b'));
+ }
+});
 test('Ziehen: Vorschau zeigt nur To-Do und Linien, keine Bezeichnung', async () => {
  await andockKarte([...KETTE, ['x']]);
  const text = andockZeile('x').querySelector('.ttext');
