@@ -16,6 +16,9 @@
       was jemand inzwischen auf einem anderen Gerät von Hand geändert hat (z. B. abgehakt).
    3. Zusammenführen zweier Stände (merge): pro Eintrag gewinnt die neuere Änderung,
       ein Löschvermerk gewinnt gegen ältere Änderungen.
+   4. Schutz vor Datenverlust: Ein Löschvermerk entsteht nur, wenn etwas verschwindet, während die App läuft.
+      Fehlt etwas schon beim Laden (Liste weg, beschädigt, von einem zweiten Fenster mit altem Stand überschrieben,
+      Speicher voll), heißt das nie „gelöscht“. Es kommt beim nächsten Abgleich zurück (siehe reconcile und begin).
 
    NEUE DATENFELDER werden automatisch mitgenommen: Ein neues Feld an einem To-Do oder Bereich
    gehört einfach zu dessen Eintrag. Ein neues Feld ganz oben in `state` wird ein eigener Eintrag.
@@ -30,6 +33,8 @@ window.PowerStore = (() => {
  const STORAGE_KEY = 'powerliste-b-v1';
  // Hier liegen die Änderungszeiten und Löschvermerke (keine To-Do-Inhalte, nur Fingerabdrücke).
  const META_KEY = 'powerliste-sync-stand';
+ // Hier hebt die App eine Liste auf, die sie nicht lesen konnte, bevor sie neu anfängt
+ const BROKEN_KEY = 'powerliste-unlesbar';
  // Felder, die auf jedem Gerät eigen bleiben (Ansicht, Animationen, Mouseover-Linien, Tageswechsel, Datenformat)
  const LOCAL_ONLY = ['view', 'openCat', 'openMore', 'machbar', 'planen', 'anim', 'hoverLinien', 'day', 'clearCheck', 'format'];
  // Sammlungen, die Eintrag für Eintrag abgeglichen werden.
@@ -47,7 +52,9 @@ window.PowerStore = (() => {
  })();
 
  let meta = null;          // { hash: {key: Fingerabdruck}, stamp: {key: Zeit}, tomb: {key: Zeit} }
+ let metaLoaded = false;   // schon aus dem Speicher geholt? Danach zählt nur noch `meta` in diesem Fenster
  const listeners = [];     // wer über Änderungen Bescheid wissen will (die Synchronisation)
+ let onWriteError = null;  // Hinweis der App, wenn das Speichern scheitert
 
  /* ---------- Hilfen ---------- */
  // Fingerabdruck eines Textes (cyrb53, schnell, kein Kryptozweck)
@@ -105,7 +112,9 @@ window.PowerStore = (() => {
   for (const [field, kind] of Object.entries(COLLECTIONS)) {
    if (kind !== 'list') continue;
    const byId = lists[field];
-   if (!byId) { if (!(field in state)) state[field] = []; continue; }
+   // Nur Bereiche und „Später einsortieren“ gibt es immer. Die anderen Listen entfernt die App, wenn sie leer sind. Kämen sie
+   // hier leer zurück, gälte das jedes Mal als Änderung, und zwei Geräte würden endlos hochladen.
+   if (!byId) { if (!(field in state) && (field === 'cats' || field === 'inbox')) state[field] = []; continue; }
    const order = Array.isArray(entries[`order:${field}`]) ? entries[`order:${field}`] : [];
    const sorted = order.filter(id => byId[id]).map(id => byId[id]);
    // Dinge, die in der Reihenfolge fehlen (auf einem anderen Gerät neu dazugekommen), hinten anhängen
@@ -118,7 +127,9 @@ window.PowerStore = (() => {
 
  /* ---------- Änderungen mitschreiben ---------- */
  function loadMeta() {
-  if (meta) return meta;
+  // Nur einmal lesen: Ein zweites Fenster schreibt denselben Schlüssel, sein Stand passt nicht zur Liste in diesem hier
+  if (metaLoaded) return meta;
+  metaLoaded = true;
   try { meta = JSON.parse(localStorage.getItem(META_KEY)); } catch (e) { meta = null; }
   if (!meta || !meta.hash) meta = null;
   return meta;
@@ -126,17 +137,51 @@ window.PowerStore = (() => {
  function saveMeta() {
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {}
  }
+ // Beim Laden: Passt die gespeicherte Liste nicht zum gemerkten Stand, ist sie älter oder unvollständig. Was fehlt, wird
+ // vergessen statt als gelöscht vermerkt, und was anders ist, verliert gegen die anderen Geräte (Zeit -1).
+ function reconcile(state) {
+  if (!loadMeta()) return;
+  const entries = split(state);
+  let changed = false;
+  for (const key of Object.keys(meta.hash)) {
+   if (key in entries) continue;
+   delete meta.hash[key];
+   delete meta.stamp[key];
+   changed = true;
+  }
+  for (const [key, value] of Object.entries(entries)) {
+   const print = fingerprint(JSON.stringify(value));
+   // Unbekanntes ohne Löschvermerk ist neu und bekommt in track die aktuelle Zeit
+   if (meta.hash[key] === print || !(key in meta.hash || key in meta.tomb)) continue;
+   meta.hash[key] = print;
+   meta.stamp[key] = -1;
+   changed = true;
+  }
+  if (changed) saveMeta();
+ }
+ // Die App fängt mit den Beispieldaten an, weil es keine (lesbare) Liste gibt. Sie zählen weniger als alles andere (Zeit -1),
+ // und der alte gemerkte Stand gilt nicht mehr. Sonst sähe es so aus, als wäre die ganze Liste gelöscht worden.
+ function begin(state) {
+  if (isTest) return;
+  try {
+   const text = localStorage.getItem(STORAGE_KEY);
+   if (text) localStorage.setItem(BROKEN_KEY, text);
+  } catch (e) {}
+  metaLoaded = true;
+  meta = null;
+  track(state, Date.now(), false, -1);
+ }
  // Vergleicht den Zustand mit dem letzten bekannten Stand und vergibt Änderungszeiten.
  // auto = true: Die App hat es von selbst geändert. Ein bekannter Eintrag wird dann nur um 1 ms neuer statt „jetzt“.
  // Sonst würde ein Gerät, das tagelang zu war, beim Tageswechsel seinen alten Stand als neueste Änderung ausgeben.
  // Neue und verschwundene Einträge bekommen immer die aktuelle Zeit (sehr alte Löschvermerke fallen in merge weg).
  // Gibt true zurück, wenn sich etwas für die Synchronisation Relevantes geändert hat.
- function track(state, now = Date.now(), auto = false) {
+ function track(state, now = Date.now(), auto = false, firstStamp = 0) {
   const entries = split(state);
   if (!loadMeta()) {
    // Allererster Lauf: alles Bestehende gilt als „alt“ (Zeit 0). Wichtig fürs erste Verbinden.
    meta = { hash: {}, stamp: {}, tomb: {} };
-   for (const [key, value] of Object.entries(entries)) { meta.hash[key] = fingerprint(JSON.stringify(value)); meta.stamp[key] = 0; }
+   for (const [key, value] of Object.entries(entries)) { meta.hash[key] = fingerprint(JSON.stringify(value)); meta.stamp[key] = firstStamp; }
    saveMeta();
    return false;
   }
@@ -214,6 +259,36 @@ window.PowerStore = (() => {
   ]);
   return canon(a) === canon(b);
  }
+ // Führt zwei Stände zusammen, ohne dass etwas verschwindet: Was auf einer Seite noch da ist, bleibt, auch wenn die
+ // andere es gelöscht hat. Ist beides da, gilt `main`. Die Zeiten sind neuer als alle Löschvermerke, damit es überall so bleibt.
+ function keepAll(main, other) {
+  const out = { recs: {}, tomb: {} };
+  for (const key of new Set([...Object.keys(main.recs), ...Object.keys(other.recs), ...Object.keys(main.tomb), ...Object.keys(other.tomb)])) {
+   const rec = main.recs[key] || other.recs[key];
+   const tomb = Math.max(main.tomb[key] || 0, other.tomb[key] || 0);
+   if (!rec) { out.tomb[key] = tomb; continue; }
+   const rival = main.recs[key] && other.recs[key];
+   const beaten = tomb && tomb >= rec.t || rival && rival.t >= rec.t && JSON.stringify(rival.v) !== JSON.stringify(rec.v);
+   out.recs[key] = beaten ? { t: Math.max(tomb, rival ? rival.t : 0, rec.t) + 1, v: rec.v } : rec;
+  }
+  return out;
+ }
+ const openTasks = doc => Object.keys(doc.recs).filter(key => {
+  const task = key.startsWith('tasks:') && doc.recs[key].v;
+  return task && task.kind !== 'card' && !task.done;
+ });
+ // Würden auf dem Weg von `before` nach `after` auffällig viele offene To-Dos verschwinden (mindestens 5 und die Hälfte)?
+ // Gibt { lost, of } zurück oder null.
+ function bigLoss(before, after) {
+  const open = openTasks(before);
+  const lost = open.filter(key => !(key in after.recs)).length;
+  return lost >= 5 && lost * 2 >= open.length ? { lost, of: open.length } : null;
+ }
+ // Merkt sich den Stand vor adopt. Der Rückgabewert stellt ihn wieder her, falls die App die Liste nicht übernehmen konnte.
+ function mark() {
+  const before = JSON.stringify(meta);
+  return () => { meta = JSON.parse(before); saveMeta(); };
+ }
  // Übernimmt einen Stand als neuen Ausgangspunkt (nach einem Abgleich) und gibt die Liste zurück.
  function adopt(doc, local) {
   const entries = {};
@@ -233,17 +308,20 @@ window.PowerStore = (() => {
  function read() {
   try {
    const text = localStorage.getItem(STORAGE_KEY);
-   return text ? JSON.parse(text) : null;
+   const state = text ? JSON.parse(text) : null;
+   if (state && state.tasks && state.cats && !isTest) reconcile(state);
+   return state;
   } catch (e) { return null; }
  }
- // Speichert die Liste. Fehler (z. B. voller Speicher) werden still ignoriert.
+ // Speichert die Liste. Geht das nicht (z. B. voller Speicher), sagt die App Bescheid.
  // auto = true: von der App selbst geändert, nicht von Hand (siehe track).
  function write(state, auto = false) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { if (onWriteError) onWriteError(); }
   if (isTest) return;
   if (track(state, Date.now(), auto)) listeners.forEach(fn => { try { fn(); } catch (e) {} });
  }
  const onChange = fn => listeners.push(fn);
 
- return { isTest, read, write, onChange, docFrom, merge, sameDoc, adopt, split, join };
+ return { isTest, read, write, begin, onChange, docFrom, merge, keepAll, openTasks, bigLoss, sameDoc, mark, adopt, split, join,
+  set onWriteError(fn) { onWriteError = fn; } };
 })();

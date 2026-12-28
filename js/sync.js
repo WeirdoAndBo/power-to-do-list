@@ -12,6 +12,8 @@
      (Prüfsumme „sha“). Dann beginnt der Abgleich einfach von vorn.
    - Wann: beim Öffnen, ein paar Sekunden nach jeder Änderung, wenn das Gerät wieder online ist,
      beim Zurückkehren zur App und alle 90 Sekunden, solange die App sichtbar ist.
+   - Schutz: Würden durch einen Abgleich auf einmal sehr viele offene To-Dos verschwinden (PowerStore.bigLoss), egal ob hier
+     oder im Repo, hält er an und schreibt nichts, bis jemand im Popup der Synchronisation entschieden hat.
    - Ohne Verbindung (nichts eingerichtet) passiert hier gar nichts. Die App bleibt rein lokal.
 
    Was auf dem Gerät gespeichert wird (localStorage, Schlüssel CONFIG_KEY): Repo-Name, Token und
@@ -44,6 +46,8 @@ window.PowerSync = (() => {
  let again = false;         // während des Abgleichs kam eine Änderung dazu
  let timer = null;          // geplanter Abgleich
  let lastRun = 0;
+ let shownError = '';       // zuletzt unten gemeldeter Fehler, damit er nicht bei jedem Versuch wiederkommt
+ let loss = null;           // angehalten, weil zu viel verschwinden würde: { lost, of }
  // Für Tests austauschbar
  let fetchFn = (...args) => fetch(...args);
  let apiBase = API;
@@ -168,7 +172,9 @@ window.PowerSync = (() => {
  /* ---------- Abgleich ----------
    mode: undefined = normal zusammenführen
          'take'    = Liste aus dem Repo übernehmen (erstes Verbinden eines weiteren Geräts)
-         'join'    = zusammenführen, bei Gleichstand gewinnt das Repo (erstes Verbinden, „Beides behalten“) */
+         'join'    = zusammenführen, bei Gleichstand gewinnt das Repo (erstes Verbinden, „Beides behalten“)
+         'keep'    = nach dem Anhalten: alles behalten, was hier oder im Repo noch da ist
+         'drop'    = nach dem Anhalten: das Löschen ist gewollt */
  async function syncOnce(mode) {
   const cfg = config;
   const remote = await getFile(cfg);
@@ -182,8 +188,16 @@ window.PowerSync = (() => {
   let merged;
   if (!remoteDoc) merged = local;
   else if (mode === 'take') merged = remoteDoc;
-  else if (mode === 'join') merged = PowerStore.merge(older(local), remoteDoc);
-  else merged = PowerStore.merge(local, remoteDoc);
+  else if (mode === 'join') merged = PowerStore.keepAll(remoteDoc, older(local));
+  else if (mode === 'keep') {
+   const fuller = PowerStore.openTasks(local).length > PowerStore.openTasks(remoteDoc).length;
+   merged = fuller ? PowerStore.keepAll(local, remoteDoc) : PowerStore.keepAll(remoteDoc, local);
+  } else merged = PowerStore.merge(local, remoteDoc);
+  loss = null;
+  if (remoteDoc && mode !== 'take' && mode !== 'drop') {
+   loss = PowerStore.bigLoss(remoteDoc, merged) || PowerStore.bigLoss(local, merged);
+   if (loss) throw codeError('schwund');
+  }
   if (!remoteDoc || !PowerStore.sameDoc(merged, remoteDoc)) await putFile(cfg, await seal(merged, cfg), remote && remote.sha);
   await apply(merged, mode === 'take');
  }
@@ -203,8 +217,10 @@ window.PowerSync = (() => {
   const localNow = PowerStore.docFrom(current);
   const finalDoc = replace ? merged : PowerStore.merge(localNow, merged);
   if (!replace && !PowerStore.sameDoc(finalDoc, merged)) again = true;
+  const undoAdopt = PowerStore.mark();
   const next = PowerStore.adopt(finalDoc, current);
-  if (!sameEntries(next, current)) hooks.applyState(next);
+  // Scheitert das Übernehmen, muss auch der gemerkte Stand zurück. Sonst gälte alles Neue beim nächsten Mal als gelöscht.
+  try { if (!sameEntries(next, current)) hooks.applyState(next); } catch (e) { undoAdopt(); throw e; }
  }
  function sameEntries(a, b) {
   const canon = state => {
@@ -264,6 +280,7 @@ window.PowerSync = (() => {
    case 'passwort': return 'Das Passwort passt nicht zu den Daten im Repo.';
    case 'neuer': return 'Die Daten im Repo stammen aus einer neueren Version der App. Bitte die App neu laden.';
    case 'fremd': return `Im Repo liegt eine Datei „${FILE_PATH}“, die nicht von dieser App stammt.`;
+   case 'schwund': return `Abgleich angehalten: ${loss ? `${loss.lost} von ${loss.of}` : 'Viele'} offenen To-Dos würden verschwinden. Öffne im Menü ⋯ „Synchronisation“ und entscheide.`;
    case 'oeffentlich': return 'Dieses Repo ist öffentlich. Bitte nur ein privates Repo verwenden.';
    case 'keincrypto': return 'Verschlüsseln geht nur, wenn die App über https geöffnet ist.';
    default: return 'Der Abgleich hat nicht geklappt' + (error.message && error.message !== error.code ? `: ${error.message}` : '.');
@@ -274,11 +291,12 @@ window.PowerSync = (() => {
  };
  const ICON_CLOUD = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.2 4.4 4.4 0 0 0 7 18z"/></svg>';
  function setStatus(state, text = '') {
-  const wasError = status.state === 'fehler';
   status = { state, text };
   renderStatus();
   // Ein neuer Fehler wird einmal kurz unten gemeldet, danach nur noch im Symbol oben
-  if (state === 'fehler' && !wasError && hooks) hooks.toast(hooks.esc(text));
+  if (state === 'fehler' && shownError !== text && hooks) hooks.toast(hooks.esc(text));
+  if (state === 'fehler') shownError = text;
+  else if (state === 'ok') shownError = '';
  }
  function renderStatus() {
   const slot = document.getElementById('syncSlot');
@@ -358,6 +376,7 @@ window.PowerSync = (() => {
  }
  function disconnect() {
   config = null;
+  loss = null;
   saveConfig();
   clearTimeout(timer);
   status = { state: 'aus', text: '' };
@@ -394,15 +413,24 @@ window.PowerSync = (() => {
  }
 
  async function connectedDialog(errorText = '') {
-  const statusText = status.state === 'fehler' || status.state === 'offline' ? status.text : (status.state === 'laeuft' ? 'Wird gerade abgeglichen …' : lastSyncText());
+  const statusText = loss ? `Abgleich angehalten: ${loss.lost} von ${loss.of} offenen To-Dos würden verschwinden, hier oder im Repo.` : status.state === 'fehler' || status.state === 'offline' ? status.text : (status.state === 'laeuft' ? 'Wird gerade abgeglichen …' : lastSyncText());
   const hasBackup = (() => { try { return !!localStorage.getItem(BACKUP_KEY); } catch (e) { return false; } })();
   const r = await hooks.modal(`<h2>Synchronisation</h2>
    <p>Verbunden mit dem Repo <b>${hooks.esc(config.repo)}</b>.</p>
    <p class="${status.state === 'fehler' ? 'syncerr' : ''}" role="status">${hooks.esc(errorText || statusText)}</p>
+   ${loss ? `<p>Der Abgleich hat noch nichts gelöscht. So etwas passiert, wenn eine Liste leer oder beschädigt war, oder wenn du selbst viel gelöscht hast.</p>
+   <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('keep', 'Alles behalten', 'pri')}${hooks.buttonHtml('drop', 'Löschen ist gewollt', 'ghost danger')}</div>` : ''}
    ${field('token', 'Neuer Schlüssel (nur nötig, wenn der alte abgelaufen ist)', '', 'password', ' placeholder="github_pat_…"')}
    ${hasBackup ? `<p class="synchint">Die Liste, die vor dem Verbinden auf diesem Gerät war, ist noch aufgehoben.</p>
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('oldbackup', 'Alte Liste als Datei speichern')}</div>` : ''}
-   <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', 'pri')}</div>`);
+   <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', loss ? '' : 'pri')}</div>`);
+  if (r.v === 'keep' || r.v === 'drop') {
+   hooks.toast('Gleiche ab …');
+   if (running) await running; // sonst hängt sich die Entscheidung an einen Abgleich, der sie nicht kennt
+   const result = await run(r.v);
+   hooks.toast(result.ok ? (r.v === 'keep' ? 'Alles behalten und abgeglichen.' : 'Gelöscht und abgeglichen.') : hooks.esc(explain(result.error || {})));
+   return;
+  }
   // Ein neu eingetragener Schlüssel gilt auch, wenn das Overlay mit dem X schließt
   if (r.vals.token && (r.v === null || r.v === 'ok' || r.v === 'now')) {
    config.token = r.vals.token.trim();

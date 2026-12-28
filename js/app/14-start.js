@@ -59,18 +59,26 @@ armExitGuard();
 // und das Neuladen nach einem Update.
 const isBusy = () => !$('#modal').hidden || !!activeDrag || !!document.querySelector('.ctxmenu')
  || !!(document.activeElement && document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]'));
+let writeErrorShown = false;
+PowerStore.onWriteError = () => {
+ if (writeErrorShown) return;
+ writeErrorShown = true;
+ toast('Speichern ging nicht, der Speicher des Browsers ist wohl voll. Bitte im Menü unter „Datensicherung“ eine Sicherung speichern.', false, true);
+};
 PowerSync.init({
  format: FORMAT,
  getState: () => state,
  // Liste von einem anderen Gerät übernehmen
  applyState(next) {
   const before = state;
-  state = migrate(next);
-  resetBeforeBaseline(); // Was das andere Gerät geplant hat, gilt so (nur eigene Änderungen danach planen mit)
+  try {
+   state = migrate(next);
+   resetBeforeBaseline(); // Was das andere Gerät geplant hat, gilt so (nur eigene Änderungen danach planen mit)
+   startNewDayIfNeeded(before);
+   save(true);
+  } catch (e) { state = before; throw e; } // nicht übernehmbar: alles bleibt, wie es war (siehe apply in js/sync.js)
   undoSnapshot = null; // „Rückgängig“ würde sonst die Änderungen vom anderen Gerät zurückdrehen
   if ($('#undo')) $('#toast').hidden = true;
-  startNewDayIfNeeded(before);
-  save(true);
   renderInBackground();
  },
  isBusy, modal, buttonHtml, esc, exportData,
