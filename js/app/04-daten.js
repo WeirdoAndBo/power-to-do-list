@@ -511,6 +511,12 @@ function dropSpots(id, cardId, aboveId) {
  if (split >= 0) here.push(up[split].node.ser ? chain(up[split]) : beside(up[split].node, up[split].level));
  up.slice(split + 1).forEach(({ node, i, level }) => { if (node.par && i === node.par.length - 1) here.push({ ...beside(node, level), side: 'after' }); });
  down.slice(split + 1).forEach(({ node, i, level }) => { if (node.par && i === 0) here.push({ ...beside(node, level), side: 'before' }); });
+ // Ist das Gezogene selbst ein Zweig aus einem To-Do, bleibt es über und unter den anderen Zweigen ein Zweig, auch wenn nur
+ // noch einer da ist (ohne das Gezogene ist das dann keine Verzweigung mehr)
+ const siblings = branchSiblings(task);
+ if (cardOf(task) === card && siblings.list.length && (above === siblings.list.at(-1) || below === siblings.list[0])) {
+  here.push({ level: siblings.level, art: 'zweig', needs: own.filter(x => open.some(t => t.id === x)), nexts: ids(chainNexts(task).filter(t => !t.done)), ...place });
+ }
  const left = up.filter(step => step.node.ser).map(chain);
  if (up.length) left.push({ level: -1, art: 'frei', needs: [], nexts: [], after: lastOf(root.par[up[0].i]).id, before: '' });
  // Neuer Zweig: neben dem Glied darunter, wenn die Lücke in einer Kette liegt, sonst neben dem Ende darüber bzw. Anfang darunter
@@ -526,6 +532,20 @@ function dropSpots(id, cardId, aboveId) {
  if (!right && above && up.length === 1) right = { level: 1, art: 'kette', needs: [above.id], nexts: [], ...place };
  else if (!right && !above && down.length === 1) right = { level: 1, art: 'kette', needs: [], nexts: [below.id], ...place };
  return { here, left, right };
+}
+// Ist task ein Zweig für sich (nur dieses eine To-Do)? Dann list = die To-Dos der Zweige daneben, von oben nach unten
+function branchSiblings(task) {
+ const open = openTodosOf(cardOf(task));
+ const leaves = node => node.item ? [node.item] : (node.par || node.ser || []).flatMap(leaves);
+ const find = (node, level) => {
+  for (const part of node.par || node.ser || []) {
+   if (part.item === task) return { level, list: node.par && level > 0 ? leaves(node).filter(t => t !== task) : [] };
+   const hit = find(part, node.ser && part.par ? level + 1 : level);
+   if (hit) return hit;
+  }
+  return null;
+ };
+ return find(orderTree(open, t => open.filter(o => t.needs.includes(o.id))), 0) || { level: 0, list: [] };
 }
 // Ebene (Einrückung), auf der ein To-Do auf seiner Karte steht, und ob es dort Anfang und / oder Ende seiner Kette ist
 function chainPlace(task) {

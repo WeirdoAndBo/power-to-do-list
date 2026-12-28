@@ -956,7 +956,8 @@ function dropPreview(id, t, color, collapse) {
 // Wohin das gezogene To-Do id auf einer Karte käme: items = ihre Zeilen (ohne das Gezogene), phBox = Lage der Vorschau-Zeile
 // (falls schon eine da ist), move = Bewegung zur Seite (dropLevel), target = bisheriges Ziel, y = Höhe des Zeigers.
 // Ergebnis: { cardId, kind, ref } für placeTodo, dazu refId, side und art für Hinweis und Linie, key = erkennt dasselbe Ziel
-// wieder, spot = die Stelle in der Höhe: { el = ID der Zeile, side, dock = auf der Zeile, above = To-Do über der Lücke }
+// wieder, spot = die Stelle in der Höhe: { el = ID der Zeile, side, dock = auf der Zeile, above = To-Do über der Lücke,
+// over / under = dasselbe für die Lücke über bzw. unter der Zeile }
 function todoDropAt(id, cardId, items, phBox, move, target, y) {
  const result = (kind, ref, refId, side, art, spot) =>
   ({ cardId, kind, ref, refId, side, art, spot, key: [cardId, kind, refId, side, art, JSON.stringify(ref)].join('|') });
@@ -972,7 +973,8 @@ function todoDropAt(id, cardId, items, phBox, move, target, y) {
   const at = chainPlace(getTask(spot.el));
   if (steps > 0 ? wanted <= at.level : steps < 0 ? wanted >= at.level : true) {
    const side = at.first === at.last ? spot.side : at.first ? 'before' : 'after';
-   return result(side, spot.el, spot.el, side, 'kette', spot);
+   // Die Stelle gilt so, wie die Vorschau sie zeigt: Rückt man danach zur Seite, geht es dort weiter
+   return result(side, spot.el, spot.el, side, 'kette', { ...spot, side, above: side === 'before' ? spot.over : spot.under });
   }
  }
  // An seinem alten Platz, nicht zur Seite bewegt: bleibt, wie es ist
@@ -1002,11 +1004,15 @@ function dropSpotAt(id, items, y) {
   || boxes.reduce((best, cur) => Math.abs(y - (cur[1].top + cur[1].height / 2)) < Math.abs(y - (best[1].top + best[1].height / 2)) ? cur : best);
  const side = y < box.top + box.height / 2 ? 'before' : 'after';
  const edge = Math.min(GAP_EDGE, box.height / 4);
- let above = getTask((side === 'after' ? el : items[items.indexOf(el) - 1])?.dataset.id);
- // Hängt an der oberen Zeile etwas Eingeklapptes, kommt es darunter, nicht mitten hinein
  const shown = new Set(items.map(x => x.dataset.id));
- if (above && chainNexts(above).some(t => !t.done && t.id !== id && !shown.has(t.id))) above = chainGroup(above).filter(t => t.id !== id).at(-1);
- return { el: el.dataset.id, side, dock: y > box.top + edge && y < box.bottom - edge, above: above?.id || '' };
+ const aboveOf = row => {
+  const above = getTask(row?.dataset.id);
+  // Hängt an der oberen Zeile etwas Eingeklapptes, kommt es darunter, nicht mitten hinein
+  if (above && chainNexts(above).some(t => !t.done && t.id !== id && !shown.has(t.id))) return chainGroup(above).filter(t => t.id !== id).at(-1).id;
+  return above?.id || '';
+ };
+ const over = aboveOf(items[items.indexOf(el) - 1]), under = aboveOf(el);
+ return { el: el.dataset.id, side, dock: y > box.top + edge && y < box.bottom - edge, above: side === 'after' ? under : over, over, under };
 }
 // Ein To-Do verlässt seine Karte zur Seite erst nach CARD_HOLD px: Seitwärts wählt man ja die Kette. Bis dahin zählt der
 // Zeiger wie am Rand der Karte. Aus demselben Grund blättert es am Bildschirmrand später um als bei Karten.
