@@ -1,2 +1,0 @@
-stufe: fix
-- **Zweige über dem ersten To-Do ziehen, ab {version}**: Ziehst du ein To-Do über das erste einer Kette und dann nach rechts, wird es jetzt zuverlässig ein eigener Zweig, der auf nichts wartet. Vorher landete es manchmal darunter. So baust du zum Beispiel „Pappe raussuchen“ und „Buchdeckel bauen“ als eigenen Zweig neben „Coverpapier wählen“. Und von zwei Zweigen kannst du einen gerade ganz über oder unter den anderen ziehen, um sie zu vertauschen, ohne dass er seine Verbindung verliert.
