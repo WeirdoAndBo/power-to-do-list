@@ -112,7 +112,7 @@
 /* Notiz als Text statt Textfeld, solange man nicht schreibt: mit Links überall, sonst am Handy (noteAsText in 01) */
 .notebox{display:contents}
 .notebox.shown>textarea,.notebox:not(.shown)>.noteview{display:none}
-.notebox>.noteview{resize:none;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow-y:auto;cursor:text;touch-action:manipulation}
+.notebox>.noteview{display:block;resize:none;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow-y:auto;cursor:text;touch-action:manipulation}
 /* Doppelt tippen bearbeitet, der Browser soll dabei nicht zoomen */
 [data-act=rename],[data-act=lren],[data-act=hren],[data-act=dren],.colhead,.cathead,.catbar{touch-action:manipulation}
 .titem{position:relative;transition:opacity .25s}

@@ -64,10 +64,10 @@ test('Weblinks in Notizen: ein Tipp öffnet, Doppeltipp bearbeitet (Fokus und Ei
   const zu = el => win.getComputedStyle(el).display === 'none';
   expect(zu(feld) && !zu(ansicht()), 'Notiz mit Link wird nicht mit Link gezeigt: ' + wo);
   auf.length = 0;
-  await click(ansicht().querySelector('a'));
+  await click(ansicht().box.querySelector('a'));
   await sleep(500);
   expect(auf.join() === 'https://ikea.de/' && zu(feld), `Ein Tipp öffnet nicht: ${auf} (${wo})`);
-  await dblclick(ansicht().querySelector('a'));
+  await dblclick(ansicht().box.querySelector('a'));
   await sleep(500);
   expect(auf.length === 1 && !zu(feld) && doc.activeElement === feld, 'Doppeltipp bearbeitet die Notiz nicht: ' + wo);
   expect(feld.value.trim() === 'Siehe ikea.de\nZeile 2', 'Notiz steht nicht ganz im Feld: ' + feld.value);

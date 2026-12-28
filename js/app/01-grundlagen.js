@@ -141,7 +141,26 @@ const hasLink = text => linkText(text) !== esc(text);
 // In den Einstellungen (.ovnote) bleibt das Textfeld. Bedienung in 13-ereignisse.js (editNote, showNoteLinks).
 const noteAsText = (text, cls) => hasLink(text) || !!text.trim() && !/\bovnote\b/.test(cls) && (isNarrow() || isTouch());
 const noteFieldHtml = (field, cls, text, wholeLinks = false) => `<div class="notebox${noteAsText(text, cls) ? ' shown' : ''}">${field}`
- + `<div class="${cls} noteview" tabindex="0" role="group" aria-label="Notiz, Enter bearbeitet">${linkText(text, wholeLinks)}</div></div>`;
+ + `<note-text class="${cls} noteview" tabindex="0" role="group" aria-label="Notiz, Enter bearbeitet">${linkText(text, wholeLinks)}</note-text></div>`;
+// <note-text> zeigt seinen Inhalt in einem abgetrennten Bereich (Shadow DOM). „Alles auswählen“ endet in Chrome an dessen
+// Grenze und meint so nur die Notiz. Sonst wäre es die ganze Seite, und der Griff stünde ganz oben am Bildschirm.
+// Regeln aus css/ gelten darin nicht, nur was sich vererbt, darum steht das Aussehen der Links noch einmal hier (wie .weblink).
+const NOTE_TEXT_CSS = `a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer;-webkit-tap-highlight-color:transparent}
+ a:focus-visible{outline:3px solid color-mix(in srgb,var(--c,#5b8def) 70%,transparent);outline-offset:2px;border-radius:12px}
+ @media(hover:hover) and (pointer:fine){a:hover{text-decoration-thickness:2px}}`;
+customElements.define('note-text', class extends HTMLElement {
+ connectedCallback() {
+  if (!this.shadowRoot) this.setHtml(this.innerHTML);
+ }
+ setHtml(html) {
+  const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${NOTE_TEXT_CSS}</style><span>${html}</span>`;
+  this.replaceChildren();
+ }
+ get box() { return this.shadowRoot.querySelector('span'); }  // Text und Links
+});
+// Worauf wirklich getippt wurde, auch innerhalb von <note-text> (event.target ist dort nur das Element selbst)
+const tappedEl = event => event.composedPath()[0] || event.target;
 // uid = neue zufällige ID, z. B. „k3j9x0a“
 const uid = () => Math.random().toString(36).slice(2, 9);
 // pluralS(3) = 's', pluralS(1) = '' – für „1 Vorher-To-Do“ / „3 Vorher-To-Dos“

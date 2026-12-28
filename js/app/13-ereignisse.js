@@ -95,10 +95,10 @@ const LINK_EDITABLE = '[data-act=rename], [data-act=lren], [data-act=hren], [dat
 let linkTap = null;  // { place, timer } nach dem ersten Tipp auf einen Link
 const openLink = url => window.open(url, '_blank', 'noopener,noreferrer');
 document.addEventListener('click', event => {
- const link = event.target.closest?.('a.weblink');
+ const link = tappedEl(event).closest?.('a.weblink');
  if (!link) return;
  if (Date.now() < ignoreClicksUntil) { event.preventDefault(); event.stopImmediatePropagation(); return; }
- const place = link.closest(LINK_EDITABLE);
+ const place = link.closest(LINK_EDITABLE) || link.getRootNode().host;
  if (!place || event.ctrlKey || event.metaKey || event.shiftKey) { event.stopImmediatePropagation(); return; }
  event.preventDefault();
  const second = linkTap && linkTap.place === place;
@@ -125,17 +125,27 @@ function editNote(view, at) {
 }
 // Welches Zeichen der Notiz unter dem Finger liegt. Unbekannt, wenn Adressen gekürzt dastehen.
 function noteCharAt(view, event) {
- if (view.textContent !== view.parentElement.querySelector('textarea').value) return undefined;
- const pos = document.caretPositionFromPoint?.(event.clientX, event.clientY);
- const hit = pos ? { node: pos.offsetNode, offset: pos.offset } : (range => range && { node: range.startContainer, offset: range.startOffset })(document.caretRangeFromPoint?.(event.clientX, event.clientY));
- if (!hit || !view.contains(hit.node)) return undefined;
+ const box = view.box;
+ if (box.textContent !== view.parentElement.querySelector('textarea').value) return undefined;
+ const x = event.clientX, y = event.clientY;
+ const pos = document.caretPositionFromPoint?.(x, y, { shadowRoots: [view.shadowRoot] });
+ const range = !pos && document.caretRangeFromPoint?.(x, y);
+ const [node, offset] = pos ? [pos.offsetNode, pos.offset] : range ? [range.startContainer, range.startOffset] : [];
+ if (!node || !box.contains(node)) return undefined;
  const before = document.createRange();
- before.setStart(view, 0);
- before.setEnd(hit.node, hit.offset);
+ before.setStart(box, 0);
+ before.setEnd(node, offset);
  return before.toString().length;
 }
 // Langtipp auf die Notiz markiert Text zum Kopieren. Weder das Loslassen noch der Tipp, der die Markierung aufhebt, bearbeitet.
-const noteSelected = view => { const sel = getSelection(); return !sel.isCollapsed && view.contains(sel.anchorNode); };
+// Eine Auswahl im Shadow DOM verrät Chrome nur dem Shadow Root, Safari über getComposedRanges, Firefox wie sonst auch.
+function noteSelected(view) {
+ const root = view.shadowRoot;
+ const sel = root.getSelection?.() || getSelection();
+ const range = !root.getSelection && sel.getComposedRanges?.({ shadowRoots: [root] })[0];
+ if (range) return !range.collapsed && root.contains(range.startContainer);
+ return !sel.isCollapsed && root.contains(sel.anchorNode);
+}
 let noteWasSelected = false;
 let notePressAt = 0;  // Finger seit wann auf der Notiz, 0 = Maus
 function rememberNoteSelection(event) {
@@ -145,7 +155,7 @@ function rememberNoteSelection(event) {
 }
 document.addEventListener('click', event => {
  const view = event.target.closest?.('.noteview');
- if (!view || event.target.closest('a') || notizLateTap) return;
+ if (!view || tappedEl(event).closest('a') || notizLateTap) return;
  const held = notePressAt && Date.now() - notePressAt >= LONG_PRESS_MS;
  notePressAt = 0;
  if (held || noteWasSelected || noteSelected(view)) return;
@@ -158,11 +168,11 @@ document.addEventListener('focusout', event => {
  if (box) setTimeout(() => { if (document.activeElement !== field) showNoteLinks(box, field.value); }, 300);
 });
 function showNoteLinks(box, text) {
- box.querySelector('.noteview').innerHTML = linkText(text, !!box.closest('.npanel'));
+ box.querySelector('.noteview').setHtml(linkText(text, !!box.closest('.npanel')));
  box.classList.toggle('shown', noteAsText(text, box.querySelector('textarea').className));
 }
 function noteViewKeys(event) {
- if (event.key !== 'Enter' || !event.target.matches?.('.noteview')) return;
+ if (event.key !== 'Enter' || !tappedEl(event).matches?.('.noteview')) return;
  event.preventDefault();
  event.stopImmediatePropagation();
  editNote(event.target);
@@ -822,7 +832,7 @@ function shortcutKeys(event) {
  if (!$('#modal').hidden || event.defaultPrevented || document.querySelector('.ctxmenu')) return;
  const target = event.target;
  if (target.matches && target.matches('input, textarea, select, [contenteditable="true"]')) return;
- if (event.key === 'Enter' && target.closest?.('a.weblink')) return;  // öffnet den Link
+ if (event.key === 'Enter' && tappedEl(event).closest?.('a.weblink')) return;  // öffnet den Link
  const mod = event.ctrlKey || event.metaKey;
  if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
   if (undoSnapshot) { event.preventDefault(); undoLast(); }
