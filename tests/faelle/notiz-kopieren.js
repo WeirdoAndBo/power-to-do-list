@@ -25,9 +25,12 @@ test('Handy: Notiz lässt sich markieren, ohne sie zu bearbeiten (Notizpanel und
     await finger('lang');
     await click(text);
     expect(doc.activeElement !== feld, `Loslassen nach dem Langtipp bearbeitet (${was})`);
-    const auswahl = win.getSelection();
-    auswahl.selectAllChildren(text);
+    const auswahl = text.shadowRoot.getSelection ? text.shadowRoot.getSelection() : win.getSelection();
+    auswahl.selectAllChildren(text.box);
     expect(auswahl.toString().includes('Zweite Zeile'), `Markierter Text fehlt (${was})`);
+    // „Alles auswählen“ meint nur die Notiz, sonst steht der Griff am Anfang ganz oben auf der Seite
+    doc.execCommand('selectAll');
+    expect(auswahl.toString().trim() === text.box.textContent && text.shadowRoot.contains(auswahl.anchorNode) && text.shadowRoot.contains(auswahl.focusNode), `„Alles auswählen“ bleibt nicht in der Notiz (${was})`);
     await finger('kurz');
     auswahl.removeAllRanges();
     await click(text);
@@ -57,8 +60,8 @@ test('Handy: Tipp in die Notiz setzt den Cursor dorthin, leere Notiz bleibt ein 
   await sleep(500);
   const text = $('#npanel .noteview'), feld = $('#npanel textarea');
   const stelle = doc.createRange();
-  stelle.setStart(text.firstChild, 14);
-  stelle.setEnd(text.firstChild, 15);
+  stelle.setStart(text.box.firstChild, 14);
+  stelle.setEnd(text.box.firstChild, 15);
   const r = stelle.getBoundingClientRect();
   text.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 1, clientY: (r.top + r.bottom) / 2 }));
   expect(doc.activeElement === feld && feld.selectionStart === 14 && feld.selectionEnd === 14, `Cursor steht bei ${feld.selectionStart} statt 14`);

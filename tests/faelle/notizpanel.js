@@ -21,7 +21,7 @@ test('Notizpanel: ein Tipp zeigt die Notiz ohne Cursor, noch ein Tipp oder daneb
     expect(!panelOffen(), `Panel ist schon vor dem Tipp offen (${wo})`);
     await plusLinien(text());
     expect(panelOffen() && $$('.eline').length === 3, `Panel und Linien erscheinen nicht zusammen (${wo})`);
-    expect($('#npanel .noteview').textContent.includes('Erst Stichpunkte') && $('#npanel a.weblink'), `Notiz mit Link steht nicht im Panel (${wo})`);
+    expect($('#npanel .noteview').box.textContent.includes('Erst Stichpunkte') && $('#npanel .noteview').box.querySelector('a.weblink'), `Notiz mit Link steht nicht im Panel (${wo})`);
     expect(!$('#npanel').contains(doc.activeElement), `Der Cursor steht nach einem Tipp in der Notiz (${wo})`);
     win.eval('renderInBackground()');
     await sleep(50);
@@ -235,7 +235,7 @@ test('Notizpanel zeigt Weblinks ganz, auf der Karte bleiben sie gekürzt', async
  win.eval(`getTask('b').t = 'Lesen ${link}'; getTask('b').note = 'Siehe ${link}'; save(); render()`);
  expect(titleOf('b').querySelector('a').textContent.endsWith('…'), 'Link auf der Karte ist nicht mehr gekürzt');
  await plusLinien(titleOf('b').closest('.ttext'));
- const a = () => $('#npanel .noteview a');
+ const a = () => $('#npanel .noteview').box.querySelector('a');
  const ganz = () => a().textContent === link && a().href === link && $('#npanel .noteview').scrollWidth <= $('#npanel .noteview').clientWidth;
  expect(ganz(), 'Link steht nicht ganz im Panel: ' + a()?.textContent);
  // Nach dem Schreiben genauso
