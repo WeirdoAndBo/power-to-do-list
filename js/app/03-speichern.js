@@ -84,7 +84,9 @@ function load() {
    return migrated;
   }
  } catch (e) {}
- return migrate(seed());
+ const fresh = migrate(seed());
+ PowerStore.begin(fresh); // eine unlesbare Liste aufheben, und nichts davon gilt als gelöscht
+ return fresh;
 }
 // Regel „Wird ein To-Do geplant, kommt alles mit, was davor erledigt werden muss“ gilt auch, wenn
 // das Davor erst nachträglich dazukommt (davor eingefügt, hingezogen, verknüpft, auf einem anderen Gerät ergänzt).
