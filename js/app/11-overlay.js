@@ -293,9 +293,8 @@ function applyRep(task, vals) {
  // Neu wiederkehrend kommt es erst einmal nach „Regelmäßig“ (frei fällt weg), außer es steht mit anderen auf einer
  // Karte (keepOnCard)
  if (!old || !next) delete task.frei;
- if (!next) { delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repMoved; delete task.repOrder; delete task.repExtra; return; }
+ if (!next) { delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repOrder; delete task.repExtra; return; }
  task.rep = next;
- delete task.repMoved;   // ausgefallene Tage bleiben aus, stehen aber wieder blass zum Einschalten da
  delete task.repAuto;   // neu eingestellt: heute darf es (wieder) von selbst in den Tagesplan
 }
 const repValueText = rep => rep ? repText(rep) : 'Nie';
@@ -1262,7 +1261,7 @@ function copyCardsInto(fromBereichId, kategorieId, toBereichId, toKategorieId) {
   c.id = newIds.get(t.id);
   c.needs = t.needs.filter(x => newIds.has(x)).map(x => newIds.get(x));
   c.soft = [];
-  delete c.today; delete c.todayOrder; delete c.todayBy; delete c.todayDay; delete c.repOrder; delete c.repExtra; delete c.repSkip; delete c.repMoved;
+  delete c.today; delete c.todayOrder; delete c.todayBy; delete c.todayDay; delete c.repOrder; delete c.repExtra; delete c.repSkip;
   c.created = Date.now();
   if (Array.isArray(c.list)) c.list = c.list.map(item => ({ ...item, id: uid() }));
   if (isCard(t)) { c.cat = toBereichId; c.area = toKategorieId; }

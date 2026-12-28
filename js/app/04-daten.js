@@ -629,7 +629,7 @@ function todoToNewCard(id, { cat, area, bl }, order) {
 /* Kopf einer Karte aus- und einschalten. Aus: Die To-Dos bleiben zusammen auf der Karte. Name, Notiz und alles, was am Kopf
    eingestellt war (Wiederholung, Datum, Markierungen …), ruht in card.kopfAus und gilt wieder, sobald der Kopf an ist.
    Geplante To-Dos bleiben im Tagesplan, jetzt jedes für sich. */
-const HEAD_FIELDS = ['t', 'closed', 'bibliothek', 'sortierung', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repMoved', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
+const HEAD_FIELDS = ['t', 'closed', 'bibliothek', 'sortierung', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
 function headOff(card) {
  if (!isTheme(card)) return;
  const todos = todosOf(card);
@@ -1106,7 +1106,7 @@ function putInSection(task, day, head) {
  if (!isRepeating(task)) return;
  const order = head.order + 0.5;
  if (task.today && !task.done && shownDayOf(task) === day) placeInDay(task, order);
- else if (day >= todayKey() && isRepDay(task, day) && !isRepMoved(task, day)) task.repOrder = { ...task.repOrder, [day]: order };
+ else if (day >= todayKey() && isRepDay(task, day) && !isRepSkipped(task, day)) task.repOrder = { ...task.repOrder, [day]: order };
 }
 // Sets an allen Tagen des Planungszeitraums einsetzen bzw. wegnehmen (Set aus, Wochentag aus). Läuft mit
 // applyRepeats (Start, neuer Tag, Einstellungen) und nach jeder Änderung an einem Set. true = etwas geändert.
