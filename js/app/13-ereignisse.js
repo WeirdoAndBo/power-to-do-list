@@ -223,7 +223,7 @@ function toggleRepeatDay(task, day) {
  setRepeatDay(task, day, on);
  save();
  render(true);  // Tagesauswahl bleibt offen
- toast(on ? `${dayLabel(day)} eingeplant. Die Wiederholung bleibt, wie sie ist.` : `${dayLabel(day)} ausgelassen. Danach geht es weiter wie eingestellt.`, true);
+ toast(on ? `${dayLabel(day)} eingeplant. Die Wiederholung bleibt, wie sie ist.` : `${dayLabel(day)} ausgelassen. Danach geht es weiter wie eingestellt.`, true, !on);  // beim Ausschalten auch am Handy, dort steht es sonst nirgends mehr
 }
 function toggleToday(id, button, day) {
  const task = getTask(id);

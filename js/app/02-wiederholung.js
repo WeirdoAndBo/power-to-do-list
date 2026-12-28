@@ -68,10 +68,10 @@ function nextDueAfter(rep, key) {
                    von selbst in den Tagesplan und steht vorher als kommende Wiederholung im Mehrtagesplan.
                    Vergangene Tage fallen wieder heraus.
    task.repSkip  = fällige Tage, an denen es diesmal ausfällt: Es kommt nicht in den Tagesplan und wird nicht wieder
-                   offen. Vergangene Tage bleiben noch REP_LOOKBACK Tage stehen, sonst gälte es nachträglich als fällig.
-   task.repMoved = die Tage aus repSkip, von denen es weggezogen wurde. Dort steht es nicht mehr. Nur
-                   ausgeschaltete Tage zeigen im Mehrtagesplan weiter eine blasse Karte zum Wiedereinschalten.
-   Alle drei ändert nur setRepeatDay. */
+                   offen, auch im Mehrtagesplan steht es dort nicht. Wieder einschalten geht über die Tagesauswahl am
+                   Planungsschalter. Vergangene Tage bleiben noch REP_LOOKBACK Tage stehen, sonst gälte es nachträglich
+                   als fällig.
+   Beide ändert nur setRepeatDay. */
 const REP_LOOKBACK = 21;
 function repExtraOf(task) {
  if (!Array.isArray(task.repExtra) || !validRep(task.rep)) return [];
@@ -80,7 +80,6 @@ function repExtraOf(task) {
 // Ist das To-Do an diesem Tag dran: laut Wiederholung oder zusätzlich von Hand eingeplant? (auch, wenn es ausfällt)
 const isRepDay = (task, key) => isDueOn(task.rep, key) || repExtraOf(task).includes(key);
 const isRepSkipped = (task, key) => (task.repSkip || []).includes(key);
-const isRepMoved = (task, key) => isRepSkipped(task, key) && (task.repMoved || []).includes(key);
 // Nächster Tag nach key, an dem es wieder dran ist (Wiederholung oder zusätzlich eingeplant); null = keiner mehr
 function nextRepDayAfter(task, key) {
  let next = nextDueAfter(task.rep, key);
@@ -108,13 +107,12 @@ function setDayInList(task, field, day, on) {
 const isPlannedOn = (task, day) => !!task.today && shownDayOf(task) === day && (day === todayKey() || !task.done);
 const isRepeatOn = (task, day) => isPlannedOn(task, day)
  || (day > todayKey() && isRepDay(task, day) && !isRepSkipped(task, day));
-// Wiederholtes To-Do an einem einzelnen Tag nach heute ein- oder ausschalten. moved = es wurde von dort weggezogen.
-function setRepeatDay(task, day, on, moved = false) {
+// Wiederholtes To-Do an einem einzelnen Tag nach heute ein- oder ausschalten
+function setRepeatDay(task, day, on) {
  if (!on && isPlannedOn(task, day)) setToday(task.id, false);
  const due = isDueOn(task.rep, day);
  setDayInList(task, 'repExtra', day, on && !due);
  setDayInList(task, 'repSkip', day, !on && due);
- setDayInList(task, 'repMoved', day, !on && due && moved);
  if (on) (cardOf(task) || task).backlog = task.backlog = false;
 }
 // Kommt es heute von Hand in den Tagesplan und steht dort schon für einen späteren Tag, bleibt es an dem Tag eingeplant
@@ -132,7 +130,7 @@ function moveRepeatDay(task, from, to) {
   if (canReopenRepeatToday(task)) setRepeatOpenToday(task, true);
   setToday(task.id, true, todayKey());
  }
- setRepeatDay(task, from, false, true);
+ setRepeatDay(task, from, false);
 }
 // Für heute von Hand eingeplant, obwohl es heute nicht dran ist und seit seinem letzten Tag abgehakt auf den nächsten
 // wartet: Heute ist es dann zusätzlich dran, also wieder offen (wie an einem fälligen Tag). Wer es wieder aus dem
@@ -190,11 +188,12 @@ function applyRepeats() {
    task.doneAt = null;
    changed = true;
   }
-  ['repSkip', 'repMoved'].forEach(field => {
-   if (!Array.isArray(task[field])) return;
-   const keep = task[field].filter(day => DAY_KEY_PATTERN.test(day) && day > addDaysToKey(today, -REP_LOOKBACK));
-   if (keep.length !== task[field].length) { changed = true; if (keep.length) task[field] = keep; else delete task[field]; }
-  });
+  if (Array.isArray(task.repSkip)) {
+   const keep = task.repSkip.filter(day => DAY_KEY_PATTERN.test(day) && day > addDaysToKey(today, -REP_LOOKBACK));
+   if (keep.length !== task.repSkip.length) { changed = true; if (keep.length) task.repSkip = keep; else delete task.repSkip; }
+  }
+  // Feld aus früheren Versionen, wird nicht mehr gebraucht
+  if (task.repMoved !== undefined) { delete task.repMoved; changed = true; }
   if (task.repExtra !== undefined) {
    const keep = Array.isArray(task.repExtra) ? task.repExtra.filter(day => DAY_KEY_PATTERN.test(day) && day >= today) : [];
    if (keep.length !== (Array.isArray(task.repExtra) ? task.repExtra.length : -1)) { changed = true; if (keep.length) task.repExtra = keep; else delete task.repExtra; }
@@ -271,7 +270,7 @@ function setDue(task, key) {
  if (!old || !next) delete task.frei;
  if (next) {
   task.due = next;
-  delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repMoved; delete task.repOrder; delete task.repExtra;
+  delete task.rep; delete task.repDone; delete task.repAuto; delete task.repSkip; delete task.repOrder; delete task.repExtra;
  } else delete task.due;
  return true;
 }

@@ -30,8 +30,8 @@ test('Wiederholung verschieben: morgen aus- und übermorgen einschalten, Auswahl
  expect($('.ctxmenu') && an() === '', 'Tagesauswahl ist zu oder zeigt morgen noch an: ' + an());
  await click(`.ctxmenu .dpick[data-day="${uebermorgen}"]`);
  expect(an() === uebermorgen, 'Übermorgen ist nicht eingeschaltet: ' + an());
- expect(kommt(morgen).classList.contains('rskip'), 'Ausgeschalteter Tag steht nicht blass da');
- expect(kommt(uebermorgen) && !kommt(uebermorgen).classList.contains('rskip'), 'Übermorgen steht es nicht im Tagesplan');
+ expect(!kommt(morgen), 'Am ausgeschalteten Tag steht es noch im Tagesplan');
+ expect(kommt(uebermorgen), 'Übermorgen steht es nicht im Tagesplan');
  expect(JSON.stringify(g8().rep) === rep, 'Die Wiederholung hat sich verändert');
  expect(win.eval(`nextRepDayAfter(getTask('g8'), ${JSON.stringify(uebermorgen)})`) === verschiebeTag(8), 'Danach geht es nicht wie eingestellt weiter');
  await freshApp();
@@ -75,14 +75,14 @@ test('Wiederholung verschieben: Karte von heute auf morgen und weiter ziehen, si
 });
 test('Wiederholung verschieben: am ausgelassenen Tag bleibt es abgehakt, am neuen Tag kommt es', async () => {
  // Gestern fällig gewesen, vorher auf vor drei Tagen vorgezogen und dort erledigt: heute nicht wieder offen
- await verschiebeApp(-1, t => Object.assign(t, { repSkip: [verschiebeTag(-1)], repMoved: [verschiebeTag(-1)], repDone: verschiebeTag(-3) }));
+ await verschiebeApp(-1, t => Object.assign(t, { repSkip: [verschiebeTag(-1)], repDone: verschiebeTag(-3) }));
  expect(g8().done && !g8().today, 'Nach einem ausgelassenen Tag ist es wieder offen');
  expect((g8().repSkip || []).length === 1, 'Der ausgelassene Tag wird zu früh vergessen');
  // Heute fällig, auf morgen verschoben
- await verschiebeApp(0, t => Object.assign(t, { repSkip: [verschiebeTag(0)], repMoved: [verschiebeTag(0)], repExtra: [verschiebeTag(1)] }));
+ await verschiebeApp(0, t => Object.assign(t, { repSkip: [verschiebeTag(0)], repExtra: [verschiebeTag(1)] }));
  expect(g8().done && !g8().today && kommt(verschiebeTag(1)), 'Verschoben kommt es trotzdem heute');
  // Gestern fällig, auf heute verschoben
- await verschiebeApp(-1, t => Object.assign(t, { repSkip: [verschiebeTag(-1)], repMoved: [verschiebeTag(-1)], repExtra: [verschiebeTag(0)] }));
+ await verschiebeApp(-1, t => Object.assign(t, { repSkip: [verschiebeTag(-1)], repExtra: [verschiebeTag(0)] }));
  expect(!g8().done && g8().today && g8().todayDay === verschiebeTag(0), 'Am neuen Tag kommt es nicht in den Tagesplan');
  await freshApp();
 });

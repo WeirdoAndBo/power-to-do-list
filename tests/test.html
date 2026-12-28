@@ -3731,10 +3731,10 @@ test('1.12.0: Mehrtagesplanung: spätere Tage gestrichelt, Wiederholungen mit Sc
  await click(prev.querySelector('[data-act="repskip"]'));
  await click(`.ctxmenu .dpick[data-day="${day}"]`);
  expect((saved().tasks.g8.repSkip || []).includes(day), 'Ausschalten merkt sich den Tag nicht');
- const again = $(`#daylist .dcol[data-day="${day}"] .rnext[data-id="g8"]`);
- expect(again && again.classList.contains('rskip') && again.querySelector('[aria-checked="false"]'), 'Ausgelassene Wiederholung steht nicht blass mit Schalter aus da');
+ const inPlan = () => $(`#daylist .dcol[data-day="${day}"] .rnext[data-id="g8"]`);
+ expect(!inPlan(), 'Ausgelassene Wiederholung steht noch im Tagesplan');
  await click(`.ctxmenu .dpick[data-day="${day}"]`);
- expect(!saved().tasks.g8.repSkip, 'Wieder einschalten hat nicht gewirkt');
+ expect(!saved().tasks.g8.repSkip && inPlan(), 'Wieder einschalten hat nicht gewirkt');
 });
 test('1.24.0: Mehrtagesplanung: Reihenfolge an jedem Tag, auch mit kommenden Wiederholungen', async () => {
  const d = testData();

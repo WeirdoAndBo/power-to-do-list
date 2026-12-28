@@ -419,8 +419,7 @@ function moveToDay(task, day) {
   item.todayDay = day;
   if (!isRepeating(item)) return;
   setDayInList(item, 'repSkip', day, false);
-  setDayInList(item, 'repMoved', day, false);
-  if (from > todayKey()) setRepeatDay(item, from, false, true);
+  if (from > todayKey()) setRepeatDay(item, from, false);
  };
  move(task);
  allTasks().forEach(other => {
