@@ -180,11 +180,11 @@
  .cat.open>.mfilter button{min-height:26px;padding:0 13px;font-size:13px;line-height:1;background:none;color:color-mix(in srgb,var(--on,#fff) 85%,transparent)}
  .cat.open>.mfilter button:hover{background:color-mix(in srgb,var(--on,#fff) 14%,transparent)}
  .cat.open>.mfilter button[aria-pressed=true]{background:var(--on,#fff);color:color-mix(in srgb,var(--c) 85%,#000)}
- /* Desktop: Bereichsname bearbeiten (Doppelklick auf den Kopf): das Eingabefeld liegt über der ganzen Kopfzeile.
-   Filter, Planungsmodus, Trichter und Pfeil treten so lange zurück. */
- .cat.open:has(>.cathead .renaming)>.mfilter,
- .cat.open>.cathead:has(.renaming)>:not(.ctm){display:none}
+ .cat.open:has(>.cathead .renaming)>.mfilter{display:none}
 }
+/* Bereichsname bearbeiten (Doppeltipp auf den Kopf): Das Eingabefeld bekommt die ganze Kopfzeile. Planungsmodus und
+   Trichter treten so lange zurück, am Desktop auch der Filter (oben). */
+.cat.open>.cathead:has(.renaming)>:not(.ctm){display:none}
 @media(max-width:600px){
  body:not(.filterrow) .cat.open>.mfilter{display:none}
 }
@@ -441,7 +441,8 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 
 /* ---------- Bereiche und Kategorien umbenennen ----------
    Doppeltipp auf einen Namen: Eingabefeld an Ort und Stelle (.renin), daneben ⋯ und Mülleimer.
-   Kategorie: davor der Knopf für das Symbol (.editsym). Am Desktop ohne ⋯ und Mülleimer, das steht dort im Seitenpanel. */
+   Davor der Knopf für die Auswahl (.editsym): Farbe beim Bereich, Symbol bei der Kategorie. Kategorie am Desktop ohne ⋯ und
+   Mülleimer, das steht dort im Seitenpanel. */
 /* Umbenennen an Ort und Stelle */
 .renin{font:inherit;color:inherit;background:color-mix(in srgb,var(--on,#fff) 22%,transparent);border:0;border-radius:8px;padding:2px 8px;margin:-2px 0;min-width:0;width:100%;outline:2px solid color-mix(in srgb,var(--on,#fff) 60%,transparent);letter-spacing:inherit;text-transform:none}
 .renaming{display:flex;align-items:center;gap:2px}
@@ -450,6 +451,8 @@ details.blsec[open]>summary::after{transform:rotate(90deg)}
 .renaming>.mini svg{width:18px;height:18px}
 .renaming>.editsym{width:32px;height:32px;margin:-6px 6px -6px 0;background:color-mix(in srgb,var(--on,#fff) 22%,transparent)}
 .cat .col>.colhead h2.renaming>.editsym .kico{width:18px;height:18px;margin:0}
+/* Farbpalette (Bereich) in der Schriftfarbe wie ⋯ und Mülleimer */
+:is(.cname,.catbar b).renaming>.editsym .kico{margin:0;stroke:var(--on,#fff)}
 /* Auf der Leiste sind Symbole sonst grau (.catbar svg), hier wie der Name */
 .catbar .renaming>.mini svg{color:inherit}
 .cat .col>.colhead h2.renaming{flex:1;width:100%;min-width:0;font-size:14px;letter-spacing:0;text-transform:none}

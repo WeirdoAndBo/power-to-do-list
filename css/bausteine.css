@@ -52,9 +52,13 @@
 .icons input{position:absolute;opacity:0;pointer-events:none}
 .icons label:has(input:checked){box-shadow:inset 0 0 0 2px var(--acc);background:var(--card)}
 .icons label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
-/* Symbolauswahl beim Umbenennen einer Kategorie: schwebt unter dem Knopf */
+/* Auswahl beim Umbenennen: schwebt unter dem Knopf (Kategorie: Symbole, Bereich: Farben .colmenu) */
 .symmenu{position:fixed;z-index:35;width:min(300px,calc(100vw - 16px));max-height:min(320px,calc(100vh - 16px));overflow:auto;padding:8px;border-radius:16px;background:var(--card);box-shadow:0 12px 36px light-dark(rgb(0 0 0/.24),rgb(0 0 0/.6))}
 .symmenu .icons{margin-top:0}
+.symmenu.colmenu{width:min(322px,calc(100vw - 16px));max-height:min(480px,calc(100vh - 16px));padding:12px}
+.colmenu .swatches{gap:7px}
+.colmenu .swatches label{width:36px;height:36px}
+.colmenu .ovsub:first-child{margin-top:0!important}
 /* Popup zum Selbst-Kopieren einer Liste */
 .copyarea{width:100%;resize:vertical;font:inherit;line-height:1.45;white-space:pre;-webkit-user-select:text;user-select:text}
 /* Bearbeitungsfelder (Titel, Listenpunkte) sind so viele Zeilen hoch wie der Text (textarea) */

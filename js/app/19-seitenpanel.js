@@ -7,7 +7,8 @@
    Notizpanel unten.
    Genauso beim Kopf einer Themenkarte (startHeadEdit in 07) und einer Kategorie: Der Doppelklick bearbeitet an Ort und
    Stelle das Thema bzw. Name und Symbol (startKategorieRename in 07) und öffnet rechts die Einstellungen (kategorieActions
-   in 11). Ein einfacher Klick auf diese Köpfe öffnet nichts, ein offenes Panel schließt er.
+   in 11). Ein einfacher Klick auf diese Köpfe öffnet nichts, ein offenes Panel schließt er. Beim Bereich ebenso Name und Farbe
+   (startBereichRename in 07) und seine Einstellungen (bereichActions in 11), ob er offen oder zugeklappt ist.
    Es ist dasselbe Element #npanel (18) mit der Klasse .npseitig. Wann es auf- und zugeht, entscheidet weiter Teil 18. Der
    Inhalt ist das Overlay hinter ⋯ (itemOverlay in 11), nur läuft es hier in runSeite statt in einem Popup. Die Liste
    daneben bleibt bedienbar und macht dem Panel Platz (css/seitenpanel.css).
@@ -15,8 +16,8 @@
    daneben). Nur „Abbrechen“ und Escape verwerfen. Weil sich die Liste nebenbei ändern kann, wird das Panel vor dem
    Speichern aus dem aktuellen Stand neu gebaut und bekommt nur die selbst geänderten Felder zurück (rebuildSeite).
    Zum Ausbauen: diese Datei, css/seitenpanel.css, ihre Einträge in index.html und sw.js,
-   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startKategorieRename, startRename, startHeadEdit, showPlusLines), 11 (itemOverlay, kategorieActions), 13 (Escape), 15 (ANL_SET_DESK),
-   18 (auch „kat“) und
+   tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startBereichRename, startKategorieRename, startRename, startHeadEdit, showPlusLines), 11 (itemOverlay, kategorieActions, bereichActions), 13 (Escape), 15 (ANL_SET_DESK),
+   18 (auch „kat“ und „ber“) und
    tests/test.html (SEITE_KEY) entfernen. Dann ist überall wieder das Notizpanel unten. */
 // 'aus' in diesem Schlüssel = am Desktop das Notizpanel unten (für die Tests, die es dort prüfen)
 const SEITE_KEY = 'powerliste-seitenpanel';
@@ -51,14 +52,14 @@ function runSeite(html, handlers, onChange, setup) {
  });
 }
 // ---- Höhe des Notizfelds ----
-// Von Hand aufgezogen (Ecke unten rechts) bleibt das Feld so hoch, für jedes To-Do, jede Themenkarte und jede Kategorie
-// einzeln. Gespeichert nur auf diesem Gerät: { id: '240px' }
+// Von Hand aufgezogen (Ecke unten rechts) bleibt das Feld so hoch, für jedes To-Do, jede Themenkarte, jede Kategorie
+// und jeden Bereich einzeln. Gespeichert nur auf diesem Gerät: { id: '240px' }
 const SEITE_NOTIZ_KEY = 'powerliste-notizhoehen';
 function noteHeights() {
  try { return JSON.parse(localStorage.getItem(SEITE_NOTIZ_KEY)) || {}; } catch (e) { return {}; }
 }
 function saveNoteHeight(id, height) {
- const exists = key => getTask(key) || state.cats.some(b => b.subs.some(k => k.id === key));
+ const exists = key => getTask(key) || state.cats.some(b => b.id === key || b.subs.some(k => k.id === key));
  const kept = Object.entries(noteHeights()).filter(([key]) => exists(key));  // Gelöschtes vergessen
  try { localStorage.setItem(SEITE_NOTIZ_KEY, JSON.stringify({ ...Object.fromEntries(kept), [id]: height })); } catch (e) {}
 }
@@ -184,13 +185,17 @@ function rebuildSeite() {
 function seiteKey(id) {
  const kat = notizKat(id);
  if (kat) return JSON.stringify([state.cats, allTasks().filter(t => isIn(t, kat.bereich.id, kat.kategorie.id)).length]);
+ const bereich = notizBereich(id);
+ if (bereich) return JSON.stringify([state.cats, allTasks().filter(t => isIn(t, bereich.id)).length]);
  const task = getTask(id), card = cardOf(task);
  return JSON.stringify([task, card, state.cats, state.tags, allCards().filter(isTheme).map(c => [c.id, c.t, c.done]),
   task.needs.map(getTask), allTasks().filter(t => t.needs.includes(id)), state.headSets]);
 }
 function showSeite(id) {
  const kat = notizKat(id);
- if (kat) kategorieActions(kat.bereich.id, kat.kategorie.id, '', runSeite); else itemOverlay(id, '', runSeite);
+ const bereich = notizBereich(id);
+ if (bereich) notizPanel().style.setProperty('--c', bereich.color);  // vielleicht gerade geändert
+ if (kat) kategorieActions(kat.bereich.id, kat.kategorie.id, '', runSeite); else if (bereich) bereichActions(bereich.id, '', runSeite); else itemOverlay(id, '', runSeite);
  if (seite) seite.key = seiteKey(id);
 }
 function openSeite() {
@@ -225,8 +230,8 @@ function settleSeite(before, place) {
  const now = place();
  const item = notizItem();
  if (before === undefined || now === undefined) return;
- // Der Kopf einer Kategorie steht in seiner Spalte fest, ihn verschiebt nur die Seite
- (!item.matches('.colhead') && notizScroller(item) || document.scrollingElement).scrollTop += now - before;
+ // Der Kopf einer Kategorie steht in seiner Spalte fest, ihn und einen Bereich verschiebt nur die Seite
+ (!item.matches('.colhead, .cathead, .catbar') && notizScroller(item) || document.scrollingElement).scrollTop += now - before;
 }
 // Nach jedem Neubau der Ansicht: nur neu bauen, wenn sich etwas an diesem To-Do geändert hat
 function refreshSeite() {

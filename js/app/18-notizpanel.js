@@ -43,7 +43,8 @@ function toggleNotizKlein() {
 const notizPanel = () => $('#npanel');
 const notizField = () => $('#npanel textarea');
 const notizTyping = () => !!notizId && document.activeElement === notizField();
-// Am Desktop zeigt das Panel auch Kategorien (19). notizId ist dann „kat|Bereich|Kategorie“ statt der ID eines To-Dos.
+// Am Desktop zeigt das Panel auch Kategorien und Bereiche (19). notizId ist dann „kat|Bereich|Kategorie“ bzw. „ber|Bereich“
+// statt der ID eines To-Dos.
 const katKey = (bereichId, kategorieId) => `kat|${bereichId}|${kategorieId}`;
 function notizKat(id) {
  const [kind, bereichId, kategorieId] = (id || '').split('|');
@@ -51,12 +52,22 @@ function notizKat(id) {
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  return kategorie ? { bereich, kategorie } : null;
 }
-// Wozu das Panel gehört: To-Do, Themenkarte oder Kategorie
-const notizZiel = id => getTask(id) || notizKat(id)?.kategorie;
-// Das To-Do (oder der Kopf der Themenkarte oder Kategorie) im Hauptbereich, zu dem das Panel gerade gehört
+const berKey = id => `ber|${id}`;
+function notizBereich(id) {
+ const [kind, bereichId] = (id || '').split('|');
+ return kind === 'ber' && getBereich(bereichId) || null;
+}
+// Wozu das Panel gehört: To-Do, Themenkarte, Kategorie oder Bereich
+const notizZiel = id => getTask(id) || notizKat(id)?.kategorie || notizBereich(id);
+// Das To-Do (oder der Kopf der Themenkarte, der Kategorie oder des Bereichs) im Hauptbereich, zu dem das Panel gerade gehört
 const notizItem = () => {
  const kat = notizKat(notizId);
  if (kat) return document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(kat.bereich.id)}"] .col[data-area="${CSS.escape(kat.kategorie.id)}"] > .colhead`);
+ const bereich = notizBereich(notizId);
+ if (bereich) {
+  const at = `[data-cat="${CSS.escape(bereich.id)}"]`;
+  return document.querySelector(`#acc .cat.open${at} > .cathead, #acc .catbar${at}`);
+ }
  const head = document.querySelector(`#acc .tc[data-id="${CSS.escape(notizId || '')}"] > .chd`);
  if (head) return head;
  const sel = `#acc .titem[data-id="${CSS.escape(notizId || '')}"]`;
@@ -227,8 +238,9 @@ document.addEventListener('click', event => {
 function markNotizItem() {
  const task = notizZiel(notizId);
  const kat = notizKat(notizId);
- const title = kat ? katName(task) : shownTitle(task) || (isCard(task) ? cardLabel(task) : '');
- notizPanel().setAttribute('aria-label', kat ? `Kategorie „${title}“` : `Notiz zu „${title}“`);
+ const bereich = notizBereich(notizId);
+ const title = bereich ? bereich.name : kat ? katName(task) : shownTitle(task) || (isCard(task) ? cardLabel(task) : '');
+ notizPanel().setAttribute('aria-label', bereich ? `Bereich „${title}“` : kat ? `Kategorie „${title}“` : `Notiz zu „${title}“`);
  $('#npanel .nptitel span').textContent = title;
  document.querySelectorAll('#acc .npwahl').forEach(el => el.classList.remove('npwahl'));
  notizItem()?.classList.add('npwahl');
@@ -291,7 +303,7 @@ function syncNotizpanel(wait = 0) {
   if (!notizId) return;
   const lines = plusOpen && plusOpen.id === notizId;
   const sel = `[data-id="${CSS.escape(notizId)}"]`;
-  const editing = notizKat(notizId) ? notizItem()?.querySelector('.renaming') : document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
+  const editing = notizKat(notizId) || notizBereich(notizId) ? notizItem()?.querySelector('.renaming') : document.querySelector(`#acc .titem.editing${sel}, #acc .tc${sel} > .chd.editing`);
   const card = notizCard === notizId && document.querySelector(`#acc .tc${sel} > .chd`);
   if (!notizZiel(notizId) || !(lines || editing || card || notizTyping() || seiteFest === notizId)) closeNotizpanel();
   else markNotizItem();
@@ -326,7 +338,7 @@ function clearNotizPads() {
 function scrollNotizItem() {
  if (notizId) fitNotizpanel();  // Schrift oder Breite können sich nach dem Öffnen noch geändert haben
  const item = notizId && !activeDrag && notizItem();
- if (!item || notizKat(notizId)) return;  // der Kopf einer Spalte steht schon oben
+ if (!item || notizKat(notizId) || notizBereich(notizId)) return;  // der Kopf einer Spalte oder eines Bereichs ist schon zu sehen
  let last = item;
  while (last.nextElementSibling?.matches('.eline')) last = last.nextElementSibling;
  const first = item.previousElementSibling?.matches('.eline') ? item.previousElementSibling : item;

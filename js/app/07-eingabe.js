@@ -399,7 +399,9 @@ function growWithoutBreaks(field) {
    Was „leer“ bedeutet, sagt jede Stelle selbst (empty): 'keep' = alter Text bleibt, 'allow' = leer speichern
    (Listenpunkt: weg, Kartenthema: kein Kopf mehr).
    o = { value, label, save(text), empty, after(text), name, placeholder, selectAll, editClass,
-         menu: { run, title, label, cls }, trash: { run, title } }   (trash.run gibt false zurück, wenn doch nicht gelöscht wurde)
+         pick, menu: { run, title, label, cls }, trash: { run, title } }   (trash.run gibt false zurück, wenn doch nicht gelöscht wurde)
+   pick = Auswahlknopf links vom Feld (Symbol einer Kategorie, Farbe eines Bereichs): { value, title, button(wert), menu(wert),
+          cls, preview(wert) }. button und menu geben das HTML von Knopf und Auswahl, preview zeigt die Wahl schon vor dem Speichern.
    name = true: einzeiliges Namensfeld (.renin), sonst das mitwachsende Textfeld (editField).
    Gibt { field, commit() } zurück: commit speichert ohne neu anzuzeigen und beendet die Bearbeitung (für eigene Knöpfe). */
 function editInPlace(el, o) {
@@ -416,25 +418,25 @@ function editInPlace(el, o) {
  el.textContent = '';
  el.append(field);
  let finished = false;
- let icon = o.symbol?.value;    // gewähltes Symbol, gilt wie der Text erst beim Speichern
+ let picked = o.pick?.value;    // gewähltes Symbol oder Farbe, gilt wie der Text erst beim Speichern
  const store = () => {
   const text = field.value.trim() || (o.empty === 'allow' ? '' : o.value);
-  if (text === o.value && icon === o.symbol?.value) return null;
+  if (text === o.value && picked === o.pick?.value) return null;
   undoSnapshot = snapshot();
-  o.save(text, icon);
+  o.save(text, picked);
   save();
   return text;
  };
  const commit = () => {
   if (finished) return null;
   finished = true;
-  closeSymbolMenu();
+  closePickMenu();
   return store();
  };
  const finish = keep => {
   if (finished) return;
   finished = true;
-  closeSymbolMenu();
+  closePickMenu();
   const text = keep ? store() : null;
   render();
   if (text !== null && o.after) o.after(text);
@@ -449,8 +451,13 @@ function editInPlace(el, o) {
   el.append(b);
   return b;
  };
- if (o.symbol) {
-  const b = button('mini editsym', symbolHtml(icon), 'Symbol wählen', '', () => toggleSymbolMenu(b, icon, o.symbol.color, next => { icon = next; b.innerHTML = symbolHtml(icon); }));
+ if (o.pick) {
+  const p = o.pick;
+  const b = button('mini editsym', p.button(picked), p.title, '', () => togglePickMenu(b, p.menu(picked), p.cls, next => {
+   picked = next;
+   b.innerHTML = p.button(picked);
+   p.preview?.(picked);
+  }));
   b.setAttribute('aria-haspopup', 'true');
   el.prepend(b);
  }
@@ -480,19 +487,19 @@ function editInPlace(el, o) {
  ['click', 'pointerdown', 'dblclick'].forEach(type => field.addEventListener(type, event => event.stopPropagation()));
  return { field, commit };
 }
-// Symbolauswahl am Knopf links neben dem Namen einer Kategorie. Das Textfeld behält dabei den Cursor, sonst wäre
-// das Bearbeiten beendet. Deshalb wird das Symbol hier von Hand gewählt, statt den Klick an das Auswahlfeld zu geben.
-let symbolMenu = null;       // { el, stop } solange die Auswahl offen ist
-function closeSymbolMenu() {
- symbolMenu?.stop.abort();
- symbolMenu?.el.remove();
- symbolMenu = null;
+// Auswahl am Knopf links neben dem Namen (Kategorie: Symbol, Bereich: Farbe). Das Textfeld behält dabei den Cursor, sonst wäre
+// das Bearbeiten beendet. Deshalb wird hier von Hand gewählt, statt den Klick an das Auswahlfeld zu geben.
+let pickMenu = null;       // { el, stop } solange die Auswahl offen ist
+function closePickMenu() {
+ pickMenu?.stop.abort();
+ pickMenu?.el.remove();
+ pickMenu = null;
 }
-function toggleSymbolMenu(button, icon, color, onPick) {
- if (symbolMenu) { closeSymbolMenu(); return; }
+function togglePickMenu(button, html, cls, onPick) {
+ if (pickMenu) { closePickMenu(); return; }
  const el = document.createElement('div');
- el.className = 'symmenu';
- el.innerHTML = iconPickerHtml(icon, color);
+ el.className = 'symmenu' + (cls ? ' ' + cls : '');
+ el.innerHTML = html;
  el.addEventListener('mousedown', event => event.preventDefault());
  el.addEventListener('pointerdown', event => event.stopPropagation());
  el.addEventListener('click', event => {
@@ -501,7 +508,7 @@ function toggleSymbolMenu(button, icon, color, onPick) {
   const choice = event.target.closest('label');
   if (!choice) return;
   onPick(choice.querySelector('input').value);
-  closeSymbolMenu();
+  closePickMenu();
  });
  document.body.append(el);
  // Unter dem Knopf und ganz im sichtbaren Teil. Reicht der Platz über der Handytastatur nicht, wird sie niedriger und scrollt.
@@ -510,9 +517,12 @@ function toggleSymbolMenu(button, icon, color, onPick) {
  if (top + el.offsetHeight > last) el.style.maxHeight = Math.max(120, last - top) + 'px';
  el.style.left = Math.max(8, Math.min(at.left, document.documentElement.clientWidth - el.offsetWidth - 8)) + 'px';
  el.style.top = Math.max(8, Math.min(top, last - el.offsetHeight)) + 'px';
- symbolMenu = { el, stop: new AbortController() };
+ // Das Gewählte gleich zeigen, auch wenn es weiter unten steht
+ const chosen = el.querySelector('input:checked')?.closest('label');
+ if (chosen) el.scrollTop = chosen.offsetTop - (el.clientHeight - chosen.offsetHeight) / 2;
+ pickMenu = { el, stop: new AbortController() };
  // Scrollt die Liste darunter, stünde die Auswahl nicht mehr am Knopf
- document.addEventListener('scroll', event => { if (!el.contains(event.target)) closeSymbolMenu(); }, { capture: true, signal: symbolMenu.stop.signal });
+ document.addEventListener('scroll', event => { if (!el.contains(event.target)) closePickMenu(); }, { capture: true, signal: pickMenu.stop.signal });
 }
 function startItemEdit(el) {
  const task = getTask(el.dataset.id);
@@ -531,10 +541,7 @@ async function pauseDialog(id) {
  const color = pauseColor();
  const r = await modal(`<h2>Pausenbalken</h2>`
   + `<input class="field" name="t" value="${esc(head.t)}" placeholder="Text (darf leer bleiben)" aria-label="Text des Pausenbalkens" autocomplete="off">`
-  + `<label class="lbl">Farbe <small>für alle Pausenbalken</small></label><div class="swatches">${colorChoicesHtml(color, COLORS)}</div>`
-  + `<p class="ovsub">Blass</p><div class="swatches pale">${colorChoicesHtml(color, PALE_COLORS)}</div>`
-  + `<p class="ovsub">Bunt</p><div class="swatches bright">${colorChoicesHtml(color, BRIGHT_COLORS)}</div>`
-  + `<p class="ovsub">Pastell</p><div class="swatches pastel">${colorChoicesHtml(color, PASTEL_COLORS)}</div>`
+  + colorRowsHtml(color, { first: '<label class="lbl">Farbe <small>für alle Pausenbalken</small></label>' })
   + `<div class="btns">${buttonHtml('del', 'Löschen', 'ghost danger')}${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Fertig', 'pri')}</div>`);
  if (r.v !== 'ok' && r.v !== 'del') return;
  undoSnapshot = snapshot();
@@ -573,41 +580,56 @@ function startHeadingEdit(el) {
 }
 /* ---------- Namen an Ort und Stelle umbenennen (Bereich, Kategorie) ----------
    Doppeltipp (Desktop: Doppelklick) auf einen Namen heißt überall: hier umbenennen (editInPlace, leer = alter Name). */
-function renameInPlace(el, value, label, commit, { onMenu, onDelete, symbol } = {}) {
+function renameInPlace(el, value, label, commit, { onMenu, onDelete, pick } = {}) {
  if (!el || el.querySelector('.renin')) return;
  editInPlace(el, {
-  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit, symbol,
+  value, label, name: true, selectAll: true, empty: 'keep', editClass: 'renaming', save: commit, pick,
   menu: onMenu && { run: onMenu, cls: 'mini linkbtn editdots' },
   trash: onDelete && { run: onDelete }
  });
 }
-// Name eines Bereichs: im offenen Kopf (sichtbarer Name) oder in der Leiste des zugeklappten Bereichs
-function startBereichRename(id) {
+// Name und Farbe eines Bereichs: im offenen Kopf (sichtbarer Name) oder in der Leiste des zugeklappten Bereichs.
+// Am Handy dazu ⋯ und Mülleimer, am Desktop das Seitenpanel (withPanel wie bei startKategorieRename).
+function startBereichRename(id, withPanel = false) {
+ const again = () => startBereichRename(id, withPanel);
+ if (finishBeforeRename(again, withPanel)) return;
  const bereich = getBereich(id);
  if (!bereich || !id) return;
  const visible = el => el && el.offsetParent !== null;
  const sel = CSS.escape(id);
  const el = [...document.querySelectorAll(`#acc .cat.open[data-cat="${sel}"] > .cathead .cname, #acc .cat.open[data-cat="${sel}"] > .cathead .ct .bname`)].find(visible)
   || document.querySelector(`#acc .catbar[data-cat="${sel}"] b`);
- renameInPlace(el, bereich.name, 'Name des Bereichs', text => { bereich.name = text; },
-  { onMenu: () => bereichActions(id), onDelete: () => deleteBereich(id) });
+ const row = el?.closest('.cat, .catbar');
+ const desk = seiteWanted();
+ renameInPlace(el, bereich.name, 'Name des Bereichs', (text, color) => { bereich.name = text; bereich.color = color; },
+  { pick: { value: bereich.color, title: 'Farbe wählen', cls: 'colmenu', button: () => iconSvg('palette'), menu: color => colorRowsHtml(color),
+    preview: color => row.style.setProperty('--c', color) },
+   onMenu: desk ? undefined : () => bereichActions(id), onDelete: desk ? undefined : () => deleteBereich(id) });
+ if (desk && withPanel) openNotizpanel(berKey(id), bereich.color);
+}
+// Vor dem Umbenennen: Wird gerade etwas anderes bearbeitet, das zuerst abschließen, und ein offenes Seitenpanel speichern bzw.
+// schließen. Beides baut die Ansicht neu, das neue Feld käme sonst gleich wieder weg. true = again läuft gleich danach
+function finishBeforeRename(again, withPanel) {
+ const active = document.activeElement;
+ if (active?.matches('#acc :is(.renin, .tinput)')) active.blur();
+ if (withPanel) return saveSeiteFirst(again);
+ if (!seite) return false;
+ leaveNotizpanel();
+ setTimeout(again);
+ return true;
 }
 // Kategorie: Symbol und Name, am Handy dazu ⋯ und Mülleimer. Am Desktop steht alles andere im Seitenpanel (19), das beim
 // Doppelklick mit aufgeht (withPanel). „Umbenennen“ im Rechtsklick-Menü bearbeitet nur an Ort und Stelle.
 function startKategorieRename(bereichId, kategorieId, withPanel = false) {
  const again = () => startKategorieRename(bereichId, kategorieId, withPanel);
- // Offenes Seitenpanel erst speichern. Das baut die Ansicht neu, das Feld käme sonst gleich wieder weg.
- if (withPanel ? saveSeiteFirst(again) : seite) {
-  if (!withPanel) { leaveNotizpanel(); setTimeout(again); }
-  return;
- }
+ if (finishBeforeRename(again, withPanel)) return;
  const bereich = getBereich(bereichId);
  const kategorie = bereich && bereich.subs.find(k => k.id === kategorieId);
  if (!kategorie) return;
  const head = document.querySelector(`#acc .cat.open[data-cat="${CSS.escape(bereichId)}"] .col[data-area="${CSS.escape(kategorieId)}"] > .colhead h2`);
  const desk = seiteWanted();
  renameInPlace(head, kategorie.name, 'Name der Kategorie', (text, icon) => { kategorie.name = text; if (icon !== iconKey(kategorie)) setIcon(kategorie, icon); },
-  { symbol: { value: iconKey(kategorie), color: bereich.color },
+  { pick: { value: iconKey(kategorie), title: 'Symbol wählen', button: symbolHtml, menu: icon => iconPickerHtml(icon, bereich.color) },
    onMenu: desk ? undefined : () => kategorieActions(bereichId, kategorieId),
    onDelete: desk || kategorie === sammlungOf(bereich) ? undefined : () => deleteKategorie(bereichId, kategorieId) });
  if (desk && withPanel) openNotizpanel(katKey(bereichId, kategorieId), bereich.color);

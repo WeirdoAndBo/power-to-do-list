@@ -495,22 +495,22 @@ function anleitungHtml() {
 
  anlQ('Wie benenne ich einen Bereich um?', anlFor(
   anlSteps('Den Namen im Kopf (oder auf der Leiste) doppelt antippen.', 'Neuen Namen eintippen.', 'Daneben tippen. Das speichert.'),
-  anlSteps('Doppelt auf den Namen klicken. Oder: Rechtsklick auf den Kopf → Umbenennen.', 'Neuen Namen eintippen, Enter.'))),
+  anlSteps('Doppelt auf den Namen klicken, dazu kommen rechts die Einstellungen herein. Oder: Rechtsklick auf den Kopf → Umbenennen.', 'Neuen Namen eintippen, Enter.'))),
 
  anlQ('Wie ändere ich die Farbe eines Bereichs?', anlFor(
-  anlSteps('Den Namen des Bereichs doppelt antippen.', 'Auf ⋯ neben dem Textfeld tippen.', 'Auf den farbigen Kreis links neben dem Namen tippen.', 'Eine Farbe wählen, dann Fertig.'),
-  anlSteps('Rechtsklick auf den Kopf oder die Leiste → Einstellungen …', 'Auf den farbigen Kreis links neben dem Namen klicken.', 'Eine Farbe wählen, dann Fertig.'))
-  + '<p>Es gibt kräftige, blasse, bunte und pastellige Farben. Blasse Farben sind ruhiger fürs Auge.</p>'),
+  anlSteps('Den Namen des Bereichs doppelt antippen.', 'Auf die Farbpalette links neben dem Namen tippen.', 'Eine Farbe wählen, dann daneben tippen. Das speichert.'),
+  anlSteps('Doppelt auf den Namen klicken. Oder: Rechtsklick auf den Kopf oder die Leiste → Umbenennen.', 'Auf die Farbpalette links neben dem Namen klicken.', 'Eine Farbe wählen, dann Enter.'))
+  + '<p>Es gibt kräftige, blasse, bunte und pastellige Farben, dazu Sand- und Erdtöne. Blasse Farben sind ruhiger fürs Auge.</p>'),
 
  anlQ('Wie gebe ich einem Bereich eine Beschreibung?', anlFor(
   anlSteps('Den Namen doppelt antippen, dann ⋯.', 'Ins Feld „Beschreibung“ schreiben, Fertig.'),
-  anlSteps('Rechtsklick auf den Kopf → Einstellungen …', 'Ins Feld „Beschreibung“ schreiben, Fertig.'))),
+  anlSteps('Doppelt auf den Namen klicken, die Einstellungen kommen rechts herein.', 'Ins Feld „Beschreibung“ schreiben, Fertig.'))),
 
  anlQ('Wie ändere ich die Reihenfolge der Bereiche?', anlFor(
   anlWay('Ziehen', 'Eine Leiste festhalten, bis sie sich anhebt.', 'Nach oben oder unten ziehen, loslassen.')
   + anlWay('Über die Einstellungen', 'Namen doppelt antippen, dann ⋯.', 'Oben die Position wählen, Fertig.'),
   anlWay('Ziehen', 'Eine Leiste mit gedrückter Maustaste nach oben oder unten ziehen.')
-  + anlWay('Über die Einstellungen', 'Rechtsklick → Einstellungen …', 'Oben die Position wählen, Fertig.'))),
+  + anlWay('Über die Einstellungen', 'Doppelt auf den Namen klicken.', 'Rechts oben die Position wählen, Fertig.'))),
 
  anlQ('Wie kopiere oder lösche ich einen Bereich?', anlFor(
   anlWay('Kopieren', 'Namen doppelt antippen, dann ⋯.', '„Bereich duplizieren“ aufklappen und wählen: mit allen To-Dos oder ohne.')
