@@ -1,2 +1,0 @@
-stufe: fix
-- **Leichter an das Nachbar-To-Do andocken, ab {version}**: Stehen zwei To-Dos parallel direkt untereinander und du ziehst eines gerade auf das andere, werden sie jetzt leicht zu einer Kette. Vorher tauschten sie fast sofort die Plätze, das Andocken klappte nur in einem Streifen von wenigen Pixeln. Jetzt gilt es auf der ganzen Zeile, und die Plätze tauschen erst, wenn du bis in den nächsten Zwischenraum ziehst.
