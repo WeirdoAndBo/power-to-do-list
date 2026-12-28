@@ -256,7 +256,7 @@ function dragFokusZeile(event, item) {
   if (auf) fokusFolgeOffen.delete(auf);
   const zeile = tpl.content.querySelector(`.fkzeile[data-id="${CSS.escape(id)}"]`);
   zeile.classList.add('fkprobe');
-  zeile.querySelector('.fkzkopf').insertAdjacentHTML('beforeend', `<em>${esc(dropLabel(t))}</em>`);
+  zeile.dataset.ziel = dropArt(t);
   return tpl.content.firstElementChild;
  });
  startDrag(event, {
