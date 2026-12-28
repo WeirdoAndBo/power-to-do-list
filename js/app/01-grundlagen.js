@@ -39,7 +39,7 @@
 // APP_VERSION = Stand der App (immer gleich wie VERSION in sw.js, setzt der Ablauf nach dem Mergen).
 // FORMAT = Version des gespeicherten Datenformats. Nur erhöhen, wenn sich die Datenstruktur
 // ändert, und dann in migrate() nachziehen.
-const APP_VERSION = '1.66.6-d';
+const APP_VERSION = '1.67.0-d';
 const FORMAT = 2;
 // Kennung in Sicherungsdateien
 const BACKUP_APP_NAME = 'power-liste';
