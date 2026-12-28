@@ -33,6 +33,9 @@ const SEITE_FAELLE = [
  ['Gabel: hinter die Zweige, gerade', [...GABEL, ['x']], 'x', 'b', 1, 0, 't a:t a2:a b:t x:a2,b z:x', 'Kette · danach'],
  ['Gabel: hinter die Zweige, rechts', [...GABEL, ['x']], 'x', 'b', 1, 26, 't a:t a2:a b:t x:t z:a2,b,x', 'neuer Zweig'],
  ['Gabel: Glied eines Zweigs nach links in die Hauptkette', GABEL, 'a2', 'a', 1, -26, 't a:t b:t a2:a,b z:a2', 'Kette · danach'],
+ ['über das erste, rechts: Zweig daneben', [['u'], ['a', 'u'], ['p', 'a']], 'a', 'u', 0, 26, 'a u p:a,u', 'neuer Zweig'],
+ ['einer von zwei Zweigen gerade unter den anderen', [['t'], ['a', 't'], ['b', 't']], 'a', 'b', 1, 0, 't b:t a:t', 'neuer Zweig'],
+ ['einer von zwei Zweigen vor einem Ende, unter eine Kette', [['u'], ['t'], ['a', 't'], ['p', 'u', 'a']], 'u', 'a', 1, 0, 't a:t u p:a,u', 'neuer Zweig'],
  ['neben einem ganz für sich, rechts: Kette', [['a'], ['x']], 'x', 'a', 1, 26, 'a x:a', 'Kette · danach']
 ];
 test('Ziehen: gerade bleibt auf der Ebene, rechts neuer Zweig, links heraus', async () => {
@@ -44,6 +47,21 @@ test('Ziehen: gerade bleibt auf der Ebene, rechts neuer Zweig, links heraus', as
   if (ist !== soll || label !== hinweis) fehler.push(`${name}: ${ist} („${label}“)`);
  }
  expect(!fehler.length, fehler.join(' · '));
+});
+test('Ziehen: eigener Zweig aus zwei To-Dos, der auf nichts davor wartet', async () => {
+ // u → a → p, x frei. Ziel: p wartet auf u und auf x → a
+ await andockKarte([['u'], ['a', 'u'], ['p', 'a'], ['l'], ['e', 'p', 'l'], ['x']]);
+ // a langsam über u ziehen (dabei steht es kurz auf u), dann nach rechts
+ const text = andockZeile('a').querySelector('.ttext');
+ const x = text.getBoundingClientRect().x + 5;
+ const u = andockZeile('u').getBoundingClientRect();
+ const weg = [0.8, 0.6, 0.4, 0.2].map(teil => [x, u.top + u.height * teil]);
+ await dragPath(text, [...weg, [x + 26, u.top + u.height * 0.2]]);
+ expect(!andockBraucht('a') && !andockBraucht('u') && andockBraucht('p') === 'a,u', 'a ist kein Zweig neben u: ' + [andockBraucht('a'), andockBraucht('p')].join(' / '));
+ await andocken('x', 'a', 0.35);
+ expect(andockBraucht('a') === 'x' && !andockBraucht('x') && !andockZeile('x').matches('.wait'), 'x steht nicht startklar vor a');
+ await andocken('u', 'a', 1);
+ expect(andockOrdnung() === 'x,a,u,p,l,e' && andockBraucht('p') === 'a,u' && !andockBraucht('u'), 'u lässt sich nicht unter den Zweig ziehen: ' + andockOrdnung());
 });
 test('Ziehen: neuer Zweig mit dem Finger, zurück nach links, Rückgängig', async () => {
  await andockKarte([...KETTE, ['x']]);
