@@ -45,9 +45,9 @@ body:has(#modal:not([hidden])>.npauf) .npanel{transition:none}
    sähe aus wie ein Flackern. */
 body.npblende #acc :is(.card,.tc,.dhead,.zlabel,.chd,.colnew,details.done>summary){transition:opacity .2s}
 body.npopen:not(.dnd,.treedrag) #acc :is(
- :is(.card,.tc):not(:has(.npwahl)):not(.col:has(>.colhead.npwahl) *),
+ :is(.card,.tc):not(:has(.npwahl)):not(.col:has(>.colhead.npwahl) *,.cat:has(>.cathead.npwahl) *),
  .tc:has(.npwahl) :is(.titem:not(.npwahl,:has(.npwahl)),.chd:not(.npwahl)),
- :is(.dhead,.zlabel,.colnew,details.done>summary):not(.col:has(>.colhead.npwahl) *)){opacity:.5}
+ :is(.dhead,.zlabel,.colnew,details.done>summary):not(.col:has(>.colhead.npwahl) *,.cat:has(>.cathead.npwahl) *)){opacity:.5}
 
 /* ---------- Notiz ----------
    Das Feld wächst mit dem Text bis 13 Zeilen (332px), längere Notizen scrollen darin. Auf kleinen Bildschirmen und über der

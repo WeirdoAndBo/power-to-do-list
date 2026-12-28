@@ -73,6 +73,31 @@ const BRIGHT_COLORS = [
 // Farbton gleich). Alle sind hell genug für dunkle Schrift (--on) mit mindestens 6 : 1.
 const PASTEL_COLORS = ['#f1d17f', '#f9b07b', '#fd9f91', '#ee8189', '#fe93be', '#d1afe9',
  '#b193e8', '#7d9ff9', '#8fc8f7', '#83d1c9', '#b6d586', '#7aab8b'];
+// Erdige Reihe: erst helle Sandtöne (dunkle Schrift), dann Erdtöne (weiße Schrift), jeweils mindestens 4,5 : 1.
+// Die Erdtöne sind so hell wie COLORS, damit sie sich auch im dunklen Modus von den Karten abheben.
+const EARTH_COLORS = [
+ '#ead9b8', // Dünensand
+ '#dcc08f', // Strandsand
+ '#d3a878', // Wüstensand
+ '#dfb9a0', // Rosensand
+ '#c9b8a3', // Kiesel
+ '#b3aa7c', // Dünengras
+ '#a06a34', // Ocker
+ '#b05c3c', // Terrakotta
+ '#9a5c4e', // Ziegel
+ '#866b56', // Lehm
+ '#74703f', // Olive
+ '#7d7064'  // Schiefer
+];
+// Alle Reihen der Farbauswahl in ihrer Reihenfolge (colorRowsHtml). hint steht nur in den Einstellungen eines Bereichs,
+// aria ist der Anfang der Vorlesenamen („Blasse Farbe 3“).
+const COLOR_ROWS = [
+ { name: 'Kräftig', cls: '', aria: '', colors: COLORS },
+ { name: 'Blass', cls: 'pale', aria: 'Blasse ', hint: 'für weniger Farbe und Reiz', colors: PALE_COLORS },
+ { name: 'Bunt', cls: 'bright', aria: 'Bunte ', hint: 'sehr farbenfroh', colors: BRIGHT_COLORS },
+ { name: 'Pastell', cls: 'pastel', aria: 'Pastell-', hint: 'farbenfroh, aber sanfter', colors: PASTEL_COLORS },
+ { name: 'Sand und Erde', cls: 'earth', aria: 'Erdige ', hint: 'warm und ruhig', colors: EARTH_COLORS }
+];
 // Hellere Farben aus älteren Ständen werden beim Laden auf diese umgestellt (migrate).
 const OLD_COLORS = { '#5b8def': '#4b70b9', '#e0a03a': '#8f6c35', '#9b7fd1': '#7b67a5', '#4fae8c': '#3f7d6a', '#e07a6a': '#a45f57', '#3fa3b5': '#367b8a', '#d27fb0': '#966184', '#8a96a3': '#69727e' };
 // Grau für alles ohne Bereich (css/grundlagen.css, im Tagesplan wärmer: css/tagesplan.css)

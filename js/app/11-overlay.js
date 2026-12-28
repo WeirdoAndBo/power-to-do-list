@@ -952,10 +952,10 @@ function removeKategorie(bereichId, kategorieId, keep) {
 const deleteKategorie = (bereichId, kategorieId) => kategorieActions(bereichId, kategorieId, 'del');
 
 /* ---- Overlay eines Bereichs ----
-   Position (Liste mit Nummern, eigene Zeile ziehen). Farbe (antippen = Auswahl: kräftige, blasse, bunte und pastellige Reihe) und
+   Position (Liste mit Nummern, eigene Zeile ziehen). Farbe (antippen = Auswahl mit allen Reihen aus COLOR_ROWS) und
    Name, Beschreibung. Einstellungen: Duplizieren (mit oder ohne To-Dos, direkt dahinter), Sammlung ein- oder ausblenden, Neuer Bereich, Löschen
-   (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos ohne Bereich behalten). */
-async function bereichActions(id, openSec = '') {
+   (Rückfrage: Abbrechen / Löschen inklusive aller To-Dos / Löschen und To-Dos ohne Bereich behalten). run wie bei itemOverlay. */
+async function bereichActions(id, openSec = '', run = ovRun) {
  const bereich = getBereich(id);
  if (!bereich || !id) return;
  const before = snapshot();
@@ -964,10 +964,7 @@ async function bereichActions(id, openSec = '') {
  const inAfter = `<ol class="ovpos" hidden aria-label="Reihenfolge der Bereiche">${ovPosHtml(list, bereich.id)}</ol>`;
  const mainHtml = `<label class="lbl" for="b-name">Name</label><div class="ovnamerow"><button type="button" class="ovcol" data-ov="col" style="--c:${bereich.color}" aria-expanded="false" aria-label="Farbe wählen" title="Farbe wählen"></button>`
   + `<input class="field ovname" id="b-name" name="name" value="${esc(bereich.name)}" autocomplete="off"></div>`
-  + `<div class="ovcols" hidden><p class="ovsub">Kräftig</p><div class="swatches">${colorChoicesHtml(bereich.color, COLORS)}</div>`
-  + `<p class="ovsub">Blass <small>für weniger Farbe und Reiz</small></p><div class="swatches pale">${colorChoicesHtml(bereich.color, PALE_COLORS)}</div>`
-  + `<p class="ovsub">Bunt <small>sehr farbenfroh</small></p><div class="swatches bright">${colorChoicesHtml(bereich.color, BRIGHT_COLORS)}</div>`
-  + `<p class="ovsub">Pastell <small>farbenfroh, aber sanfter</small></p><div class="swatches pastel">${colorChoicesHtml(bereich.color, PASTEL_COLORS)}</div></div>`
+  + `<div class="ovcols" hidden>${COLOR_ROWS.some(row => row.colors.includes(bereich.color)) ? '' : `<input type="radio" name="color" value="${esc(bereich.color)}" checked hidden>`}${colorRowsHtml(bereich.color, { hints: true })}</div>`
   + `<label class="lbl" for="b-desc">Beschreibung</label><textarea class="field ovnote" id="b-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(bereich.desc || '')}</textarea>`;
  const count = allTasks().filter(t => isIn(t, id)).length;
  const accHtml = ovAccHtml('dup', 'Bereich duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diesen Bereich, mit allen Kategorien.</p><div class="ovqbtns">`
@@ -978,11 +975,12 @@ async function bereichActions(id, openSec = '') {
    count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos ohne Bereich behalten', '']] : [['delall', 'Löschen', 'danger']],
    openSec === 'del');
  const html = ovShellHtml({ kind: 'bereich', inHtml, inAfter, mainHtml, accHtml });
+ const close = run === ovRun ? ovClose : endSeite;
  const handlers = {
   ...ovPosHandlers,
   col: (button, box) => { const p = box.querySelector('.ovcols'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
-  dupwith: () => ovClose('dup:1'), dupwithout: () => ovClose('dup:0'),
-  new: () => ovClose('new'), delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), sammlung: () => ovClose('sammlung')
+  dupwith: () => close('dup:1'), dupwithout: () => close('dup:0'),
+  new: () => close('new'), delall: () => close('delall'), delkeep: () => close('delkeep'), sammlung: () => close('sammlung')
  };
  const onChange = (event, box) => {
   if (event.target.name === 'color') {
@@ -992,9 +990,10 @@ async function bereichActions(id, openSec = '') {
   }
   if (event.target.name === 'name') { const cur = box.querySelector('.ovpos li.cur .ovpname'); if (cur) cur.textContent = event.target.value; }
  };
- const r = await ovRun(html, handlers, onChange, (box, only) => {
+ const r = await run(html, handlers, onChange, (box, only) => {
   ovPosSetup(box, only);
  });
+ if (r.v === 'still') return;  // Seitenpanel ohne Änderung geschlossen
  if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeBereich(id, r.v === 'delkeep'); return; }
  if (!r.v || (!['ok', 'new', 'sammlung'].includes(r.v) && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
  const v = r.vals;
@@ -1008,7 +1007,7 @@ async function bereichActions(id, openSec = '') {
  }
  if (r.v.startsWith('dup:')) duplicateBereich(id, r.v === 'dup:1');
  save();
- render();
+ if (run === ovRun || !document.querySelector('#acc :is(.tinput, .renin)')) render();
  if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Bereich dupliziert.' : 'Gespeichert.', true); }
  if (r.v === 'sammlung') { toggleSammlung(id); undoSnapshot = before; }
  if (r.v === 'new') bereichDialog();

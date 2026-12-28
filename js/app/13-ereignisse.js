@@ -400,7 +400,7 @@ function headTap(bereichId) {
  if (headTapTimer && headTapKey === key) {
   clearTimeout(headTapTimer);
   headTapTimer = null;
-  if (getBereich(bereichId)) startBereichRename(bereichId);
+  if (getBereich(bereichId)) startBereichRename(bereichId, true);
   else toggleBereich(bereichId);
   return;
  }

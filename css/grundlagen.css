@@ -61,10 +61,11 @@ color-scheme:light dark;
    im Browser bleibt die Schrift weiß (var(--on,#fff)). */
 @supports (color: oklch(from red calc(l * 1) c h)){
  *,::before,::after{--on:oklch(from var(--c) clamp(.235,(.65 - l) * 1000,1) 0 0 / 1);--cd:oklch(from var(--c) min(l,.6) c h / 1);--ct:light-dark(var(--cd),var(--c))}
- /* Handy: Die Sammlung ist nur getönt. Im dunklen Modus ist ihr Grund dunkel, die Schrift darauf deshalb immer weiß. */
+ /* Handy: Die Sammlung ist nur getönt. Im dunklen Modus ist ihr Grund dunkler als die Farbe, die
+    Schrift darauf deshalb weiß, außer bei deckenden hellen Farben (Sand, Pastell). */
  @media(max-width:600px){
   .cat .col.colsammlung,.cat .col.colsammlung :is(.colhead,.colhead *,.empty,.zlabel,summary,.dclear,.addcol,.colnew,.colnewin,.rowins,.rowins *,.dropgap,.colarrow,.colarrow *){
-   --on:light-dark(oklch(from var(--c) clamp(.235,(.65 - l) * 1000,1) 0 0 / 1),#fff)}
+   --on:light-dark(oklch(from var(--c) clamp(.235,(.65 - l) * 1000,1) 0 0 / 1),oklch(from var(--c) clamp(.235,(.72 - l * alpha) * 1000,1) 0 0 / 1))}
  }
 }
 *{box-sizing:border-box;min-width:0}
