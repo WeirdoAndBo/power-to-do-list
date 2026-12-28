@@ -97,13 +97,11 @@ public class AppTest {
 
         test.runOnMainSync(() -> ansicht[0].findViewById(R.id.neu).performClick());
         warten("„+“ öffnet das Eingabefeld", () -> "\"qin\"".equals(js("document.activeElement.id")));
-        Thread.sleep(1500);
         test.runOnMainSync(() -> ((ViewGroup) ansicht[0].getParent()).removeView(ansicht[0]));
-        Thread.sleep(500);
+        warten("Eingabefeld steht über der Tastatur", () -> "true".equals(js("fullWindowHeight() - innerHeight > 120"
+                + " && document.querySelector('#qin').getBoundingClientRect().bottom <= innerHeight")));
+        Thread.sleep(2000);
         bild("eintragen");
-        System.out.println("MASSE " + js("JSON.stringify([innerHeight, visualViewport.height, visualViewport.offsetTop, scrollY, document.querySelector('.dock').className,"
-                + " document.querySelector('.dock').getBoundingClientRect().bottom, getComputedStyle(document.documentElement).getPropertyValue('--kb'), document.activeElement.id,"
-                + " matchMedia('(hover:none)').matches, navigator.userAgent])") + app.web.getHeight() + " / " + app.getResources().getDisplayMetrics().density);
     }
 
     @Test

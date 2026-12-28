@@ -53,7 +53,6 @@ jobs:
           script: |
             ./gradlew --no-daemon connectedDebugAndroidTest || touch fehlgeschlagen
             adb pull /data/local/tmp/bilder bilder
-            adb logcat -d | grep MASSE
             if [ -e fehlgeschlagen ]; then grep -hA12 "<failure" -r app/build/outputs/androidTest-results --include="*.xml"; adb logcat -d | grep -E "PowerListe|chromium.*CONSOLE|AndroidRuntime" | tail -40; exit 1; fi
       - name: Bilder zeigen (vorübergehend)
         if: always()
