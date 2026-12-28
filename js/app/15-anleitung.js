@@ -431,9 +431,9 @@ function anleitungHtml() {
  + anlGrp('Fragen: Ketten und Reihenfolge',
  anlQ('Wie lege ich fest, dass ein To-Do erst nach einem anderen dran ist?', anlFor(
   anlWay('Neues To-Do davor oder danach', 'Einmal auf den Text eines To-Dos tippen.', 'Darüber „+ To-Do davor“ oder darunter „+ To-Do danach“ antippen.', 'Text eintippen, Haken.')
-  + anlWay('Ein bestehendes To-Do anhängen', 'Festhalten, bis es sich anhebt.', 'Auf das andere To-Do ziehen: auf die obere Hälfte für davor, auf die untere für danach. Die Karte zeigt schon die Linie.', 'Loslassen.'),
+  + anlWay('Ein bestehendes To-Do anhängen', 'Festhalten, bis es sich anhebt.', 'Auf das andere To-Do ziehen: von oben kommt es davor, von unten danach. Die Karte zeigt schon die Linie. Erst im Zwischenraum dahinter tauschen sie die Plätze.', 'Loslassen.'),
   anlWay('Neues To-Do davor oder danach', 'Rechtsklick auf das To-Do → „+ To-Do davor“ oder „+ To-Do danach“.', 'Oder: einmal auf den Text klicken und die Zeilen darüber und darunter nutzen. Mit der Tastatur: Umschalt + Enter (davor), Strg + Enter (danach).')
-  + anlWay('Ein bestehendes To-Do anhängen', 'Auf das andere To-Do ziehen: auf die obere Hälfte für davor, auf die untere für danach. Die Karte zeigt schon die Linie.', 'Loslassen.'))
+  + anlWay('Ein bestehendes To-Do anhängen', 'Auf das andere To-Do ziehen: von oben kommt es davor, von unten danach. Die Karte zeigt schon die Linie. Erst im Zwischenraum dahinter tauschen sie die Plätze.', 'Loslassen.'))
   + '<p>Beim Ziehen auf einer Karte bestimmt die Höhe die Stelle, links und rechts die Kette:</p><ul>'
   + '<li><b>Gerade:</b> Zwischen zwei Gliedern kommt es genau dort in die Kette, über dem ersten und unter dem letzten steht es parallel.</li>'
   + '<li><b>Nach rechts:</b> Es wird ein neuer Zweig oder kommt in die Kette weiter rechts.</li>'
