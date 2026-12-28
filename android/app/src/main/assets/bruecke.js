@@ -86,4 +86,6 @@
  // „base“ ist der unterste Verlaufseintrag der App (js/app/08-popups.js). Von dort geht es nur noch hinaus.
  const back = history.back.bind(history);
  history.back = () => { if (history.state?.powerliste === 'base') send({ art: 'verlassen' }); else back(); };
+ // Ohne eigene Verlaufseinträge (Geräte mit Maus) schließt die App das Fenster stattdessen so
+ window.close = () => send({ art: 'verlassen' });
 })();

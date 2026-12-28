@@ -43,6 +43,9 @@ test('Android-App: Sicherung und „App verlassen“ gehen an Android', async ()
   expect(file && /^power-liste-.*\.json$/.test(file.name) && JSON.parse(file.text).app === 'power-liste', 'Sicherung kommt nicht an');
   win.eval(`history.replaceState({ powerliste: 'base' }, ''); history.back();`);
   expect(messages.some(m => m.art === 'verlassen'), 'Verlassen kommt nicht an');
+  messages.length = 0;
+  win.close();
+  expect(messages.some(m => m.art === 'verlassen'), 'Fenster schließen kommt nicht an');
  } finally {
   await freshApp();
  }

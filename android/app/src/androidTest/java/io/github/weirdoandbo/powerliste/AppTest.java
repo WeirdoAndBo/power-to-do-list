@@ -101,6 +101,9 @@ public class AppTest {
         test.runOnMainSync(() -> ((ViewGroup) ansicht[0].getParent()).removeView(ansicht[0]));
         Thread.sleep(500);
         bild("eintragen");
+        System.out.println("MASSE " + js("JSON.stringify([innerHeight, visualViewport.height, visualViewport.offsetTop, scrollY, document.querySelector('.dock').className,"
+                + " document.querySelector('.dock').getBoundingClientRect().bottom, getComputedStyle(document.documentElement).getPropertyValue('--kb'), document.activeElement.id,"
+                + " matchMedia('(hover:none)').matches, navigator.userAgent])") + app.web.getHeight() + " / " + app.getResources().getDisplayMetrics().density);
     }
 
     @Test
