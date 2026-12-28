@@ -2,6 +2,7 @@
 // Braucht keine echten Zugangsdaten und keinen Server, aber Node.js und Playwright:
 //   npm i -g playwright && npx playwright install chromium   (einmalig)
 //   node tests/sync-zwei-geraete.js .                         (im Projektordner)
+//   node tests/sync-zwei-geraete.js . 16                      (nur ein Teil: 1 = Nr. 1 bis 15, sonst 16 bis 20)
 // Zwei getrennte Browser spielen „Handy“ und „Laptop“. GitHub wird im Test nachgebaut (ghHandler),
 // die App wird unter https://app.test direkt aus dem Projektordner ausgeliefert.
 // Für den Alltag reicht tests/test.html. Diesen Test lohnt es sich laufen zu lassen, wenn sich am Abgleich etwas ändert.
@@ -109,6 +110,10 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
 (async () => {
  const browser = await chromium.launch();
 
+ const nur = process.argv[3];
+ const dran = teil => !nur || nur === String(teil);
+
+ if (dran(1)) {
  console.log('1. Ohne Einrichtung: keine Zugriffe auf GitHub');
  const A = await device(browser, 'A');
  await addTask(A.page, 'Nur lokal');
@@ -155,10 +160,10 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  const idOf = async (page, t) => Object.values((await saved(page)).tasks).find(x => x.t === t).id;
  const idA = await idOf(A.page, 'Von Gerät A');
  const idDel = await idOf(B.page, 'Nur lokal');
- await A.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].t = 'Von A geändert'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idA]);
+ await A.page.evaluate(([id]) => { const d = state; d.tasks[id].t = 'Von A geändert'; save(); render(); }, [idA]);
  await A.page.reload(); await sleep(300);
  await addTask(B.page, 'Neu auf B');
- await B.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); delete d.tasks[id]; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idDel]);
+ await B.page.evaluate(([id]) => { const d = state; delete d.tasks[id]; save(); render(); }, [idDel]);
  await B.page.reload(); await sleep(300);
  await syncNow(A.page); await syncNow(B.page); await syncNow(A.page);
  const tA = await titles(A.page), tB = await titles(B.page);
@@ -171,17 +176,17 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
 
  console.log('6. Dasselbe To-Do auf beiden Geräten geändert: neuere Änderung gewinnt');
  const idSame = await idOf(A.page, 'Neu auf B');
- await A.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].t = 'Älter (A)'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idSame]);
+ await A.page.evaluate(([id]) => { const d = state; d.tasks[id].t = 'Älter (A)'; save(); render(); }, [idSame]);
  await A.page.reload(); await sleep(300);
  await A.page.evaluate(() => PowerStore.docFrom(JSON.parse(localStorage.getItem('powerliste-b-v1')))); // Änderungszeit setzen
  await sleep(50);
- await B.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].t = 'Neuer (B)'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idSame]);
+ await B.page.evaluate(([id]) => { const d = state; d.tasks[id].t = 'Neuer (B)'; save(); render(); }, [idSame]);
  await B.page.reload(); await sleep(300);
  await syncNow(B.page); await syncNow(A.page); await syncNow(B.page);
  check((await titles(A.page)).includes('Neuer (B)') && !(await titles(A.page)).includes('Älter (A)'), 'neuere Änderung hat gewonnen');
 
  console.log('7. Neue Datenfelder werden mitgenommen');
- await A.page.evaluate(([id]) => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.tasks[id].neuesFeld = { x: 1 }; d.zukunft = ['a']; d.view = 'heute'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); }, [idSame]);
+ await A.page.evaluate(([id]) => { const d = state; d.tasks[id].neuesFeld = { x: 1 }; d.zukunft = ['a']; d.view = 'heute'; save(); render(); }, [idSame]);
  await A.page.reload(); await sleep(300);
  await syncNow(A.page); await syncNow(B.page);
  const putsAfter7 = gh.puts;
@@ -189,12 +194,12 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  check(sB.tasks[idSame].neuesFeld && sB.tasks[idSame].neuesFeld.x === 1, 'neues Feld am To-Do ist auf B');
  check(Array.isArray(sB.zukunft) && sB.zukunft[0] === 'a', 'neues Feld oben in der Liste ist auf B');
  check(sB.view !== 'heute', 'Ansicht (Tab) bleibt pro Gerät');
- await A.page.evaluate(() => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.view = 'baum'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); });
+ await A.page.evaluate(() => { const d = state; d.view = 'baum'; save(); render(); });
  await A.page.reload(); await sleep(300);
  check(gh.puts === putsAfter7, 'nur Ansicht geändert: kein Upload');
 
  console.log('8. Bereiche: Reihenfolge und Umbenennen');
- await A.page.evaluate(() => { const d = JSON.parse(localStorage.getItem('powerliste-b-v1')); d.cats.reverse(); d.cats[0].name = 'Zuerst'; localStorage.setItem('powerliste-b-v1', JSON.stringify(d)); });
+ await A.page.evaluate(() => { const d = state; d.cats.reverse(); d.cats[0].name = 'Zuerst'; save(); render(); });
  await A.page.reload(); await sleep(300);
  await syncNow(A.page); await syncNow(B.page);
  check(JSON.stringify((await saved(B.page)).cats.map(c => c.name)) === JSON.stringify((await saved(A.page)).cats.map(c => c.name)), 'Bereiche auf B in gleicher Reihenfolge und mit neuem Namen');
@@ -235,7 +240,13 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  await sleep(200);
  await A.page.click('#modal [data-v="ok"]');
  await sleep(200);
- await syncNow(A.page); await syncNow(B.page);
+ // So viel auf einmal löschen: Beide Geräte halten an und fragen (siehe 20)
+ for (const dev of [A, B]) {
+  r = await syncNow(dev.page);
+  check(!r.ok && r.code === 'schwund', dev.name + ' fragt nach, bevor die alte Liste verschwindet');
+  await openSync(dev.page);
+  await dev.page.click('#modal [data-v="drop"]'); await sleep(800);
+ }
  check(JSON.stringify(await titles(B.page)) === JSON.stringify(['Aus der Sicherung']), 'B zeigt nur noch die geladene Sicherung');
 
  console.log('12. Offenes Menü am „+“ bleibt beim Abgleich stehen');
@@ -322,6 +333,134 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
  r = await connect(C.page, { choice: 'take' });
  check(r.error && /öffentlich/.test(r.error), 'öffentliches Repo abgelehnt');
  gh.private = true;
+
+ }
+
+ // ---- Schutz vor Datenverlust ----
+ const KEY = 'powerliste-b-v1';
+ const ALLE = ['Eins', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs'];
+ const hatAlle = async page => { const t = await titles(page); return ALLE.every(x => t.includes(x)); };
+ const reopen = async page => { await page.goto(ORIGIN + '/index.html'); await sleep(400); };
+ // Zwei frische Geräte mit derselben Liste. vorher(B) läuft, bevor B sich verbindet
+ async function paar(vorher) {
+  gh.file = null;
+  const X = await device(browser, 'X');
+  for (const t of ALLE) await addTask(X.page, t);
+  let r = await connect(X.page);
+  if (!r.ok) throw new Error(r.error);
+  const Y = await device(browser, 'Y');
+  if (vorher) await vorher(Y);
+  r = await connect(Y.page, { choice: 'take' });
+  if (!r.ok) throw new Error(r.error);
+  return [X, Y];
+ }
+ const beideGleichen = async (X, Y) => { await syncNow(Y.page); await syncNow(X.page); await syncNow(Y.page); };
+ const pruefeAlle = async (X, Y, text) => {
+  check(await hatAlle(X.page), text + ': anderes Gerät hat noch alles');
+  check(await hatAlle(Y.page), text + ': betroffenes Gerät hat wieder alles');
+ };
+
+ if (dran(16)) console.log('16. Liste auf einem Gerät weg oder kaputt: nichts wird gelöscht');
+ if (dran(16)) for (const [text, kaputt] of [
+  ['Liste fehlt', k => localStorage.removeItem(k)],
+  ['kein gültiges JSON', k => localStorage.setItem(k, localStorage.getItem(k).slice(0, 200))],
+  ['Laden scheitert', k => { const d = JSON.parse(localStorage.getItem(k)); d.cats.push(null); localStorage.setItem(k, JSON.stringify(d)); }]
+ ]) {
+  const [X, Y] = await paar();
+  await Y.page.evaluate(kaputt, KEY);
+  await reopen(Y.page);
+  await beideGleichen(X, Y);
+  await pruefeAlle(X, Y, text);
+  if (text !== 'Liste fehlt') check(await Y.page.evaluate(() => !!localStorage.getItem('powerliste-unlesbar')), text + ': unlesbare Liste ist aufgehoben');
+  await X.context.close(); await Y.context.close();
+ }
+
+ if (dran(17)) {
+  console.log('17. App zweimal im selben Browser offen, das zweite Fenster hat einen alten Stand');
+  let zweites;
+  const [X, Y] = await paar(async dev => { zweites = await dev.context.newPage(); await reopen(zweites); });
+  await zweites.evaluate(() => { state.view = 'heute'; save(); render(); });
+  await zweites.close();
+  await reopen(Y.page);
+  await beideGleichen(X, Y);
+  await pruefeAlle(X, Y, 'Fenster von vor dem Verbinden');
+  // Dasselbe mit einem Fenster, dem nur das Neueste fehlt. Gelöschtes darf dabei nicht zurückkommen
+  zweites = await Y.context.newPage(); await reopen(zweites);
+  await addTask(X.page, 'Ganz neu');
+  await X.page.evaluate(() => { delete state.tasks[Object.values(state.tasks).find(t => t.t === 'Sechs').id]; save(); render(); });
+  await syncNow(X.page); await syncNow(Y.page);
+  await zweites.evaluate(() => { state.view = 'heute'; save(); });
+  await zweites.close();
+  await reopen(Y.page);
+  await beideGleichen(X, Y);
+  for (const dev of [X, Y]) {
+   const t = await titles(dev.page);
+   check(t.includes('Ganz neu') && !t.includes('Sechs'), dev.name + ': Neues ist da, Gelöschtes bleibt gelöscht');
+  }
+  await X.context.close(); await Y.context.close();
+ }
+
+ if (dran(18)) {
+  console.log('18. Speicher voll: Hinweis, und nichts geht verloren');
+  const [X, Y] = await paar();
+  await Y.page.evaluate(k => {
+   const set = Storage.prototype.setItem;
+   Storage.prototype.setItem = function (key, value) { if (key === k) throw new DOMException('voll', 'QuotaExceededError'); return set.call(this, key, value); };
+  }, KEY);
+  await addTask(X.page, 'Während voll');
+  await syncNow(X.page); await syncNow(Y.page);
+  check(/Speichern ging nicht/.test(await Y.page.innerText('#toast')), 'Hinweis erscheint');
+  await reopen(Y.page);
+  await beideGleichen(X, Y);
+  await pruefeAlle(X, Y, 'Speicher voll');
+  check((await titles(X.page)).includes('Während voll'), 'auch das Neueste ist noch da');
+  await X.context.close(); await Y.context.close();
+ }
+
+ if (dran(19)) {
+  console.log('19. Übernehmen scheitert in der App: nichts gilt als gelöscht');
+  const [X, Y] = await paar();
+  await addTask(X.page, 'Macht Ärger');
+  await syncNow(X.page);
+  await Y.page.evaluate(() => { window.echt = normalizeCards; normalizeCards = () => { if (Object.values(state.tasks).some(t => t.t === 'Macht Ärger')) throw new Error('kaputt'); return echt(); }; });
+  check(!(await syncNow(Y.page)).ok, 'Abgleich meldet den Fehler');
+  await Y.page.evaluate(() => { normalizeCards = echt; });
+  await beideGleichen(X, Y);
+  await pruefeAlle(X, Y, 'nach dem Fehler');
+  check((await titles(X.page)).includes('Macht Ärger') && (await titles(Y.page)).includes('Macht Ärger'), 'das neue To-Do ist auf beiden da');
+  await X.context.close(); await Y.context.close();
+ }
+
+ if (dran(20)) {
+  console.log('20. Großer Schwund: Abgleich hält an und fragt');
+  const [X, Y] = await paar();
+  const leeren = page => page.evaluate(() => { for (const id of Object.keys(state.tasks)) delete state.tasks[id]; save(); render(); });
+  await leeren(Y.page);
+  let puts = gh.puts;
+  let r = await syncNow(Y.page);
+  check(!r.ok && r.code === 'schwund' && gh.puts === puts, 'angehalten, nichts ins Repo geschrieben');
+  check(/angehalten/.test(await Y.page.innerText('#toast')), 'Hinweis erscheint');
+  await openSync(Y.page);
+  await Y.page.click('#modal [data-v="keep"]'); await sleep(800);
+  await beideGleichen(X, Y);
+  await pruefeAlle(X, Y, '„Alles behalten“');
+  // Gewolltes Löschen kommt durch, das andere Gerät fragt vor dem Übernehmen selbst noch einmal
+  await leeren(Y.page);
+  await syncNow(Y.page);
+  await openSync(Y.page);
+  await Y.page.click('#modal [data-v="drop"]'); await sleep(800);
+  check(!(await titles(Y.page)).length, '„Löschen ist gewollt“ löscht');
+  r = await syncNow(X.page);
+  check(!r.ok && r.code === 'schwund' && await hatAlle(X.page), 'ein Gerät mit voller Liste übernimmt ein leeres Repo nicht ungefragt');
+  await openSync(X.page);
+  await X.page.click('#modal [data-v="keep"]'); await sleep(800);
+  await beideGleichen(X, Y);
+  await pruefeAlle(X, Y, 'volle Liste rettet leeres Repo');
+  puts = gh.puts;
+  await beideGleichen(X, Y);
+  check(gh.puts === puts, 'danach Ruhe: kein weiterer Upload');
+  await X.context.close(); await Y.context.close();
+ }
 
  await browser.close();
  console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen` : '\nAlles bestanden');

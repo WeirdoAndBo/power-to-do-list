@@ -99,6 +99,10 @@ async function settingsDialog() {
   return;
  }
  if (r.v === 'reset') {
+  const q = await modal(`<h2>Beispiel wiederherstellen?</h2>
+   <p>Deine ganze Liste wird durch die Beispieldaten ersetzt${PowerSync.status.connected ? ', auch auf deinen anderen Geräten' : ''}.</p>
+   <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Liste ersetzen', 'pri danger')}</div>`, { ask: true });
+  if (q.v !== 'ok') return;
   undoSnapshot = snapshot();
   state = seed();
   save();

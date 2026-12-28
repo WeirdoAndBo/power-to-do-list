@@ -372,6 +372,7 @@ Ab 1.0.58-d kann die App deine Liste zwischen Handy, Laptop usw. abgleichen. Das
 - „Neuer“ richtet sich nach der Uhr der Geräte. Die sollte also ungefähr stimmen (ist bei Handys und Laptops automatisch so).
 - Welcher Tab offen ist, welcher Bereich aufgeklappt ist, „Sanfte Animationen“ und „Mouseover-Linien“ bleiben pro Gerät.
 - **Schlüssel abgelaufen:** Die Wolke wird rot und die App sagt Bescheid. Auf GitHub einen neuen Schlüssel anlegen (Schritt 2) und unter Synchronisation bei „Neuer Schlüssel“ eintragen. Das Passwort bleibt gleich.
+- **Abgleich angehalten:** Würde auf einmal ein großer Teil deiner offenen To-Dos verschwinden, schreibt die App nichts und fragt unter Synchronisation nach: „Alles behalten“ holt alles zurück, was auf diesem Gerät oder im Repo noch da ist. „Löschen ist gewollt“ übernimmt das Löschen.
 - **Trennen:** Unter Synchronisation → „Trennen“ löscht Schlüssel und abgeleitetes Passwort vom Gerät. Die Liste bleibt auf dem Gerät und im Repo.
 - **Passwort ändern:** auf allen Geräten trennen, im Repo die Datei `power-liste.json` löschen, dann mit dem neuen Passwort neu verbinden (erstes Gerät wie Schritt 4, die anderen mit „Übernehmen“).
 - Gespeichert werden auf dem Gerät: Repo-Name, Schlüssel und ein aus dem Passwort abgeleiteter Schlüssel, nicht das Passwort selbst. Wer dein entsperrtes Gerät in der Hand hat, könnte sie auslesen. Der Schlüssel darf aber nur dieses eine Repo lesen und schreiben, und du kannst ihn auf GitHub jederzeit löschen.
