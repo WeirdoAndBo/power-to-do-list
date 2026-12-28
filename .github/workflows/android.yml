@@ -36,7 +36,17 @@ jobs:
           cache: gradle
       - name: Bauen
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest assembleRelease
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - name: Signieren mit einem Wegwerfschlüssel ausprobieren
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_DATEI: ${{ runner.temp }}/probe.keystore
+          ANDROID_KEYSTORE_PASSWORT: nur-zur-probe
+        run: |
+          keytool -genkeypair -keystore "$ANDROID_KEYSTORE_DATEI" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORT" \
+            -alias powerliste -keyalg RSA -keysize 4096 -validity 1 -dname "CN=Probe"
+          ./gradlew --no-daemon assembleRelease
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify app/build/outputs/apk/release/app-release.apk
       - name: Emulator beschleunigen
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,10 +64,6 @@ jobs:
             ./gradlew --no-daemon connectedDebugAndroidTest || touch fehlgeschlagen
             adb pull /data/local/tmp/bilder bilder
             if [ -e fehlgeschlagen ]; then grep -hA12 "<failure" -r app/build/outputs/androidTest-results --include="*.xml"; adb logcat -d | grep -E "PowerListe|chromium.*CONSOLE|AndroidRuntime" | tail -40; exit 1; fi
-      - name: Bilder zeigen (vorübergehend)
-        if: always()
-        working-directory: android
-        run: for f in bilder/*.png; do echo "BILD $f"; base64 -w 4000 "$f"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
