@@ -521,21 +521,26 @@ function rowTree(rows) {
   const x = knot.find(r => knot.filter(t => needs.get(t).includes(r)).length > 1);
   knot.filter(t => needs.get(t).includes(x)).slice(1).forEach(t => needs.set(t, needs.get(t).filter(r => r !== x)));
  }
- // Erste bzw. letzte Zeilen eines Teils: dort docken die Linien von oben bzw. nach unten an
- const edge = (node, at) => node.item ? [node.item] : node.par ? node.par.flatMap(n => edge(n, at)) : edge(node.ser.at(at), at);
+ // Erste (at 0) bzw. letzte (at -1) Zeilen eines Teils: dort docken die Linien von oben bzw. nach unten an. Beginnt oder endet
+ // ein Zweig selbst mit mehreren Zweigen, haben die schon eine gemeinsame Linie. Dann dockt nur deren Rand an, sonst
+ // würden sich die Linien kreuzen.
+ const rim = (node, at) => node.item || rim((node.par || node.ser).at(at), at);
+ const edge = (node, at) => node.item ? [node.item] : node.par ? node.par.flatMap(n => edge(n, at)) : [rim(node, at)];
  const order = [];
- const place = (node, depth) => {
+ // fromAbove / toBelow = über dem ersten bzw. unter dem letzten Teil dieses Zweigs geht es weiter außen weiter
+ const place = (node, depth, fromAbove = false, toBelow = false) => {
   if (node.item) { node.item.depth = depth; order.push(node.item); return; }
-  if (node.par) { node.par.forEach(n => place(n, depth)); return; }
+  if (node.par) { node.par.forEach(n => place(n, depth, fromAbove, toBelow)); return; }
   node.ser.forEach((part, i) => {
    const above = node.ser[i - 1], below = node.ser[i + 1];
    if (part.item) { place(part, depth); part.item.up = !!above; part.item.down = !!below; return; }
    const from = order.length;
-   place(part, depth + 1);
+   const joinsAbove = !!above || fromAbove, joinsBelow = !!below || toBelow;
+   place(part, depth + 1, joinsAbove, joinsBelow);
    const block = order.slice(from);
-   const ends = new Set([...above ? edge(part, 0) : [], ...below ? edge(part, -1) : []]);
-   const first = above ? 0 : block.findIndex(row => ends.has(row));
-   const last = below ? block.length - 1 : block.findLastIndex(row => ends.has(row));
+   const ends = new Set([...joinsAbove ? edge(part, 0) : [], ...joinsBelow ? edge(part, -1) : []]);
+   const first = joinsAbove ? 0 : block.findIndex(row => ends.has(row));
+   const last = joinsBelow ? block.length - 1 : block.findLastIndex(row => ends.has(row));
    block.slice(first, last + 1).forEach((row, k) => row.rails.push([depth, !ends.has(row) ? 'full'
     : !above && k === 0 ? 'corner' : !below && k === last - first ? 'end' : 'tee']));
    if (above && above.par) block[0].rails.push([depth, 'knot']);
