@@ -19,6 +19,8 @@ import java.util.Set;
 final class Karten {
     /** Schlüssel für das Aufklappen von „Heute geschafft“ */
     static final String GESCHAFFT = "geschafft";
+    /** Schlüssel für den Schalter „Planen“ im Kopf, gemerkt wie das Aufklappen */
+    static final String PLANEN = "planen";
 
     enum Art { TODO, ABSCHNITT, PAUSE, GESCHAFFT }
 
@@ -36,6 +38,9 @@ final class Karten {
         /** Wie viele To-Dos eingeklappt daran hängen */
         int dahinter;
         boolean aufgeklappt;
+        /** Was der Planungsschalter der Zeile aus dem Tag nimmt: das To-Do oder seine Themenkarte. null = kein Schalter */
+        String planbar;
+        boolean heraus;
 
         Zeile(Art art, JSONObject todo) {
             this.art = art;
@@ -50,9 +55,11 @@ final class Karten {
     final List<Zeile> zeilen = new ArrayList<>();
     /** Alle noch offenen To-Dos, auch die eingeklappten */
     int offen;
+    final boolean planen;
 
     private final Set<String> aufgeklappt;
     private final Set<String> erledigt = new HashSet<>();
+    private final Set<String> heraus = new HashSet<>();
     private final List<JSONObject> geschafft = new ArrayList<>();
 
     /** null, wenn es für heute (noch) keinen Stand gibt */
@@ -60,11 +67,13 @@ final class Karten {
         Stand stand = Stand.lesen(context);
         JSONObject heute = stand.heute();
         return heute == null ? null : new Karten(heute, stand.heuteTag(), Haken.alle(context),
-                Eintraege.alle(context), stand.aufgeklappt(context));
+                Planung.alle(context), Eintraege.alle(context), stand.aufgeklappt(context));
     }
 
-    Karten(JSONObject heute, String tag, JSONArray haken, JSONArray eintraege, Set<String> aufgeklappt) {
+    Karten(JSONObject heute, String tag, JSONArray haken, JSONArray planung, JSONArray eintraege, Set<String> aufgeklappt) {
         this.aufgeklappt = aufgeklappt;
+        planen = aufgeklappt.contains(PLANEN);
+        for (JSONObject eines : objekte(planung)) heraus.add(eines.optString("id"));
         JSONArray karten = liste(heute, "karten");
         JSONArray vorherFertig = liste(heute, "fertig");
         for (JSONObject todo : objekte(vorherFertig)) erledigt.add(todo.optString("i"));
@@ -128,14 +137,21 @@ final class Karten {
     }
 
     private void karte(JSONObject karte) {
+        // Herausgenommenes bleibt mit ausgeschaltetem Schalter stehen, solange „Planen“ an ist, damit man es zurückholen kann
+        String ganze = karte.optString("k");
+        if (!planen && heraus.contains(ganze)) return;
         List<Zeile> sichtbar = new ArrayList<>();
         for (JSONObject oben : objekte(liste(karte, "z"))) {
             Zeile anker = null;
             List<Zeile> anhang = new ArrayList<>();
             for (JSONObject todo : mitAnhangEines(oben)) {
                 if (erledigt.contains(todo.optString("i"))) continue;
-                offen++;
+                boolean weg = heraus.contains(ganze.isEmpty() ? todo.optString("i") : ganze);
+                if (weg && !planen) continue;
+                if (!weg) offen++;
                 Zeile zeile = zeile(todo, karte.optString("c"));
+                zeile.heraus = weg;
+                if (planen && ganze.isEmpty()) zeile.planbar = todo.optString("i");
                 zeile.grau = todo.optBoolean("w") && !istFrei(todo);
                 if (anker != null && zeile.grau) {
                     anker.dahinter++;
@@ -147,6 +163,7 @@ final class Karten {
             }
             aufnehmen(sichtbar, anker, anhang);
         }
+        if (planen && !ganze.isEmpty() && !sichtbar.isEmpty()) sichtbar.get(0).planbar = ganze;
         for (int i = 0; i < sichtbar.size(); i++) {
             boolean erste = i == 0, letzte = i == sichtbar.size() - 1;
             sichtbar.get(i).lage = erste && letzte ? EINZELN : erste ? OBEN : letzte ? UNTEN : MITTE;

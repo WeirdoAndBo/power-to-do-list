@@ -18,6 +18,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.NumberPicker;
 import android.widget.PopupMenu;
+import android.widget.Switch;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -38,7 +39,7 @@ import java.util.function.Consumer;
  * (fabRowsHtml in js/app/06-navigation.js), eine je Bereich. Das „+“ links wählt Art, Wiederholung und Datum.
  */
 public class EintragenActivity extends Activity {
-    /** Vom „+“ am Widget „Heute“: Das To-Do kommt auch in den Tagesplan */
+    /** Vom „+“ am Widget „Heute“: Der Schalter „Für heute“ ist gleich an */
     static final String HEUTE = "heute";
 
     private static final String[] ARTEN = {"single", "list", "theme"};
@@ -49,7 +50,7 @@ public class EintragenActivity extends Activity {
 
     private final List<Zeile> zeilen = new ArrayList<>();
     private LocalDate heute;
-    private boolean fuerHeute;
+    private Switch schalter;
 
     @Override
     protected void onCreate(Bundle vorher) {
@@ -72,6 +73,8 @@ public class EintragenActivity extends Activity {
             view.setPadding(rand.left, rand.top, rand.right, rand.bottom);
             return WindowInsets.CONSUMED;
         });
+        schalter = findViewById(R.id.heute);
+        schalter.setOnCheckedChangeListener((view, an) -> beschriften());
         findViewById(R.id.zu).setOnClickListener(view -> finish());
         LinearLayout liste = findViewById(R.id.zeilen);
         Zeile vorne = null;
@@ -92,9 +95,13 @@ public class EintragenActivity extends Activity {
     }
 
     private void zweck(Intent intent) {
-        fuerHeute = intent.getBooleanExtra(HEUTE, false);
+        schalter.setChecked(intent.getBooleanExtra(HEUTE, false));
+        beschriften();
+    }
+
+    private void beschriften() {
         for (Zeile zeile : zeilen) {
-            zeile.feld.setHint(getString(fuerHeute ? R.string.fuer_heute_in : R.string.neues_todo_in, zeile.name));
+            zeile.feld.setHint(getString(schalter.isChecked() ? R.string.fuer_heute_in : R.string.neues_todo_in, zeile.name));
         }
     }
 
@@ -165,6 +172,7 @@ public class EintragenActivity extends Activity {
                 feld.requestFocus();
                 return;
             }
+            boolean fuerHeute = schalter.isChecked();
             Eintraege.neu(EintragenActivity.this, bereich, text, wahl(), fuerHeute);
             if (fuerHeute) HeuteWidget.auffrischen(EintragenActivity.this);
             feld.setText("");

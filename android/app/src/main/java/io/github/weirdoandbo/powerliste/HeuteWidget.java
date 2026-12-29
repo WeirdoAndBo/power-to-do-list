@@ -54,6 +54,15 @@ public class HeuteWidget extends AppWidgetProvider {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
                     // Veränderbar, weil jede Zeile ihr To-Do dazuschreibt
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
+            boolean planen = heute != null && heute.planen;
+            ansicht.setImageViewResource(R.id.planen_schalter, planen ? R.drawable.schalter_an : R.drawable.schalter_aus);
+            ansicht.setInt(R.id.planen_schalter, "setColorFilter",
+                    context.getColor(planen ? R.color.plan_text : R.color.plan_leise));
+            ansicht.setContentDescription(R.id.planen, planen ? "Planen ausschalten" : "Planen: To-Dos aus dem Tag nehmen");
+            ansicht.setOnClickPendingIntent(R.id.planen, PendingIntent.getActivity(context, 5,
+                    new Intent(context, TippActivity.class).putExtra(TippActivity.KLAPPEN, Karten.PLANEN)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             Intent neu = new Intent(context, EintragenActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra(EintragenActivity.HEUTE, true);
             ansicht.setOnClickPendingIntent(R.id.neu, PendingIntent.getActivity(context, 2, neu,

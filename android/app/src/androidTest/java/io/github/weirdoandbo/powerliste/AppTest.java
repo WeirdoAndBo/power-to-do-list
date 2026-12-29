@@ -117,6 +117,17 @@ public class AppTest {
         warten("Wieder offen in der Liste", () -> "false".equals(js(ERSTES + ".done")));
         assertTrue("Die App ist zu", !app.isFinishing());
 
+        // Planen: Der Schalter nimmt ein To-Do aus dem Tag, bei einer ganzen Themenkarte alle
+        test.runOnMainSync(() -> widget.findViewById(R.id.planen).performClick());
+        warten("Schalter sind da", () -> sichtbar(liste, "Pflanzen gießen", R.id.schalter));
+        Thread.sleep(1000);
+        bild("widget-planen");
+        antippen(liste, "Pflanzen gießen", R.id.schalter);
+        warten("Herausgenommen", () -> "false".equals(js("allTasks().find(t => t.t === 'Pflanzen gießen').today"))
+                && Planung.alle(context).length() == 0 && !findet(liste, "Pflanzen gießen"));
+        test.runOnMainSync(() -> widget.findViewById(R.id.planen).performClick());
+        warten("Schalter sind weg", () -> findet(liste, "Belege sortieren") && !sichtbar(liste, "Belege sortieren", R.id.schalter));
+
         // Tipp auf den Text zeigt das To-Do in der Übersicht, die Kopfzeile den Tagesplan
         antippen(liste, "Belege sortieren", R.id.zeile);
         warten("To-Do in der Übersicht", () -> "true".equals(js("state.view !== 'heute' && state.openCat === state.cats[1].id"
@@ -155,10 +166,24 @@ public class AppTest {
         assertEquals(vorher + 1, Karten.lesen(context).offen);
         assertTrue(Karten.lesen(context).zeilen.stream().anyMatch(z -> z.text.equals("Paket abholen")));
         eingabe.finish();
+
+        // Aus dem Tag genommen: Mit „Planen“ steht es noch da und lässt sich zurückholen, sonst ist es weg
+        String tag = Stand.lesen(context).heuteTag();
+        String belege = Karten.lesen(context).zeilen.stream().filter(z -> z.text.equals("Belege sortieren")).findFirst().get().id();
+        Stand.lesen(context).umklappen(context, Karten.PLANEN);
+        String steuer = Karten.lesen(context).zeilen.stream().filter(z -> z.art == Karten.Art.TODO && z.id().equals(belege))
+                .findFirst().get().planbar;
+        Planung.setzen(context, steuer, true, tag);
+        assertTrue(Karten.lesen(context).zeilen.stream().anyMatch(z -> z.heraus && z.text.equals("Belege sortieren")));
+        assertEquals(vorher - 1, Karten.lesen(context).offen);
+        Stand.lesen(context).umklappen(context, Karten.PLANEN);
+        assertTrue(Karten.lesen(context).zeilen.stream().noneMatch(z -> z.text.equals("Belege sortieren")));
+
         starten();
-        warten("Übernommen", () -> Eintraege.alle(context).length() == 0);
+        warten("Übernommen", () -> Eintraege.alle(context).length() == 0 && Planung.alle(context).length() == 0);
+        assertEquals("0", js("allTasks().filter(t => ['Belege sortieren', 'Formular ausfüllen'].includes(t.t) && t.today).length"));
         assertEquals("1", js("allTasks().filter(t => t.t === 'Paket abholen' && t.today && shownDayOf(t) === todayKey()).length"));
-        assertEquals(vorher + 1, Karten.lesen(context).offen);
+        assertEquals(vorher - 1, Karten.lesen(context).offen);
     }
 
     @Test
@@ -296,6 +321,11 @@ public class AppTest {
 
     private boolean findet(ListView liste, String text) throws Exception {
         return zeile(liste, text) != null;
+    }
+
+    private boolean sichtbar(ListView liste, String text, int was) throws Exception {
+        View zeile = zeile(liste, text);
+        return zeile != null && zeile.findViewById(was).getVisibility() == View.VISIBLE;
     }
 
     private void antippen(ListView liste, String text, int worauf) throws Exception {

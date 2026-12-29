@@ -94,12 +94,13 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * In den Widgets Abgehaktes und Eingetragenes an die Web-App geben. Läuft sie nicht, holt sie es sich beim nächsten
+     * In den Widgets Abgehaktes, Umgeplantes und Eingetragenes an die Web-App geben. Läuft sie nicht, holt sie es sich beim nächsten
      * Start („bereit“). Sagt, ob sie läuft.
      */
     static boolean uebergeben() {
         if (laufend == null) return false;
         laufend.web.evaluateJavascript("window.powerHaken?.(" + Haken.alle(laufend) + ");"
+                + "window.powerPlanung?.(" + Planung.alle(laufend) + ");"
                 + "window.powerEintraege?.(" + Eintraege.alle(laufend) + ")", null);
         return true;
     }
@@ -159,6 +160,10 @@ public class MainActivity extends Activity {
                     break;
                 case "uebernommen":
                     Haken.uebernommen(this, nachricht.getString("id"), nachricht.getLong("zeit"));
+                    HeuteWidget.auffrischen(this);
+                    break;
+                case "herausgenommen":
+                    Planung.uebernommen(this, nachricht.getString("id"), nachricht.getLong("zeit"));
                     HeuteWidget.auffrischen(this);
                     break;
                 case "eingetragen":

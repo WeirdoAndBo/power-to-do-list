@@ -34,7 +34,8 @@
   return [...picked];
  }
  /* ---------- Karten wie im Tagesplan ----------
-    Ein Tag = { karten, fertig }. karten = von oben nach unten entweder eine Karte { c: Farbe, z: Zeilen } oder ein
+    Ein Tag = { karten, fertig }. karten = von oben nach unten entweder eine Karte { c: Farbe, z: Zeilen } (k: ihre ID,
+    wenn eine ganze Themenkarte eingeplant ist, dann gilt der Planungsschalter für alle) oder ein
     Abschnitt { h: Text } oder ein Pausenbalken { p: Text, c: Farbe }. fertig = heute Erledigtes. */
  const hex = color => /^#[0-9a-f]{6}/i.test(color) ? String(color).slice(0, 7) : ''; // leer = grau
  function row(task, o = {}) {
@@ -63,7 +64,7 @@
    const id = el.dataset.id;
    const head = getDayHead(id);
    const rows = head ? [] : [...el.querySelectorAll('.titem[data-id]')].filter(item => getTask(item.dataset.id));
-   return { id, head, day: head ? head.day : shownDayOf(getTask(id)), rows };
+   return { id, head, pack: el.classList.contains('pack'), day: head ? head.day : shownDayOf(getTask(id)), rows };
   }).filter(block => block.day === today);
  }
  function cardsToday() {
@@ -104,7 +105,7 @@
     seen.add(id);
     anchor.f.push(row(getTask(id), { label: label(item) }));
    });
-   return { c: hex(colorOf(getTask(block.id))), z: [...rows.values()] };
+   return { c: hex(colorOf(getTask(block.id))), z: [...rows.values()], ...(block.pack ? { k: block.id } : {}) };
   }).filter(block => !block.z || block.z.length);
  }
  // Die nächsten Tage, falls die App bis dahin zu bleibt: To-Dos derselben Karte zusammen, Wartendes eingeklappt
@@ -204,12 +205,21 @@
   entryChoice = wahl ? { ...wahl, key: entryKeyOf(input) } : null;
   try { enterEntry(input, { cat: bereich.id, area, ...(heute ? { today: true, todayDay: todayKey() } : {}) }); } finally { entryChoice = mine; syncKindButtons(); }
  }
+ // Im Widget „Heute“ mit dem Planungsschalter aus dem Tag Genommenes: { id, tag, zeit }, id = To-Do oder Themenkarte
+ let removals = [];
+ function applyRemoval({ id, tag }) {
+  const task = getTask(id);
+  const today = todayKey();
+  if (!task || task.done || !task.today || shownDayOf(task) !== today) return;
+  if (tag < today && isRepeating(task)) return; // galt nur für den Tag damals
+  toggleToday(id, null, today);
+ }
  let entries = [];
  async function applyAll() {
   if (applying) return;
   applying = true;
   try {
-   while (taps.length || entries.length) {
+   while (taps.length || entries.length || removals.length) {
     // Erst holen, was andere Geräte geändert haben. Sonst ginge deren neuerer Stand desselben To-Dos verloren.
     if (PowerSync.status.connected && navigator.onLine) await Promise.race([PowerSync.run(), pause(8000)]);
     while (isBusy()) await pause(500);
@@ -221,6 +231,13 @@
      send({ art: 'eingetragen', nr: entry.nr });
      continue;
     }
+    const removal = removals.shift();
+    if (removal) {
+     applyRemoval(removal);
+     update();
+     send({ art: 'herausgenommen', id: removal.id, zeit: removal.zeit });
+     continue;
+    }
     const tap = taps.shift();
     if (!tap) break;
     await applyTap(tap);
@@ -229,7 +246,8 @@
    }
   } catch (e) { console.error('Widget übernehmen:', e); } finally { applying = false; }
  }
- window.powerHaken = list => { taps = list; applyAll(); };
+ window.powerHaken = list => { taps = [...list]; applyAll(); };
+ window.powerPlanung = list => { removals = [...list]; applyAll(); };
  window.powerEintraege = list => { entries = list.filter(entry => !entered.has(entry.nr)); applyAll(); };
 
  /* ---------- Vom Widget an eine Stelle in der App springen ---------- */

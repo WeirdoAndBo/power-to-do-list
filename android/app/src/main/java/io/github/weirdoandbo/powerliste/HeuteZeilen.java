@@ -52,7 +52,7 @@ public class HeuteZeilen extends RemoteViewsService {
         private RemoteViews todo(Karten.Zeile zeile) {
             RemoteViews ansicht = new RemoteViews(context.getPackageName(), R.layout.widget_zeile);
             int farbe = farbe(zeile.farbe);
-            boolean blass = zeile.grau || zeile.fertig;
+            boolean blass = zeile.grau || zeile.fertig || zeile.heraus;
             boolean oben = zeile.lage == Karten.EINZELN || zeile.lage == Karten.OBEN;
             ansicht.setViewPadding(R.id.zeile, dp(10), oben ? dp(8) : 0, dp(10), 0); // Abstand zwischen den Karten
             ansicht.setInt(R.id.rand, "setImageLevel", zeile.lage);
@@ -80,6 +80,15 @@ public class HeuteZeilen extends RemoteViewsService {
             ansicht.setTextViewText(R.id.mehr, pfeil(zeile) + " " + zeile.dahinter);
             ansicht.setContentDescription(R.id.mehr, zeile.aufgeklappt ? "Einklappen" : "Was danach kommt zeigen: " + zeile.dahinter);
             if (klappt) ansicht.setOnClickFillInIntent(R.id.mehr, klappen(zeile.id()));
+
+            ansicht.setViewVisibility(R.id.schalter, zeile.planbar == null ? View.GONE : View.VISIBLE);
+            if (zeile.planbar != null) {
+                ansicht.setImageViewResource(R.id.schalter, zeile.heraus ? R.drawable.schalter_aus : R.drawable.schalter_an);
+                ansicht.setInt(R.id.schalter, "setColorFilter", zeile.heraus ? context.getColor(R.color.plan_leise) : farbe);
+                ansicht.setContentDescription(R.id.schalter, (zeile.heraus ? "Wieder für heute planen: " : "Aus dem Tag nehmen: ") + zeile.text);
+                ansicht.setOnClickFillInIntent(R.id.schalter, new Intent().putExtra(TippActivity.PLANEN, zeile.planbar)
+                        .putExtra(TippActivity.HERAUS, !zeile.heraus).putExtra(TippActivity.TAG, tag));
+            }
 
             Intent zeigen = new Intent().putExtra(TippActivity.ZEIGEN, zeile.id());
             ansicht.setOnClickFillInIntent(R.id.zeile, zeigen);

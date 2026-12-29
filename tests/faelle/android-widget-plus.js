@@ -64,3 +64,24 @@ test('Android-Widget „Heute“: Tipp öffnet den Tagesplan oder das To-Do an s
   expect(saved().view === 'heute', 'Gelöschtes To-Do: Tagesplan nicht offen');
  } finally { await freshApp(); }
 });
+test('Android-Widget „Heute“: Planungsschalter nimmt To-Dos aus dem Tag', async () => {
+ try {
+  const { at, day, messages } = await bruecke();
+  win.eval(`{ Object.values(state.tasks).forEach(t => { t.today = false; t.todayDay = null; delete t.rep; });
+   const make = (id, t, titles) => { const c = newCard({ id, t, theme: !!t, cat: state.cats[0].id }); titles.forEach(x => insertTodo(x, c, 'at', '')); };
+   make('P1', '', ['Einzeln']); make('P2', 'Paket', ['Oben', 'Unten']); make('P3', '', ['Bleibt']);
+   ['Einzeln', 'Bleibt'].forEach(x => setToday(allTasks().find(t => t.t === x).id, true, todayKey()));
+   setToday('P2', true, todayKey()); save(); render(); }`);
+  await sleep(450);
+  const pack = at(0).karten.find(k => k.k);
+  expect(pack && pack.k === 'P2' && at(0).karten.filter(k => k.k).length === 1, 'Themenkarte nicht erkannt: ' + JSON.stringify(at(0)));
+  const id = todos().find(t => t.t === 'Einzeln').id;
+  const list = [id, 'P2'].map(x => ({ id: x, tag: win.eval('todayKey()'), zeit: 7 }));
+  win.powerPlanung(list);
+  await sleep(300);
+  win.powerPlanung(list); // noch einmal geschickt: plant nicht wieder ein
+  await sleep(300);
+  expect(day(0).join() === 'Bleibt', 'Noch im Tag: ' + day(0));
+  expect(!saved().tasks.P2.today && messages.filter(m => m.art === 'herausgenommen').length === 4, 'Themenkarte oder Bestätigung: ' + JSON.stringify(messages.slice(-4)));
+ } finally { await freshApp(); }
+});
