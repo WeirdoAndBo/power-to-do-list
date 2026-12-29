@@ -1,19 +1,23 @@
 # Android-App mit Widget
 
-Eine kleine Android-Hülle um die Web-App. Sie zeigt <https://weirdoandbo.github.io/power-to-do-list/> ohne Browser und bringt das Widget „Heute“ mit. Am Web-Code ändert sie nichts.
+Eine kleine Android-Hülle um die Web-App. Sie zeigt <https://weirdoandbo.github.io/power-to-do-list/> ohne Browser und bringt zwei Widgets mit: „Heute“ (Tagesplan) und „Neues To-Do“ (rundes „+“). Am Web-Code ändert sie nichts.
 
 - **Neue Versionen der Liste** kommen wie bisher von selbst. Eine neue APK braucht es nur, wenn sich hier in `android/` etwas ändert.
 - **Ohne Internet** geht sie wie die installierte Web-App. Nur beim allerersten Start braucht sie einmal Netz.
 - **Eigener Speicher:** Die App sieht die Liste aus Chrome nicht. Übernehmen geht über die Synchronisation oder über „Sicherung speichern“ und „Sicherung laden“.
 - **Ab Android 11.** Kein Play Store nötig.
 
-## Das Widget
+## Das Widget „Heute“
 
-Es zeigt die offenen To-Dos des heutigen Tagesplans (Wartendes grau) in der Farbe ihres Bereichs. Antippen öffnet die App, „+“ öffnet gleich das Eingabefeld.
+Es zeigt den heutigen Tagesplan so, wie die App ihn zeichnet: dieselben Karten in derselben Reihenfolge, Abschnitte und Pausen. Was noch wartet, ist eingeklappt, die Zahl rechts klappt es auf. Unten steht „Heute geschafft“. Antippen öffnet die App, „+“ öffnet gleich das Eingabefeld.
 
-**Abhaken:** Der Kreis vor jedem To-Do hakt ab, noch einmal tippen öffnet es wieder. Das Widget schreibt nie selbst in die Liste. Es merkt sich nur den Tipp (`Haken.java`), und die Web-App hakt ab, so wie bei einem Tipp in der App (`bruecke.js`). Läuft sie im Hintergrund noch, geht das sofort, sonst beim nächsten Öffnen. Erst dann kommt es auch auf andere Geräte. Absichtlich startet das Widget keine zweite, unsichtbare Web-App: Zwei gleichzeitig offene Listen haben schon einmal Daten gefährdet.
+**Abhaken:** Der Kreis vor jedem To-Do hakt ab. Wieder öffnen geht unter „Heute geschafft“. Das Widget schreibt nie selbst in die Liste. Es merkt sich nur den Tipp (`Haken.java`), und die Web-App hakt ab, so wie bei einem Tipp in der App (`bruecke.js`). Läuft sie im Hintergrund noch, geht das sofort, sonst beim nächsten Öffnen. Erst dann kommt es auch auf andere Geräte. Absichtlich startet das Widget keine zweite, unsichtbare Web-App: Zwei gleichzeitig offene Listen haben schon einmal Daten gefährdet.
 
 Woher es die Daten hat: Nach jedem Speichern gibt die App eine kleine Kopie des Tagesplans an das Widget (`assets/bruecke.js`), für heute und die nächsten sechs Tage. Die Kopie liegt nur im geschützten Speicher der App. Das Widget gleicht nicht selbst ab: Was du auf einem anderen Gerät änderst, steht dort erst, wenn du die App auf dem Handy geöffnet hast.
+
+## Das Widget „Neues To-Do“
+
+Der runde „+“-Knopf vom Computer. Er öffnet über dem Startbildschirm eine Eingabezeile je Bereich, eingetragen wird in dessen Sammlung. Das „+“ in der Zeile wählt Art, Wiederholung und Datum. Die App geht dafür nicht auf. Wie beim Abhaken merkt sich Android den Eintrag nur (`Eintraege.java`), und die Web-App trägt ihn ein, sobald sie läuft, spätestens beim nächsten Öffnen.
 
 ## Datenschutz
 
@@ -41,7 +45,7 @@ Danach baut jeder Merge, der `android/` ändert, von selbst ein neues Release.
 
 1. Auf dem Handy <https://github.com/WeirdoAndBo/power-to-do-list/releases/latest/download/power-liste.apk> öffnen und die Datei antippen.
 2. Android fragt einmal, ob der Browser Apps installieren darf: erlauben.
-3. Widget: lange auf den Startbildschirm drücken → Widgets → Power-Liste → „Heute“.
+3. Widget: lange auf den Startbildschirm drücken → Widgets → Power-Liste → „Heute“ oder „Neues To-Do“.
 
 Updates installiert man genauso darüber, die Liste bleibt erhalten. Nicht vorher deinstallieren, das löscht sie auf diesem Gerät.
 
@@ -59,7 +63,9 @@ Den Ordner `android/` in Android Studio öffnen, oder mit installiertem Android 
 | --- | --- |
 | `app/src/main/assets/bruecke.js` | liest den Tagesplan aus der Web-App, Sicherungsdatei, „App verlassen“ |
 | `…/MainActivity.java` | Fenster mit der Web-App: Zurück-Taste, Links, Dateien, Leistenfarben |
-| `…/HeuteWidget.java`, `HeuteZeilen.java` | Widget und seine Zeilen |
+| `…/HeuteWidget.java`, `HeuteZeilen.java` | Widget „Heute“ und wie seine Zeilen aussehen |
+| `…/Karten.java` | was im Widget „Heute“ in welcher Zeile steht |
+| `…/PlusWidget.java`, `EintragenActivity.java`, `Eintraege.java` | Widget „Neues To-Do“, seine Eingabezeilen und was die App noch übernehmen muss |
 | `…/Stand.java` | gespeicherte Kopie des Tagesplans |
 | `…/Haken.java`, `TippActivity.java` | im Widget Abgehaktes, das die App noch übernehmen muss |
 | `app/src/androidTest/…/AppTest.java` | Prüfung im Emulator, läuft bei jedem Pull Request |
