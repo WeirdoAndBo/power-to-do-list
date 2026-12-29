@@ -1707,7 +1707,8 @@ function heuteSummaryText() {
 }
 /* Über diese App (Menü ⋯). Für kurze Aufmerksamkeit gebaut: zwei Gruppen mit Überschrift, je Punkt ein Symbol,
    eine fette Kernaussage und eine kurze Zeile. Kein Fließtext. Die Kurzbeschreibung oben steht genauso
-   in index.html (description, og:/twitter-Tags) und im manifest.webmanifest. */
+   in index.html (description, og:/twitter-Tags) und im manifest.webmanifest. Unter dem Namen steht die laufende Version
+   (APP_VERSION, ohne das interne „-d“). */
 const ABOUT_ICONS = {
  jetzt:   '<path d="M8 5.5v13l10.5-6.5z"/>',
  schritte:'<path d="M4 19h5v-5h5V9h6"/>',
@@ -1727,7 +1728,7 @@ function aboutItem(icon, title, line) {
 }
 function aboutDialog() {
  modal(`<h2>Über diese App</h2>
-  <p class="about-lead"><b>PWRRR To Do Liste</b><span>Sieh sofort, welche To-dos du jetzt anfangen kannst und welche noch warten.</span></p>
+  <p class="about-lead"><b>PWRRR To Do Liste</b><span class="about-version">Version ${APP_VERSION.replace(/-d$/, '')}</span><span>Sieh sofort, welche To-dos du jetzt anfangen kannst und welche noch warten.</span></p>
   <h3 class="about-grp">So hilft dir die App</h3>
   <ul class="about-list">`
   + aboutItem('jetzt', 'Sofort anfangen', 'Du siehst nur, was jetzt machbar ist.')

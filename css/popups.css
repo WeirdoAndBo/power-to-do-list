@@ -350,6 +350,7 @@
 .about-lead{display:flex;flex-direction:column;gap:2px;margin:0 0 6px;font-size:15.5px;line-height:1.4}
 .about-lead b{font-size:17px;font-weight:700;color:var(--ink)}
 .about-lead span{color:var(--mute)}
+.about-lead .about-version{margin-bottom:6px;font-size:14.5px;font-weight:600;color:var(--ink)}
 .about-grp{margin:22px 6px 10px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .about-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .about-list li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--soft)}
