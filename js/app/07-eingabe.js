@@ -144,8 +144,9 @@ function createEntry(text, extra, asTheme, source) {
   if (extra.today) { entry.today = true; entry.todayDay = extra.todayDay || planDefaultDay(); if (extra.todayOrder !== undefined) entry.todayOrder = extra.todayOrder; }
  } else entry = createTask(kind === 'list' && !isList({ t: text }) ? 'Liste: ' + text : text, extra);
  if (choice && choice.rep) {
-  entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
-  if (choice.rep.daily && choice.rep.every > 1) entry.rep.every = choice.rep.every;
+  if (choice.rep.interval) entry.rep = intervalRep(choice.rep.interval, choice.rep.from);
+  else entry.rep = { days: choice.rep.daily ? [0, 1, 2, 3, 4, 5, 6] : [...choice.rep.days].sort(), from: todayKey(), end: 'never' };
+  if (!choice.rep.interval && choice.rep.daily && choice.rep.every > 1) entry.rep.every = choice.rep.every;
  }
  // Wird ein To-Do gleich mit Wiederholung angelegt und ist es heute dran, steht es sofort im Tagesplan
  // (nicht erst am nächsten fälligen Tag). applyRepeats ändert innerhalb eines Tages nur, was noch nicht dran war.
@@ -164,12 +165,12 @@ const ICON_REPEAT_SMALL = '<svg width="18" height="18" viewBox="0 0 24 24" fill=
 /* ---------- Menü am „+“ der Eingabe ----------
    Das „+“ links in einer Eingabe (Schnelleingabe unten am Handy, Feld am Spaltenende und unter den Tagesspalten am
    Desktop, Zeilen des runden „+“-Knopfs) öffnet die Wahl der Art (Einzel-To-Do, Liste, Themenkarte) und darunter
-   kompakt „Wiederholen“ mit Täglich, jedem 2. oder 3. Tag oder Wochentagen. Ein Tipp auf eine Art trägt nichts ein:
+   kompakt „Wiederholen“ mit Täglich, jedem 2. oder 3. Tag, Wochentagen, alle 2 oder 3 Wochen, Monat oder Jahr. Ein Tipp auf eine Art trägt nichts ein:
    Er merkt sich die Wahl für das nächste Eintragen aus diesem Feld (entryChoice), und das Menü bleibt offen, damit
    man noch die Wiederholung einstellen kann. Zu geht es mit einem weiteren Tipp aufs „+“ (oder daneben, Escape).
    Solange eine Wahl gilt, steht statt des „+“ das Symbol der Art. createEntry verbraucht die Wahl. */
 // Unter „Wiederkehrend“ steht „Getimt“ mit einem Datum (choice.due, 'JJJJ-MM-TT'); beides zugleich geht nicht.
-let entryChoice = null;   // { key, kind: null | 'single' | 'list' | 'theme', rep: null | { daily: bool, every: 1 | 2 | 3, days: [0–6] }, due: null | 'JJJJ-MM-TT' }
+let entryChoice = null;   // { key, kind: null | 'single' | 'list' | 'theme', rep: null | { daily: bool, every: 1 | 2 | 3, days: [0–6], interval: null | '2w' | '3w' | 'month' | 'year', from: erster Termin dazu }, due: null | 'JJJJ-MM-TT' }
 // daily = nicht an Wochentagen, sondern alle every Tage (1 = täglich)
 const entryKeyOf = input => input.id === 'qin' ? 'q'
  : input.matches('.fabin') ? 'fab:' + input.dataset.cat
@@ -195,7 +196,7 @@ function kindButtonLabel(key) {
  if (!choice) return 'Art des neuen Eintrags wählen';
  return `Neuer Eintrag: ${choice.kind ? KIND_NAMES[choice.kind] : 'To-Do'}${choice.rep ? ', ' + kindRepText(choice.rep) : ''}${choice.due ? ', getimt auf ' + dueText(choice.due) : ''} (ändern)`;
 }
-const kindRepText = rep => rep.daily ? (rep.every > 1 ? `jeden ${rep.every}. Tag` : 'täglich') : 'jede Woche ' + [...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ');
+const kindRepText = rep => rep.interval ? repDaysText(intervalRep(rep.interval, rep.from)) : rep.daily ? (rep.every > 1 ? `jeden ${rep.every}. Tag` : 'täglich') : 'jede Woche ' + [...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ');
 function kindButtonHtml(cls, key) {
  return `<button type="button" class="${cls} kplus${choiceFor(key) ? ' kchosen' : ''}" data-act="kindmenu" data-id="${esc(key)}" aria-haspopup="menu"`
   + ` aria-label="${esc(kindButtonLabel(key))}">${kindButtonInner(key)}</button>`;
@@ -219,11 +220,17 @@ function kindMenuHtml(key) {
  return `<p class="qhq">Neuer Eintrag als</p>` + kind('single') + kind('list') + kind('theme')
   + `<hr><button role="menuitemcheckbox" class="repitem" data-act="kindrep" aria-checked="${!!rep}">${ICON_REPEAT_SMALL}Wiederkehrend<i></i></button>`
   + (rep ? `<div class="krepset"><div class="kmode" role="group" aria-label="Wie oft">`
-    + pressed(rep.daily && !(rep.every > 1), 'data-act="kindmode" data-v="daily"', 'Täglich')
-    + pressed(rep.daily && rep.every === 2, 'data-act="kindmode" data-v="every2" aria-label="Jeden zweiten Tag"', '2. Tag')
-    + pressed(rep.daily && rep.every === 3, 'data-act="kindmode" data-v="every3" aria-label="Jeden dritten Tag"', '3. Tag')
-    + pressed(!rep.daily, 'data-act="kindmode" data-v="weekly" aria-label="An Wochentagen"', 'Woche') + `</div>`
-    + (rep.daily ? '' : `<div class="kdays" role="group" aria-label="Wochentage">`
+    + pressed(!rep.interval && rep.daily && !(rep.every > 1), 'data-act="kindmode" data-v="daily"', 'Täglich')
+    + pressed(!rep.interval && rep.daily && rep.every === 2, 'data-act="kindmode" data-v="every2" aria-label="Jeden zweiten Tag"', '2. Tag')
+    + pressed(!rep.interval && rep.daily && rep.every === 3, 'data-act="kindmode" data-v="every3" aria-label="Jeden dritten Tag"', '3. Tag')
+    + pressed(!rep.interval && !rep.daily, 'data-act="kindmode" data-v="weekly" aria-label="An Wochentagen"', 'Woche') + `</div>`
+    + `<div class="kmode" role="group" aria-label="Seltener">`
+    + pressed(rep.interval === '2w', 'data-act="kindmode" data-v="2w" aria-label="Alle zwei Wochen"', '2 Wo.')
+    + pressed(rep.interval === '3w', 'data-act="kindmode" data-v="3w" aria-label="Alle drei Wochen"', '3 Wo.')
+    + pressed(rep.interval === 'month', 'data-act="kindmode" data-v="month" aria-label="Monatlich"', 'Monat')
+    + pressed(rep.interval === 'year', 'data-act="kindmode" data-v="year" aria-label="Jährlich"', 'Jahr') + `</div>`
+    + (rep.interval ? `<label class="kfrom">Erster Termin<input class="field kdate" type="date" value="${rep.from}"></label>` : '')
+    + (rep.interval || rep.daily ? '' : `<div class="kdays" role="group" aria-label="Wochentage">`
       + WEEKDAY_NAMES.map((name, d) => pressed(rep.days.includes(d), `data-act="kindday" data-d="${d}"`, name)).join('') + `</div>`)
     + `</div>` : '')
   + `<button role="menuitemcheckbox" class="repitem dueitem" data-act="kinddue" aria-checked="${!!choice.due}">${ICON_CLOCK_SMALL}Getimt<i></i></button>`
@@ -273,12 +280,13 @@ function changeKindChoice(button) {
  if (!menu) return;
  const key = menu.dataset.key;
  const old = choiceFor(key);
- const choice = { key, kind: old ? old.kind : null, rep: old && old.rep ? { daily: old.rep.daily, every: old.rep.every || 1, days: [...old.rep.days] } : null, due: old ? old.due || null : null };
+ const choice = { key, kind: old ? old.kind : null, rep: old && old.rep ? { daily: old.rep.daily, every: old.rep.every || 1, days: [...old.rep.days], interval: old.rep.interval || null, from: old.rep.from || todayKey() } : null, due: old ? old.due || null : null };
  const act = button.dataset.act;
  if (act === 'kindpick') choice.kind = choice.kind === button.dataset.kind ? null : button.dataset.kind;
- else if (act === 'kindrep') { choice.rep = choice.rep ? null : { daily: true, every: 1, days: [weekdayOfKey(todayKey())] }; if (choice.rep) choice.due = null; }
+ else if (act === 'kindrep') { choice.rep = choice.rep ? null : { daily: true, every: 1, days: [weekdayOfKey(todayKey())], interval: null, from: todayKey() }; if (choice.rep) choice.due = null; }
  else if (act === 'kinddue') { choice.due = choice.due ? null : addDaysToKey(todayKey(), 1); if (choice.due) choice.rep = null; }
  else if (act === 'kindmode' && choice.rep) {
+  choice.rep.interval = isRepInterval(button.dataset.v) ? button.dataset.v : null;
   choice.rep.daily = button.dataset.v !== 'weekly';
   choice.rep.every = button.dataset.v === 'every2' ? 2 : button.dataset.v === 'every3' ? 3 : 1;
  }
@@ -296,13 +304,14 @@ function changeKindChoice(button) {
  if (focused) menu.querySelector(focused)?.focus({ preventScroll: true });
  syncKindButtons();
 }
-// Datum von „Getimt“ im Menü am „+“: nur merken, das Menü bleibt, wie es ist (sonst ginge die Datumswahl zu)
+// Datum von „Getimt“ und erster Termin einer Wiederholung im Menü am „+“: nur merken, das Menü bleibt, wie es ist (sonst ginge die Datumswahl zu)
 document.addEventListener('change', event => {
  const field = event.target;
  if (!field.matches || !field.matches('.kindmenu .kdate')) return;
  const choice = choiceFor(field.closest('.kindmenu').dataset.key);
  if (!choice || !DAY_KEY_PATTERN.test(field.value)) return;
- choice.due = field.value < todayKey() ? todayKey() : field.value;
+ if (choice.rep) { if (field.value >= '1900') choice.rep.from = field.value; }
+ else choice.due = field.value < todayKey() ? todayKey() : field.value;
  syncKindButtons();
 });
 // Umschalt+Enter in einem der Felder = gleich als Themenkarte eintragen (am window, damit es vor den Enter-Regeln

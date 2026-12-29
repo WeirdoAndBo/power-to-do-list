@@ -1,0 +1,2 @@
+stufe: neu
+- **Größere Wiederholungen und Resttage, ab {version}**: Wiederkehrende To-Dos und Themenkarten gibt es jetzt auch alle zwei oder drei Wochen, monatlich und jährlich, in den Einstellungen und im Menü am „+“. Dazu wählst du den ersten Termin, auch in der Zukunft oder Vergangenheit (z. B. einen Geburtstag). Gibt es den Tag in einem Monat nicht, zählt der letzte Tag des Monats. Hat eine Wiederholung ein Ende, steht in den Einstellungen, wie viele Tage noch übrig sind und welcher der letzte ist. Änderst du nur das Ende, bleibt zum Beispiel „jeden zweiten Tag“ im Takt.

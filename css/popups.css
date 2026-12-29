@@ -196,6 +196,9 @@
 .hset .repn{display:flex;align-items:center;gap:8px;padding:2px 12px 10px 12px}
 .hset .repn .field{margin:0;flex:1;min-width:0}
 .hset .repn input[type=number]{max-width:110px;flex:none}
+/* Wiederkehren: was die Einstellung bedeutet (nächster Termin, übrige Tage) */
+.hset .repinfo{font-size:14px;font-weight:600;color:var(--ink)}
+.hset .repinfo:empty{display:none}
 .accb .hset .sgrp{background:var(--card)}
 .accb .hset .shd:first-child{margin-top:0}
 .ov .carryopt{margin:8px 4px 0;align-items:flex-start;font-size:15px;min-height:0}
