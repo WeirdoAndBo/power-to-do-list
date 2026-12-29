@@ -4056,8 +4056,10 @@ test('1.16.4: Wiederholung jeden zweiten und dritten Tag', async () => {
  await zeige(false);
  await todoActionsOf('g8');
  await ovSec('rep');
- const every = $('#modal input[name=every][value=every2]');
- expect(every && $('#modal input[name=every][value=every3]'), 'Optionen „Jeden zweiten/dritten Tag“ fehlen');
+ const every = $('#modal input[name=every][value=step]');
+ expect(every && $('#modal input[name=step]'), 'Option „Alle x Tage“ fehlt');
+ $('#modal [name=step]').value = '2';
+ $('#modal [name=unit]').value = 'day';
  every.checked = true;
  every.dispatchEvent(new Event('change', { bubbles: true }));
  await sleep(60);
@@ -4072,7 +4074,9 @@ test('1.16.4: Wiederholung jeden zweiten und dritten Tag', async () => {
  const plus = () => $('.colnewin[data-area="fin"]').parentElement.querySelector('.cnplus');
  await click(plus());
  await click('.kindmenu [data-act="kindrep"]');
- await click('.kindmenu [data-act="kindmode"][data-v="every3"]');
+ await click('.kindmenu [data-act="kindmode"][data-v="step"]');
+ await click('.kindmenu [data-act="kindunit"][data-v="day"]');
+ await click('.kindmenu [data-act="kindstep"][data-d="1"]');
  const field = $('.colnewin[data-area="fin"]');
  await click(plus());
  field.value = 'Blumen gießen';

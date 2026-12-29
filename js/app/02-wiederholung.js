@@ -5,6 +5,14 @@
      rep = { days: [0 … 6]   Wochentage, an denen es dran ist (0 = Montag … 6 = Sonntag; alle sieben = täglich),
              from: 'JJJJ-MM-TT'  erster Tag (der Tag, an dem die Wiederholung eingestellt wurde),
              every: 2 | 3   optional: nur jeden 2. bzw. 3. Tag, ab from gezählt (dann sind alle sieben Wochentage gesetzt),
+             interval: 'day' | 'week' | 'month' | 'year', step: 1 … 999   optional: alle step Tage, Wochen, Monate oder
+                            Jahre, ab from gezählt. from ist dann der gewählte erste Termin (darf auch später oder früher
+                            als heute sein), days enthält nur dessen Wochentag: Für ein Gerät mit einer App-Fassung, die
+                            interval noch nicht kennt, ist das eine gültige wöchentliche Wiederholung. So löscht oder
+                            ändert es nichts daran. Was sich ohne interval sagen lässt (täglich, jeden 2. oder 3. Tag,
+                            jede Woche), wird weiter so gespeichert, siehe stepRep,
+             nth: 1 … 4 | -1   optional, nur bei 'month': nicht am selben Datum, sondern am 1. bis 4. bzw. letzten (-1)
+                            Wochentag des Monats, z. B. am 2. Sonntag. Welcher Wochentag, sagt from,
              end: 'never' | 'count' | 'date'   dauerhaft / für n Tage (ab from mitgezählt) / bis einschließlich until,
              n: Anzahl Tage (bei 'count'), until: 'JJJJ-MM-TT' (bei 'date') }
    task.repDone = Tag, an dem es zuletzt abgehakt wurde. Am nächsten fälligen Tag danach ist es wieder offen.
@@ -33,12 +41,55 @@ function repLastDay(rep) {
  if (rep.end === 'date' && DAY_KEY_PATTERN.test(rep.until || '')) return rep.until;
  return null;
 }
+// Frei gewählter Abstand (rep.interval, rep.step). null = keiner.
+const REP_UNITS = { day: 'Tage', week: 'Wochen', month: 'Monate', year: 'Jahre' };
+const REP_MAX_STEP = 999;
+const repInterval = rep => typeof rep.interval === 'string' && Object.hasOwn(REP_UNITS, rep.interval)
+ && Number.isInteger(rep.step) && rep.step > 0 && rep.step <= REP_MAX_STEP ? rep.interval : null;
+const intervalDays = rep => rep.step * (rep.interval === 'day' ? 1 : rep.interval === 'week' ? 7 : 0);  // 0 = zählt nach Monaten
+const intervalMonths = rep => rep.step * (rep.interval === 'year' ? 12 : 1);
+const repNth = rep => rep.interval === 'month' && [1, 2, 3, 4, -1].includes(rep.nth) ? rep.nth : 0;  // 0 = am selben Datum
+// Der wievielte seines Wochentags im Monat ist dieser Tag? { nth: 1 … 5, last: ist es der letzte? }
+function weekdayInMonth(key) {
+ const date = dateOfKey(key), day = date.getDate();
+ return { nth: Math.ceil(day / 7), last: day + 7 > new Date(date.getFullYear(), date.getMonth() + 1, 0, 12).getDate() };
+}
+// Wiederholung „alle step unit, zum ersten Mal am from“
+function stepRep(unit, step, from) {
+ const rep = { days: [0, 1, 2, 3, 4, 5, 6], from, end: 'never' };
+ if (unit === 'day' && step <= 3) return step === 1 ? rep : { ...rep, every: step };
+ rep.days = [weekdayOfKey(from)];
+ return unit === 'week' && step === 1 ? rep : { ...rep, interval: unit, step };
+}
+// Termin Nummer count (0 = from). Gibt es den Tag im Monat nicht (31., 29.2.), gilt der letzte Tag des Monats.
+function intervalDay(rep, count) {
+ const days = intervalDays(rep);
+ if (days) return addDaysToKey(rep.from, count * days);
+ const [year, month, day] = rep.from.split('-').map(Number);
+ const first = new Date(year, month - 1 + count * intervalMonths(rep), 1, 12);
+ const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0, 12).getDate();
+ const nth = repNth(rep), weekday = dateOfKey(rep.from).getDay();
+ const inMonth = nth > 0 ? 1 + (weekday - first.getDay() + 7) % 7 + (nth - 1) * 7
+  : nth < 0 ? lastDay - (first.getDay() + lastDay - 1 - weekday + 7) % 7 : Math.min(day, lastDay);
+ return dayKeyOf(new Date(first.getFullYear(), first.getMonth(), inMonth, 12));
+}
+// Nummer des letzten Termins bis einschließlich key (-1 = noch keiner)
+function intervalCount(rep, key) {
+ if (key < rep.from) return -1;
+ const days = intervalDays(rep);
+ if (days) return Math.floor(daysBetweenKeys(rep.from, key) / days);
+ const [year, month] = rep.from.split('-').map(Number), [toYear, toMonth] = key.split('-').map(Number);
+ const count = Math.floor(((toYear - year) * 12 + toMonth - month) / intervalMonths(rep));
+ return intervalDay(rep, count) > key ? count - 1 : count;
+}
 // Abstand in Tagen (1 = jeden Tag bzw. jede Woche an den gewählten Tagen, 2 = jeden zweiten Tag, 3 = jeden dritten)
 const repEvery = rep => rep.every === 2 || rep.every === 3 ? rep.every : 1;
 const daysBetweenKeys = (a, b) => Math.round((dateOfKey(b) - dateOfKey(a)) / 86400000);
 function isDueOn(rep, key) {
  const last = repLastDay(rep);
- return key >= rep.from && (!last || key <= last) && rep.days.includes(weekdayOfKey(key))
+ if (key < rep.from || (last && key > last)) return false;
+ if (repInterval(rep)) return intervalDay(rep, intervalCount(rep, key)) === key;
+ return rep.days.includes(weekdayOfKey(key))
   && daysBetweenKeys(rep.from, key) % repEvery(rep) === 0;
 }
 // Wiederholt sich das To-Do (noch)? Nach dem letzten Tag nicht mehr, außer es ist danach noch von Hand eingeplant
@@ -52,6 +103,10 @@ function isRepeating(task) {
 // Nächster fälliger Tag nach key ('JJJJ-MM-TT'); null = keiner mehr, die Wiederholung endet vorher.
 // Das Muster wiederholt sich spätestens nach 21 Tagen (Wochentage × jeder 2. oder 3. Tag).
 function nextDueAfter(rep, key) {
+ if (repInterval(rep)) {
+  const day = intervalDay(rep, intervalCount(rep, key) + 1), end = repLastDay(rep);
+  return end && day > end ? null : day;
+ }
  const start = key < rep.from ? rep.from : addDaysToKey(key, 1);
  const last = repLastDay(rep);
  for (let ahead = 0; ahead < 21; ahead++) {
@@ -69,8 +124,8 @@ function nextDueAfter(rep, key) {
                    Vergangene Tage fallen wieder heraus.
    task.repSkip  = fällige Tage, an denen es diesmal ausfällt: Es kommt nicht in den Tagesplan und wird nicht wieder
                    offen, auch im Mehrtagesplan steht es dort nicht. Wieder einschalten geht über die Tagesauswahl am
-                   Planungsschalter. Vergangene Tage bleiben noch REP_LOOKBACK Tage stehen, sonst gälte es nachträglich
-                   als fällig.
+                   Planungsschalter. Vergangene Tage bleiben noch REP_LOOKBACK Tage stehen, bei frei gewählten Abständen
+                   (rep.interval) bis zum nächsten Termin, sonst gälte es nachträglich als fällig.
    Beide ändert nur setRepeatDay. */
 const REP_LOOKBACK = 21;
 function repExtraOf(task) {
@@ -89,6 +144,14 @@ function nextRepDayAfter(task, key) {
 }
 // Letzter Tag bis key, an dem es dran war (laut Wiederholung oder zusätzlich eingeplant); null = keiner
 function lastRepDayOnOrBefore(task, key) {
+ if (repInterval(task.rep)) {
+  const end = repLastDay(task.rep);
+  let count = intervalCount(task.rep, end && end < key ? end : key);
+  while (count >= 0 && isRepSkipped(task, intervalDay(task.rep, count))) count--;
+  const due = count >= 0 ? intervalDay(task.rep, count) : null;
+  const extra = repExtraOf(task).filter(day => day <= key && !isRepSkipped(task, day)).pop() || null;
+  return !due || (extra && extra > due) ? extra : due;
+ }
  for (let back = 0; back < REP_LOOKBACK; back++) {
   const day = addDaysToKey(key, -back);
   if (day < task.rep.from) return null;
@@ -149,19 +212,41 @@ function setRepeatOpenToday(task, open) {
 // „Erledigt“ (dann gibt es keinen nächsten fälligen Tag mehr).
 const doneUntilNext = task => !!task && task.done && isRepeating(task) && !!nextRepDayAfter(task, todayKey());
 const isDaily = rep => rep.days.length === 7 && repEvery(rep) === 1;
-// „Täglich“, „Jeden 2. Tag“, „Jede Woche Mo, Do“; mit long zusätzlich das Ende („, bis Fr 18.12.“)
+// „Alle 2 Wochen am Di“, „Jeden Monat am 12.“, „Jeden Monat am 2. So“, „Alle 3 Monate am 12.“, „Jedes Jahr am 12.3.“, „Jeden 5. Tag“
+function intervalText(rep) {
+ const { interval, step } = rep, date = dateOfKey(rep.from);
+ if (interval === 'day') return `Jeden ${step}. Tag`;
+ const what = step > 1 ? `Alle ${step} ${REP_UNITS[interval]}` : { week: 'Jede Woche', month: 'Jeden Monat', year: 'Jedes Jahr' }[interval];
+ const weekday = WEEKDAY_NAMES[weekdayOfKey(rep.from)], nth = repNth(rep);
+ return `${what} am ${interval === 'week' ? weekday : nth ? `${nth < 0 ? 'letzten' : nth + '.'} ${weekday}` : `${date.getDate()}.${interval === 'year' ? `${date.getMonth() + 1}.` : ''}`}`;
+}
+// „Fr 18.12.“, in einem anderen Jahr „Fr 18.12.2027“
+function repDateText(key) {
+ const date = dateOfKey(key);
+ return `${WEEKDAY_NAMES[weekdayOfKey(key)]} ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear() === planDate(0).getFullYear() ? '' : date.getFullYear()}`;
+}
+// Wie lange eine begrenzte Wiederholung noch geht: „noch 12 Tage“, heute und der letzte Tag mitgezählt ('' = dauerhaft)
+function repLeftText(rep) {
+ const last = repLastDay(rep);
+ if (!last) return '';
+ const left = daysBetweenKeys(todayKey(), last) + 1;
+ return left < 1 ? 'beendet' : left === 1 ? 'nur noch heute' : `noch ${left} Tage`;
+}
+// „Täglich“, „Jeden 2. Tag“, „Jede Woche Mo, Do“, „Alle 2 Wochen Di“, „Jeden Monat am 12.“; mit long zusätzlich das
+// Ende („, bis Fr 18.12.“)
 function repText(rep, long = false) {
- const what = repEvery(rep) > 1 ? `Jeden ${repEvery(rep)}. Tag` : isDaily(rep) ? 'Täglich'
+ const what = repInterval(rep) ? intervalText(rep)
+  : repEvery(rep) > 1 ? `Jeden ${repEvery(rep)}. Tag` : isDaily(rep) ? 'Täglich'
   : `Jede Woche ${[...rep.days].sort().map(d => WEEKDAY_NAMES[d]).join(', ')}`;
  if (!long) return what;
  const last = repLastDay(rep);
  if (!last) return `${what}, dauerhaft`;
- const date = dateOfKey(last);
- return `${what}, bis ${WEEKDAY_NAMES[weekdayOfKey(last)]} ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear() === planDate(0).getFullYear() ? '' : date.getFullYear()}`;
+ return `${what}, bis ${repDateText(last)}`;
 }
-// Kurz für den Kopf einer Themenkarte: „täglich“, „montags“, „Di • Do • Sa“, „jeden 2. Tag“
+// Kurz für den Kopf einer Themenkarte: „täglich“, „montags“, „Di • Do • Sa“, „jeden 2. Tag“, „monatlich am 12.“
 const WEEKDAY_ADVERBS = ['montags', 'dienstags', 'mittwochs', 'donnerstags', 'freitags', 'samstags', 'sonntags'];
 function repDaysText(rep) {
+ if (repInterval(rep)) return intervalText(rep).replace('Jeden Monat', 'monatlich').replace('Jedes Jahr', 'jährlich').replace(/^[AJ]/, c => c.toLowerCase());
  if (repEvery(rep) > 1) return `jeden ${repEvery(rep)}. Tag`;
  if (isDaily(rep)) return 'täglich';
  const days = [...rep.days].sort();
@@ -189,7 +274,8 @@ function applyRepeats() {
    changed = true;
   }
   if (Array.isArray(task.repSkip)) {
-   const keep = task.repSkip.filter(day => DAY_KEY_PATTERN.test(day) && day > addDaysToKey(today, -REP_LOOKBACK));
+   const lastTermin = repInterval(task.rep) && intervalCount(task.rep, today) >= 0 ? intervalDay(task.rep, intervalCount(task.rep, today)) : null;
+   const keep = task.repSkip.filter(day => DAY_KEY_PATTERN.test(day) && (day > addDaysToKey(today, -REP_LOOKBACK) || day === lastTermin));
    if (keep.length !== task.repSkip.length) { changed = true; if (keep.length) task.repSkip = keep; else delete task.repSkip; }
   }
   // Feld aus früheren Versionen, wird nicht mehr gebraucht
@@ -253,8 +339,7 @@ const isTimed = task => hasDue(task) && !task.done && !isRepeating(task);
 function dueText(key) {
  const word = dayLabel(key);
  if (word === 'Heute' || word === 'Morgen') return word;
- const date = dateOfKey(key);
- return `${WEEKDAY_NAMES[weekdayOfKey(key)]} ${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear() === planDate(0).getFullYear() ? '' : date.getFullYear()}`;
+ return repDateText(key);
 }
 // Neues Datum setzen (null = nicht mehr getimt). War es für das alte Datum schon von selbst eingeplant,
 // kommt es dort wieder heraus; applyTimed plant es dann für das neue Datum ein.
