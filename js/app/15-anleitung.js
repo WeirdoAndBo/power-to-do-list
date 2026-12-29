@@ -164,7 +164,7 @@ const anlWay = (title, ...steps) => `<p class="anl-way">${title}</p>` + anlSteps
 const anlFor = (handy, desktop) => `<div class="anl-ans"><div class="anl-for">${anlDev('Handy')}${handy}</div>`
  + `<div class="anl-for">${anlDev('Desktop')}${desktop}</div></div>`;
 // Wiederkehrende Wege: Einstellungen eines To-Dos öffnen
-const ANL_SET_HANDY = 'Einmal auf den Text des To-Dos tippen, dann unten rechts auf ⋯.';
+const ANL_SET_HANDY = 'Einmal auf den Text des To-Dos tippen, dann unten rechts auf ⋯ oder das Panel nach oben ziehen.';
 const ANL_SET_DESK = 'Doppelklick auf den Text des To-Dos, die Einstellungen kommen rechts herein. Oder: Rechtsklick auf das To-Do.';
 
 function anleitungHtml() {
@@ -264,7 +264,7 @@ function anleitungHtml() {
 
  anlSec('Tippen, doppelt tippen, festhalten', 'Drei Gesten, die überall dasselbe tun.', `
   <ul>
-   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy dazu unten die Notiz mit dem Menü ⋯ für alle Einstellungen. Auf dem Kopf einer Themenkarte zeigt es am Handy die Notiz. Am Desktop kommen Notiz und Einstellungen erst mit dem Doppelklick. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
+   <li><b>Einmal tippen</b> benutzt, was du als Knopf siehst: Kreis, Schalter, Pfeil, Menüpunkt, die Leiste eines Bereichs oder ein leeres Feld. Auf dem Text eines To-Dos zeigt es die Linien „+ To-Do davor“, „danach“ und „parallel“, am Handy dazu unten die Notiz mit dem Menü ⋯ für alle Einstellungen. Du kannst sie auch einfach nach oben aufziehen. Auf dem Kopf einer Themenkarte zeigt es am Handy die Notiz. Am Desktop kommen Notiz und Einstellungen erst mit dem Doppelklick. Das ×, noch ein Tipp auf den Text oder ein Tipp daneben blendet alles wieder aus. Auf anderen Texten passiert nichts.</li>
    <li><b>Doppelt tippen</b> heißt bearbeiten: To-Do, Listenpunkt, Kartenthema, Name eines Bereichs oder einer Kategorie, Abschnitt und Pausenbalken. Im Fokusmodus geht das bei To-Dos und beim Thema auch. Bei Erledigtem öffnen sich die Einstellungen. Am Desktop kommen bei To-Dos, Themenkarten und Kategorien rechts gleich alle Einstellungen dazu.</li>
    <li><b>Festhalten</b> hebt etwas an, dann kannst du es ziehen. Auf den Pfeilen ‹ › zeigt es alle Spalten zur Auswahl, auf dem Haken ✓ einer Eingabe, ob das To-Do oben oder unten eingefügt wird. Auf dem Kreis passiert dabei nichts.</li>
   </ul>
