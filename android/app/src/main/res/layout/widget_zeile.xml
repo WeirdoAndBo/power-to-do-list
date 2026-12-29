@@ -4,22 +4,22 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="40dp"
+    android:minHeight="44dp"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
+    android:paddingStart="4dp"
     android:paddingEnd="16dp">
 
     <ImageView
-        android:id="@+id/farbe"
-        android:layout_width="4dp"
-        android:layout_height="22dp"
-        android:importantForAccessibility="no" />
+        android:id="@+id/haken"
+        android:layout_width="48dp"
+        android:layout_height="44dp"
+        android:scaleType="center"
+        android:src="@drawable/kreis_leer" />
 
     <TextView
         android:id="@+id/text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="2"

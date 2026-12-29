@@ -30,12 +30,14 @@ public class HeuteWidget extends AppWidgetProvider {
     private static void zeigen(Context context, AppWidgetManager manager, int[] ids) {
         if (ids.length == 0) return;
         Stand stand = Stand.lesen(context);
-        JSONArray heute = stand.heute();
+        JSONArray heute = stand.heuteMitHaken(context);
         int anzahl = heute == null ? 0 : heute.length();
+        int offen = 0;
+        for (int i = 0; i < anzahl; i++) if (!heute.optJSONObject(i).optBoolean("d")) offen++;
 
         for (int id : ids) {
             RemoteViews ansicht = new RemoteViews(context.getPackageName(), R.layout.widget);
-            ansicht.setTextViewText(R.id.titel, anzahl == 0 ? "Heute" : "Heute · " + anzahl);
+            ansicht.setTextViewText(R.id.titel, offen == 0 ? "Heute" : "Heute · " + offen);
             ansicht.setTextViewText(R.id.leer, heute == null
                     ? "Öffne die App einmal, dann steht hier dein Tagesplan."
                     : "Nichts mehr geplant für heute.");
@@ -49,8 +51,11 @@ public class HeuteWidget extends AppWidgetProvider {
             Intent oeffnen = new Intent(context, MainActivity.class).setAction(Intent.ACTION_VIEW);
             ansicht.setOnClickPendingIntent(R.id.kopf, PendingIntent.getActivity(context, 0, oeffnen,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-            ansicht.setPendingIntentTemplate(R.id.liste, PendingIntent.getActivity(context, 1, oeffnen,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            ansicht.setPendingIntentTemplate(R.id.liste, PendingIntent.getActivity(context, 1,
+                    new Intent(context, TippActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                    // Veränderbar, weil jede Zeile ihr To-Do dazuschreibt
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
             Intent neu = new Intent(context, MainActivity.class).setAction(MainActivity.NEUES_TODO);
             ansicht.setOnClickPendingIntent(R.id.neu, PendingIntent.getActivity(context, 2, neu,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

@@ -11,6 +11,8 @@ Eine kleine Android-Hülle um die Web-App. Sie zeigt <https://weirdoandbo.github
 
 Es zeigt die offenen To-Dos des heutigen Tagesplans (Wartendes grau) in der Farbe ihres Bereichs. Antippen öffnet die App, „+“ öffnet gleich das Eingabefeld.
 
+**Abhaken:** Der Kreis vor jedem To-Do hakt ab, noch einmal tippen öffnet es wieder. Das Widget schreibt nie selbst in die Liste. Es merkt sich nur den Tipp (`Haken.java`), und die Web-App hakt ab, so wie bei einem Tipp in der App (`bruecke.js`). Läuft sie im Hintergrund noch, geht das sofort, sonst beim nächsten Öffnen. Erst dann kommt es auch auf andere Geräte. Absichtlich startet das Widget keine zweite, unsichtbare Web-App: Zwei gleichzeitig offene Listen haben schon einmal Daten gefährdet.
+
 Woher es die Daten hat: Nach jedem Speichern gibt die App eine kleine Kopie des Tagesplans an das Widget (`assets/bruecke.js`), für heute und die nächsten sechs Tage. Die Kopie liegt nur im geschützten Speicher der App. Das Widget gleicht nicht selbst ab: Was du auf einem anderen Gerät änderst, steht dort erst, wenn du die App auf dem Handy geöffnet hast.
 
 ## Datenschutz
@@ -59,6 +61,7 @@ Den Ordner `android/` in Android Studio öffnen, oder mit installiertem Android 
 | `…/MainActivity.java` | Fenster mit der Web-App: Zurück-Taste, Links, Dateien, Leistenfarben |
 | `…/HeuteWidget.java`, `HeuteZeilen.java` | Widget und seine Zeilen |
 | `…/Stand.java` | gespeicherte Kopie des Tagesplans |
+| `…/Haken.java`, `TippActivity.java` | im Widget Abgehaktes, das die App noch übernehmen muss |
 | `app/src/androidTest/…/AppTest.java` | Prüfung im Emulator, läuft bei jedem Pull Request |
 
 Braucht die Brücke eine Funktion, die in `js/` umbenannt wurde, schlägt `tests/faelle/android-widget.js` fehl. Die Paketkennung `io.github.weirdoandbo.powerliste` nie ändern, sonst ist es für Android eine andere App mit leerer Liste.

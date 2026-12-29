@@ -92,8 +92,21 @@ public class AppTest {
         });
         TextView titel = ansicht[0].findViewById(R.id.titel);
         assertEquals("Heute · " + geplant, titel.getText().toString());
-        Thread.sleep(800);
+
+        // Abhaken und wieder öffnen
+        String erstes = Stand.lesen(context).heute().getJSONObject(0).getString("i");
+        String fertig = "getTask('" + erstes + "').done";
+        kreisAntippen(ansicht[0], 0);
+        warten("Abgehakt in der Liste", () -> "true".equals(js(fertig)));
+        warten("Übernommen", () -> Haken.alle(context).length() == 0);
+        warten("Zahl im Widget", () -> ("Heute · " + (geplant - 1)).equals(
+                ((TextView) ansicht[0].findViewById(R.id.titel)).getText().toString()));
+        Thread.sleep(1500);
         bild("widget");
+        kreisAntippen(ansicht[0], geplant - 1); // Erledigtes steht unten
+        warten("Wieder offen in der Liste", () -> "false".equals(js(fertig)));
+        assertTrue("Die App ist zu", !app.isFinishing());
+
 
         test.runOnMainSync(() -> ansicht[0].findViewById(R.id.neu).performClick());
         warten("„+“ öffnet das Eingabefeld", () -> "\"qin\"".equals(js("document.activeElement.id")));
@@ -102,6 +115,32 @@ public class AppTest {
                 + " && document.querySelector('#qin').getBoundingClientRect().bottom <= innerHeight")));
         Thread.sleep(2000);
         bild("eintragen");
+    }
+
+    @Test
+    public void abgehaktOhneAppKommtBeimOeffnenAn() throws Exception {
+        js(PLANEN);
+        warten("Stand für das Widget", () -> {
+            JSONArray heute = Stand.lesen(context).heute();
+            return heute != null && heute.length() > 0;
+        });
+        Stand stand = Stand.lesen(context);
+        String id = stand.heute().getJSONObject(0).getString("i");
+        test.runOnMainSync(app::finish);
+        warten("App ist beendet", app::isDestroyed);
+        Haken.setzen(context, id, true, stand.heuteTag());
+        assertTrue("Im Widget nicht abgehakt", stand.heuteMitHaken(context).getJSONObject(0).getBoolean("d"));
+        starten();
+        warten("Abgehakt in der Liste", () -> "true".equals(js("getTask('" + id + "').done")));
+        warten("Übernommen", () -> Haken.alle(context).length() == 0);
+    }
+
+    private void kreisAntippen(View widget, int zeile) {
+        test.runOnMainSync(() -> {
+            ListView liste = widget.findViewById(R.id.liste);
+            assertTrue("Zeile lässt sich nicht antippen",
+                    liste.getChildAt(zeile).findViewById(R.id.haken).performClick());
+        });
     }
 
     @Test

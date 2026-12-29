@@ -7,7 +7,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
@@ -44,11 +43,37 @@ final class Stand {
         return daten == null ? 4 : daten.optInt("wechsel", 4);
     }
 
+    String heuteTag() {
+        return LocalDateTime.now().minusHours(wechsel()).toLocalDate().toString();
+    }
+
+    /** Wie heute(), dazu das, was im Widget abgehakt wurde und die App noch nicht übernommen hat. */
+    JSONArray heuteMitHaken(Context context) {
+        JSONArray heute = heute();
+        if (heute == null) return null;
+        String tag = heuteTag();
+        JSONArray ergebnis = new JSONArray();
+        for (int i = 0; i < heute.length(); i++) {
+            try {
+                JSONObject todo = new JSONObject(heute.getJSONObject(i).toString());
+                JSONObject haken = Haken.zu(context, todo.optString("i"));
+                if (haken != null && haken.optString("tag").equals(tag)) {
+                    todo.put("d", haken.optBoolean("fertig"));
+                } else if (haken != null && haken.optBoolean("fertig") && !todo.optBoolean("r")) {
+                    continue; // schon an einem früheren Tag erledigt
+                }
+                ergebnis.put(todo);
+            } catch (JSONException e) {
+                // Unlesbare Zeile auslassen
+            }
+        }
+        return ergebnis;
+    }
+
     /** Die To-Dos von heute oder null, wenn es für heute (noch) keinen Stand gibt. */
     JSONArray heute() {
         JSONObject tage = daten == null ? null : daten.optJSONObject("tage");
-        LocalDate tag = LocalDateTime.now().minusHours(wechsel()).toLocalDate();
-        return tage == null ? null : tage.optJSONArray(tag.toString());
+        return tage == null ? null : tage.optJSONArray(heuteTag());
     }
 
     long naechsterTagMillis() {

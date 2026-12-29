@@ -3,6 +3,7 @@ package io.github.weirdoandbo.powerliste;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
@@ -19,6 +20,7 @@ public class HeuteZeilen extends RemoteViewsService {
     private static final class Zeilen implements RemoteViewsFactory {
         private final Context context;
         private JSONArray heute = new JSONArray();
+        private String tag = "";
 
         Zeilen(Context context) {
             this.context = context;
@@ -26,7 +28,9 @@ public class HeuteZeilen extends RemoteViewsService {
 
         @Override
         public void onDataSetChanged() {
-            JSONArray neu = Stand.lesen(context).heute();
+            Stand stand = Stand.lesen(context);
+            tag = stand.heuteTag();
+            JSONArray neu = stand.heuteMitHaken(context);
             heute = neu == null ? new JSONArray() : neu;
         }
 
@@ -37,9 +41,20 @@ public class HeuteZeilen extends RemoteViewsService {
             if (todo == null) return zeile;
             boolean wartet = todo.optBoolean("w");
             zeile.setTextViewText(R.id.text, todo.optString("t"));
-            zeile.setTextColor(R.id.text, context.getColor(wartet ? R.color.leise : R.color.text));
-            zeile.setInt(R.id.farbe, "setBackgroundColor", farbe(todo.optString("c")));
+            boolean fertig = todo.optBoolean("d");
+            zeile.setTextColor(R.id.text, context.getColor(wartet || fertig ? R.color.leise : R.color.text));
+            zeile.setInt(R.id.text, "setPaintFlags",
+                    Paint.ANTI_ALIAS_FLAG | (fertig ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
+            zeile.setImageViewResource(R.id.haken, fertig ? R.drawable.kreis_voll : R.drawable.kreis_leer);
+            zeile.setInt(R.id.haken, "setColorFilter", farbe(todo.optString("c")));
+            zeile.setContentDescription(R.id.haken,
+                    (fertig ? "Wieder öffnen: " : "Abhaken: ") + todo.optString("t"));
             zeile.setOnClickFillInIntent(R.id.zeile, new Intent());
+            // Noch gesperrt (Freischaltdatum): Der Kreis öffnet wie der Text die App
+            zeile.setOnClickFillInIntent(R.id.haken, todo.optBoolean("s") ? new Intent() : new Intent()
+                    .putExtra(TippActivity.ID, todo.optString("i"))
+                    .putExtra(TippActivity.FERTIG, !fertig)
+                    .putExtra(TippActivity.TAG, tag));
             return zeile;
         }
 

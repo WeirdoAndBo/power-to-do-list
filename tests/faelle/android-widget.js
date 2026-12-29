@@ -23,7 +23,7 @@ test('Android-Widget bekommt den Tagesplan von heute und den nächsten Tagen', a
    find('Erledigt').done = true; find('Erledigt').doneAt = Date.now();
    save(); render(); }`);
   await sleep(450);
-  expect(day(0).join() === 'Heute dran', 'Heute: ' + day(0));
+  expect(day(0).join() === 'Heute dran,Erledigt', 'Heute: ' + day(0)); // Erledigtes unten, zum Wieder-Öffnen
   expect(day(1).sort().join() === 'Jeden Tag,Morgen dran', 'Morgen: ' + day(1));
   expect(day(3).join() === 'Jeden Tag', 'In drei Tagen: ' + day(3));
   // Übertragen: Offenes von heute steht morgen auch noch da

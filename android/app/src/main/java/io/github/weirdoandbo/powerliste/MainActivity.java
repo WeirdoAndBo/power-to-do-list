@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
     private static final int DATEI_LADEN = 1;
     private static final int DATEI_SPEICHERN = 2;
 
+    /** Die laufende App, falls es eine gibt. Nur sie ändert die Liste, nie eine zweite Web-Ansicht daneben. */
+    private static MainActivity laufend;
+
     WebView web;
     private FrameLayout rahmen;
     private LinearLayout keinNetz;
@@ -60,6 +63,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle vorher) {
         super.onCreate(vorher);
+        laufend = this;
         rahmen = new FrameLayout(this);
         rahmen.setBackgroundColor(getColor(R.color.grund));
         // Platz für Statusleiste, Navigationsleiste und Tastatur lassen
@@ -80,6 +84,13 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         // Nur „+“ lädt neu. Sonst bleibt die App, wo sie war.
         if (NEUES_TODO.equals(intent.getAction())) laden(intent);
+    }
+
+    /** Im Widget Abgehaktes an die Web-App geben. Läuft sie nicht, holt sie es sich beim nächsten Start („bereit“). */
+    static void hakenUebernehmen() {
+        if (laufend == null) return;
+        String haken = Haken.alle(laufend).toString();
+        laufend.web.evaluateJavascript("window.powerHaken?.(" + haken + ")", null);
     }
 
     private void laden(Intent intent) {
@@ -127,6 +138,13 @@ public class MainActivity extends Activity {
             switch (nachricht.getString("art")) {
                 case "tagesplan":
                     Stand.speichern(this, nachricht);
+                    HeuteWidget.auffrischen(this);
+                    break;
+                case "bereit":
+                    hakenUebernehmen();
+                    break;
+                case "uebernommen":
+                    Haken.uebernommen(this, nachricht.getString("id"), nachricht.getLong("zeit"));
                     HeuteWidget.auffrischen(this);
                     break;
                 case "farbe":
@@ -232,6 +250,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (laufend == this) laufend = null;
         rahmen.removeView(web);
         web.destroy();
         super.onDestroy();
