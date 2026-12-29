@@ -110,8 +110,21 @@ public class EintragenActivity extends Activity {
         // Auch nach dem Menü am „+“ soll die Tastatur wieder da sein
         View feld = getCurrentFocus();
         if (da && feld instanceof EditText) {
-            feld.post(() -> getSystemService(InputMethodManager.class).showSoftInput(feld, 0));
+            tastatur(feld, 5);
         }
+    }
+
+    /**
+     * Öffnet die Tastatur zum Feld. Android übergeht die Bitte, solange es das Feld gerade erst übernimmt (erster Tipp
+     * in eine Zeile), darum kurz danach noch einmal nachsehen.
+     */
+    private void tastatur(View feld, int versuche) {
+        feld.post(() -> {
+            WindowInsets insets = feld.getRootWindowInsets();
+            if (!feld.hasFocus() || insets == null || insets.isVisible(WindowInsets.Type.ime())) return;
+            getSystemService(InputMethodManager.class).showSoftInput(feld, 0);
+            if (versuche > 1) feld.postDelayed(() -> tastatur(feld, versuche - 1), 150);
+        });
     }
 
     /** Eine Eingabezeile. Sie wird zweizeilig, solange der Cursor darin steht oder schon etwas eingetippt ist. */
@@ -152,7 +165,10 @@ public class EintragenActivity extends Activity {
                 if (taste == null || taste.getAction() == android.view.KeyEvent.ACTION_DOWN) eintragen();
                 return true;
             });
-            feld.setOnFocusChangeListener((view, da) -> anordnen());
+            feld.setOnFocusChangeListener((view, da) -> {
+                anordnen();
+                if (da) tastatur(feld, 5);
+            });
             anordnen();
         }
 
