@@ -10,6 +10,9 @@
     <string name="nochmal">Nochmal versuchen</string>
     <string name="neue_version">Neue Version der Android-App</string>
     <string name="neue_version_text">Lade sie herunter, tippe die Datei an und wähle „Aktualisieren“. Deine Liste und die Widgets bleiben. Bitte die App vorher nicht deinstallieren.</string>
+    <string name="update_suchen">Nach Update suchen</string>
+    <string name="kein_update">Du hast schon die neueste Version (%s).</string>
+    <string name="update_fehler">Nachsehen hat nicht geklappt. Bist du online?</string>
     <string name="herunterladen">Herunterladen</string>
     <string name="spaeter">Später</string>
     <string name="plus_name">Neues To-Do</string>

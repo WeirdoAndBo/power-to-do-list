@@ -2,6 +2,7 @@ package io.github.weirdoandbo.powerliste;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.AlertDialog;
@@ -13,10 +14,12 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.ParcelFileDescriptor;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ListView;
@@ -231,6 +234,49 @@ public class AppTest {
         assertTrue(hinweis[0].isShowing());
         bild("neue-version");
         test.runOnMainSync(hinweis[0]::dismiss);
+    }
+
+    /** Langer Druck auf das App-Icon, „Nach Update suchen“ */
+    @Test
+    public void nachUpdateSuchen() throws Exception {
+        AlertDialog[] antwort = new AlertDialog[2];
+        test.runOnMainSync(() -> {
+            antwort[0] = NeueVersion.antworten(app, 0, true); // nichts Neues: nur eine kurze Meldung
+            antwort[1] = NeueVersion.antworten(app, Integer.MAX_VALUE, true);
+        });
+        assertNull(antwort[0]);
+        assertTrue(antwort[1].isShowing());
+        test.runOnMainSync(antwort[1]::dismiss);
+
+        Rect[] ort = new Rect[1];
+        befehl("input keyevent KEYCODE_HOME");
+        Thread.sleep(2000);
+        befehl("input swipe 540 1900 540 500 300"); // alle Apps
+        warten("App-Icon ist zu sehen", () -> (ort[0] = finden("Power-Liste")) != null);
+        Thread.sleep(1500);
+        ort[0] = finden("Power-Liste");
+        befehl("input swipe " + ort[0].centerX() + " " + ort[0].centerY() + " " + ort[0].centerX() + " " + ort[0].centerY() + " 1200");
+        warten("Eintrag ist da", () -> (ort[0] = finden("Nach Update suchen")) != null);
+        Thread.sleep(1000);
+        bild("update-suchen");
+        ort[0] = finden("Nach Update suchen");
+        befehl("input tap " + ort[0].centerX() + " " + ort[0].centerY());
+        warten("App ist wieder vorn", () -> app.hasWindowFocus() || finden("Herunterladen") != null);
+        Thread.sleep(2000);
+        bild("update-antwort");
+        assertTrue(app.getIntent().hasExtra(NeueVersion.SUCHEN));
+    }
+
+    /** Wo der Text gerade auf dem Bildschirm steht, auch außerhalb der App */
+    private Rect finden(String text) {
+        AccessibilityNodeInfo fenster = test.getUiAutomation().getRootInActiveWindow();
+        if (fenster == null) return null;
+        for (AccessibilityNodeInfo eines : fenster.findAccessibilityNodeInfosByText(text)) {
+            Rect ort = new Rect();
+            eines.getBoundsInScreen(ort);
+            if (eines.isVisibleToUser() && !ort.isEmpty()) return ort;
+        }
+        return null;
     }
 
     /** Mit laufender und mit geschlossener App eintragen, ohne dass sie dafür aufgeht */
