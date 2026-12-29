@@ -6,4 +6,32 @@
     <string name="neues_todo">Neues To-Do</string>
     <string name="kein_netz">Beim ersten Start braucht die App einmal Internet. Danach geht sie auch ohne.</string>
     <string name="nochmal">Nochmal versuchen</string>
+    <string name="plus_name">Neues To-Do</string>
+    <string name="plus_beschreibung">Trägt ein To-Do ein, ohne die App zu öffnen</string>
+    <string name="neues_todo_in">Neues To-Do %s</string>
+    <string name="eintragen_in">In %s eintragen</string>
+    <string name="liegt_in">„%1$s“ liegt in %2$s.</string>
+    <string name="kommt_in">Gemerkt. „%1$s“ kommt in %2$s, sobald die App offen ist.</string>
+    <string name="schliessen">Schließen</string>
+    <string name="erst_oeffnen">Öffne die App einmal, dann kannst du hier eintragen.</string>
+    <!-- Menü am „+“, Wörter wie in js/app/07-eingabe.js -->
+    <string name="art_waehlen">Art des neuen Eintrags wählen</string>
+    <string name="art_einzeln">Einzel-To-Do</string>
+    <string name="art_liste">Liste</string>
+    <string name="art_karte">Themenkarte</string>
+    <string name="wiederkehrend">Wiederkehrend</string>
+    <string name="taeglich">Täglich</string>
+    <string name="wochentage">Wochentage</string>
+    <string name="alle_x">Alle x</string>
+    <string name="alle">Alle %1$d %2$s</string>
+    <string name="erster_termin">Erster Termin</string>
+    <string name="nicht_wiederholen">Nicht wiederholen</string>
+    <string name="getimt">Getimt</string>
+    <string name="ohne_datum">Ohne Datum</string>
+    <string-array name="einheiten">
+        <item>Tage</item>
+        <item>Wochen</item>
+        <item>Monate</item>
+        <item>Jahre</item>
+    </string-array>
 </resources>

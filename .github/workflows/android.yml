@@ -61,16 +61,14 @@ jobs:
           profile: pixel_6
           working-directory: android
           script: |
-            nohup bash diag.sh > /dev/null 2>&1 &
-            sleep 8
             ./gradlew --no-daemon connectedDebugAndroidTest || touch fehlgeschlagen
             adb pull /data/local/tmp/bilder bilder
-            if [ -e fehlgeschlagen ]; then grep -hA12 "<failure" -r app/build/outputs/androidTest-results --include="*.xml"; adb logcat -d | grep -E "PowerListe|chromium.*CONSOLE|AndroidRuntime" | tail -40; exit 1; fi
+            if [ -e fehlgeschlagen ]; then grep -hA12 "<failure" -r app/build/outputs/androidTest-results --include="*.xml"; adb logcat -d | grep -E "PowerListe|chromium.*(CONSOLE|crash)|AndroidRuntime" | tail -40; exit 1; fi
       # Damit Claude die Bilder ansehen kann: Aus seiner Umgebung sind Artifacts nicht erreichbar, das Protokoll schon
       - name: Bilder ins Protokoll
         if: always()
         working-directory: android
-        run: cat diag.txt; for f in bilder/*.png; do echo "BILD $f"; base64 -w 4000 "$f"; done
+        run: for f in bilder/*.png; do echo "BILD $f"; base64 -w 4000 "$f"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -17,23 +17,23 @@ async function widgetApp() {
   win.powerHaken(taps.map(([t, fertig, offset], i) => ({ id: id(t), fertig, tag: day(offset), zeit: Date.now() - (offset ? 864e5 : 0) + i })));
   await sleep(700 * taps.length);
  };
- const rows = () => b.plan().tage[day(0)];
+ const rows = () => b.rows(0);
+ const doneRows = () => b.at(0).fertig;
  const taken = () => b.messages.filter(m => m.art === 'uebernommen').length;
- return { ...b, id, day, tap, rows, taken };
+ return { ...b, id, day, tap, rows, doneRows, taken };
 }
 test('Android-Widget: abhaken und wieder öffnen', async () => {
  try {
-  const { messages, id, tap, rows, taken } = await widgetApp();
+  const { messages, id, tap, rows, doneRows, taken } = await widgetApp();
   expect(messages.some(m => m.art === 'bereit'), 'Brücke meldet sich nicht bereit');
   await tap(['Eins', true, 0]);
   expect(saved().tasks[id('Eins')].done && taken() === 1, 'Nicht abgehakt');
-  const row = rows().find(x => x.t === 'Eins');
-  expect(row.d && rows().at(-1) === row, 'Erledigtes steht nicht unten: ' + JSON.stringify(rows()));
+  expect(doneRows().map(x => x.t).join() === 'Eins', 'Erledigtes steht nicht unten: ' + JSON.stringify(rows()));
   // Zweimal geschickt ändert nichts
   await tap(['Eins', true, 0]);
   expect(saved().tasks[id('Eins')].done, 'Doppelt geschickt öffnet wieder');
   await tap(['Eins', false, 0]);
-  expect(!saved().tasks[id('Eins')].done && !rows().find(x => x.t === 'Eins').d, 'Nicht wieder offen');
+  expect(!saved().tasks[id('Eins')].done && !doneRows().length && rows().some(x => x.t === 'Eins'), 'Nicht wieder offen');
   // Wiederholtes lässt sich auch in der Übersicht wieder öffnen, die Ansicht bleibt
   const view = saved().view;
   await tap(['Jeden Tag', true, 0]);

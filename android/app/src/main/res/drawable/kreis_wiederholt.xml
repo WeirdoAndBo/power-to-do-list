@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wiederholtes To-Do: zwei halbrunde Pfeile (ICON_REPEAT_RING in js/app/05-ansichten.js) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M1.99,10.05A10.2,10.2 0,0 1,21.85 9.36M18.55,6.04L21.85,9.36L23.07,4.84M22.01,13.95A10.2,10.2 0,0 1,2.15 14.64M5.45,17.96L2.15,14.64L0.93,19.16"
+        android:strokeColor="#fff" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

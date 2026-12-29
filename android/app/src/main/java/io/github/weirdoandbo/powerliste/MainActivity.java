@@ -86,11 +86,15 @@ public class MainActivity extends Activity {
         if (NEUES_TODO.equals(intent.getAction())) laden(intent);
     }
 
-    /** Im Widget Abgehaktes an die Web-App geben. Läuft sie nicht, holt sie es sich beim nächsten Start („bereit“). */
-    static void hakenUebernehmen() {
-        if (laufend == null) return;
-        String haken = Haken.alle(laufend).toString();
-        laufend.web.evaluateJavascript("window.powerHaken?.(" + haken + ")", null);
+    /**
+     * In den Widgets Abgehaktes und Eingetragenes an die Web-App geben. Läuft sie nicht, holt sie es sich beim nächsten
+     * Start („bereit“). Sagt, ob sie läuft.
+     */
+    static boolean uebergeben() {
+        if (laufend == null) return false;
+        laufend.web.evaluateJavascript("window.powerHaken?.(" + Haken.alle(laufend) + ");"
+                + "window.powerEintraege?.(" + Eintraege.alle(laufend) + ")", null);
+        return true;
     }
 
     private void laden(Intent intent) {
@@ -141,11 +145,14 @@ public class MainActivity extends Activity {
                     HeuteWidget.auffrischen(this);
                     break;
                 case "bereit":
-                    hakenUebernehmen();
+                    uebergeben();
                     break;
                 case "uebernommen":
                     Haken.uebernommen(this, nachricht.getString("id"), nachricht.getLong("zeit"));
                     HeuteWidget.auffrischen(this);
+                    break;
+                case "eingetragen":
+                    Eintraege.uebernommen(this, nachricht.getString("nr"));
                     break;
                 case "farbe":
                     leistenFaerben(nachricht.getString("farbe"));

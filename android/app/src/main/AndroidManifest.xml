@@ -38,6 +38,16 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
 
+        <activity
+            android:name=".EintragenActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Eintragen"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
         <receiver
             android:name=".HeuteWidget"
             android:exported="false"
@@ -46,6 +56,16 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/heute_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".PlusWidget"
+            android:exported="false"
+            android:label="@string/plus_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/plus_widget" />
         </receiver>
 
         <service

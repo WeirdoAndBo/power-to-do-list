@@ -11,9 +11,7 @@ import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
 
-import org.json.JSONArray;
-
-/** Widget „Heute“: die offenen To-Dos des Tagesplans und ein „+“ zum Eintragen. */
+/** Widget „Heute“: der Tagesplan und ein „+“ zum Eintragen. */
 public class HeuteWidget extends AppWidgetProvider {
 
     static void auffrischen(Context context) {
@@ -30,10 +28,9 @@ public class HeuteWidget extends AppWidgetProvider {
     private static void zeigen(Context context, AppWidgetManager manager, int[] ids) {
         if (ids.length == 0) return;
         Stand stand = Stand.lesen(context);
-        JSONArray heute = stand.heuteMitHaken(context);
-        int anzahl = heute == null ? 0 : heute.length();
-        int offen = 0;
-        for (int i = 0; i < anzahl; i++) if (!heute.optJSONObject(i).optBoolean("d")) offen++;
+        Karten heute = Karten.lesen(context);
+        int anzahl = heute == null ? 0 : heute.zeilen.size();
+        int offen = heute == null ? 0 : heute.offen;
 
         for (int id : ids) {
             RemoteViews ansicht = new RemoteViews(context.getPackageName(), R.layout.widget);

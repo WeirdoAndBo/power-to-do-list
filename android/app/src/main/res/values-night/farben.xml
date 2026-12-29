@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="grund">#141618</color>
-    <color name="flaeche">#1e2124</color>
     <color name="text">#eceef0</color>
-    <color name="leise">#9aa3ad</color>
+    <!-- Widget: die wärmeren Töne des Tagesplans (body.vheute in css/tagesplan.css) -->
+    <color name="plan_grund">#181614</color>
+    <color name="plan_karte">#23201d</color>
+    <color name="plan_text">#f0eeea</color>
+    <color name="plan_leise">#a69f95</color>
+    <color name="plan_linie">#4a4641</color>
+    <!-- Plus-Widget und Eingabezeilen: wie der runde „+“-Knopf am Computer (css/eingabe.css) -->
+    <color name="knopf">#eceef0</color>
+    <color name="auf_knopf">#141618</color>
+    <color name="eingabe">#eceef0</color>
+    <color name="eingabe_text">#1c1f23</color>
+    <color name="eingabe_leise">#7b8087</color>
 </resources>
