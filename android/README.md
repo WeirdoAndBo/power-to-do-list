@@ -71,4 +71,14 @@ Den Ordner `android/` in Android Studio öffnen, oder mit installiertem Android 
 | `…/Haken.java`, `TippActivity.java` | im Widget Abgehaktes, das die App noch übernehmen muss |
 | `app/src/androidTest/…/AppTest.java` | Prüfung im Emulator, läuft bei jedem Pull Request |
 
+### App-Icon ändern
+
+Das Icon der Android-App steckt in der APK, die Web-App hat eigene Dateien in `icons/`. Beides ändern:
+
+1. Neues Bild quadratisch als PNG mit **512 × 512 Pixeln**. Der Hintergrund füllt das ganze Bild, das Motiv bleibt in den mittleren 80 %, denn Android schneidet die Ecken ab.
+2. Android: `app/src/main/res/drawable-nodpi/icon_bild.png` ersetzen (gleicher Name). Zeigt sich am Rand eine andere Farbe, `symbolgrund` in `app/src/main/res/values/farben.xml` an den Hintergrund anpassen.
+3. Web-App: in `icons/` dasselbe Bild als `icon-maskable-512.png`. Dazu mit runden Ecken `icon-512.png` und `icon-192.png` (192 × 192), ohne runde Ecken `apple-touch-icon.png` (180 × 180) und als Vektor `icon.svg` (Symbol im Browser-Tab).
+
+Auf GitHub geht das ohne Programm: den Ordner öffnen, **Add file → Upload files**, das Bild mit demselben Namen hineinziehen und unten „Create a new branch … and start a pull request“ wählen.
+
 Braucht die Brücke eine Funktion, die in `js/` umbenannt wurde, schlägt `tests/faelle/android-widget.js` fehl. Die Paketkennung `io.github.weirdoandbo.powerliste` nie ändern, sonst ist es für Android eine andere App mit leerer Liste.
