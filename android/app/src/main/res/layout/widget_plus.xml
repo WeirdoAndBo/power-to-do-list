@@ -10,12 +10,13 @@
 
     <ImageButton
         android:id="@+id/neu"
-        android:layout_width="@dimen/knopf"
-        android:layout_height="@dimen/knopf"
+        android:layout_width="@dimen/app_icon"
+        android:layout_height="@dimen/app_icon"
         android:layout_gravity="center"
         android:background="@drawable/knopf_rund"
         android:contentDescription="@string/neues_todo"
         android:elevation="4dp"
-        android:scaleType="center"
+        android:padding="16dp"
+        android:scaleType="fitCenter"
         android:src="@drawable/plus_knopf" />
 </FrameLayout>

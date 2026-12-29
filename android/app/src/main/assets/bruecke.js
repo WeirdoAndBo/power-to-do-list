@@ -136,7 +136,7 @@
   return {
    art: 'tagesplan', wechsel: dayShiftHours(), tage: days,
    // Für das Plus-Widget: eine Eingabezeile je Bereich, wie beim runden „+“ am Computer
-   bereiche: state.cats.map(c => ({ i: c.id, n: c.name, c: hex(c.color) })), vorne: fabPreferredCat()
+   bereiche: state.cats.map(c => ({ i: c.id, n: c.name, c: hex(c.color) }))
   };
  }
 
@@ -304,6 +304,22 @@
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) new MutationObserver(sendColor).observe(meta, { attributes: true });
   sendColor();
+  // „Nach Update suchen“ im Menü ⋯: sieht nach einer neuen APK (NeueVersion.java)
+  const openMenu = window.openAppMenu;
+  if (openMenu) window.openAppMenu = (...args) => {
+   openMenu(...args);
+   const about = document.querySelector('.ctxmenu.appmenu [data-act=about]');
+   if (!about) return;
+   about.insertAdjacentHTML('afterend', '<button role="menuitem">Nach Update suchen</button>');
+   about.nextElementSibling.addEventListener('click', () => { closeKatMenu(); send({ art: 'update' }); });
+  };
+  // „Über diese App“ nennt auch die Version der Android-App
+  const openAbout = window.aboutDialog;
+  if (openAbout) window.aboutDialog = (...args) => {
+   openAbout(...args);
+   document.querySelector('#modal .about-version')
+    ?.insertAdjacentHTML('afterend', `<span class="about-version">Android-App ${window.powerVersion}</span>`);
+  };
   update();
   send({ art: 'bereit' });
  }

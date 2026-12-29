@@ -26,7 +26,7 @@ import java.util.Collections;
 
 /**
  * Schaut beim Öffnen der App höchstens einmal am Tag auf GitHub nach, ob es eine neuere APK gibt, und bietet sie an.
- * Mit „Nach Update suchen“ (langer Druck auf das App-Icon) geht das jederzeit, dann auch mit Antwort, wenn es nichts gibt.
+ * Mit „Nach Update suchen“ (Menü ⋯ oder langer Druck auf das App-Icon) geht das jederzeit, dann auch mit Antwort, wenn es nichts gibt.
  * Heruntergeladen wird im Browser, installiert wird von Hand. Android prüft dabei die Unterschrift.
  */
 final class NeueVersion {
@@ -50,7 +50,7 @@ final class NeueVersion {
                         .build()));
     }
 
-    /** gesucht = von Hand über das App-Icon */
+    /** gesucht = von Hand über „Nach Update suchen“ */
     static void nachsehen(Activity app, boolean gesucht) {
         if (!gesucht && app.getPackageName().endsWith(".test")) return; // Testfassung
         SharedPreferences ablage = app.getSharedPreferences("version", Context.MODE_PRIVATE);
@@ -72,7 +72,7 @@ final class NeueVersion {
     static AlertDialog antworten(Activity app, int neueste, boolean gesucht) {
         if (neueste > installiert(app)) return anbieten(app);
         if (gesucht) {
-            Toast.makeText(app, app.getString(R.string.kein_update, "1.0." + installiert(app)), Toast.LENGTH_LONG).show();
+            Toast.makeText(app, app.getString(R.string.kein_update, name(app)), Toast.LENGTH_LONG).show();
         }
         return null;
     }
@@ -95,6 +95,11 @@ final class NeueVersion {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    /** Die installierte Version, z. B. „1.0.12“ */
+    static String name(Context context) {
+        return "1.0." + installiert(context);
     }
 
     private static long installiert(Context context) {

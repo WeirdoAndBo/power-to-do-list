@@ -64,27 +64,24 @@ public class EintragenActivity extends Activity {
             finish();
             return;
         }
+        getWindow().setDecorFitsSystemWindows(false); // Der dunkle Streifen reicht bis zum unteren Rand
         setContentView(R.layout.eintragen);
         View grund = findViewById(R.id.grund);
         grund.setOnClickListener(view -> finish());
         grund.setOnApplyWindowInsetsListener((view, insets) -> {
             Insets rand = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-            view.setPadding(rand.left, rand.top, rand.right, rand.bottom);
+            findViewById(R.id.oben).setPadding(rand.left + dp(16), rand.top + dp(16), rand.right + dp(16), 0);
+            findViewById(R.id.streifen).setPadding(rand.left + dp(16), dp(8), rand.right + dp(16), rand.bottom + dp(8));
             return WindowInsets.CONSUMED;
         });
         schalter = findViewById(R.id.heute);
         schalter.setOnCheckedChangeListener((view, an) -> beschriften());
         findViewById(R.id.zu).setOnClickListener(view -> finish());
         LinearLayout liste = findViewById(R.id.zeilen);
-        Zeile vorne = null;
         for (int i = 0; i < bereiche.length(); i++) {
-            JSONObject bereich = bereiche.optJSONObject(i);
-            Zeile zeile = new Zeile(bereich, liste);
-            zeilen.add(zeile);
-            if (vorne == null || bereich.optString("i").equals(stand.vorne())) vorne = zeile;
+            zeilen.add(new Zeile(bereiche.optJSONObject(i), liste));
         }
-        vorne.feld.requestFocus();
         zweck(getIntent());
     }
 
@@ -97,6 +94,8 @@ public class EintragenActivity extends Activity {
     private void zweck(Intent intent) {
         schalter.setChecked(intent.getBooleanExtra(HEUTE, false));
         beschriften();
+        // Erst antippen, welcher Bereich es sein soll: Bis dahin ist keine Zeile offen
+        findViewById(R.id.grund).requestFocus();
     }
 
     private void beschriften() {

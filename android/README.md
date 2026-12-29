@@ -17,7 +17,7 @@ Woher es die Daten hat: Nach jedem Speichern gibt die App eine kleine Kopie des 
 
 ## Das Widget „Neues To-Do“
 
-Der runde „+“-Knopf vom Computer (Größe in `res/values/masse.xml`, sie gilt auch für das „+“ im Widget „Heute“ und den Knopf zum Schließen). Er öffnet über dem Startbildschirm eine Eingabezeile je Bereich, eingetragen wird in dessen Sammlung. Das „+“ in der Zeile wählt Art, Wiederholung und Datum, der Schalter „Für heute“ setzt es zusätzlich in den Tagesplan. Die App geht dafür nicht auf. Wie beim Abhaken merkt sich Android den Eintrag nur (`Eintraege.java`), und die Web-App trägt ihn ein, sobald sie läuft, spätestens beim nächsten Öffnen.
+Der runde „+“-Knopf vom Computer (Größe in `res/values/masse.xml`, `app_icon`, dort steht auch `knopf` für das „+“ im Widget „Heute“ und den Knopf zum Schließen). Er öffnet über dem Startbildschirm eine Eingabezeile je Bereich, eingetragen wird in dessen Sammlung. Das „+“ in der Zeile wählt Art, Wiederholung und Datum, der Schalter „Für heute“ setzt es zusätzlich in den Tagesplan. Die App geht dafür nicht auf. Wie beim Abhaken merkt sich Android den Eintrag nur (`Eintraege.java`), und die Web-App trägt ihn ein, sobald sie läuft, spätestens beim nächsten Öffnen.
 
 ## Datenschutz
 
@@ -47,7 +47,7 @@ Danach baut jeder Merge, der `android/` ändert, von selbst ein neues Release.
 2. Android fragt einmal, ob der Browser Apps installieren darf: erlauben.
 3. Widget: lange auf den Startbildschirm drücken → Widgets → Power-Liste → „Heute“ oder „Neues To-Do“.
 
-Gibt es eine neue APK, sagt die App beim Öffnen Bescheid (sie schaut höchstens einmal am Tag auf GitHub nach). Jederzeit selbst nachsehen: lange auf das App-Icon drücken und „Nach Update suchen“ wählen. Updates installiert man genauso darüber, die Liste bleibt erhalten. Nicht vorher deinstallieren, das löscht sie auf diesem Gerät.
+Gibt es eine neue APK, sagt die App beim Öffnen Bescheid (sie schaut höchstens einmal am Tag auf GitHub nach). Jederzeit selbst nachsehen: im Menü ⋯ oben rechts „Nach Update suchen“ wählen (steht auch am App-Icon, wenn man lange darauf drückt, sofern der Startbildschirm solche Einträge zeigt). Updates installiert man genauso darüber, die Liste bleibt erhalten. Nicht vorher deinstallieren, das löscht sie auf diesem Gerät.
 
 **Apps ohne Registrierung bei Google:** Google führt ab 2027 schrittweise weltweit ein, dass Android nur noch Apps registrierter Entwickler*innen ohne Umweg installiert. Diese App ist nicht registriert. Sobald das Handy sie deshalb ablehnt, gibt es drei Wege:
 

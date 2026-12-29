@@ -142,7 +142,8 @@ public class MainActivity extends Activity {
 
     private String bruecke() {
         try (InputStream datei = getAssets().open("bruecke.js")) {
-            return new String(datei.readAllBytes(), StandardCharsets.UTF_8);
+            return "window.powerVersion = " + JSONObject.quote(NeueVersion.name(this)) + ";\n"
+                    + new String(datei.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -183,6 +184,9 @@ public class MainActivity extends Activity {
                             .addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/json")
                             .putExtra(Intent.EXTRA_TITLE, nachricht.getString("name")), DATEI_SPEICHERN);
+                    break;
+                case "update":
+                    NeueVersion.nachsehen(this, true);
                     break;
                 case "verlassen":
                     finish();
