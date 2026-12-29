@@ -14,8 +14,8 @@
     <string name="spaeter">Später</string>
     <string name="plus_name">Neues To-Do</string>
     <string name="plus_beschreibung">Trägt ein To-Do ein, ohne die App zu öffnen</string>
-    <string name="neues_todo_in">Neues To-Do %s</string>
-    <string name="fuer_heute_in">Für heute in %s</string>
+    <string name="neu_in">in %s</string>
+    <string name="heute_in">heute in %s</string>
     <string name="eintragen_in">In %s eintragen</string>
     <string name="liegt_in">„%1$s“ liegt in %2$s.</string>
     <string name="steht_heute">„%1$s“ steht für heute im Plan.</string>

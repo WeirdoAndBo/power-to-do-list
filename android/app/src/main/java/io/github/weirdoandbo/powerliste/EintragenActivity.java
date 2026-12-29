@@ -101,7 +101,7 @@ public class EintragenActivity extends Activity {
 
     private void beschriften() {
         for (Zeile zeile : zeilen) {
-            zeile.feld.setHint(getString(schalter.isChecked() ? R.string.fuer_heute_in : R.string.neues_todo_in, zeile.name));
+            zeile.feld.setHint(getString(schalter.isChecked() ? R.string.heute_in : R.string.neu_in, zeile.name));
         }
     }
 
