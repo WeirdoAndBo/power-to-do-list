@@ -1,11 +1,12 @@
 /* Brücke zwischen der Web-App und der Android-App. Läuft nur in der Android-App (MainActivity lädt sie vor der Seite),
-   die Web-App selbst bleibt unverändert. Sie macht fünf Dinge:
+   die Web-App selbst bleibt unverändert. Sie macht sechs Dinge:
    1. Nach jedem Speichern eine kleine Kopie des Tagesplans an das Widget geben (nur auf dem Handy, nichts geht ins Netz).
    2. „Sicherung speichern“: Die Web-Ansicht kann Dateien nicht selbst ablegen, das übernimmt Android.
    3. „App verlassen?“ mit Ja schließt die App.
    4. Im Widget Abgehaktes in die Liste übernehmen. Das macht immer die App selbst (toggleDone), die Brücke schreibt nie
       in den Speicher. So laufen Ketten, Wiederholungen und Synchronisation wie beim Abhaken in der App.
-   5. Im Plus-Widget Eingetragenes übernehmen, ebenso über die App selbst (enterEntry).
+   5. In den Widgets Eingetragenes übernehmen, ebenso über die App selbst (enterEntry).
+   6. Den Tagesplan oder ein To-Do an seinem Ort in der Übersicht zeigen, wenn man im Widget darauf tippt.
    Benutzte Namen aus js/: state, heuteViewHtml, foldOpen, toggleDone … tests/faelle/android-widget.js prüft, dass es sie noch gibt. */
 (() => {
  const android = window.PowerAndroid;
@@ -33,7 +34,8 @@
   return [...picked];
  }
  /* ---------- Karten wie im Tagesplan ----------
-    Ein Tag = { karten, fertig }. karten = von oben nach unten entweder eine Karte { c: Farbe, z: Zeilen } oder ein
+    Ein Tag = { karten, fertig }. karten = von oben nach unten entweder eine Karte { c: Farbe, z: Zeilen } (k: ihre ID,
+    wenn eine ganze Themenkarte eingeplant ist, dann gilt der Planungsschalter für alle) oder ein
     Abschnitt { h: Text } oder ein Pausenbalken { p: Text, c: Farbe }. fertig = heute Erledigtes. */
  const hex = color => /^#[0-9a-f]{6}/i.test(color) ? String(color).slice(0, 7) : ''; // leer = grau
  function row(task, o = {}) {
@@ -62,7 +64,7 @@
    const id = el.dataset.id;
    const head = getDayHead(id);
    const rows = head ? [] : [...el.querySelectorAll('.titem[data-id]')].filter(item => getTask(item.dataset.id));
-   return { id, head, day: head ? head.day : shownDayOf(getTask(id)), rows };
+   return { id, head, pack: el.classList.contains('pack'), day: head ? head.day : shownDayOf(getTask(id)), rows };
   }).filter(block => block.day === today);
  }
  function cardsToday() {
@@ -103,7 +105,7 @@
     seen.add(id);
     anchor.f.push(row(getTask(id), { label: label(item) }));
    });
-   return { c: hex(colorOf(getTask(block.id))), z: [...rows.values()] };
+   return { c: hex(colorOf(getTask(block.id))), z: [...rows.values()], ...(block.pack ? { k: block.id } : {}) };
   }).filter(block => !block.z || block.z.length);
  }
  // Die nächsten Tage, falls die App bis dahin zu bleibt: To-Dos derselben Karte zusammen, Wartendes eingeklappt
@@ -185,10 +187,11 @@
   save();
   render();
  }
- /* Im Plus-Widget Eingetragenes: { nr, cat, text, wahl, zeit }. Trägt genauso ein wie die Zeilen am runden „+“ (fabAdd), also in
-    die Sammlung des Bereichs, mit derselben Wahl von Art, Wiederholung und Datum (entryChoice). */
+ /* In den Widgets Eingetragenes: { nr, cat, text, wahl, heute, zeit }. Trägt genauso ein wie die Zeilen am runden „+“ (fabAdd), also in
+    die Sammlung des Bereichs, mit derselben Wahl von Art, Wiederholung und Datum (entryChoice). heute = vom „+“ am
+    Widget „Heute“: steht außerdem im Tagesplan, wie bei der Eingabe dort (quickAdd). */
  const entered = new Set(); // Android schickt die Liste mehrmals. Eingetragen wird jedes nur einmal.
- function applyEntry({ nr, cat, text, wahl }) {
+ function applyEntry({ nr, cat, text, wahl, heute }) {
   if (entered.has(nr)) return;
   entered.add(nr);
   const bereich = state.cats.find(c => c.id === cat) || state.cats[0];
@@ -197,16 +200,26 @@
   input.className = 'fabin';
   Object.assign(input.dataset, { cat: bereich.id, area });
   input.value = text;
+  if (heute && enterDayHead(input, todayKey())) return;
   const mine = entryChoice; // Was man gerade in der App gewählt hat, bleibt gewählt
   entryChoice = wahl ? { ...wahl, key: entryKeyOf(input) } : null;
-  try { enterEntry(input, { cat: bereich.id, area }); } finally { entryChoice = mine; syncKindButtons(); }
+  try { enterEntry(input, { cat: bereich.id, area, ...(heute ? { today: true, todayDay: todayKey() } : {}) }); } finally { entryChoice = mine; syncKindButtons(); }
+ }
+ // Im Widget „Heute“ mit dem Planungsschalter aus dem Tag Genommenes: { id, tag, zeit }, id = To-Do oder Themenkarte
+ let removals = [];
+ function applyRemoval({ id, tag }) {
+  const task = getTask(id);
+  const today = todayKey();
+  if (!task || task.done || !task.today || shownDayOf(task) !== today) return;
+  if (tag < today && isRepeating(task)) return; // galt nur für den Tag damals
+  toggleToday(id, null, today);
  }
  let entries = [];
  async function applyAll() {
   if (applying) return;
   applying = true;
   try {
-   while (taps.length || entries.length) {
+   while (taps.length || entries.length || removals.length) {
     // Erst holen, was andere Geräte geändert haben. Sonst ginge deren neuerer Stand desselben To-Dos verloren.
     if (PowerSync.status.connected && navigator.onLine) await Promise.race([PowerSync.run(), pause(8000)]);
     while (isBusy()) await pause(500);
@@ -214,7 +227,15 @@
     const entry = entries.shift();
     if (entry) {
      applyEntry(entry);
+     update(); // erst der neue Stand, dann die Bestätigung: So verschwindet es im Widget nicht kurz
      send({ art: 'eingetragen', nr: entry.nr });
+     continue;
+    }
+    const removal = removals.shift();
+    if (removal) {
+     applyRemoval(removal);
+     update();
+     send({ art: 'herausgenommen', id: removal.id, zeit: removal.zeit });
      continue;
     }
     const tap = taps.shift();
@@ -225,8 +246,53 @@
    }
   } catch (e) { console.error('Widget übernehmen:', e); } finally { applying = false; }
  }
- window.powerHaken = list => { taps = list; applyAll(); };
+ window.powerHaken = list => { taps = [...list]; applyAll(); };
+ window.powerPlanung = list => { removals = [...list]; applyAll(); };
  window.powerEintraege = list => { entries = list.filter(entry => !entered.has(entry.nr)); applyAll(); };
+
+ /* ---------- Vom Widget an eine Stelle in der App springen ---------- */
+ function showTodo(task) {
+  const [cat, area] = placeOf(task).split('|');
+  const bereich = visibleBereiche().find(b => b.id === cat);
+  // Der Filter „Nur Startklares“ blendet Wartendes aus
+  if (state.machbar && isWaiting(task)) state.machbar = false;
+  state.view = state.machbar ? 'jetzt' : 'baum';
+  if (isNarrow()) state.openCat = cat;
+  else makePrimaryBereich(cat);
+  if (bereich.subs.find(k => k.id === area)?.hidden) peekedColumns.add(area); // ausgeblendete Spalte kurz zeigen
+  // Wartet es eingeklappt unter einem anderen, dessen Kette aufklappen
+  if (isWaiting(task) && cardOf(task)) todosOf(cardOf(task)).forEach(t => foldOpen.add(t.id));
+  currentColumn = Math.max(0, columnsOf(bereich).findIndex(k => k.id === area));
+  save();
+  render();
+  const shown = () => [...document.querySelectorAll(`#acc .titem:not(.mirror)[data-id="${CSS.escape(task.id)}"]`)].find(e => e.offsetParent);
+  const go = () => {
+   goToColumn(currentColumn);
+   const cols = $('#cols');
+   const column = cols?.children[currentColumn];
+   if (column) cols.scrollTo({ left: column.offsetLeft - cols.offsetLeft, behavior: 'instant' });
+   const el = shown();
+   showEntry(task);
+   el?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+   return el;
+  };
+  go();
+  // Spalten werden erst nach dem Zeichnen richtig breit (wie in openNeuFromLink)
+  setTimeout(() => {
+   go()?.animate([{ background: 'color-mix(in srgb,var(--c) 28%,transparent)', borderRadius: '12px' }, { background: 'transparent', borderRadius: '12px' }], { duration: 1600, easing: 'ease-out' });
+  }, 150);
+ }
+ // id = To-Do, leer = Tagesplan. Ein offenes Popup oder der Fokusmodus bleiben, wie sie sind.
+ window.powerZeigen = id => {
+  if (!$('#modal').hidden || fokusOpen()) return;
+  document.activeElement?.blur?.();
+  const task = id && getTask(id);
+  if (task && !isCard(task)) { showTodo(task); return; }
+  state.view = 'heute';
+  save();
+  render();
+  document.querySelector('.dcol.dnow')?.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'instant' });
+ };
 
  // Farbe von Status- und Navigationsleiste wie der Hintergrund der App (applyTheme setzt sie im meta-Tag)
  const sendColor = () => send({ art: 'farbe', farbe: document.querySelector('meta[name=theme-color]')?.content || '' });

@@ -9,7 +9,7 @@ Eine kleine Android-Hülle um die Web-App. Sie zeigt <https://weirdoandbo.github
 
 ## Das Widget „Heute“
 
-Es zeigt den heutigen Tagesplan so, wie die App ihn zeichnet: dieselben Karten in derselben Reihenfolge, Abschnitte und Pausen. Was noch wartet, ist eingeklappt, die Zahl rechts klappt es auf. Unten steht „Heute geschafft“. Antippen öffnet die App, „+“ öffnet gleich das Eingabefeld.
+Es zeigt den heutigen Tagesplan so, wie die App ihn zeichnet: dieselben Karten in derselben Reihenfolge, Abschnitte und Pausen. Was noch wartet, ist eingeklappt, die Zahl rechts klappt es auf. Unten steht „Heute geschafft“. Ein Tipp auf den Text zeigt das To-Do an seinem Ort in der Übersicht, ein Tipp auf die Kopfzeile öffnet den Tagesplan. Der Schalter „Planen“ im Kopf blendet an jeder Zeile einen Planungsschalter ein, der das To-Do aus dem Tag nimmt (`Planung.java`). Das „+“ trägt direkt für heute ein, ohne die App zu öffnen (Eingabezeilen wie beim zweiten Widget).
 
 **Abhaken:** Der Kreis vor jedem To-Do hakt ab. Wieder öffnen geht unter „Heute geschafft“. Das Widget schreibt nie selbst in die Liste. Es merkt sich nur den Tipp (`Haken.java`), und die Web-App hakt ab, so wie bei einem Tipp in der App (`bruecke.js`). Läuft sie im Hintergrund noch, geht das sofort, sonst beim nächsten Öffnen. Erst dann kommt es auch auf andere Geräte. Absichtlich startet das Widget keine zweite, unsichtbare Web-App: Zwei gleichzeitig offene Listen haben schon einmal Daten gefährdet.
 
@@ -17,7 +17,7 @@ Woher es die Daten hat: Nach jedem Speichern gibt die App eine kleine Kopie des 
 
 ## Das Widget „Neues To-Do“
 
-Der runde „+“-Knopf vom Computer. Er öffnet über dem Startbildschirm eine Eingabezeile je Bereich, eingetragen wird in dessen Sammlung. Das „+“ in der Zeile wählt Art, Wiederholung und Datum. Die App geht dafür nicht auf. Wie beim Abhaken merkt sich Android den Eintrag nur (`Eintraege.java`), und die Web-App trägt ihn ein, sobald sie läuft, spätestens beim nächsten Öffnen.
+Der runde „+“-Knopf vom Computer. Er öffnet über dem Startbildschirm eine Eingabezeile je Bereich, eingetragen wird in dessen Sammlung. Das „+“ in der Zeile wählt Art, Wiederholung und Datum, der Schalter „Für heute“ setzt es zusätzlich in den Tagesplan. Die App geht dafür nicht auf. Wie beim Abhaken merkt sich Android den Eintrag nur (`Eintraege.java`), und die Web-App trägt ihn ein, sobald sie läuft, spätestens beim nächsten Öffnen.
 
 ## Datenschutz
 
@@ -70,5 +70,15 @@ Den Ordner `android/` in Android Studio öffnen, oder mit installiertem Android 
 | `…/Stand.java` | gespeicherte Kopie des Tagesplans |
 | `…/Haken.java`, `TippActivity.java` | im Widget Abgehaktes, das die App noch übernehmen muss |
 | `app/src/androidTest/…/AppTest.java` | Prüfung im Emulator, läuft bei jedem Pull Request |
+
+### App-Icon ändern
+
+Das Icon der Android-App steckt in der APK, die Web-App hat eigene Dateien in `icons/`. Beides ändern:
+
+1. Neues Bild quadratisch als PNG mit **512 × 512 Pixeln**. Der Hintergrund füllt das ganze Bild, das Motiv bleibt in den mittleren 80 %, denn Android schneidet die Ecken ab.
+2. Android: `app/src/main/res/drawable-nodpi/icon_bild.png` ersetzen (gleicher Name). Zeigt sich am Rand eine andere Farbe, `symbolgrund` in `app/src/main/res/values/farben.xml` an den Hintergrund anpassen.
+3. Web-App: in `icons/` dasselbe Bild als `icon-maskable-512.png`. Dazu mit runden Ecken `icon-512.png` und `icon-192.png` (192 × 192), ohne runde Ecken `apple-touch-icon.png` (180 × 180) und als Vektor `icon.svg` (Symbol im Browser-Tab).
+
+Auf GitHub geht das ohne Programm: den Ordner öffnen, **Add file → Upload files**, das Bild mit demselben Namen hineinziehen und unten „Create a new branch … and start a pull request“ wählen.
 
 Braucht die Brücke eine Funktion, die in `js/` umbenannt wurde, schlägt `tests/faelle/android-widget.js` fehl. Die Paketkennung `io.github.weirdoandbo.powerliste` nie ändern, sonst ist es für Android eine andere App mit leerer Liste.
