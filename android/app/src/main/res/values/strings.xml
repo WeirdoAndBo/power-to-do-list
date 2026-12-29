@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Power-Liste</string>
+    <string name="app_name">PWRRR-List</string>
     <string name="widget_name">Heute</string>
     <string name="widget_beschreibung">Die To-Dos aus deinem Tagesplan, zum Abhaken und mit „+“ zum Eintragen</string>
     <string name="planen">Planen</string>

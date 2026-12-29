@@ -80,7 +80,7 @@ Alles wird als JSON unter dem Schlüssel `powerliste-b-v1` im `localStorage` des
 
 ```js
 state = {
-  name: 'Meine Power-Liste',        // Titel oben
+  name: 'PWRRR-Liste',        // Titel oben
   tasks: { <id>: To-Do oder Karte, ... }, // alle To-Dos und Karten, nach ID
   cats: [                           // Bereiche, in Anzeigereihenfolge
     { id: 'arbeit', name: 'Arbeit', color: '#5b8def',
