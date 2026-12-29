@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Instrumentation;
 import android.appwidget.AppWidgetHost;
@@ -19,6 +20,7 @@ import android.os.ParcelFileDescriptor;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
@@ -169,12 +171,23 @@ public class AppTest {
             assertEquals("Zeile ist schon offen", View.GONE, reihen.getChildAt(i).findViewById(R.id.eintragen).getVisibility());
         }
         bild("plus-heute");
-        test.runOnMainSync(() -> reihen.getChildAt(0).findViewById(R.id.feld).requestFocus());
-        assertEquals(View.VISIBLE, reihen.getChildAt(0).findViewById(R.id.eintragen).getVisibility());
-        test.runOnMainSync(() -> eingabe.getSystemService(InputMethodManager.class)
-                .showSoftInput(reihen.getChildAt(0).findViewById(R.id.feld), 0));
-        Thread.sleep(2000);
-        bild("plus-offen");
+        // Ein einziger Tipp öffnet die Zeile und die Tastatur, auch beim Wechsel und nach dem Schließen der Tastatur
+        for (int i = 0; i < 2; i++) {
+            View feld = reihen.getChildAt(i).findViewById(R.id.feld);
+            int[] ort = new int[2];
+            feld.getLocationOnScreen(ort);
+            befehl("input tap " + (ort[0] + feld.getWidth() / 2) + " " + (ort[1] + feld.getHeight() / 2));
+            warten("Tastatur ist offen", () -> tastaturOffen(eingabe));
+            assertTrue(feld.hasFocus());
+            Thread.sleep(1500);
+            assertTrue("Tastatur ist wieder zu", tastaturOffen(eingabe));
+            if (i == 0) {
+                bild("plus-offen");
+                befehl("input keyevent KEYCODE_BACK");
+                warten("Tastatur ist zu", () -> !tastaturOffen(eingabe));
+                Thread.sleep(1000);
+            }
+        }
         eintragen(eingabe, 1, "Paket abholen");
         assertEquals(vorher + 1, Karten.lesen(context).offen);
         assertTrue(Karten.lesen(context).zeilen.stream().anyMatch(z -> z.text.equals("Paket abholen")));
@@ -305,6 +318,10 @@ public class AppTest {
             if (eines.isVisibleToUser() && !ort.isEmpty()) return ort;
         }
         return null;
+    }
+
+    private static boolean tastaturOffen(Activity fenster) {
+        return fenster.getWindow().getDecorView().getRootWindowInsets().isVisible(WindowInsets.Type.ime());
     }
 
     /** Mit laufender und mit geschlossener App eintragen, ohne dass sie dafür aufgeht */
