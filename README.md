@@ -335,6 +335,7 @@ Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „
 ### Installieren
 Sobald die App über https erreichbar ist (siehe Hosting):
 - **Android (Chrome)**: Menü → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+- **Android mit Widget**: als eigene App ohne Play Store, siehe [android/README.md](android/README.md).
 - **iPhone/iPad (Safari)**: Teilen → „Zum Home-Bildschirm“.
 - **Windows/macOS (Chrome oder Edge)**: Installations-Symbol in der Adressleiste. Unter macOS geht in Safari auch „Ablage → Zum Dock hinzufügen“.
 

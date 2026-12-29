@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dieselben Töne wie in css/grundlagen.css -->
+<resources>
+    <color name="grund">#f4f5f7</color>
+    <color name="flaeche">#ffffff</color>
+    <color name="text">#1c1f23</color>
+    <color name="leise">#69727e</color>
+    <color name="symbolgrund">#2f3439</color>
+</resources>

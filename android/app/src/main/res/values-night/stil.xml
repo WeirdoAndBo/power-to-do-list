@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dunkle Vorlage: Daran erkennt die Web-Ansicht, dass das Handy im Dunkelmodus ist. -->
+<resources>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/grund</item>
+    </style>
+</resources>

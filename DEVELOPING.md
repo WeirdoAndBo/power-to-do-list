@@ -25,6 +25,7 @@ tests/test.html        Selbsttest: klickt die App automatisch durch (siehe „Te
 tests/faelle/          weitere Tests, eine Datei pro Thema, lädt tests/test.html mit
 tests/sync-zwei-geraete.js  Test der Synchronisation mit zwei simulierten Geräten (Node.js + Playwright)
 aenderungen/           Notizen offener Pull Requests für die Änderungsliste in README.md
+android/               Android-App mit Widget, zeigt die Web-App (siehe android/README.md)
 .github/               Ablauf nach dem Mergen: Versionsnummer, Änderungsliste, andere PRs aktualisieren
 archiv/                ältere Prototypen, nur zum Nachschauen, werden von der App nicht geladen
 ```

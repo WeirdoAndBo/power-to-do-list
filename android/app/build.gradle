@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Die Nummer zählt .github/workflows/android.yml hoch. Android nimmt ein Update nur mit höherer Nummer an.
+def nummer = (System.getenv('APK_NUMMER') ?: '1').toInteger()
+// Der Signierschlüssel kommt aus den Secrets des Repositorys, nie aus dem Code (siehe android/README.md).
+def schluessel = System.getenv('ANDROID_KEYSTORE_DATEI')
+
+android {
+    namespace = 'io.github.weirdoandbo.powerliste'
+    compileSdk = 37
+
+    defaultConfig {
+        // Nie ändern: Für Android wäre es sonst eine andere App mit leerer Liste.
+        applicationId = 'io.github.weirdoandbo.powerliste'
+        minSdk = 30
+        targetSdk = 36
+        versionCode = nummer
+        versionName = "1.0.${nummer}"
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    signingConfigs {
+        if (schluessel) {
+            release {
+                storeFile = file(schluessel)
+                storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORT')
+                keyAlias = 'powerliste'
+                keyPassword = System.getenv('ANDROID_KEYSTORE_PASSWORT')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Eigener Name, damit eine Testfassung neben der echten App liegen kann
+            applicationIdSuffix = '.test'
+        }
+        release {
+            if (schluessel) signingConfig = signingConfigs.release
+        }
+    }
+
+    // Keine verschlüsselte Liste der Bibliotheken für Google in die APK schreiben
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.18.0'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test:core:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+}
