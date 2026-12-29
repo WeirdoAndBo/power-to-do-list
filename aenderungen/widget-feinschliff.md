@@ -1,2 +1,0 @@
-stufe: fix
-- **Android-Widgets: rundes „+“ und ruhigeres Eingabefenster, ab {version}**: Das „+“ im Widget „Heute“ ist jetzt der runde Knopf unten rechts, wie beim Widget „Neues To-Do“. In den Eingabezeilen steht nur noch „in …“ oder „heute in …“, der Hintergrund ist dunkler, und der Schalter „Für heute“ und der Knopf zum Schließen sind kleiner und gleich hoch. Dafür braucht es die neue APK (siehe [android/README.md](android/README.md)).
