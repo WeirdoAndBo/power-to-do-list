@@ -7,8 +7,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.util.Log;
+import android.widget.Toast;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -18,12 +22,16 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 
 /**
  * Schaut beim Öffnen der App höchstens einmal am Tag auf GitHub nach, ob es eine neuere APK gibt, und bietet sie an.
+ * Mit „Nach Update suchen“ (langer Druck auf das App-Icon) geht das jederzeit, dann auch mit Antwort, wenn es nichts gibt.
  * Heruntergeladen wird im Browser, installiert wird von Hand. Android prüft dabei die Unterschrift.
  */
 final class NeueVersion {
+    /** Steht im Intent von „Nach Update suchen“ */
+    static final String SUCHEN = "suchen";
     private static final String NACHSEHEN = "https://api.github.com/repos/WeirdoAndBo/power-to-do-list/releases/latest";
     static final String APK = "https://github.com/WeirdoAndBo/power-to-do-list/releases/latest/download/power-liste.apk";
     private static final String VORNE = "android-1.0.";
@@ -31,20 +39,42 @@ final class NeueVersion {
 
     private NeueVersion() { }
 
-    static void nachsehen(Activity app) {
-        if (app.getPackageName().endsWith(".test")) return; // Testfassung
+    /** Der Eintrag beim langen Druck auf das App-Icon. Da ist er, sobald die App einmal offen war. */
+    static void eintragAnlegen(Context context) {
+        context.getSystemService(ShortcutManager.class).setDynamicShortcuts(Collections.singletonList(
+                new ShortcutInfo.Builder(context, SUCHEN)
+                        .setShortLabel(context.getString(R.string.update_suchen))
+                        .setIcon(Icon.createWithResource(context, R.drawable.update_suchen))
+                        .setIntent(new Intent(context, MainActivity.class).setAction(Intent.ACTION_VIEW)
+                                .putExtra(SUCHEN, true))
+                        .build()));
+    }
+
+    /** gesucht = von Hand über das App-Icon */
+    static void nachsehen(Activity app, boolean gesucht) {
+        if (!gesucht && app.getPackageName().endsWith(".test")) return; // Testfassung
         SharedPreferences ablage = app.getSharedPreferences("version", Context.MODE_PRIVATE);
         long jetzt = System.currentTimeMillis();
-        if (Math.abs(jetzt - ablage.getLong("zuletzt", 0)) < EIN_TAG) return;
+        if (!gesucht && Math.abs(jetzt - ablage.getLong("zuletzt", 0)) < EIN_TAG) return;
         new Thread(() -> {
             try {
                 int neueste = nummer(new JSONObject(laden()).optString("tag_name"));
                 ablage.edit().putLong("zuletzt", jetzt).apply();
-                if (neueste > installiert(app)) app.runOnUiThread(() -> anbieten(app));
+                app.runOnUiThread(() -> antworten(app, neueste, gesucht));
             } catch (IOException | JSONException e) {
                 Log.i("PowerListe", "Neue Version nicht nachgesehen: " + e); // ohne Netz beim nächsten Öffnen
+                if (gesucht) app.runOnUiThread(() ->
+                        Toast.makeText(app, R.string.update_fehler, Toast.LENGTH_LONG).show());
             }
         }).start();
+    }
+
+    static AlertDialog antworten(Activity app, int neueste, boolean gesucht) {
+        if (neueste > installiert(app)) return anbieten(app);
+        if (gesucht) {
+            Toast.makeText(app, app.getString(R.string.kein_update, "1.0." + installiert(app)), Toast.LENGTH_LONG).show();
+        }
+        return null;
     }
 
     private static String laden() throws IOException {

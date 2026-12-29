@@ -78,16 +78,20 @@ public class MainActivity extends Activity {
         webAnlegen();
         keinNetzAnlegen();
         // Nach einem Neuaufbau oder aus der Liste der letzten Apps bleibt die App, wo sie war
-        if (vorher == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+        boolean neu = vorher == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0;
+        if (neu) {
             ziel = getIntent().getStringExtra(ZIEL);
         }
         web.loadUrl(HERKUNFT + PFAD);
-        NeueVersion.nachsehen(this);
+        NeueVersion.eintragAnlegen(this);
+        NeueVersion.nachsehen(this, neu && getIntent().hasExtra(NeueVersion.SUCHEN));
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.hasExtra(NeueVersion.SUCHEN)) NeueVersion.nachsehen(this, true);
         if (!intent.hasExtra(ZIEL)) return;
         ziel = intent.getStringExtra(ZIEL);
         if (bereit) zumZiel();
