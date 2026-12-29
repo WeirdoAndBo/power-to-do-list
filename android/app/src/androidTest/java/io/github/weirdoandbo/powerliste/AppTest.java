@@ -63,6 +63,8 @@ public class AppTest {
     @Before
     public void starten() throws Exception {
         befehl("appwidget grantbind --package " + context.getPackageName() + " --user 0");
+        // Der Startbildschirm des Emulators ist oft zu langsam, Androids Hinweis dazu läge sonst über der App
+        befehl("settings put global hide_error_dialogs 1");
         app = (MainActivity) test.startActivitySync(new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         warten("App ist geladen", () -> "true".equals(js("typeof state === 'object' && !!state.tasks && document.readyState === 'complete'")));
@@ -78,10 +80,8 @@ public class AppTest {
     public void tagesplanKommtImWidgetAn() throws Exception {
         int geplant = Integer.parseInt(js(PLANEN));
         assertTrue("Nichts geplant", geplant > 0);
-        warten("Stand für das Widget", () -> {
-            Karten heute = Karten.lesen(context);
-            return heute != null && heute.offen == geplant && heute.zeilen.get(0).text.equals("Angebot schreiben");
-        });
+        standAbwarten();
+        assertEquals(geplant, Karten.lesen(context).offen);
         bild("app");
 
         AppWidgetHostView widget = widgetEinbinden();
@@ -127,10 +127,7 @@ public class AppTest {
     @Test
     public void abgehaktOhneAppKommtBeimOeffnenAn() throws Exception {
         js(PLANEN);
-        warten("Stand für das Widget", () -> {
-            Karten heute = Karten.lesen(context);
-            return heute != null && heute.zeilen.get(0).text.equals("Angebot schreiben");
-        });
+        standAbwarten();
         String id = Karten.lesen(context).zeilen.get(0).id();
         test.runOnMainSync(app::finish);
         warten("App ist beendet", app::isDestroyed);
@@ -151,10 +148,13 @@ public class AppTest {
         try {
             starten();
             js(PLANEN);
+            standAbwarten();
             widgetEinbinden();
             Thread.sleep(1000);
             bild("widget-dunkel");
         } finally {
+            app.finish(); // sonst baut Android sie beim Umschalten neu auf
+            Thread.sleep(1000);
             befehl("cmd uimode night no");
         }
     }
@@ -165,8 +165,6 @@ public class AppTest {
         js(PLANEN);
         warten("Bereiche sind da", () -> Stand.lesen(context).bereiche().length() == 2);
         EintragenActivity eingabe = eingabeOeffnen();
-        Thread.sleep(2500);
-        bild("plus");
         eintragen(eingabe, 0, "Milch kaufen");
         warten("Übernommen", () -> Eintraege.alle(context).length() == 0);
         assertEquals("1", js("allTasks().filter(t => t.t === 'Milch kaufen' && cardOf(t).cat === state.cats[0].id).length"));
@@ -175,6 +173,8 @@ public class AppTest {
         test.runOnMainSync(app::finish);
         warten("App ist beendet", app::isDestroyed);
         eingabe = eingabeOeffnen();
+        Thread.sleep(2500);
+        bild("plus");
         eintragen(eingabe, 1, "Blumen gießen");
         eintragen(eingabe, 1, "Brot backen");
         assertEquals(2, Eintraege.alle(context).length());
@@ -197,6 +197,15 @@ public class AppTest {
         });
     }
 
+    /** Der Stand für das Widget kommt kurz nach dem Speichern. Bis dahin steht dort noch der vom Test davor. */
+    private void standAbwarten() throws Exception {
+        String erstes = js(ERSTES + ".id").replace("\"", "");
+        warten("Stand für das Widget", () -> {
+            Karten heute = Karten.lesen(context);
+            return heute != null && heute.zeilen.get(0).todo.optString("i").equals(erstes);
+        });
+    }
+
     private AppWidgetHostView widgetEinbinden() throws Exception {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         ComponentName widget = new ComponentName(context, HeuteWidget.class);
@@ -213,7 +222,8 @@ public class AppTest {
         });
         warten("Zeilen im Widget", () -> {
             ListView liste = ansicht[0].findViewById(R.id.liste);
-            return liste != null && texte(liste).contains("Angebot schreiben");
+            return liste != null && texte(liste).contains("Angebot schreiben") && texte(liste).contains("Belege sortieren")
+                    && !texte(liste).contains("Loading");
         });
         return ansicht[0];
     }
