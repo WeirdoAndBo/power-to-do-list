@@ -11,3 +11,12 @@ test('Android-App: „Nach Update suchen“ im Menü ⋯', async () => {
   expect(!win.document.querySelector('.appmenu'), 'Menü noch offen');
  } finally { await freshApp(); }
 });
+test('Android-App: „Über diese App“ nennt ihre Version', async () => {
+ try {
+  await bruecke();
+  win.powerVersion = '1.0.99';
+  win.eval('aboutDialog()');
+  const lines = [...win.document.querySelectorAll('#modal .about-version')].map(e => e.textContent);
+  expect(lines.length === 2 && lines[0].startsWith('Version ') && lines[1] === 'Android-App 1.0.99', lines.join(' | '));
+ } finally { await freshApp(); }
+});

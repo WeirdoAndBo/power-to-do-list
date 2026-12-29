@@ -313,6 +313,13 @@
    about.insertAdjacentHTML('afterend', '<button role="menuitem">Nach Update suchen</button>');
    about.nextElementSibling.addEventListener('click', () => { closeKatMenu(); send({ art: 'update' }); });
   };
+  // „Über diese App“ nennt auch die Version der Android-App
+  const openAbout = window.aboutDialog;
+  if (openAbout) window.aboutDialog = (...args) => {
+   openAbout(...args);
+   document.querySelector('#modal .about-version')
+    ?.insertAdjacentHTML('afterend', `<span class="about-version">Android-App ${window.powerVersion}</span>`);
+  };
   update();
   send({ art: 'bereit' });
  }

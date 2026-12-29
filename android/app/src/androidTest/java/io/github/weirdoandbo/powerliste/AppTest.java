@@ -263,7 +263,12 @@ public class AppTest {
         Thread.sleep(1000);
         assertEquals("1", js("[...document.querySelectorAll('.appmenu button')].filter(b => b.textContent === 'Nach Update suchen').length"));
         bild("update-menue");
-        js("closeKatMenu(); 1");
+        js("closeKatMenu(); aboutDialog(); 1");
+        Thread.sleep(1000);
+        assertTrue(js("document.querySelector('#modal').innerText").contains("Android-App " + NeueVersion.name(context)));
+        bild("ueber-diese-app");
+        js("history.back(); 1");
+        warten("Popup ist zu", () -> "true".equals(js("document.querySelector('#modal').hidden")));
 
         Rect[] ort = new Rect[1];
         warten("App-Icon ist zu sehen", () -> {

@@ -142,7 +142,8 @@ public class MainActivity extends Activity {
 
     private String bruecke() {
         try (InputStream datei = getAssets().open("bruecke.js")) {
-            return new String(datei.readAllBytes(), StandardCharsets.UTF_8);
+            return "window.powerVersion = " + JSONObject.quote(NeueVersion.name(this)) + ";\n"
+                    + new String(datei.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

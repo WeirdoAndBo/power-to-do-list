@@ -72,7 +72,7 @@ final class NeueVersion {
     static AlertDialog antworten(Activity app, int neueste, boolean gesucht) {
         if (neueste > installiert(app)) return anbieten(app);
         if (gesucht) {
-            Toast.makeText(app, app.getString(R.string.kein_update, "1.0." + installiert(app)), Toast.LENGTH_LONG).show();
+            Toast.makeText(app, app.getString(R.string.kein_update, name(app)), Toast.LENGTH_LONG).show();
         }
         return null;
     }
@@ -95,6 +95,11 @@ final class NeueVersion {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    /** Die installierte Version, z. B. „1.0.12“ */
+    static String name(Context context) {
+        return "1.0." + installiert(context);
     }
 
     private static long installiert(Context context) {
