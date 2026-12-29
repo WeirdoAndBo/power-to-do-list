@@ -1,2 +1,0 @@
-stufe: neu
-- **Einstellungen am Handy hochziehen, ab {version}**: Steht nach einem Tipp auf ein To-Do oder den Kopf einer Themenkarte unten das Notizpanel, ziehst du es einfach nach oben: Die Einstellungen kommen mit dem Finger mit und fahren beim Loslassen ganz auf. Nur ein kleines Stück gezogen oder wieder nach unten geschoben, bleibt alles wie vorher. Das Menü ⋯ gibt es weiterhin, und ein Tipp auf den Namen klappt lange Notizen wie gewohnt ein und aus. Eine lange, ausgeklappte Notiz scrollt weiter in sich, dort ziehst du oben am Namen.
