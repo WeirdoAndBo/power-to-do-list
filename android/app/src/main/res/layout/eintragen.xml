@@ -40,13 +40,13 @@
             <Switch
                 android:id="@+id/heute"
                 android:layout_width="wrap_content"
-                android:layout_height="46dp"
+                android:layout_height="@dimen/knopf"
                 android:layout_gravity="center_vertical|start"
                 android:background="@drawable/eingabe_grund"
                 android:elevation="4dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="12dp"
-                android:switchPadding="10dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="8dp"
+                android:switchPadding="6dp"
                 android:text="@string/auch_heute"
                 android:textColor="@color/eingabe_text"
                 android:textSize="15sp"
@@ -55,8 +55,8 @@
 
             <ImageButton
                 android:id="@+id/zu"
-                android:layout_width="58dp"
-                android:layout_height="58dp"
+                android:layout_width="@dimen/knopf"
+                android:layout_height="@dimen/knopf"
                 android:layout_gravity="end"
                 android:background="@drawable/knopf_rund"
                 android:contentDescription="@string/schliessen"

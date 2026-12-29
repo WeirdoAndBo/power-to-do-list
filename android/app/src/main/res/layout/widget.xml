@@ -1,86 +1,97 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_grund"
-    android:clipToOutline="true"
-    android:orientation="vertical">
+    android:clipToOutline="true">
 
     <LinearLayout
-        android:id="@+id/kopf"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp">
-
-        <TextView
-            android:id="@+id/titel"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_name"
-            android:textColor="@color/plan_text"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
         <LinearLayout
-            android:id="@+id/planen"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:minWidth="52dp"
-            android:orientation="vertical">
+            android:id="@+id/kopf"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:id="@+id/titel"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:importantForAccessibility="no"
-                android:text="@string/planen"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_name"
                 android:textColor="@color/plan_text"
-                android:textSize="11sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <ImageView
-                android:id="@+id/planen_schalter"
+            <LinearLayout
+                android:id="@+id/planen"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:importantForAccessibility="no"
-                android:src="@drawable/schalter_aus" />
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:minWidth="52dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:text="@string/planen"
+                    android:textColor="@color/plan_text"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/planen_schalter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/schalter_aus" />
+            </LinearLayout>
         </LinearLayout>
 
-        <ImageButton
-            android:id="@+id/neu"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@null"
-            android:contentDescription="@string/neues_todo"
-            android:src="@drawable/plus" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <ListView
+                android:id="@+id/liste"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:divider="@null"
+                android:paddingBottom="60dp" />
+
+            <TextView
+                android:id="@+id/leer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:textColor="@color/plan_leise"
+                android:textSize="14sp" />
+        </FrameLayout>
     </LinearLayout>
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <ListView
-            android:id="@+id/liste"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:divider="@null"
-            android:paddingBottom="10dp" />
-
-        <TextView
-            android:id="@+id/leer"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:textColor="@color/plan_leise"
-            android:textSize="14sp" />
-    </FrameLayout>
-</LinearLayout>
+    <!-- Schwebt über der Liste, die unten so viel Platz lässt, dass die letzte Zeile frei scrollt -->
+    <ImageButton
+        android:id="@+id/neu"
+        android:layout_width="@dimen/knopf"
+        android:layout_height="@dimen/knopf"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="10dp"
+        android:background="@drawable/knopf_rund"
+        android:contentDescription="@string/neues_todo"
+        android:elevation="4dp"
+        android:scaleType="center"
+        android:src="@drawable/plus_knopf" />
+</FrameLayout>
