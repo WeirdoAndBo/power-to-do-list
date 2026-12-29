@@ -202,7 +202,7 @@ public class AppTest {
         String erstes = js(ERSTES + ".id").replace("\"", "");
         warten("Stand für das Widget", () -> {
             Karten heute = Karten.lesen(context);
-            return heute != null && heute.zeilen.get(0).todo.optString("i").equals(erstes);
+            return heute != null && !heute.zeilen.isEmpty() && heute.zeilen.get(0).todo.optString("i").equals(erstes);
         });
     }
 
@@ -252,7 +252,12 @@ public class AppTest {
     private void antippen(ListView liste, String text, int worauf) throws Exception {
         View zeile = zeile(liste, text);
         assertNotNull("Keine Zeile „" + text + "“", zeile);
-        test.runOnMainSync(() -> assertTrue("„" + text + "“ lässt sich nicht antippen", zeile.findViewById(worauf).performClick()));
+        // Einen Tipp auf die Zeile selbst nimmt in Android die Liste entgegen, nicht die Zeile
+        test.runOnMainSync(() -> {
+            int platz = liste.getPositionForView(zeile);
+            assertTrue("„" + text + "“ lässt sich nicht antippen", worauf == R.id.zeile
+                    ? liste.performItemClick(zeile, platz, platz) : zeile.findViewById(worauf).performClick());
+        });
     }
 
     @Test
