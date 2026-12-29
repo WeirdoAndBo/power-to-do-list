@@ -338,10 +338,10 @@ function anleitungHtml() {
   + '<p>„Wichtig!“ macht den Kreis rot und holt die Karte nach oben. Dort legst du auch eigene Markierungen mit Name und Farbe an. Sie zeigen sich als farbige Linie am Rand.</p>'),
 
  anlQ('Wie lasse ich ein To-Do regelmäßig wiederkommen?', anlFor(
-  anlWay('Beim Anlegen', 'Auf das „+“ vorne in der Eingabezeile tippen.', '„Wiederkehrend“ einschalten und die Tage wählen (täglich, jeden 2. oder 3. Tag oder bestimmte Wochentage).', 'Text eintippen, Haken.')
-  + anlWay('Später', ANL_SET_HANDY, '„Wiederkehren einstellen“ aufklappen, Tage wählen, Fertig.'),
+  anlWay('Beim Anlegen', 'Auf das „+“ vorne in der Eingabezeile tippen.', '„Wiederkehrend“ einschalten und die Tage wählen (täglich, bestimmte Wochentage oder „Alle x“ mit einem eigenen Abstand in Tagen, Wochen, Monaten oder Jahren).', 'Text eintippen, Haken.')
+  + anlWay('Später', ANL_SET_HANDY, '„Wiederkehren einstellen“ aufklappen, Tage wählen, Fertig. Bei Monaten geht auch „am 2. Sonntag“ statt eines festen Datums. Unter „Wie lange“ kannst du ein Datum einstellen, an dem es aufhört. Dort steht auch, wie viele Tage noch übrig sind.'),
   anlWay('Beim Anlegen', 'Auf das „+“ vorne im Eingabefeld klicken.', '„Wiederkehrend“ einschalten und die Tage wählen.', 'Text eintippen, Enter.')
-  + anlWay('Später', 'Rechtsklick auf das To-Do → Wiederkehren einstellen …', 'Tage wählen, Fertig.'))
+  + anlWay('Später', 'Rechtsklick auf das To-Do → Wiederkehren einstellen …', 'Tage wählen, Fertig. Bei Monaten geht auch „am 2. Sonntag“ statt eines festen Datums. Unter „Wie lange“ kannst du ein Datum einstellen, an dem es aufhört. Dort steht auch, wie viele Tage noch übrig sind.'))
   + '<p>Es steht dann unten in der Spalte unter „Regelmäßig“ und kommt an seinen Tagen von selbst in den Tagesplan. Auf einer Karte mit anderen To-Dos bleibt es dort stehen. Willst du es im Abschnitt haben, zieh es dorthin.</p>'),
 
  anlQ('Wie gebe ich einem To-Do ein Datum?', anlFor(

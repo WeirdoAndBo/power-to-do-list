@@ -65,6 +65,7 @@ Im Code heißen Funktionen und Variablen so wie die Dinge in der App: `bereich`,
 | Getimt (1.17.0): Datum, eingeplant für | `task.due` / `card.due` ('JJJJ-MM-TT'), `task.dueAuto` | |
 | Wiederkehrendes/Getimtes, das nicht in „Regelmäßig“/„Getimt“ steht: von Hand herausgezogen oder auf einer Karte mit anderen eingestellt | `task.frei` / `card.frei` (true, optional) | |
 | Einzelne Tage eines wiederholten To-Dos, von Hand geändert, `task.rep` bleibt (`setRepeatDay`, `moveRepeatDay`): zusätzlich / fällt aus (steht dann auch im Mehrtagesplan nicht da) | `task.repExtra`, `task.repSkip` (Listen von 'JJJJ-MM-TT', optional) | |
+| Wiederholung mit eigenem Abstand „Alle x …“ ab dem ersten Termin `rep.from` (`stepRep`, `intervalDay`). Ältere App-Fassungen lesen sie über `rep.days` als wöchentlich und lassen die Felder stehen | `task.rep.interval` ('day' / 'week' / 'month' / 'year') und `task.rep.step` (Zahl), bei 'month' auch `task.rep.nth` (am 2. Sonntag: 2, am letzten: -1), optional | |
 | Freischaltdatum: bis dahin ausgegraut und nicht abhakbar (`isLocked`) | `task.sperreBis` ('JJJJ-MM-TT' oder 'JJJJ-MM-TTTHH:MM', optional) | |
 | Abschnitt „Getimt“ der Spalte | `karte.zeit` (wie `karte.regel` für „Regelmäßig“) | |
 | Abschnitt im Tagesplan (Zwischenüberschrift eines Tages, „---“) | `state.dayHeads` (Liste `{id, t, day, order, set, gone}`, `order` zählt wie `todayOrder`) | Morgens |

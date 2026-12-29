@@ -526,7 +526,7 @@ document.addEventListener('click', event => {
   case 'hoverlinien': toggleHoverLinien(button); break;
   case 'qheute': { const source = bereichAskSource || $('#qin'); bereichAskSource = null; enterWithBereich(source, button.dataset.id, button.dataset.theme === '1', button.dataset.top === '1'); break; }
   case 'kindmenu': openKindMenu(button); break;
-  case 'kindpick': case 'kindrep': case 'kinddue': case 'kindmode': case 'kindday': changeKindChoice(button); break;
+  case 'kindpick': case 'kindrep': case 'kinddue': case 'kindmode': case 'kindunit': case 'kindstep': case 'kindday': changeKindChoice(button); break;
   case 'planen': setPlanen(!state.planen); break;
   case 'cfold': toggleCardFold(id); break;
   case 'filter': toggleFilterRow(); break;

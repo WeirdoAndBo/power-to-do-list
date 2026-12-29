@@ -262,6 +262,7 @@ textarea.linput{display:block;width:100%;resize:none;overflow:hidden;white-space
    oder überfällig). Themenkarten zeigen es unter dem Namen, wiederholte dort kleine Pfeile und die Tage (.replbl). */
 .hset .sgrp:not(:has(input[name=end][value=count]:checked)) .repn.rcount,
 .hset .sgrp:not(:has(input[name=end][value=date]:checked)) .repn.rdate,
+.hset .sgrp:not(:has(input[name=every][value=step]:checked)) .repn:is(.rstep,.rfrom),
 .hset .sgrp:not(:has(input[name=every][value=weekly]:checked)) .wdays{display:none}
 .thmenu .repitem{display:flex;align-items:center;gap:10px;font-weight:600}
 .thmenu .repitem i{flex:none;margin-left:auto;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;transition:background .15s}
