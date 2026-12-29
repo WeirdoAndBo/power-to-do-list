@@ -21,7 +21,7 @@ Der runde „+“-Knopf vom Computer. Er öffnet über dem Startbildschirm eine 
 
 ## Datenschutz
 
-Keine Google-Dienste, keine Werbung, keine Statistik in der App. Abgeschaltet sind außerdem die Google-Sicherung für diese App, die Adressprüfung (Safe Browsing) und die Nutzungsstatistik der Web-Ansicht. Verbindungen gibt es wie bei der Web-App zu GitHub Pages und, wenn eingerichtet, zur Synchronisation.
+Keine Google-Dienste, keine Werbung, keine Statistik in der App. Abgeschaltet sind außerdem die Google-Sicherung für diese App, die Adressprüfung (Safe Browsing) und die Nutzungsstatistik der Web-Ansicht. Verbindungen gibt es wie bei der Web-App zu GitHub Pages und, wenn eingerichtet, zur Synchronisation, dazu einmal am Tag zu GitHub, um nach einer neuen APK zu sehen.
 
 Nicht in der Hand der App: Google Play Protect kann auf dem Handy beim Installieren anbieten, die APK zum Prüfen an Google zu schicken. Das lässt sich dort ablehnen.
 
@@ -47,7 +47,7 @@ Danach baut jeder Merge, der `android/` ändert, von selbst ein neues Release.
 2. Android fragt einmal, ob der Browser Apps installieren darf: erlauben.
 3. Widget: lange auf den Startbildschirm drücken → Widgets → Power-Liste → „Heute“ oder „Neues To-Do“.
 
-Updates installiert man genauso darüber, die Liste bleibt erhalten. Nicht vorher deinstallieren, das löscht sie auf diesem Gerät.
+Gibt es eine neue APK, sagt die App beim Öffnen Bescheid (sie schaut höchstens einmal am Tag auf GitHub nach). Updates installiert man genauso darüber, die Liste bleibt erhalten. Nicht vorher deinstallieren, das löscht sie auf diesem Gerät.
 
 **Apps ohne Registrierung bei Google:** Google führt ab 2027 schrittweise weltweit ein, dass Android nur noch Apps registrierter Entwickler*innen ohne Umweg installiert. Diese App ist nicht registriert. Sobald das Handy sie deshalb ablehnt, gibt es drei Wege:
 
@@ -66,6 +66,7 @@ Den Ordner `android/` in Android Studio öffnen, oder mit installiertem Android 
 | `…/HeuteWidget.java`, `HeuteZeilen.java` | Widget „Heute“ und wie seine Zeilen aussehen |
 | `…/Karten.java` | was im Widget „Heute“ in welcher Zeile steht |
 | `…/PlusWidget.java`, `EintragenActivity.java`, `Eintraege.java` | Widget „Neues To-Do“, seine Eingabezeilen und was die App noch übernehmen muss |
+| `…/NeueVersion.java` | Hinweis auf eine neue APK |
 | `…/Stand.java` | gespeicherte Kopie des Tagesplans |
 | `…/Haken.java`, `TippActivity.java` | im Widget Abgehaktes, das die App noch übernehmen muss |
 | `app/src/androidTest/…/AppTest.java` | Prüfung im Emulator, läuft bei jedem Pull Request |

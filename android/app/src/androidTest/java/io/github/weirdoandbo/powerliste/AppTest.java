@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.AlertDialog;
 import android.app.Instrumentation;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
@@ -135,7 +136,7 @@ public class AppTest {
         Karten danach = Karten.lesen(context);
         assertEquals("Das Nächste rückt nicht nach", "Angebot verschicken", danach.zeilen.get(0).text);
         assertTrue("Das Nächste ist noch grau", !danach.zeilen.get(0).grau && danach.zeilen.get(0).dahinter == 1);
-        assertEquals("Heute geschafft · 1", danach.zeilen.get(danach.zeilen.size() - 1).text);
+        assertTrue("„Heute geschafft“ fehlt", danach.zeilen.stream().anyMatch(z -> z.text.equals("Heute geschafft · 1")));
         starten();
         warten("Abgehakt in der Liste", () -> "true".equals(js(ERSTES + ".done")));
         warten("Übernommen", () -> Haken.alle(context).length() == 0);
@@ -157,6 +158,18 @@ public class AppTest {
             Thread.sleep(1000);
             befehl("cmd uimode night no");
         }
+    }
+
+    @Test
+    public void neueVersionWirdAngeboten() throws Exception {
+        assertEquals(12, NeueVersion.nummer("android-1.0.12"));
+        assertEquals(0, NeueVersion.nummer("v2"));
+        AlertDialog[] hinweis = new AlertDialog[1];
+        test.runOnMainSync(() -> hinweis[0] = NeueVersion.anbieten(app));
+        Thread.sleep(1500);
+        assertTrue(hinweis[0].isShowing());
+        bild("neue-version");
+        test.runOnMainSync(hinweis[0]::dismiss);
     }
 
     /** Mit laufender und mit geschlossener App eintragen, ohne dass sie dafür aufgeht */

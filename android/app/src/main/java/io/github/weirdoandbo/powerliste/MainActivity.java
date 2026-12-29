@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
         webAnlegen();
         keinNetzAnlegen();
         laden(vorher == null ? getIntent() : null);
+        NeueVersion.nachsehen(this);
     }
 
     @Override

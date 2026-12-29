@@ -6,6 +6,10 @@
     <string name="neues_todo">Neues To-Do</string>
     <string name="kein_netz">Beim ersten Start braucht die App einmal Internet. Danach geht sie auch ohne.</string>
     <string name="nochmal">Nochmal versuchen</string>
+    <string name="neue_version">Neue Version der Android-App</string>
+    <string name="neue_version_text">Lade sie herunter, tippe die Datei an und wähle „Aktualisieren“. Deine Liste und die Widgets bleiben. Bitte die App vorher nicht deinstallieren.</string>
+    <string name="herunterladen">Herunterladen</string>
+    <string name="spaeter">Später</string>
     <string name="plus_name">Neues To-Do</string>
     <string name="plus_beschreibung">Trägt ein To-Do ein, ohne die App zu öffnen</string>
     <string name="neues_todo_in">Neues To-Do %s</string>
