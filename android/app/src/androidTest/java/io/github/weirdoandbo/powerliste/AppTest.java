@@ -249,28 +249,34 @@ public class AppTest {
         test.runOnMainSync(antwort[1]::dismiss);
 
         Rect[] ort = new Rect[1];
-        befehl("input keyevent KEYCODE_HOME");
-        Thread.sleep(2000);
-        befehl("input swipe 540 1900 540 500 300"); // alle Apps
-        warten("App-Icon ist zu sehen", () -> (ort[0] = finden("Power-Liste")) != null);
-        Thread.sleep(1500);
-        ort[0] = finden("Power-Liste");
+        warten("App-Icon ist zu sehen", () -> {
+            befehl("input keyevent KEYCODE_HOME");
+            Thread.sleep(2000);
+            befehl("input swipe 540 1900 540 500 300"); // alle Apps
+            Thread.sleep(2000);
+            ort[0] = finden("Power-Liste");
+            if (ort[0] != null) return true;
+            befehl("input swipe 540 1900 540 900 500"); // weiter unten in der Liste
+            Thread.sleep(2000);
+            ort[0] = finden("Power-Liste");
+            return ort[0] != null;
+        });
         befehl("input swipe " + ort[0].centerX() + " " + ort[0].centerY() + " " + ort[0].centerX() + " " + ort[0].centerY() + " 1200");
+        bild("update-suchen");
         warten("Eintrag ist da", () -> (ort[0] = finden("Nach Update suchen")) != null);
         Thread.sleep(1000);
         bild("update-suchen");
         ort[0] = finden("Nach Update suchen");
         befehl("input tap " + ort[0].centerX() + " " + ort[0].centerY());
-        warten("App ist wieder vorn", () -> app.hasWindowFocus() || finden("Herunterladen") != null);
-        Thread.sleep(2000);
+        warten("App ist wieder vorn", () -> app.getIntent().hasExtra(NeueVersion.SUCHEN));
+        Thread.sleep(2500);
         bild("update-antwort");
-        assertTrue(app.getIntent().hasExtra(NeueVersion.SUCHEN));
     }
 
-    /** Wo der Text gerade auf dem Bildschirm steht, auch außerhalb der App */
+    /** Wo der Text gerade auf dem Bildschirm steht, auf dem Startbildschirm */
     private Rect finden(String text) {
         AccessibilityNodeInfo fenster = test.getUiAutomation().getRootInActiveWindow();
-        if (fenster == null) return null;
+        if (fenster == null || context.getPackageName().contentEquals(fenster.getPackageName())) return null;
         for (AccessibilityNodeInfo eines : fenster.findAccessibilityNodeInfosByText(text)) {
             Rect ort = new Rect();
             eines.getBoundsInScreen(ort);

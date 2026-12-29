@@ -60,7 +60,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           working-directory: android
+          # Der Startbildschirm hängt beim Hochfahren oft, sein „isn't responding“ läge sonst über der App
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am force-stop com.google.android.apps.nexuslauncher
             ./gradlew --no-daemon connectedDebugAndroidTest || touch fehlgeschlagen
             adb pull /data/local/tmp/bilder bilder
             if [ -e fehlgeschlagen ]; then grep -hA12 "<failure" -r app/build/outputs/androidTest-results --include="*.xml"; adb logcat -d | grep -E "PowerListe|chromium.*(CONSOLE|crash)|AndroidRuntime" | tail -40; exit 1; fi
