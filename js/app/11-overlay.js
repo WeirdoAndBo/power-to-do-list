@@ -212,17 +212,31 @@ const ovPosRowHtml = (list, ownId, label) => {
 };
 
 /* ---- Wiederkehren (Wiederholung) im Akkordeon ----
-   Wie oft: Nie / Täglich / Jeden 2. Tag / Jeden 3. Tag / An bestimmten Wochentagen / Alle 2 oder 3 Wochen / Monatlich /
-   Jährlich (die letzten vier ab einem gewählten ersten Termin). Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
+   Wie oft: Nie / Täglich / An bestimmten Wochentagen / Alle x Tage, Wochen, Monate oder Jahre ab einem gewählten ersten
+   Termin (auch „jeden 2. oder 3. Tag“, rep.every, steht dort). Wie lange: Dauerhaft / Für X Tage / Bis zu einem Datum.
    Darunter steht, wie viele Tage noch übrig sind (repInfoText).
    Übernommen wird es erst mit „Fertig“; nur eine echte Änderung zählt ab heute (rep.from). Wer nur das Ende ändert,
    behält den Takt. */
-const REP_INTERVAL_ROWS = [['2w', 'Alle zwei Wochen'], ['3w', 'Alle drei Wochen'], ['month', 'Monatlich'], ['year', 'Jährlich']];
+// Monatlich: am selben Datum oder am selben Wochentag wie der erste Termin („am 2. Sonntag“, „am letzten Sonntag“).
+// Einen 5. Wochentag gibt es nicht jeden Monat, dort bleibt nur der letzte.
+function monthDayOptions(from, chosen) {
+ const { nth, last } = weekdayInMonth(from), date = dateOfKey(from);
+ const weekday = date.toLocaleDateString('de-DE', { weekday: 'long' });
+ const value = chosen === 'nth' && nth > 4 ? 'last' : chosen === 'last' && !last ? 'nth' : chosen;
+ return ovOption('date', `am ${date.getDate()}.`, value === 'date')
+  + (nth > 4 ? '' : ovOption('nth', `am ${nth}. ${weekday}`, value === 'nth'))
+  + (last ? ovOption('last', `am letzten ${weekday}`, value === 'last') : '');
+}
+// Ab wann „Für eine Anzahl Tage“ zählt
+const repCountHint = (rep, every) => every === 'step' ? 'ab dem ersten Termin gezählt'
+ : rep && rep.end === 'count' && rep.from < todayKey() ? `läuft seit ${repDateText(rep.from)}, eine neue Anzahl zählt ab heute` : 'ab heute mitgezählt';
+// Erster Termin aus dem Feld. Unvollständig getippte Jahre (0002) zählen nicht.
+const firstDayFromVals = vals => DAY_KEY_PATTERN.test(vals.rfrom || '') && vals.rfrom >= '1900' ? vals.rfrom : todayKey();
 function repBodyHtml(task) {
  const today = todayKey();
  const rep = validRep(task.rep) ? task.rep : null;
  const interval = rep && repInterval(rep);
- const every = !rep ? 'none' : interval ? interval : repEvery(rep) > 1 ? 'every' + repEvery(rep) : isDaily(rep) ? 'daily' : 'weekly';
+ const every = !rep ? 'none' : interval || repEvery(rep) > 1 ? 'step' : isDaily(rep) ? 'daily' : 'weekly';
  const days = every === 'weekly' ? rep.days : [weekdayOfKey(today)];
  const end = rep && ['count', 'date'].includes(rep.end) ? rep.end : 'never';
  const n = rep && Number.isInteger(rep.n) && rep.n > 0 ? rep.n : 30;
@@ -233,16 +247,17 @@ function repBodyHtml(task) {
  return `<div class="hset repset"><h3 class="shd">Wie oft</h3><div class="sgrp">`
   + radio('every', 'none', 'Nicht wiederholen', '', every === 'none')
   + radio('every', 'daily', 'Täglich', '', every === 'daily')
-  + radio('every', 'every2', 'Jeden zweiten Tag', 'ab heute', every === 'every2')
-  + radio('every', 'every3', 'Jeden dritten Tag', 'ab heute', every === 'every3')
   + radio('every', 'weekly', 'An bestimmten Tagen jede Woche', '', every === 'weekly')
   + `<div class="wdays" role="group" aria-label="Wochentage">${weekdays}</div>`
-  + REP_INTERVAL_ROWS.map(([value, label]) => radio('every', value, label, '', every === value)).join('')
-  + `<label class="repn rfrom"><span>Erster Termin</span><input class="field" type="date" name="rfrom" value="${interval ? rep.from : today}"></label>`
+  + radio('every', 'step', 'Alle x Tage, Wochen oder Monate', 'Abstand selbst einstellen, auch Jahre', every === 'step')
+  + `<div class="repn rstep"><span>Alle</span><input class="field" type="number" name="step" min="1" max="${REP_MAX_STEP}" inputmode="numeric" value="${interval ? rep.step : every === 'step' ? repEvery(rep) : 2}" aria-label="Abstand">`
+  + ovSelect('unit', 'Tage, Wochen, Monate oder Jahre', Object.entries(REP_UNITS).map(([unit, name]) => ovOption(unit, name, unit === (interval || (every === 'step' ? 'day' : 'week')))).join('')) + '</div>'
+  + `<label class="repn rfrom"><span>Erster Termin</span><input class="field" type="date" name="rfrom" value="${every === 'step' ? rep.from : today}"></label>`
+  + `<label class="repn rfrom rmon"${interval === 'month' ? '' : ' hidden'}><span>Immer</span>${ovSelect('mon', 'An welchem Tag im Monat', monthDayOptions(every === 'step' ? rep.from : today, !interval || !repNth(rep) ? 'date' : repNth(rep) < 0 ? 'last' : 'nth'))}</label>`
   + `</div><div class="rhow"${every === 'none' ? ' hidden' : ''}><h3 class="shd">Wie lange</h3><div class="sgrp">`
   + radio('end', 'never', 'Dauerhaft', '', end === 'never')
-  + `<div class="rcountrow"${interval && end !== 'count' ? ' hidden' : ''}>` + radio('end', 'count', 'Für eine Anzahl Tage', end === 'count' && rep.from < today ? `läuft seit ${repDateText(rep.from)}, eine neue Anzahl zählt ab heute` : 'ab heute mitgezählt', end === 'count')
-  + `<div class="repn rcount"><input class="field" type="number" name="n" min="1" max="3650" inputmode="numeric" value="${n}" aria-label="Anzahl Tage"><span>Tage</span></div></div>`
+  + radio('end', 'count', 'Für eine Anzahl Tage', repCountHint(rep, every), end === 'count')
+  + `<div class="repn rcount"><input class="field" type="number" name="n" min="1" max="3650" inputmode="numeric" value="${n}" aria-label="Anzahl Tage"><span>Tage</span></div>`
   + radio('end', 'date', 'Bis zu einem Datum', 'einschließlich', end === 'date')
   + `<div class="repn rdate"><input class="field" type="date" name="until" min="${today}" value="${until}" aria-label="Letzter Tag"></div>`
   + `</div><p class="snote repinfo" role="status">${esc(repInfoText(rep))}</p>${headPlaceHtml(task)}</div><p class="snote">${isCard(task) ? 'An jedem fälligen Tag steht die Karte mit allen offenen To-Dos darin von selbst im Tagesplan.'
@@ -276,29 +291,24 @@ function applyHeadPlace(task, vals) {
  changed.filter(([, value]) => value === '').forEach(([set]) => setHeadPlace(task, set, null));
  changed.filter(([, value]) => value !== '').forEach(([set, value]) => setHeadPlace(task, set, Number(value)));
 }
-// Unter „Wie lange“: was die Einstellung bedeutet, bei größeren Abständen der nächste Termin, bei begrenzten die Resttage
+// Unter „Wie lange“: was die Einstellung bedeutet, bei eigenem Abstand der nächste Termin, bei begrenzten die Resttage
 function repInfoText(rep) {
  if (!rep) return '';
  const today = todayKey(), last = repLastDay(rep), parts = [];
  if (last && last < today) return `Beendet seit ${repDateText(last)}.`;
- if (repInterval(rep)) {
+ if (repInterval(rep) || repEvery(rep) > 1) {
   const next = isDueOn(rep, today) ? today : nextDueAfter(rep, today);
   parts.push(next ? `Nächster Termin: ${next === today ? 'heute' : repDateText(next)}.` : 'Bis dahin gibt es keinen Termin mehr.');
  }
  if (last) parts.push(last === today ? 'Heute ist der letzte Tag.' : `Noch ${daysBetweenKeys(today, last) + 1} Tage, letzter Tag: ${repDateText(last)}.`);
  return parts.join(' ');
 }
-// Kopf und Hinweis des Punkts „Wiederkehren“ auf den Stand der Felder bringen. Größere Abstände haben keine „Anzahl
-// Tage“: War sie gewählt, wird daraus das Datum, an dem sie geendet hätte.
+// Kopf und Hinweis des Punkts „Wiederkehren“ auf den Stand der Felder bringen
 function showRep(box, task) {
- const checked = name => box.querySelector(`[name=${name}]:checked`)?.value;
- const big = isRepInterval(checked('every'));
- if (big && checked('end') === 'count') {
-  const rep = repFor(task, { ...readModalValues(box), every: 'daily' });
-  box.querySelector('[name=until]').value = repLastDay(rep);
-  box.querySelector('[name=end][value=date]').checked = true;
- }
- box.querySelector('.rcountrow').hidden = big;
+ const vals = readModalValues(box);
+ box.querySelector('.rmon').hidden = vals.unit !== 'month';
+ box.querySelector('[name=mon]').innerHTML = monthDayOptions(firstDayFromVals(vals), vals.mon);
+ box.querySelector('[name=end][value=count] + .tx small').textContent = repCountHint(validRep(task.rep) ? task.rep : null, vals.every);
  const rep = repFor(task, readModalValues(box));
  box.querySelector('.rhow').hidden = !rep;
  box.querySelector('.repinfo').textContent = repInfoText(rep);
@@ -309,18 +319,17 @@ function showRep(box, task) {
 function repFromVals(vals, old = null) {
  if (!vals.every || vals.every === 'none') return null;
  const today = todayKey();
- if (isRepInterval(vals.every)) {
-  // Unvollständig getippte Jahre (0002) zählen nicht
-  const from = DAY_KEY_PATTERN.test(vals.rfrom || '') && vals.rfrom >= '1900' ? vals.rfrom : today;
-  return withRepEnd(intervalRep(vals.every, from), vals, old);
+ if (vals.every === 'step') {
+  const from = firstDayFromVals(vals);
+  const step = Math.min(Math.max(Math.round(Number(vals.step)) || 1, 1), REP_MAX_STEP);
+  const rep = stepRep(Object.hasOwn(REP_UNITS, vals.unit) ? vals.unit : 'week', step, from);
+  if (rep.interval === 'month' && (vals.mon === 'nth' || vals.mon === 'last')) rep.nth = vals.mon === 'last' ? -1 : weekdayInMonth(from).nth;
+  return withRepEnd(rep, vals, old);
  }
  let days = WEEKDAY_NAMES.map((_, d) => d).filter(d => vals[`wd${d}`]);
- const step = vals.every === 'every2' ? 2 : vals.every === 'every3' ? 3 : 1;
- if (vals.every === 'daily' || step > 1) days = [0, 1, 2, 3, 4, 5, 6];
+ if (vals.every === 'daily') days = [0, 1, 2, 3, 4, 5, 6];
  if (!days.length) days = [weekdayOfKey(today)];
- const rep = { days, from: today, end: 'never' };
- if (step > 1) rep.every = step;
- return withRepEnd(rep, vals, old);
+ return withRepEnd({ days, from: today, end: 'never' }, vals, old);
 }
 function withRepEnd(rep, vals, old) {
  const today = todayKey();
@@ -332,12 +341,12 @@ function withRepEnd(rep, vals, old) {
  return rep;
 }
 const repSameDays = (a, b) => a.days.join() === b.days.join() && repEvery(a) === repEvery(b) && repInterval(a) === repInterval(b)
- && (!repInterval(a) || a.from === b.from);
+ && (!repInterval(a) || (a.step === b.step && repNth(a) === repNth(b))) && ((!repInterval(a) && repEvery(a) === 1) || a.from === b.from);
 const repSame = (a, b) => (!a && !b) || (!!a && !!b && repSameDays(a, b) && (a.end || 'never') === b.end
  && (b.end !== 'count' || a.n === b.n) && (b.end !== 'date' || a.until === b.until));
 // Wiederholung, die mit diesen Feldern gilt: ohne Änderung die bisherige. Ändert sich nur das Ende einer laufenden
 // Wiederholung, zählt sie weiter ab ihrem ersten Tag, damit z. B. „jeden 2. Tag“ im Takt bleibt. Eine neue Anzahl Tage
-// zählt ab heute.
+// zählt ab heute, bei eigenem Abstand ab dem gewählten ersten Termin.
 function repFor(task, vals) {
  const old = validRep(task.rep) ? task.rep : null;
  const next = repFromVals(vals, old);
@@ -768,7 +777,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  const onChange = (event, box) => {
   const name = event.target.name;
   if (event.type === 'change' && (name === 'ob' || name === 'ok' || name === 'oc')) fillIn(box);
-  if (name === 'every' || name === 'end' || /^wd\d$/.test(name) || name === 'n' || name === 'until' || name === 'rfrom') {
+  if (name === 'every' || name === 'end' || /^wd\d$/.test(name) || name === 'n' || name === 'until' || name === 'rfrom' || name === 'step' || name === 'unit' || name === 'mon') {
    const vals = readModalValues(box);
    // Wiederkehrend und getimt schließen sich aus
    if (vals.every && vals.every !== 'none' && vals.timed === 'on') box.querySelector('[name=timed][value=none]').checked = true;
