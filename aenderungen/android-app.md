@@ -1,2 +1,0 @@
-stufe: neu
-- **Android-App mit Widget, ab {version}**: Die Liste gibt es zusätzlich als Android-App zum direkten Installieren, ohne Play Store. Auf den Startbildschirm passt dazu das Widget „Heute“: Es zeigt, was im Tagesplan noch offen ist, und „+“ öffnet gleich das Eingabefeld. Neue Versionen der Liste kommen darin wie gewohnt von selbst an. Einrichten und Installieren stehen in [android/README.md](android/README.md).
