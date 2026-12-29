@@ -184,6 +184,9 @@ public class MainActivity extends Activity {
                             .setType("application/json")
                             .putExtra(Intent.EXTRA_TITLE, nachricht.getString("name")), DATEI_SPEICHERN);
                     break;
+                case "update":
+                    NeueVersion.nachsehen(this, true);
+                    break;
                 case "verlassen":
                     finish();
                     break;

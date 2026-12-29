@@ -76,11 +76,6 @@ final class Stand {
         return bereiche == null ? new JSONArray() : bereiche;
     }
 
-    /** Der Bereich, dessen Eingabezeile zuerst den Cursor bekommt */
-    String vorne() {
-        return daten == null ? "" : daten.optString("vorne");
-    }
-
     long naechsterTagMillis() {
         LocalDateTime jetzt = LocalDateTime.now();
         return jetzt.minusHours(wechsel()).toLocalDate().plusDays(1).atTime(wechsel(), 1)

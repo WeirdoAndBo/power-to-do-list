@@ -16,4 +16,6 @@
     <color name="eingabe">#ffffff</color>
     <color name="eingabe_text">#1c1f23</color>
     <color name="eingabe_leise">#6b7178</color>
+    <!-- Streifen unter den Eingabezeilen, in beiden Farbmodi -->
+    <color name="streifen">#d9000000</color>
 </resources>

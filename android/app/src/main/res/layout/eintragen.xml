@@ -1,24 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Eingabezeilen über dem Startbildschirm, rechts unten der runde Knopf zum Schließen -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Eingabezeilen über dem Startbildschirm, darunter ein dunkler Streifen mit „Für heute“ und dem Knopf zum Schließen.
+     Die Ränder setzt EintragenActivity. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/grund"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:defaultFocusHighlightEnabled="false"
+    android:focusableInTouchMode="true"
+    android:gravity="bottom"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <FrameLayout
+        android:id="@+id/oben"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:clipChildren="false"
-        android:clipToPadding="false"
-        android:gravity="end"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:clipToPadding="false">
 
         <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:scrollbars="none">
@@ -30,41 +34,39 @@
                 android:clipChildren="false"
                 android:orientation="vertical" />
         </ScrollView>
+    </FrameLayout>
 
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:clipChildren="false">
+    <FrameLayout
+        android:id="@+id/streifen"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/streifen"
+        android:clickable="true">
 
-            <Switch
-                android:id="@+id/heute"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/knopf"
-                android:layout_gravity="center_vertical|start"
-                android:background="@drawable/eingabe_grund"
-                android:elevation="4dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="8dp"
-                android:switchPadding="6dp"
-                android:text="@string/auch_heute"
-                android:textColor="@color/eingabe_text"
-                android:textSize="15sp"
-                android:thumbTint="@color/schalter_knopf"
-                android:trackTint="@color/schalter_bahn" />
+        <Switch
+            android:id="@+id/heute"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/knopf"
+            android:layout_gravity="center_vertical|start"
+            android:background="@null"
+            android:switchMinWidth="42dp"
+            android:switchPadding="10dp"
+            android:text="@string/auch_heute"
+            android:textColor="#fff"
+            android:textSize="15sp"
+            android:thumb="@drawable/heute_knopf"
+            android:track="@drawable/heute_bahn" />
 
-            <ImageButton
-                android:id="@+id/zu"
-                android:layout_width="@dimen/knopf"
-                android:layout_height="@dimen/knopf"
-                android:layout_gravity="end"
-                android:background="@drawable/knopf_rund"
-                android:contentDescription="@string/schliessen"
-                android:elevation="6dp"
-                android:rotation="45"
-                android:scaleType="center"
-                android:src="@drawable/plus_knopf"
-                android:stateListAnimator="@null" />
-        </FrameLayout>
-    </LinearLayout>
-</FrameLayout>
+        <ImageButton
+            android:id="@+id/zu"
+            android:layout_width="@dimen/knopf"
+            android:layout_height="@dimen/knopf"
+            android:layout_gravity="center_vertical|end"
+            android:background="@drawable/knopf_rund"
+            android:contentDescription="@string/schliessen"
+            android:rotation="45"
+            android:scaleType="center"
+            android:src="@drawable/plus_knopf"
+            android:stateListAnimator="@null" />
+    </FrameLayout>
+</LinearLayout>

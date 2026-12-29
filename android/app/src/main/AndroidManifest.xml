@@ -46,7 +46,7 @@
             android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/Eintragen"
-            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+            android:windowSoftInputMode="adjustResize|stateHidden" />
 
         <receiver
             android:name=".HeuteWidget"

@@ -4,7 +4,7 @@ test('Android-Plus-Widget: Eingetragenes landet in der Sammlung des Bereichs', a
  try {
   const { messages, plan } = await bruecke();
   const cats = saved().cats;
-  expect(plan().bereiche.map(b => b.n).join() === cats.map(c => c.name).join() && cats.some(c => c.id === plan().vorne), 'Bereiche fehlen: ' + JSON.stringify(plan().bereiche));
+  expect(plan().bereiche.map(b => b.n).join() === cats.map(c => c.name).join(), 'Bereiche fehlen: ' + JSON.stringify(plan().bereiche));
   const entry = (nr, text, wahl = null, cat = cats[1].id) => ({ nr, cat, text, wahl, zeit: Date.now() });
   const list = [entry('a', 'Milch kaufen'), entry('b', 'Packen', { kind: 'list', rep: null, due: null }),
    entry('c', 'Umzug', { kind: 'theme', rep: null, due: null }),

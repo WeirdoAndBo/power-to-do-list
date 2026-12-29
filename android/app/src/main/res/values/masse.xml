@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Runder „+“-Knopf in beiden Widgets und zum Schließen, ebenso hoch der Schalter „Für heute“ -->
+    <!-- Widget „Neues To-Do“: so groß wie ein App-Icon -->
+    <dimen name="app_icon">58dp</dimen>
+    <!-- Runder „+“-Knopf im Widget „Heute“ und Knopf zum Schließen, ebenso hoch der Schalter „Für heute“ -->
     <dimen name="knopf">44dp</dimen>
 </resources>

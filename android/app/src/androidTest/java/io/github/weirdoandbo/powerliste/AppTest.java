@@ -164,7 +164,17 @@ public class AppTest {
         EintragenActivity eingabe = (EintragenActivity) test.startActivitySync(new Intent(context, EintragenActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EintragenActivity.HEUTE, true));
         Thread.sleep(2500);
+        ViewGroup reihen = eingabe.findViewById(R.id.zeilen);
+        for (int i = 0; i < reihen.getChildCount(); i++) {
+            assertEquals("Zeile ist schon offen", View.GONE, reihen.getChildAt(i).findViewById(R.id.eintragen).getVisibility());
+        }
         bild("plus-heute");
+        test.runOnMainSync(() -> reihen.getChildAt(0).findViewById(R.id.feld).requestFocus());
+        assertEquals(View.VISIBLE, reihen.getChildAt(0).findViewById(R.id.eintragen).getVisibility());
+        test.runOnMainSync(() -> eingabe.getSystemService(InputMethodManager.class)
+                .showSoftInput(reihen.getChildAt(0).findViewById(R.id.feld), 0));
+        Thread.sleep(2000);
+        bild("plus-offen");
         eintragen(eingabe, 1, "Paket abholen");
         assertEquals(vorher + 1, Karten.lesen(context).offen);
         assertTrue(Karten.lesen(context).zeilen.stream().anyMatch(z -> z.text.equals("Paket abholen")));
@@ -247,6 +257,13 @@ public class AppTest {
         assertNull(antwort[0]);
         assertTrue(antwort[1].isShowing());
         test.runOnMainSync(antwort[1]::dismiss);
+
+        // Im Menü ⋯ der App
+        js("document.querySelector('[data-act=menu]').click(); 1");
+        Thread.sleep(1000);
+        assertEquals("1", js("[...document.querySelectorAll('.appmenu button')].filter(b => b.textContent === 'Nach Update suchen').length"));
+        bild("update-menue");
+        js("closeKatMenu(); 1");
 
         Rect[] ort = new Rect[1];
         warten("App-Icon ist zu sehen", () -> {
