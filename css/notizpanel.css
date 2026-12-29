@@ -34,7 +34,13 @@ body:is(.dnd,.treedrag) .npanel{visibility:hidden}
 /* Das Overlay dahinter fährt von der Höhe des Panels nach oben, das Panel selbst ist sofort weg */
 #modal .box.npauf{animation:npauf .3s cubic-bezier(.2,.8,.3,1)}
 #modal:has(>.npauf){overflow:hidden;animation:npdunkel .3s}
-body:has(#modal:not([hidden])>.npauf) .npanel{transition:none}
+body:has(#modal:not([hidden])>:is(.npauf,.npzug)) .npanel{transition:none}
+/* Mit dem Finger aufgezogen (.npzug): Overlay und Abdunkeln (--zug von 0 bis 1) folgen dem Finger, nach dem Loslassen (.nplos)
+   fährt es ganz auf oder zurück. Eine kurze Notiz scrollt nicht, ihr Wischen gehört deshalb auch dem Panel. */
+.npanel:not(.npseitig){touch-action:pinch-zoom}
+#modal:has(>.npzug){overflow:hidden;background:rgb(15 18 22/calc(.32*var(--zug,0)))}
+#modal:has(>.nplos){transition:background-color .25s}
+#modal .box.nplos{transition:transform .25s cubic-bezier(.2,.8,.3,1)}
 @keyframes npauf{from{transform:translateY(calc(100% + 10px - var(--nph,60px)))}}
 @keyframes npdunkel{from{background-color:transparent}}
 

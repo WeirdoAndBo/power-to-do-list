@@ -7,6 +7,7 @@
    Zu welchem To-Do die Notiz gehört, zeigen sein Text oben im Panel und die Liste: Alles andere ist gedämpft (.npwahl).
    Ein Tipp auf den Kopf einer Themenkarte (ein- oder aufgeklappt) zeigt genauso die Notiz der Karte (tapCardHead).
    Rechts neben dem Text steht ⋯: Das Panel fährt hoch und wird zum Overlay mit allen Einstellungen (openNotizMenu).
+   Mit dem Finger lässt sich dasselbe Overlay am Panel nach oben aufziehen (startNotizZug).
    Ganz rechts in der Ecke steht ×: Es schließt Panel und Linien (leaveNotizpanel), genau wie noch ein Tipp auf den Text.
    Offen bleibt es, solange die Linien oder das Textfeld da sind oder man in der Notiz schreibt (syncNotizpanel).
    Zum Ausbauen: diese Datei, css/notizpanel.css, ihre Einträge in index.html und sw.js und die Aufrufe von
@@ -95,6 +96,7 @@ function buildNotizpanel() {
   else if (event.target.closest('.nptitel')) toggleNotizKlein();
   else if (event.target.closest('.npok')) notizField().blur();
  });
+ panel.addEventListener('touchstart', startNotizZug, { passive: true });
  panel.addEventListener('focusin', event => {
   if (!event.target.matches('.npnotiz')) return;
   const task = getTask(notizId);
@@ -194,6 +196,94 @@ function openNotizMenu() {
  leaveNotizpanel();
  itemOverlay(id);
  $('#modal .box')?.classList.add('npauf');
+}
+/* Panel mit dem Finger nach oben ziehen: Das Overlay hinter ⋯ hängt am Finger. Weit genug oder mit Schwung losgelassen fährt
+   es ganz auf, sonst zurück, und das Panel steht wieder da wie vorher. Eine lange, ausgeklappte Notiz scrollt weiter
+   in sich, dort zieht man an der Zeile mit dem Namen. */
+const ZUG_START = 8;         // ab hier (px) ist es ein Ziehen und kein Tipp
+const ZUG_WEIT = 90;         // so weit (px) gezogen bleiben die Einstellungen offen
+const ZUG_SCHWUNG = .4;      // so schnell (px/ms) losgelassen zählt allein die Richtung
+const ZUG_MS = 250;          // Ausfahren bzw. Zurückfahren nach dem Loslassen, wie in css/notizpanel.css
+function startNotizZug(event) {
+ if (event.touches.length > 1 || !notizId || seite || !$('#modal').hidden) return;
+ const view = event.target.closest('.noteview');
+ const text = event.target.closest('.npnotiz');
+ if (text && text.scrollHeight > text.clientHeight + 1 && getComputedStyle(text).overflowY !== 'hidden') return;
+ const target = event.composedPath()[0];
+ const { clientX: startX, clientY: startY } = event.touches[0];
+ const listening = new AbortController();
+ let zug = null, lastY = startY, lastAt = event.timeStamp, speed = 0;
+ const move = moveEvent => {
+  if (moveEvent.touches.length > 1) { end(false); return; }
+  const { clientX: x, clientY: y } = moveEvent.touches[0];
+  if (!zug) {
+   const up = startY - y;
+   if (view && noteSelected(view)) { listening.abort(); return; }  // Langtipp: Die Markierung wird größer gezogen
+   if (Math.hypot(x - startX, up) < ZUG_START) return;
+   if (up <= Math.abs(x - startX) || !$('#modal').hidden || !notizId) { listening.abort(); return; }
+   zug = beginNotizZug();
+  }
+  if (moveEvent.cancelable) moveEvent.preventDefault();
+  const ms = moveEvent.timeStamp - lastAt;
+  if (ms > 0) speed = (lastY - y) / ms;
+  lastY = y;
+  lastAt = moveEvent.timeStamp;
+  zug.to(startY - y);
+ };
+ const end = open => {
+  listening.abort();
+  if (zug) zug.end(open);
+ };
+ const release = endEvent => {
+  if (zug && endEvent.cancelable) endEvent.preventDefault();  // sonst klickt es im Overlay, das jetzt unter dem Finger liegt
+  if (endEvent.timeStamp - lastAt > 100) speed = 0;           // vor dem Loslassen angehalten
+  end(Math.abs(speed) > ZUG_SCHWUNG ? speed > 0 : startY - lastY >= ZUG_WEIT);
+ };
+ // Am berührten Element selbst: Baut sich die Notiz beim Sichern neu, kämen die Ereignisse sonst nicht mehr am Panel an
+ const opt = { signal: listening.signal, passive: false };
+ target.addEventListener('touchmove', move, opt);
+ target.addEventListener('touchend', release, opt);
+ target.addEventListener('touchcancel', () => end(false), opt);
+}
+// Overlay auf Höhe des Panels öffnen. to(px) = so weit hochgezogen, end(true) = auffahren, end(false) = zurück zum Panel
+function beginNotizZug() {
+ const id = notizId, card = notizCard, lines = plusOpen;
+ const color = notizPanel().style.getPropertyValue('--c');
+ const from = notizPanel().getBoundingClientRect().top;
+ openNotizMenu();
+ const modalEl = $('#modal');
+ const box = modalEl.querySelector('.box');
+ box.classList.replace('npauf', 'npzug');
+ const way = Math.max(1, from - box.getBoundingClientRect().top);
+ const to = px => {
+  const part = Math.min(1, Math.max(0, px / way));
+  box.style.transform = `translateY(${way * (1 - part)}px)`;
+  modalEl.style.setProperty('--zug', part);
+ };
+ const end = open => {
+  if (!box.isConnected) { modalEl.style.removeProperty('--zug'); return; }  // inzwischen mit „Zurück“ geschlossen
+  box.classList.add('nplos');
+  to(open ? way : 0);
+  setTimeout(async () => {
+   modalEl.style.removeProperty('--zug');
+   if (!box.isConnected) return;
+   if (open) { box.classList.remove('npzug', 'nplos'); box.style.transform = ''; return; }
+   ovClose(null);
+   await new Promise(done => setTimeout(done));  // erst räumt das Overlay auf (ovDiscard)
+   reopenNotiz(id, card, lines, color);
+  }, state.anim ? ZUG_MS : 0);
+ };
+ return { to, end };
+}
+// Panel und Linien ohne Hereinfahren wieder so hinstellen wie vor dem Ziehen
+function reopenNotiz(id, card, lines, color) {
+ if (notizId || !getTask(id) || !$('#modal').hidden) return;
+ const panel = notizPanel();
+ panel.style.transition = 'none';
+ if (isCard(getTask(id))) { notizCard = card || id; openNotizpanel(id, color); }
+ else { plusOpen = lines || { id, mirror: false, view: state.view }; restorePlusLines(); }
+ panel.getBoundingClientRect();
+ panel.style.transition = '';
 }
 /* Kopf einer Themenkarte: ein Tipp (auch neben den Text) zeigt ihre Notiz, noch einer schließt sie, Doppeltipp bearbeitet.
    Am Desktop kommt das Seitenpanel (19) erst mit dem Doppelklick, ein Klick schließt es nur (releaseSeite).
