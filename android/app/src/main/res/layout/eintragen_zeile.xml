@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eine Eingabezeile (.fabfield in css/eingabe.css). Höhe und Abstände setzt EintragenActivity. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/eingabe_grund"
+    android:elevation="4dp">
+
+    <EditText
+        android:id="@+id/feld"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:background="@null"
+        android:gravity="center_vertical"
+        android:imeOptions="actionDone|flagNoExtractUi"
+        android:inputType="textCapSentences|textAutoCorrect"
+        android:textColor="@color/eingabe_text"
+        android:textColorHint="@color/eingabe_leise"
+        android:textCursorDrawable="@drawable/schreibmarke"
+        android:textSize="16sp" />
+
+    <ImageButton
+        android:id="@+id/art"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="5dp"
+        android:background="@drawable/knopf_farbe"
+        android:contentDescription="@string/art_waehlen"
+        android:scaleType="centerInside"
+        android:padding="8dp"
+        android:src="@drawable/plus_klein" />
+
+    <ImageButton
+        android:id="@+id/eintragen"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="5dp"
+        android:background="@drawable/knopf_farbe"
+        android:padding="8dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/haken_klein" />
+</FrameLayout>

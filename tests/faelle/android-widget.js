@@ -6,7 +6,10 @@ async function bruecke() {
  win.PowerAndroid = { postMessage: text => messages.push(JSON.parse(text)) };
  win.eval(await (await fetch('../android/app/src/main/assets/bruecke.js')).text());
  const plan = () => messages.filter(m => m.art === 'tagesplan').at(-1);
- return { messages, plan, day: offset => plan().tage[win.eval(`dayKeyOf(planDate(${offset}))`)].map(x => x.t) };
+ const at = offset => plan().tage[win.eval(`dayKeyOf(planDate(${offset}))`)];
+ // Alle To-Dos eines Tages untereinander, mit eingeklappten und erledigten
+ const rows = offset => [...at(offset).karten.flatMap(k => k.z || []).flatMap(z => [z, ...z.f]), ...at(offset).fertig];
+ return { messages, plan, at, rows, day: offset => rows(offset).map(x => x.t) };
 }
 test('Android-Widget bekommt den Tagesplan von heute und den nächsten Tagen', async () => {
  try {
@@ -23,7 +26,7 @@ test('Android-Widget bekommt den Tagesplan von heute und den nächsten Tagen', a
    find('Erledigt').done = true; find('Erledigt').doneAt = Date.now();
    save(); render(); }`);
   await sleep(450);
-  expect(day(0).join() === 'Heute dran', 'Heute: ' + day(0));
+  expect(day(0).join() === 'Heute dran,Erledigt', 'Heute: ' + day(0)); // Erledigtes unten, zum Wieder-Öffnen
   expect(day(1).sort().join() === 'Jeden Tag,Morgen dran', 'Morgen: ' + day(1));
   expect(day(3).join() === 'Jeden Tag', 'In drei Tagen: ' + day(3));
   // Übertragen: Offenes von heute steht morgen auch noch da

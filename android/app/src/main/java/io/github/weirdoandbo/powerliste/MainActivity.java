@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
     private static final int DATEI_LADEN = 1;
     private static final int DATEI_SPEICHERN = 2;
 
+    /** Die laufende App, falls es eine gibt. Nur sie ändert die Liste, nie eine zweite Web-Ansicht daneben. */
+    private static MainActivity laufend;
+
     WebView web;
     private FrameLayout rahmen;
     private LinearLayout keinNetz;
@@ -60,6 +63,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle vorher) {
         super.onCreate(vorher);
+        laufend = this;
         rahmen = new FrameLayout(this);
         rahmen.setBackgroundColor(getColor(R.color.grund));
         // Platz für Statusleiste, Navigationsleiste und Tastatur lassen
@@ -73,6 +77,7 @@ public class MainActivity extends Activity {
         webAnlegen();
         keinNetzAnlegen();
         laden(vorher == null ? getIntent() : null);
+        NeueVersion.nachsehen(this);
     }
 
     @Override
@@ -80,6 +85,17 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         // Nur „+“ lädt neu. Sonst bleibt die App, wo sie war.
         if (NEUES_TODO.equals(intent.getAction())) laden(intent);
+    }
+
+    /**
+     * In den Widgets Abgehaktes und Eingetragenes an die Web-App geben. Läuft sie nicht, holt sie es sich beim nächsten
+     * Start („bereit“). Sagt, ob sie läuft.
+     */
+    static boolean uebergeben() {
+        if (laufend == null) return false;
+        laufend.web.evaluateJavascript("window.powerHaken?.(" + Haken.alle(laufend) + ");"
+                + "window.powerEintraege?.(" + Eintraege.alle(laufend) + ")", null);
+        return true;
     }
 
     private void laden(Intent intent) {
@@ -128,6 +144,16 @@ public class MainActivity extends Activity {
                 case "tagesplan":
                     Stand.speichern(this, nachricht);
                     HeuteWidget.auffrischen(this);
+                    break;
+                case "bereit":
+                    uebergeben();
+                    break;
+                case "uebernommen":
+                    Haken.uebernommen(this, nachricht.getString("id"), nachricht.getLong("zeit"));
+                    HeuteWidget.auffrischen(this);
+                    break;
+                case "eingetragen":
+                    Eintraege.uebernommen(this, nachricht.getString("nr"));
                     break;
                 case "farbe":
                     leistenFaerben(nachricht.getString("farbe"));
@@ -232,6 +258,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (laufend == this) laufend = null;
         rahmen.removeView(web);
         web.destroy();
         super.onDestroy();

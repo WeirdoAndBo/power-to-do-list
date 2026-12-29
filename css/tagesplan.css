@@ -18,10 +18,10 @@ body.vheute{
 --soft:light-dark(#f1ede6,#2b2824);
 --acc:var(--ink);
 --accInk:light-dark(#fff,#181614);
---neutral:light-dark(#38332d,#46403a);
+--neutral:color-mix(in srgb,light-dark(#38332d,#46403a) 100%,transparent);
 --leiste:#24201c;
 --grau:#777064;
---tageskopf:light-dark(#4f4a43,#45413b);
+--tageskopf:color-mix(in srgb,light-dark(#4f4a43,#45413b) 100%,transparent);
 --shadow:0 1px 2px rgb(30 25 20/.05),0 4px 14px rgb(30 25 20/.05);
 --placeholder:color-mix(in srgb,var(--mute) 9%,transparent);
 --placeholderLine:color-mix(in srgb,var(--mute) 38%,transparent)}

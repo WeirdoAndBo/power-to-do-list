@@ -2,8 +2,18 @@
 <!-- Dieselben Töne wie in css/grundlagen.css -->
 <resources>
     <color name="grund">#f4f5f7</color>
-    <color name="flaeche">#ffffff</color>
     <color name="text">#1c1f23</color>
-    <color name="leise">#69727e</color>
     <color name="symbolgrund">#2f3439</color>
+    <!-- Widget: die wärmeren Töne des Tagesplans (body.vheute in css/tagesplan.css) -->
+    <color name="plan_grund">#f6f4ef</color>
+    <color name="plan_karte">#ffffff</color>
+    <color name="plan_text">#221f1b</color>
+    <color name="plan_leise">#756f65</color>
+    <color name="plan_linie">#c9c5bd</color>
+    <!-- Plus-Widget und Eingabezeilen: wie der runde „+“-Knopf am Computer (css/eingabe.css) -->
+    <color name="knopf">#1c1f23</color>
+    <color name="auf_knopf">#ffffff</color>
+    <color name="eingabe">#ffffff</color>
+    <color name="eingabe_text">#1c1f23</color>
+    <color name="eingabe_leise">#6b7178</color>
 </resources>

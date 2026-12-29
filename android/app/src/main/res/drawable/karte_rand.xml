@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Farbstreifen links: liegt unter karte_flaeche und schaut 4dp hervor. Stufen wie in Karten: einzeln, oben, Mitte, unten -->
+<level-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:minLevel="0" android:maxLevel="0">
+        <shape>
+            <solid android:color="#fff" />
+            <corners android:topLeftRadius="16dp" android:topRightRadius="16dp"
+                android:bottomLeftRadius="16dp" android:bottomRightRadius="16dp" />
+        </shape>
+    </item>
+    <item android:minLevel="1" android:maxLevel="1">
+        <shape>
+            <solid android:color="#fff" />
+            <corners android:topLeftRadius="16dp" android:topRightRadius="16dp"
+                android:bottomLeftRadius="0dp" android:bottomRightRadius="0dp" />
+        </shape>
+    </item>
+    <item android:minLevel="2" android:maxLevel="2">
+        <shape>
+            <solid android:color="#fff" />
+            <corners android:topLeftRadius="0dp" android:topRightRadius="0dp"
+                android:bottomLeftRadius="0dp" android:bottomRightRadius="0dp" />
+        </shape>
+    </item>
+    <item android:minLevel="3" android:maxLevel="3">
+        <shape>
+            <solid android:color="#fff" />
+            <corners android:topLeftRadius="0dp" android:topRightRadius="0dp"
+                android:bottomLeftRadius="16dp" android:bottomRightRadius="16dp" />
+        </shape>
+    </item>
+</level-list>

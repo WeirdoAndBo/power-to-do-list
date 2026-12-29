@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.AlertDialog;
 import android.app.Instrumentation;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
@@ -23,7 +24,6 @@ import android.widget.TextView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.json.JSONArray;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -39,9 +39,22 @@ import java.util.concurrent.TimeUnit;
 /** Startet die echte App im Emulator (lädt die Web-App von GitHub Pages) und prüft Brücke, Widget und „+“. */
 @RunWith(AndroidJUnit4.class)
 public class AppTest {
-    private static final String PLANEN =
-            "(() => { state = seed(); const ids = allTasks().filter(t => !t.done && !isWaiting(t)).slice(0, 4).map(t => t.id);"
-            + " ids.forEach(id => setToday(id, true, todayKey())); save(); render(); return allTasks().filter(t => t.today && !t.done).length; })()";
+    /** Ein Tagesplan mit Kette, Themenkarte, zwei To-Dos auf einer Karte, Wiederholtem, Wichtigem und Abschnitt */
+    private static final String PLANEN = "(() => { state = seed(); Object.values(state.tasks).forEach(t => { t.today = false; });"
+            + " const karte = (t, bereich, titel) => { const c = newCard({ id: 'T' + titel[0], t, theme: !!t, cat: state.cats[bereich].id });"
+            + "  let davor = ''; titel.forEach(x => { davor = insertTodo(x, c, 'at', davor).id; }); return c.id; };"
+            + " const f = t => allTasks().find(x => x.t === t);"
+            + " karte('', 0, ['Angebot schreiben', 'Angebot verschicken', 'Nachfassen']);"
+            + " const steuer = karte('Steuer', 1, ['Belege sortieren', 'Formular ausfüllen']);"
+            + " karte('', 1, ['Pflanzen gießen']); karte('', 0, ['Rechnung prüfen', 'Termin mit Alex ausmachen']);"
+            + " f('Angebot verschicken').needs = [f('Angebot schreiben').id]; f('Nachfassen').needs = [f('Angebot verschicken').id];"
+            + " f('Formular ausfüllen').needs = [f('Belege sortieren').id];"
+            + " ['Angebot schreiben', 'Angebot verschicken', 'Nachfassen', 'Pflanzen gießen', 'Rechnung prüfen', 'Termin mit Alex ausmachen']"
+            + "  .forEach(t => setToday(f(t).id, true, todayKey()));"
+            + " addDayHead('Nachmittag', todayKey()); setToday(steuer, true, todayKey());"
+            + " f('Pflanzen gießen').rep = { days: [0, 1, 2, 3, 4, 5, 6], from: todayKey() }; f('Rechnung prüfen').important = true;"
+            + " save(); render(); return allTasks().filter(t => t.today && !t.done).length; })()";
+    private static final String ERSTES = "allTasks().find(t => t.t === 'Angebot schreiben')";
 
     private final Instrumentation test = InstrumentationRegistry.getInstrumentation();
     private final Context context = test.getTargetContext();
@@ -51,6 +64,8 @@ public class AppTest {
     @Before
     public void starten() throws Exception {
         befehl("appwidget grantbind --package " + context.getPackageName() + " --user 0");
+        // Der Startbildschirm des Emulators ist oft zu langsam, Androids Hinweis dazu läge sonst über der App
+        befehl("settings put global hide_error_dialogs 1");
         app = (MainActivity) test.startActivitySync(new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         warten("App ist geladen", () -> "true".equals(js("typeof state === 'object' && !!state.tasks && document.readyState === 'complete'")));
@@ -66,12 +81,145 @@ public class AppTest {
     public void tagesplanKommtImWidgetAn() throws Exception {
         int geplant = Integer.parseInt(js(PLANEN));
         assertTrue("Nichts geplant", geplant > 0);
-        warten("Stand für das Widget", () -> {
-            JSONArray heute = Stand.lesen(context).heute();
-            return heute != null && heute.length() == geplant;
-        });
+        standAbwarten();
+        assertEquals(geplant, Karten.lesen(context).offen);
         bild("app");
 
+        AppWidgetHostView widget = widgetEinbinden();
+        ListView liste = widget.findViewById(R.id.liste);
+        String alles = texte(liste);
+        assertTrue("Wartendes ist nicht eingeklappt: " + alles, !alles.contains("Angebot verschicken"));
+        assertTrue("Abschnitt fehlt: " + alles, alles.contains("Nachmittag"));
+        assertEquals("Heute · " + geplant, ((TextView) widget.findViewById(R.id.titel)).getText().toString());
+        Thread.sleep(1000);
+        bild("widget");
+
+        // Aufklappen zeigt, was danach kommt
+        antippen(liste, "Angebot schreiben", R.id.mehr);
+        warten("Aufgeklappt", () -> texte(liste).contains("Nachfassen\n") && texte(liste).contains("Angebot verschicken"));
+        Thread.sleep(1000);
+        bild("widget-aufgeklappt");
+        antippen(liste, "Angebot schreiben", R.id.mehr);
+        warten("Eingeklappt", () -> !texte(liste).contains("Angebot verschicken"));
+
+        // Abhaken: Das Nächste rückt nach. Wieder öffnen geht unter „Heute geschafft“.
+        antippen(liste, "Angebot schreiben", R.id.haken);
+        warten("Abgehakt in der Liste", () -> "true".equals(js(ERSTES + ".done")));
+        warten("Übernommen", () -> Haken.alle(context).length() == 0);
+        warten("Nächstes ist dran", () -> texte(liste).contains("Angebot verschicken")
+                && ("Heute · " + (geplant - 1)).equals(((TextView) widget.findViewById(R.id.titel)).getText().toString()));
+        antippen(liste, "Heute geschafft", R.id.zeile);
+        warten("Geschafftes ist aufgeklappt", () -> findet(liste, "Angebot schreiben"));
+        Thread.sleep(1000);
+        bild("widget-geschafft");
+        antippen(liste, "Angebot schreiben", R.id.haken);
+        warten("Wieder offen in der Liste", () -> "false".equals(js(ERSTES + ".done")));
+        assertTrue("Die App ist zu", !app.isFinishing());
+
+        test.runOnMainSync(() -> widget.findViewById(R.id.neu).performClick());
+        warten("„+“ öffnet das Eingabefeld", () -> "\"qin\"".equals(js("document.activeElement.id")));
+        test.runOnMainSync(() -> ((ViewGroup) widget.getParent()).removeView(widget));
+        warten("Eingabefeld steht über der Tastatur", () -> "true".equals(js("fullWindowHeight() - innerHeight > 120"
+                + " && document.querySelector('#qin').getBoundingClientRect().bottom <= innerHeight")));
+        Thread.sleep(2000);
+        bild("eintragen");
+    }
+
+    @Test
+    public void abgehaktOhneAppKommtBeimOeffnenAn() throws Exception {
+        js(PLANEN);
+        standAbwarten();
+        String id = Karten.lesen(context).zeilen.get(0).id();
+        test.runOnMainSync(app::finish);
+        warten("App ist beendet", app::isDestroyed);
+        Haken.setzen(context, id, true, Stand.lesen(context).heuteTag());
+        Karten danach = Karten.lesen(context);
+        assertEquals("Das Nächste rückt nicht nach", "Angebot verschicken", danach.zeilen.get(0).text);
+        assertTrue("Das Nächste ist noch grau", !danach.zeilen.get(0).grau && danach.zeilen.get(0).dahinter == 1);
+        assertTrue("„Heute geschafft“ fehlt", danach.zeilen.stream().anyMatch(z -> z.text.equals("Heute geschafft · 1")));
+        starten();
+        warten("Abgehakt in der Liste", () -> "true".equals(js(ERSTES + ".done")));
+        warten("Übernommen", () -> Haken.alle(context).length() == 0);
+    }
+
+    @Test
+    public void widgetImDunkelmodus() throws Exception {
+        app.finish();
+        befehl("cmd uimode night yes");
+        try {
+            starten();
+            js(PLANEN);
+            standAbwarten();
+            widgetEinbinden();
+            Thread.sleep(1000);
+            bild("widget-dunkel");
+        } finally {
+            app.finish(); // sonst baut Android sie beim Umschalten neu auf
+            Thread.sleep(1000);
+            befehl("cmd uimode night no");
+        }
+    }
+
+    @Test
+    public void neueVersionWirdAngeboten() throws Exception {
+        assertEquals(12, NeueVersion.nummer("android-1.0.12"));
+        assertEquals(0, NeueVersion.nummer("v2"));
+        AlertDialog[] hinweis = new AlertDialog[1];
+        test.runOnMainSync(() -> hinweis[0] = NeueVersion.anbieten(app));
+        Thread.sleep(1500);
+        assertTrue(hinweis[0].isShowing());
+        bild("neue-version");
+        test.runOnMainSync(hinweis[0]::dismiss);
+    }
+
+    /** Mit laufender und mit geschlossener App eintragen, ohne dass sie dafür aufgeht */
+    @Test
+    public void eintragenOhneDieAppZuOeffnen() throws Exception {
+        js(PLANEN);
+        warten("Bereiche sind da", () -> Stand.lesen(context).bereiche().length() == 2);
+        EintragenActivity eingabe = eingabeOeffnen();
+        eintragen(eingabe, 0, "Milch kaufen");
+        warten("Übernommen", () -> Eintraege.alle(context).length() == 0);
+        assertEquals("1", js("allTasks().filter(t => t.t === 'Milch kaufen' && cardOf(t).cat === state.cats[0].id).length"));
+        eingabe.finish();
+
+        test.runOnMainSync(app::finish);
+        warten("App ist beendet", app::isDestroyed);
+        eingabe = eingabeOeffnen();
+        Thread.sleep(2500);
+        bild("plus");
+        eintragen(eingabe, 1, "Blumen gießen");
+        eintragen(eingabe, 1, "Brot backen");
+        assertEquals(2, Eintraege.alle(context).length());
+        eingabe.finish();
+        starten();
+        warten("Übernommen", () -> Eintraege.alle(context).length() == 0);
+        assertEquals("2", js("allTasks().filter(t => ['Blumen gießen', 'Brot backen'].includes(t.t) && cardOf(t).cat === state.cats[1].id).length"));
+    }
+
+    private EintragenActivity eingabeOeffnen() {
+        return (EintragenActivity) test.startActivitySync(new Intent(context, EintragenActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private void eintragen(EintragenActivity eingabe, int zeile, String text) {
+        test.runOnMainSync(() -> {
+            View reihe = ((ViewGroup) eingabe.findViewById(R.id.zeilen)).getChildAt(zeile);
+            ((TextView) reihe.findViewById(R.id.feld)).setText(text);
+            reihe.findViewById(R.id.eintragen).performClick();
+        });
+    }
+
+    /** Der Stand für das Widget kommt kurz nach dem Speichern. Bis dahin steht dort noch der vom Test davor. */
+    private void standAbwarten() throws Exception {
+        String erstes = js(ERSTES + ".id").replace("\"", "");
+        warten("Stand für das Widget", () -> {
+            Karten heute = Karten.lesen(context);
+            return heute != null && !heute.zeilen.isEmpty() && heute.zeilen.get(0).todo.optString("i").equals(erstes);
+        });
+    }
+
+    private AppWidgetHostView widgetEinbinden() throws Exception {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         ComponentName widget = new ComponentName(context, HeuteWidget.class);
         host = new AppWidgetHost(context, 1);
@@ -82,26 +230,47 @@ public class AppTest {
             ansicht[0] = host.createView(app, id, manager.getAppWidgetInfo(id));
             float dp = app.getResources().getDisplayMetrics().density;
             app.addContentView(ansicht[0], new FrameLayout.LayoutParams(
-                    Math.round(340 * dp), Math.round(260 * dp), Gravity.CENTER));
+                    Math.round(340 * dp), Math.round(460 * dp), Gravity.CENTER));
             host.startListening();
         });
         warten("Zeilen im Widget", () -> {
             ListView liste = ansicht[0].findViewById(R.id.liste);
-            return liste != null && liste.getChildCount() > 0 && texte(liste).contains(
-                    Stand.lesen(context).heute().getJSONObject(0).getString("t"));
+            return liste != null && texte(liste).contains("Angebot schreiben") && texte(liste).contains("Belege sortieren")
+                    && !texte(liste).contains("Loading");
         });
-        TextView titel = ansicht[0].findViewById(R.id.titel);
-        assertEquals("Heute · " + geplant, titel.getText().toString());
-        Thread.sleep(800);
-        bild("widget");
+        return ansicht[0];
+    }
 
-        test.runOnMainSync(() -> ansicht[0].findViewById(R.id.neu).performClick());
-        warten("„+“ öffnet das Eingabefeld", () -> "\"qin\"".equals(js("document.activeElement.id")));
-        test.runOnMainSync(() -> ((ViewGroup) ansicht[0].getParent()).removeView(ansicht[0]));
-        warten("Eingabefeld steht über der Tastatur", () -> "true".equals(js("fullWindowHeight() - innerHeight > 120"
-                + " && document.querySelector('#qin').getBoundingClientRect().bottom <= innerHeight")));
-        Thread.sleep(2000);
-        bild("eintragen");
+    /** Zeile mit diesem Text, auch wenn sie erst durch Scrollen zu sehen ist */
+    private View zeile(ListView liste, String text) throws Exception {
+        for (int platz = 0; platz < liste.getCount(); platz += 3) {
+            View[] treffer = new View[1];
+            int ziel = platz;
+            test.runOnMainSync(() -> {
+                for (int i = 0; i < liste.getChildCount(); i++) {
+                    if (texte(liste.getChildAt(i)).contains(text)) treffer[0] = liste.getChildAt(i);
+                }
+                if (treffer[0] == null) liste.setSelection(ziel);
+            });
+            if (treffer[0] != null) return treffer[0];
+            Thread.sleep(500);
+        }
+        return null;
+    }
+
+    private boolean findet(ListView liste, String text) throws Exception {
+        return zeile(liste, text) != null;
+    }
+
+    private void antippen(ListView liste, String text, int worauf) throws Exception {
+        View zeile = zeile(liste, text);
+        assertNotNull("Keine Zeile „" + text + "“", zeile);
+        // Einen Tipp auf die Zeile selbst nimmt in Android die Liste entgegen, nicht die Zeile
+        test.runOnMainSync(() -> {
+            int platz = liste.getPositionForView(zeile);
+            assertTrue("„" + text + "“ lässt sich nicht antippen", worauf == R.id.zeile
+                    ? liste.performItemClick(zeile, platz, platz) : zeile.findViewById(worauf).performClick());
+        });
     }
 
     @Test
