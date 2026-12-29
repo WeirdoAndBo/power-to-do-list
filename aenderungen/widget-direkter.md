@@ -1,2 +1,0 @@
-stufe: neu
-- **Android-Widgets: planen und direkt ans Ziel, ab {version}**: Das „+“ am Widget „Heute“ trägt ein To-Do gleich für heute ein, ohne die App zu öffnen. Mit dem Schalter „Planen“ im Kopf lassen sich To-Dos aus dem Tag nehmen. Ein Tipp auf den Text eines To-Dos zeigt es an seinem Ort in der Übersicht, ein Tipp auf die Kopfzeile öffnet den Tagesplan. Im Widget „Neues To-Do“ setzt der Schalter „Für heute“ Neues auch in den Tagesplan. Dafür braucht es die neue APK (siehe [android/README.md](android/README.md)).
