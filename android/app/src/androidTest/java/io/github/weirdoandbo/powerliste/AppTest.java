@@ -173,7 +173,14 @@ public class AppTest {
     private String js(String code) throws Exception {
         CompletableFuture<String> antwort = new CompletableFuture<>();
         test.runOnMainSync(() -> app.web.evaluateJavascript(code, antwort::complete));
-        return antwort.get(20, TimeUnit.SECONDS);
+        try {
+            return antwort.get(20, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            befehl("touch /data/local/tmp/haengt");
+            bild("haengt");
+            Thread.sleep(20000);
+            throw e;
+        }
     }
 
     private static void warten(String worauf, Callable<Boolean> fertig) throws Exception {
