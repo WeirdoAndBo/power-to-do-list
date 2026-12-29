@@ -30,3 +30,37 @@ test('Android-Plus-Widget: Eingetragenes landet in der Sammlung des Bereichs', a
   expect(saved().tasks[find('Verwaist').in].cat === cats[0].id, 'Bereich gelöscht: nicht im ersten Bereich');
  } finally { await freshApp(); }
 });
+test('Android-Widget „Heute“: Eingetragenes steht im Tagesplan', async () => {
+ try {
+  const { day, messages } = await bruecke();
+  win.powerEintraege([{ nr: 'h', cat: win.eval('state.cats[1].id'), text: 'Paket abholen', wahl: null, heute: true, zeit: Date.now() },
+   { nr: 'i', cat: win.eval('state.cats[1].id'), text: '---Abends', wahl: null, heute: true, zeit: Date.now() }]);
+  await sleep(300);
+  const task = Object.values(saved().tasks).find(t => t.t === 'Paket abholen');
+  expect(task && task.today && saved().tasks[task.in].cat === saved().cats[1].id && day(0).includes('Paket abholen'), 'Nicht für heute: ' + JSON.stringify(task));
+  expect(saved().dayHeads.some(h => h.t === 'Abends'), 'Abschnitt fehlt');
+  expect(messages.at(-1).art === 'eingetragen', 'Bestätigung kommt vor dem neuen Stand');
+ } finally { await freshApp(); }
+});
+test('Android-Widget „Heute“: Tipp öffnet den Tagesplan oder das To-Do an seinem Ort', async () => {
+ try {
+  await bruecke();
+  win.eval(`{ const b = state.cats[1], k = b.subs.at(-1);
+   const c = newCard({ id: 'Z1', t: 'Ziel', theme: true, cat: b.id, area: k.id });
+   const eins = insertTodo('Zuerst', c, 'at', ''); const zwei = insertTodo('Danach', c, 'at', eins.id);
+   zwei.needs = [eins.id]; state.openCat = state.cats[0].id; state.view = 'baum'; save(); render(); }`);
+  const id = t => todos().find(x => x.t === t).id;
+  win.powerZeigen('');
+  expect(saved().view === 'heute', 'Tagesplan nicht offen');
+  for (const t of ['Zuerst', 'Danach']) {
+   win.powerZeigen(id(t));
+   await sleep(300);
+   const el = [...doc.querySelectorAll(`#acc .titem[data-id="${id(t)}"]`)].find(e => e.offsetParent);
+   const r = el && el.getBoundingClientRect();
+   expect(saved().view !== 'heute' && r && r.left >= 0 && r.right <= win.innerWidth && r.top >= 0 && r.top < win.innerHeight, `${t} ist nicht zu sehen: ` + JSON.stringify(r));
+   win.powerZeigen('');
+  }
+  win.powerZeigen('gibtsnicht');
+  expect(saved().view === 'heute', 'Gelöschtes To-Do: Tagesplan nicht offen');
+ } finally { await freshApp(); }
+});

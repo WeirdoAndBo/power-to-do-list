@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Power-Liste</string>
     <string name="widget_name">Heute</string>
-    <string name="widget_beschreibung">Die To-Dos aus deinem Tagesplan, mit „+“ zum Eintragen</string>
+    <string name="widget_beschreibung">Die To-Dos aus deinem Tagesplan, zum Abhaken und mit „+“ zum Eintragen</string>
     <string name="neues_todo">Neues To-Do</string>
     <string name="kein_netz">Beim ersten Start braucht die App einmal Internet. Danach geht sie auch ohne.</string>
     <string name="nochmal">Nochmal versuchen</string>
@@ -13,8 +13,10 @@
     <string name="plus_name">Neues To-Do</string>
     <string name="plus_beschreibung">Trägt ein To-Do ein, ohne die App zu öffnen</string>
     <string name="neues_todo_in">Neues To-Do %s</string>
+    <string name="fuer_heute_in">Für heute in %s</string>
     <string name="eintragen_in">In %s eintragen</string>
     <string name="liegt_in">„%1$s“ liegt in %2$s.</string>
+    <string name="steht_heute">„%1$s“ steht für heute im Plan.</string>
     <string name="kommt_in">Gemerkt. „%1$s“ kommt in %2$s, sobald die App offen ist.</string>
     <string name="schliessen">Schließen</string>
     <string name="erst_oeffnen">Öffne die App einmal, dann kannst du hier eintragen.</string>

@@ -9,7 +9,7 @@ Eine kleine Android-Hülle um die Web-App. Sie zeigt <https://weirdoandbo.github
 
 ## Das Widget „Heute“
 
-Es zeigt den heutigen Tagesplan so, wie die App ihn zeichnet: dieselben Karten in derselben Reihenfolge, Abschnitte und Pausen. Was noch wartet, ist eingeklappt, die Zahl rechts klappt es auf. Unten steht „Heute geschafft“. Antippen öffnet die App, „+“ öffnet gleich das Eingabefeld.
+Es zeigt den heutigen Tagesplan so, wie die App ihn zeichnet: dieselben Karten in derselben Reihenfolge, Abschnitte und Pausen. Was noch wartet, ist eingeklappt, die Zahl rechts klappt es auf. Unten steht „Heute geschafft“. Ein Tipp auf den Text zeigt das To-Do an seinem Ort in der Übersicht, ein Tipp auf die Kopfzeile öffnet den Tagesplan. Das „+“ trägt direkt für heute ein, ohne die App zu öffnen (Eingabezeilen wie beim zweiten Widget).
 
 **Abhaken:** Der Kreis vor jedem To-Do hakt ab. Wieder öffnen geht unter „Heute geschafft“. Das Widget schreibt nie selbst in die Liste. Es merkt sich nur den Tipp (`Haken.java`), und die Web-App hakt ab, so wie bei einem Tipp in der App (`bruecke.js`). Läuft sie im Hintergrund noch, geht das sofort, sonst beim nächsten Öffnen. Erst dann kommt es auch auf andere Geräte. Absichtlich startet das Widget keine zweite, unsichtbare Web-App: Zwei gleichzeitig offene Listen haben schon einmal Daten gefährdet.
 

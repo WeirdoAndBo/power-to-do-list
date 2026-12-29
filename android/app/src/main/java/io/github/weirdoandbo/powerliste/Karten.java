@@ -3,6 +3,7 @@ package io.github.weirdoandbo.powerliste;
 import android.content.Context;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -58,10 +59,11 @@ final class Karten {
     static Karten lesen(Context context) {
         Stand stand = Stand.lesen(context);
         JSONObject heute = stand.heute();
-        return heute == null ? null : new Karten(heute, stand.heuteTag(), Haken.alle(context), stand.aufgeklappt(context));
+        return heute == null ? null : new Karten(heute, stand.heuteTag(), Haken.alle(context),
+                Eintraege.alle(context), stand.aufgeklappt(context));
     }
 
-    Karten(JSONObject heute, String tag, JSONArray haken, Set<String> aufgeklappt) {
+    Karten(JSONObject heute, String tag, JSONArray haken, JSONArray eintraege, Set<String> aufgeklappt) {
         this.aufgeklappt = aufgeklappt;
         JSONArray karten = liste(heute, "karten");
         JSONArray vorherFertig = liste(heute, "fertig");
@@ -110,7 +112,19 @@ final class Karten {
                 zeilen.add(zeile(todo, todo.optString("c")));
             }
         }
+        for (JSONObject eintrag : objekte(eintraege)) eingetragen(eintrag);
         geschafftAnhaengen();
+    }
+
+    /** Für heute eingetragen und noch nicht in der App: steht schon da, abhaken geht erst danach */
+    private void eingetragen(JSONObject eintrag) {
+        if (!eintrag.optBoolean("heute")) return;
+        try {
+            zeilen.add(zeile(new JSONObject().put("t", eintrag.optString("text")).put("s", true), eintrag.optString("farbe")));
+            offen++;
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void karte(JSONObject karte) {

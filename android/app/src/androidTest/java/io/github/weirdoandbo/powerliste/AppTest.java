@@ -17,6 +17,7 @@ import android.os.ParcelFileDescriptor;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -116,13 +117,48 @@ public class AppTest {
         warten("Wieder offen in der Liste", () -> "false".equals(js(ERSTES + ".done")));
         assertTrue("Die App ist zu", !app.isFinishing());
 
-        test.runOnMainSync(() -> widget.findViewById(R.id.neu).performClick());
-        warten("„+“ öffnet das Eingabefeld", () -> "\"qin\"".equals(js("document.activeElement.id")));
-        test.runOnMainSync(() -> ((ViewGroup) widget.getParent()).removeView(widget));
+        // Tipp auf den Text zeigt das To-Do in der Übersicht, die Kopfzeile den Tagesplan
+        antippen(liste, "Belege sortieren", R.id.zeile);
+        warten("To-Do in der Übersicht", () -> "true".equals(js("state.view !== 'heute' && state.openCat === state.cats[1].id"
+                + " && [...document.querySelectorAll('.titem')].some(e => e.dataset.id === allTasks().find(t => t.t === 'Belege sortieren').id"
+                + " && e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth)")));
+        test.runOnMainSync(() -> widget.findViewById(R.id.kopf).performClick());
+        warten("Tagesplan", () -> "true".equals(js("state.view === 'heute' && !!document.querySelector('#daylist')")));
+    }
+
+    @Test
+    public void tastaturVerdecktDasEingabefeldNicht() throws Exception {
+        test.runOnMainSync(() -> {
+            app.web.requestFocus();
+            app.web.evaluateJavascript("document.querySelector('#qin').focus()", antwort ->
+                    app.getSystemService(InputMethodManager.class).showSoftInput(app.web, 0));
+        });
         warten("Eingabefeld steht über der Tastatur", () -> "true".equals(js("fullWindowHeight() - innerHeight > 120"
                 + " && document.querySelector('#qin').getBoundingClientRect().bottom <= innerHeight")));
         Thread.sleep(2000);
         bild("eintragen");
+    }
+
+    /** Das „+“ am Widget „Heute“: steht sofort im Widget und, sobald die App läuft, im Tagesplan */
+    @Test
+    public void fuerHeuteEintragen() throws Exception {
+        js(PLANEN);
+        standAbwarten();
+        int vorher = Karten.lesen(context).offen;
+        test.runOnMainSync(app::finish);
+        warten("App ist beendet", app::isDestroyed);
+        EintragenActivity eingabe = (EintragenActivity) test.startActivitySync(new Intent(context, EintragenActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EintragenActivity.HEUTE, true));
+        Thread.sleep(2500);
+        bild("plus-heute");
+        eintragen(eingabe, 1, "Paket abholen");
+        assertEquals(vorher + 1, Karten.lesen(context).offen);
+        assertTrue(Karten.lesen(context).zeilen.stream().anyMatch(z -> z.text.equals("Paket abholen")));
+        eingabe.finish();
+        starten();
+        warten("Übernommen", () -> Eintraege.alle(context).length() == 0);
+        assertEquals("1", js("allTasks().filter(t => t.t === 'Paket abholen' && t.today && shownDayOf(t) === todayKey()).length"));
+        assertEquals(vorher + 1, Karten.lesen(context).offen);
     }
 
     @Test

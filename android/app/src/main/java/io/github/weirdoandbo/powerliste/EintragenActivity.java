@@ -38,6 +38,9 @@ import java.util.function.Consumer;
  * (fabRowsHtml in js/app/06-navigation.js), eine je Bereich. Das „+“ links wählt Art, Wiederholung und Datum.
  */
 public class EintragenActivity extends Activity {
+    /** Vom „+“ am Widget „Heute“: Das To-Do kommt auch in den Tagesplan */
+    static final String HEUTE = "heute";
+
     private static final String[] ARTEN = {"single", "list", "theme"};
     private static final int[] ART_NAMEN = {R.string.art_einzeln, R.string.art_liste, R.string.art_karte};
     private static final int[] ART_SYMBOLE = {R.drawable.kreis_leer, R.drawable.art_liste, R.drawable.art_karte};
@@ -46,6 +49,7 @@ public class EintragenActivity extends Activity {
 
     private final List<Zeile> zeilen = new ArrayList<>();
     private LocalDate heute;
+    private boolean fuerHeute;
 
     @Override
     protected void onCreate(Bundle vorher) {
@@ -78,6 +82,20 @@ public class EintragenActivity extends Activity {
             if (vorne == null || bereich.optString("i").equals(stand.vorne())) vorne = zeile;
         }
         vorne.feld.requestFocus();
+        zweck(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        zweck(intent);
+    }
+
+    private void zweck(Intent intent) {
+        fuerHeute = intent.getBooleanExtra(HEUTE, false);
+        for (Zeile zeile : zeilen) {
+            zeile.feld.setHint(getString(fuerHeute ? R.string.fuer_heute_in : R.string.neues_todo_in, zeile.name));
+        }
     }
 
     @Override
@@ -92,7 +110,7 @@ public class EintragenActivity extends Activity {
 
     /** Eine Eingabezeile. Sie wird zweizeilig, solange der Cursor darin steht oder schon etwas eingetippt ist. */
     private final class Zeile {
-        final String bereich;
+        final JSONObject bereich;
         final String name;
         final EditText feld;
         final ImageButton art;
@@ -103,7 +121,7 @@ public class EintragenActivity extends Activity {
         LocalDate datum;
 
         Zeile(JSONObject daten, ViewGroup liste) {
-            bereich = daten.optString("i");
+            bereich = daten;
             name = daten.optString("n");
             rahmen = (FrameLayout) getLayoutInflater().inflate(R.layout.eintragen_zeile, liste, false);
             liste.addView(rahmen);
@@ -121,7 +139,6 @@ public class EintragenActivity extends Activity {
                 knopf.setBackgroundTintList(ColorStateList.valueOf(farbe));
                 knopf.setImageTintList(ColorStateList.valueOf(darauf));
             }
-            feld.setHint(getString(R.string.neues_todo_in, name));
             haken.setContentDescription(getString(R.string.eintragen_in, name));
             art.setOnClickListener(view -> menue());
             haken.setOnClickListener(view -> eintragen());
@@ -148,7 +165,8 @@ public class EintragenActivity extends Activity {
                 feld.requestFocus();
                 return;
             }
-            Eintraege.neu(EintragenActivity.this, bereich, text, wahl());
+            Eintraege.neu(EintragenActivity.this, bereich, text, wahl(), fuerHeute);
+            if (fuerHeute) HeuteWidget.auffrischen(EintragenActivity.this);
             feld.setText("");
             gewaehlt = null;
             wiederholung = null;
@@ -156,7 +174,8 @@ public class EintragenActivity extends Activity {
             symbol();
             feld.requestFocus();
             boolean laeuft = MainActivity.uebergeben();
-            Toast.makeText(EintragenActivity.this, getString(laeuft ? R.string.liegt_in : R.string.kommt_in, text, name),
+            Toast.makeText(EintragenActivity.this, getString(fuerHeute ? R.string.steht_heute
+                            : laeuft ? R.string.liegt_in : R.string.kommt_in, text, name),
                     Toast.LENGTH_SHORT).show();
         }
 

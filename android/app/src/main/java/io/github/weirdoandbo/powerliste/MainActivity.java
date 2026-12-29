@@ -11,7 +11,6 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
-import android.view.inputmethod.InputMethodManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -44,7 +43,8 @@ import java.util.Set;
  * lädt ihr Service Worker (sw.js) sie aus dem Zwischenspeicher. Was Android dazugibt, regelt assets/bruecke.js.
  */
 public class MainActivity extends Activity {
-    static final String NEUES_TODO = "io.github.weirdoandbo.powerliste.NEUES_TODO";
+    /** Was beim Öffnen zu sehen sein soll: die ID eines To-Dos oder leer für den Tagesplan */
+    static final String ZIEL = "ziel";
     private static final String HERKUNFT = "https://weirdoandbo.github.io";
     private static final String PFAD = "/power-to-do-list/";
     private static final int DATEI_LADEN = 1;
@@ -58,7 +58,8 @@ public class MainActivity extends Activity {
     private LinearLayout keinNetz;
     private ValueCallback<Uri[]> dateiwahl;
     private String sicherung;
-    private boolean tastaturZeigen;
+    private String ziel;
+    private boolean bereit;
 
     @Override
     protected void onCreate(Bundle vorher) {
@@ -76,15 +77,20 @@ public class MainActivity extends Activity {
         setContentView(rahmen);
         webAnlegen();
         keinNetzAnlegen();
-        laden(vorher == null ? getIntent() : null);
+        // Nach einem Neuaufbau oder aus der Liste der letzten Apps bleibt die App, wo sie war
+        if (vorher == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            ziel = getIntent().getStringExtra(ZIEL);
+        }
+        web.loadUrl(HERKUNFT + PFAD);
         NeueVersion.nachsehen(this);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        // Nur „+“ lädt neu. Sonst bleibt die App, wo sie war.
-        if (NEUES_TODO.equals(intent.getAction())) laden(intent);
+        if (!intent.hasExtra(ZIEL)) return;
+        ziel = intent.getStringExtra(ZIEL);
+        if (bereit) zumZiel();
     }
 
     /**
@@ -98,9 +104,10 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    private void laden(Intent intent) {
-        tastaturZeigen = intent != null && NEUES_TODO.equals(intent.getAction());
-        web.loadUrl(HERKUNFT + PFAD + (tastaturZeigen ? "?neu=" : ""));
+    private void zumZiel() {
+        if (ziel == null) return;
+        web.evaluateJavascript("window.powerZeigen?.(" + JSONObject.quote(ziel) + ")", null);
+        ziel = null;
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -146,6 +153,8 @@ public class MainActivity extends Activity {
                     HeuteWidget.auffrischen(this);
                     break;
                 case "bereit":
+                    bereit = true;
+                    zumZiel();
                     uebergeben();
                     break;
                 case "uebernommen":
@@ -154,6 +163,7 @@ public class MainActivity extends Activity {
                     break;
                 case "eingetragen":
                     Eintraege.uebernommen(this, nachricht.getString("nr"));
+                    HeuteWidget.auffrischen(this);
                     break;
                 case "farbe":
                     leistenFaerben(nachricht.getString("farbe"));
@@ -286,6 +296,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap symbol) {
             fehler = false;
+            bereit = false;
         }
 
         @Override
@@ -297,11 +308,6 @@ public class MainActivity extends Activity {
         public void onPageFinished(WebView view, String url) {
             keinNetz.setVisibility(fehler ? LinearLayout.VISIBLE : LinearLayout.GONE);
             web.setVisibility(fehler ? WebView.INVISIBLE : WebView.VISIBLE);
-            if (fehler || !tastaturZeigen) return;
-            tastaturZeigen = false;
-            // Die Web-App stellt den Cursor kurz nach dem Laden ins Feld (openNeuFromLink), die Tastatur öffnet Android
-            web.requestFocus();
-            web.postDelayed(() -> getSystemService(InputMethodManager.class).showSoftInput(web, 0), 400);
         }
 
         @Override

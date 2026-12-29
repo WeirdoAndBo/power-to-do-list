@@ -81,9 +81,10 @@ public class HeuteZeilen extends RemoteViewsService {
             ansicht.setContentDescription(R.id.mehr, zeile.aufgeklappt ? "Einklappen" : "Was danach kommt zeigen: " + zeile.dahinter);
             if (klappt) ansicht.setOnClickFillInIntent(R.id.mehr, klappen(zeile.id()));
 
-            ansicht.setOnClickFillInIntent(R.id.zeile, new Intent());
-            // Noch gesperrt (Freischaltdatum): Der Kreis öffnet wie der Text die App
-            ansicht.setOnClickFillInIntent(R.id.haken, zeile.todo.optBoolean("s") ? new Intent() : new Intent()
+            Intent zeigen = new Intent().putExtra(TippActivity.ZEIGEN, zeile.id());
+            ansicht.setOnClickFillInIntent(R.id.zeile, zeigen);
+            // Noch gesperrt (Freischaltdatum): Der Kreis zeigt wie der Text das To-Do in der App
+            ansicht.setOnClickFillInIntent(R.id.haken, zeile.todo.optBoolean("s") ? zeigen : new Intent()
                     .putExtra(TippActivity.ID, zeile.id())
                     .putExtra(TippActivity.FERTIG, !zeile.fertig)
                     .putExtra(TippActivity.TAG, tag));
