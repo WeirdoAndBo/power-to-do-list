@@ -921,7 +921,8 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  const mainHtml = `<label class="lbl" for="k-name">Name</label><div class="ovnamerow" style="--c:${bereich.color}"><button type="button" class="ovsym" data-ov="sym" aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">${symbolHtml(iconKey(kategorie))}</button>`
   + `<input class="field ovname" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off"></div>`
   + `<div class="ovsyms" hidden>${iconPickerHtml(kategorie.icon, bereich.color)}</div>`
-  + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`;
+  + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`
+  + (kategorie.inbox ? '' : teilenMitHtml(kategorie));
  // Art der Kategorie: To-Do oder Bibliothek. Die Sammlung kann keine Bibliothek sein und hat deshalb kein Menü.
  const kindHtml = kategorie.inbox ? '' : katartMenuHtml(kategorie.bibliothek ? 'bib' : 'todo');
  const count = allTasks().filter(t => isIn(t, bereichId, kategorie.id)).length;
@@ -930,8 +931,8 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
   + (kategorie.inbox ? '' : sortAccHtml(kategorie))
   + ovActHtml('new', 'Neue Kategorie erstellen', ICON_PLUS_ROW)
   + (isSammlung ? (sammlungToggleLabel(bereich) ? ovActHtml('sammlung', sammlungToggleLabel(bereich), kategorie.hidden ? ICON_EYE : ICON_EYE_OFF) : '')
-   : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
-   count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos in die Sammlung', '']] : [['delall', 'Löschen', 'danger']],
+   : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ ${kategorie.geteilt ? `teilst du mit ${esc(geteiltMit(kategorie))}` : 'wird komplett gelöscht'}.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
+   kategorie.geteilt ? GETEILT_LOESCHEN : count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos in die Sammlung', '']] : [['delall', 'Löschen', 'danger']],
    openSec === 'del'));
  const html = ovShellHtml({ kind: 'kategorie', kindHtml, inHtml, inAfter, mainHtml, accHtml });
  const close = run === ovRun ? ovClose : endSeite;
@@ -940,6 +941,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
   ...katartHandlers,
   kindpick: (button, box) => { katartHandlers.kindpick(button, box); sortAccShow(box, button.dataset.kind === 'bib'); },
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
+  delboth: () => close('delboth'),
   dupwith: () => close('dup:1'), dupwithout: () => close('dup:0'),
   new: () => close('new'), delall: () => close('delall'), delkeep: () => close('delkeep'), sammlung: () => close('sammlung')
  };
@@ -966,6 +968,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  });
  if (r.v === 'still') return;  // Seitenpanel ohne Änderung geschlossen
  if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeKategorie(bereichId, kategorie.id, r.v === 'delkeep'); return; }
+ if (r.v === 'delboth') { ovDiscard(before); fuerBeideLoeschen(kategorie.geteilt); return; }
  if (!r.v || (!['ok', 'new', 'sammlung'].includes(r.v) && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
  const v = r.vals;
  if (v.name) kategorie.name = v.name;
@@ -989,6 +992,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Kategorie dupliziert.' : 'Gespeichert.', true); }
  if (r.v === 'sammlung') { toggleSammlung(bereichId); undoSnapshot = before; }
  if (r.v === 'new') kategorieDialog(target.id, null, kategorie.id);
+ else teilenMitGewaehlt(target.id, kategorie.id, v.mit);
 }
 // Kategorie löschen (nach der Rückfrage im Overlay). keep = To-Dos in die Sammlung des Bereichs, sonst mit weg.
 function removeKategorie(bereichId, kategorieId, keep) {

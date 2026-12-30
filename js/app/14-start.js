@@ -82,7 +82,7 @@ PowerSync.init({
   if ($('#undo')) $('#toast').hidden = true;
   renderInBackground();
  },
- isBusy, modal, buttonHtml, esc, exportData,
+ isBusy, modal, buttonHtml, esc, exportData, teilenHtml, teilenWahl,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
 });
 PowerTeilen.init({
@@ -91,7 +91,9 @@ PowerTeilen.init({
  isBusy, uid,
  neueIds(ids) { neueIds(ids, 'frei'); save(true); renderInBackground(); },
  aendern(fn) { fn(state); undoSnapshot = null; save(); renderInBackground(); },
- loesen: loeseFreigaben
+ loesen: loeseFreigaben, fremdGeloescht,
+ wartet: () => !!herausgezogen,
+ fertig: teilenFertig
 });
 syncShortcuts();
 if (neuLink !== null) openNeuFromLink(neuLink);

@@ -47,7 +47,7 @@ const echteTodos = data => Object.values(data.tasks).filter(t => t && t.kind !==
 // Ergebnis: [{ id, t, done, ort }], ort = lesbarer Platz
 function fehlendes(old) {
  const cards = new Set(echteTodos(old).map(t => t.in));
- const gone = Object.values(old.tasks).filter(t => t && !state.tasks[t.id] && (t.kind !== 'card' || (hasHead(t) && !cards.has(t.id))));
+ const gone = Object.values(old.tasks).filter(t => t && !state.tasks[t.id] && !hatNeueId(t.id) && (t.kind !== 'card' || (hasHead(t) && !cards.has(t.id))));
  const ort = task => {
   const card = task.kind === 'card' ? task : old.tasks[task.in];
   const bereich = card && old.cats.find(b => b.id === card.cat);

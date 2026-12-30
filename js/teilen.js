@@ -51,7 +51,20 @@ window.PowerTeilen = (() => {
   const file = await K.getFile(cfg);
   if (!file) return { doc: null };
   if (K.readFrame(file.text).kdf.salt !== cfg.salt) throw K.codeError('passwort');
-  return { doc: await K.unseal(file.text, cfg.key), sha: file.sha };
+  return { doc: sauber(await K.unseal(file.text, cfg.key)), sha: file.sha };
+ }
+ // Die Datei schreibt auch eine andere Person. Kennungen setzt die App ungeprüft in die Ansicht ein, deshalb zählt nur, was
+ // wie eine Kennung aussieht. Texte (Titel, Namen, Notizen) sichert die App beim Anzeigen mit esc(…).
+ const isId = id => typeof id === 'string' && /^[\w-]{1,80}$/.test(id);
+ function sauber(doc) {
+  const ok = Object.entries(doc.recs).filter(([key, rec]) => {
+   const cut = key.indexOf(':'), id = key.slice(cut + 1), v = rec && rec.v;
+   if (!isId(id) || !v || typeof v !== 'object') return false;
+   if (key.startsWith('tasks:')) return v.id === id && (v.kind === 'card' || isId(v.in)) && [v.needs, v.soft].every(list => Array.isArray(list) && list.every(isId))
+    && (!Array.isArray(v.list) || v.list.every(point => point && (point.id === undefined || isId(point.id))));
+   return key.startsWith('colHeads:') ? v.id === id : typeof (key.startsWith('weg:') ? v.von : v.name) === 'string';
+  });
+  return { recs: Object.fromEntries(ok), tomb: doc.tomb };
  }
  const store = async (cfg, doc, sha) => K.putFile(cfg, await K.seal(doc, cfg), sha);
  // War jemand schneller, noch einmal von vorn (wie in js/sync.js)
@@ -64,7 +77,8 @@ window.PowerTeilen = (() => {
  const waitUntilFree = async () => { for (let i = 0; i < 600 && hooks.isBusy(); i++) await sleep(500); };
 
  /* ---------- Namen und Freigaben (teilen.json) ----------
-   Einträge person:<ID> = { name } und teil:<Kennung> = { name, von }. Ein Löschvermerk bei teil: heißt: Freigabe beendet. */
+   Einträge person:<ID> = { name } und teil:<Kennung> = { name, von }. Ein Löschvermerk bei teil: heißt: Freigabe beendet.
+   Steht dazu weg:<Kennung> = { von } da, hat diese Person „Für beide löschen“ gewählt. */
  const readIndex = v => retry(async () => {
   const { doc } = await load(cfgOf(v, INDEX_FILE));
   cache[v.id] = doc ? PowerStore.merge(indexOf(v), doc) : indexOf(v);
@@ -137,7 +151,10 @@ window.PowerTeilen = (() => {
     await readIndex(v);
     // Von jemandem beendet: Die Kategorie bleibt hier, gehört aber wieder nur zur eigenen Liste
     const ended = freigaben().filter(f => f.mit === v.id && ('teil:' + f.teil) in indexOf(v).tomb);
-    if (ended.length) { await waitUntilFree(); hooks.loesen(ended.map(f => f.teil)); }
+    if (ended.length) { await waitUntilFree(); ended.forEach(({ teil }) => {
+     const weg = indexOf(v).recs['weg:' + teil];
+     if (weg && weg.v.von !== v.ich) hooks.fremdGeloescht(teil, nameIn(v, weg.v.von)); else hooks.loesen([teil]);
+    }); }
     for (const { teil, mit } of freigaben()) {
      if (mit !== v.id) continue;
      // Eine Kategorie, die nicht geht, hält die anderen nicht auf
@@ -151,6 +168,8 @@ window.PowerTeilen = (() => {
  // Gleicht alles ab. modes = { Kennung: 'keep' | 'drop' }. Ergebnis: { ok, errors }
  async function run(modes = {}) {
   if (!active()) return { ok: false, errors: {} };
+  // Eine Rückfrage zum Herausziehen ist noch offen: erst danach geht etwas zur anderen Person
+  if (hooks.wartet()) { schedule(1500); return { ok: false, errors: {} }; }
   if (running) {
    again = true;
    if (!Object.keys(modes).length) return running;
@@ -163,6 +182,7 @@ window.PowerTeilen = (() => {
    try { await syncAll(modes); } finally {
     running = null;
     lastRun = Date.now();
+    hooks.fertig();
     if (again) { again = false; schedule(1500); }
    }
    return { ok: !Object.keys(errors).length, errors: { ...errors } };
@@ -177,7 +197,7 @@ window.PowerTeilen = (() => {
 
  /* ---------- Verbinden, teilen, beitreten, beenden ---------- */
  // Legt eine Verbindung an oder tritt einer bei. Der Erste legt teilen.json an, beim Zweiten muss das Passwort dazu passen.
- async function verbinden({ repo, token, pass, name }) {
+ async function verbinden({ repo, token, pass, name }, wiederholen = async () => true) {
   if (!window.crypto || !crypto.subtle) throw K.codeError('keincrypto');
   token = token.trim();
   repo = await K.resolveRepo(repo, token);
@@ -187,6 +207,7 @@ window.PowerTeilen = (() => {
   if (info.permissions && info.permissions.push === false) throw K.codeError('rechte');
   const file = await K.getFile({ repo, token, file: INDEX_FILE });
   const frame = file && K.readFrame(file.text);
+  if (!file && !await wiederholen()) return null;  // Erste Person: Passwort zur Sicherheit noch einmal
   const salt = frame ? frame.kdf.salt : K.toB64(crypto.getRandomValues(new Uint8Array(16)));
   const iterations = frame ? +frame.kdf.iterations || K.ITERATIONS : K.ITERATIONS;
   const key = K.toB64(await K.deriveKey(pass, K.fromB64(salt), iterations));
@@ -212,7 +233,7 @@ window.PowerTeilen = (() => {
   const v = verbindung(verbindungId);
   if (!v) return [];
   return Object.entries(indexOf(v).recs).filter(([key]) => key.startsWith('teil:') && !isShared(key.slice(5)))
-   .map(([key, rec]) => ({ teil: key.slice(5), name: rec.v.name, von: (indexOf(v).recs['person:' + rec.v.von] || { v: {} }).v.name || '' }));
+   .map(([key, rec]) => ({ teil: key.slice(5), name: rec.v.name, von: nameIn(v, rec.v.von) }));
  }
  // Eine Freigabe in einen eigenen Bereich aufnehmen
  async function beitreten(verbindungId, teil, bereichId) {
@@ -228,23 +249,40 @@ window.PowerTeilen = (() => {
   });
   await run();
  }
- // Beendet eine Freigabe für beide. Jede Person behält, was gerade in der Kategorie steht.
- async function beenden(teil) {
+ // Beendet eine Freigabe für beide. Jede Person behält, was gerade in der Kategorie steht. loeschen = true: Die andere
+ // Person wird außerdem gefragt, ob sie bei ihr auch gelöscht werden soll.
+ async function beenden(teil, loeschen = false) {
   const freigabe = freigaben().find(f => f.teil === teil);
   const v = freigabe && verbindung(freigabe.mit);
   if (!v) return;
   await run();  // vorher noch einmal alles austauschen
-  const doc = indexOf(v), rec = doc.recs['teil:' + teil];
+  const old = indexOf(v), rec = old.recs['teil:' + teil];
+  const doc = { recs: { ...old.recs }, tomb: { ...old.tomb } };
   doc.tomb['teil:' + teil] = Math.max(Date.now(), rec ? rec.t : 0);
   delete doc.recs['teil:' + teil];
-  await writeIndex(v);
+  if (loeschen) doc.recs['weg:' + teil] = { t: Date.now(), v: { von: v.ich } };
+  cache[v.id] = doc;
+  try { await writeIndex(v); } catch (e) { cache[v.id] = old; saveCache(); throw e; }  // z. B. offline: alles bleibt geteilt
   hooks.loesen([teil]);
  }
+ // Diese Verbindung aus der eigenen Liste nehmen. Alles bleibt hier, für die andere Person ändert sich nichts.
+ function trennen(id) {
+  hooks.loesen(freigaben().filter(f => f.mit === id).map(f => f.teil));
+  hooks.aendern(state => {
+   state.verbindungen = state.verbindungen.filter(v => v.id !== id);
+   if (!state.verbindungen.length) delete state.verbindungen;
+  });
+  delete cache[id];
+  delete errors[id];
+  saveCache();
+ }
+ const nameIn = (v, person) => (indexOf(v).recs['person:' + person] || { v: {} }).v.name || '';
  // Personen einer Verbindung außer mir: ['Kim']
  const personen = v => Object.entries(indexOf(v).recs).filter(([key]) => key.startsWith('person:') && key !== 'person:' + v.ich).map(([, rec]) => rec.v.name);
 
  /* ---------- Start ----------
-   hooks: { getState, applyState(neueListe), isBusy, uid, neueIds(ids), aendern(fn), loesen(Kennungen) }, siehe js/app/21-teilen.js */
+   hooks: { getState, applyState(neueListe), isBusy, uid, neueIds(ids), aendern(fn), loesen(Kennungen), fremdGeloescht(Kennung, Name), wartet(), fertig() },
+   siehe js/app/21-teilen.js */
  function init(appHooks) {
   hooks = appHooks;
   PowerStore.onChange(() => schedule(AFTER_CHANGE_MS));
@@ -258,6 +296,6 @@ window.PowerTeilen = (() => {
  });
  setInterval(() => { if (active() && document.visibilityState === 'visible' && Date.now() - lastRun > EVERY_MS - 2000) schedule(0); }, EVERY_MS);
 
- return { init, run, soon: () => schedule(1500), verbinden, teilen, angebote, beitreten, beenden, personen, freigaben,
+ return { init, run, soon: () => schedule(1500), verbinden, teilen, angebote, beitreten, beenden, trennen, personen, verbindung, freigaben,
   get status() { return { errors: { ...errors }, stopped: { ...stopped }, lastRun }; } };
 })();

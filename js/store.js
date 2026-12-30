@@ -644,8 +644,10 @@ window.PowerStore = (() => {
   if (isTest) return;
   if (track(state, Date.now(), auto)) listeners.forEach(fn => { try { fn(); } catch (e) {} });
  }
+ // Die Liste, wie sie zuletzt gespeichert wurde (Text). Für „Abbrechen“ nach dem Herausziehen aus Geteiltem.
+ const lastSaved = () => localStorage.getItem(STORAGE_KEY);
  const onChange = fn => listeners.push(fn);
 
- return { isTest, read, write, begin, onChange, docFrom, merge, keepAll, openTasks, bigLoss, sameDoc, mark, adopt, split, join, places, sharedDoc, adoptShared, sharedBefore, fingerprint,
+ return { isTest, read, write, lastSaved, begin, onChange, docFrom, merge, keepAll, openTasks, bigLoss, sameDoc, mark, adopt, split, join, places, sharedDoc, adoptShared, sharedBefore, fingerprint,
   set onWriteError(fn) { onWriteError = fn; }, set onShrink(fn) { onShrink = fn; } };
 })();

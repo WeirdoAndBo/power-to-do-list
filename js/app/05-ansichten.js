@@ -1121,7 +1121,7 @@ function bereichOpenHtml(bereich, primary = true) {
    ? `<button class="colgrip" data-cat="${bereich.id}" data-s="${kategorie.id}" aria-label="Kategorie ${esc(kategorie.name)} verschieben, mit Pfeil links oder rechts">${ICON_GRIP}</button>`
    : '';
   const columnHead = bereich.subs.length
-   ? `<div class="colhead">${isBibKategorie(kategorie) ? `<span class="colspine">${ICON_BOOKS}</span>` : ''}${columnGrip}<h2 data-id="${kategorie.id}" style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2></div>`
+   ? `<div class="colhead">${isBibKategorie(kategorie) ? `<span class="colspine">${ICON_BOOKS}</span>` : ''}${columnGrip}<h2 data-id="${kategorie.id}" style="--c:${bereich.color}">${katLabelHtml(kategorie)}</h2>${kategorie.geteilt ? herzenHtml(kategorie) : ''}</div>`
    : '';
   const content = cardColumnHtml(bereich, kategorie);
   return `<section class="col${kategorie.inbox ? ' colsammlung' : ''}${isBibKategorie(kategorie) ? ' colbib' : ''}" data-area="${kategorie.id}" aria-label="${esc(kategorie.name)}">${columnHead}<div class="colkarten">${content}</div></section>`;

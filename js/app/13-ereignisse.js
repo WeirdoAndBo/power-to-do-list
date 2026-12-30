@@ -520,6 +520,7 @@ document.addEventListener('click', event => {
   case 'about': closeKatMenu(); aboutDialog(); break;
   case 'kurzbefehle': closeKatMenu(); kurzbefehleDialog(); break;
   case 'theme': closeKatMenu(); themeDialog(); break;
+  case 'geteilt': geteiltDialog(button.dataset.teil); break;
   case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
   case 'anim': toggleAnim(button); break;

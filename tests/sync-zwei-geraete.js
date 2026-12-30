@@ -2,7 +2,7 @@
 // Braucht keine echten Zugangsdaten und keinen Server, aber Node.js und Playwright:
 //   npm i -g playwright && npx playwright install chromium   (einmalig)
 //   node tests/sync-zwei-geraete.js .                         (im Projektordner)
-//   node tests/sync-zwei-geraete.js . 16                      (nur ein Teil: 1 = Nr. 1 bis 15, sonst 16 bis 22)
+//   node tests/sync-zwei-geraete.js . 16                      (nur ein Teil: 1 = Nr. 1 bis 15, sonst 16 bis 23)
 // Zwei getrennte Browser spielen „Handy“ und „Laptop“. GitHub wird im Test nachgebaut (ghHandler),
 // die App wird unter https://app.test direkt aus dem Projektordner ausgeliefert.
 // Für den Alltag reicht tests/test.html. Diesen Test lohnt es sich laufen zu lassen, wenn sich am Abgleich etwas ändert.
@@ -585,9 +585,9 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   // Karte mit To-Dos in eine Kategorie legen; ids vorgeben, damit der Test sie wiederfindet
   const lege = (d, ort, ids, extra = {}) => d.page.evaluate(([ort, ids, extra]) => {
    const [cat, area] = ort;
-   const neu = (id, more) => { state.tasks[id] = { id, t: id, needs: [], soft: [], done: false, doneAt: null, goal: false, cat: null, prio: 0, created: 1, ...more, ...(more.today ? { todayDay: todayKey() } : {}) }; };
+   const neu = (titel, more) => { const id = titel.replace(/ /g, '-'); state.tasks[id] = { id, t: titel, needs: [], soft: [], done: false, doneAt: null, goal: false, cat: null, prio: 0, created: 1, ...more, ...(more.today ? { todayDay: todayKey() } : {}) }; };
    neu('k-' + ids[0], { kind: 'card', t: '', cat, area });
-   ids.forEach(id => neu(id, { in: 'k-' + ids[0], ...extra }));
+   ids.forEach(id => neu(id, { in: 'k-' + ids[0].replace(/ /g, '-'), ...extra }));
    save(); render();
   }, [ort, ids, extra]);
   // Ein To-Do nach seinem Titel ändern
@@ -662,6 +662,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
 
   // Herausziehen: bei der eigenen Person bleibt es, auf allen Geräten
   await aendere(A1, 'Neu dazu', "state.tasks[task.in].cat = 'arbeit'; state.tasks[task.in].area = 'daily'");
+  await A1.page.click('#modal [data-v="mir"]');
   await runde();
   check((await titles(A1.page)).includes('Neu dazu') && (await titles(A2.page)).includes('Neu dazu'), 'Herausgezogenes bleibt auf beiden eigenen Geräten');
   check(!(await titles(B1.page)).includes('Neu dazu') && !(await titles(B2.page)).includes('Neu dazu'), 'bei der anderen Person ist es weg');
@@ -728,6 +729,142 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   await runde(1);
   check(gh.puts === puts, 'am Ende Ruhe: kein weiterer Upload');
   for (const d of alle) await d.context.close();
+ }
+
+ if (dran(23)) {
+  console.log('23. Geteilte Kategorie: alles über die Oberfläche');
+  gh.file = null; gh.verlauf = [];
+  Object.keys(dateien).forEach(name => { delete dateien[name]; });
+  const A = await device(browser, 'A'), B = await device(browser, 'B');
+  await B.page.setViewportSize({ width: 1280, height: 860 });
+  // BILDER=ordner legt Bildschirmfotos ab
+  const bild = async (d, name) => { if (process.env.BILDER) { await sleep(350); await d.page.screenshot({ path: path.join(process.env.BILDER, name + '.png') }); } };
+  const knopf = async (d, v) => { await d.page.waitForSelector(`#modal [data-v^="${v}"]`, { timeout: 8000 }); await sleep(100); await d.page.click(`#modal [data-v^="${v}"]`); };
+  const text = d => d.page.innerText('#modal');
+  const alle = async d => (await saved(d.page)).cats.flatMap(b => b.subs);
+  A.page.setDefaultTimeout(8000); B.page.setDefaultTimeout(8000);
+  const geteilt = async d => (await alle(d)).find(k => k.geteilt);
+  const lauf = async (...geraete) => { for (const d of geraete) await d.page.evaluate(() => PowerTeilen.run()); };
+  const bearbeite = async (d, name) => {  // öffnet die Einstellungen einer Kategorie
+   await d.page.evaluate(name => { const b = state.cats.find(b => b.subs.some(k => k.name === name)); kategorieActions(b.id, b.subs.find(k => k.name === name).id); }, name);
+   await sleep(200);
+  };
+  await A.page.evaluate(() => { const k = state.cats[0].subs[2]; k.name = 'Einkauf'; ['Milch', 'Brot', 'Käse'].forEach(t => createTask(t, { cat: state.cats[0].id, area: k.id })); save(); state.openCat = state.cats[0].id; render(); });
+  const verbinde = async (d, name, token, pass = 'zusammen sicher', erste = false) => {
+   await openSync(d.page);
+   await knopf(d, 'teilen:');
+   await d.page.waitForSelector('#modal [name=pass]');
+   for (const [feld, wert] of Object.entries({ name, repo: GEMEINSAM, token, pass })) await d.page.fill(`#modal [name=${feld}]`, wert);
+   await bild(d, 'verbinden-' + name);
+   await d.page.click('#modal [data-v="ok"]');
+   if (erste) { await d.page.waitForSelector('#modal [name=pass2]'); await d.page.fill('#modal [name=pass2]', pass); await d.page.click('#modal [data-v="ok"]'); }
+  };
+  await openSync(A.page); await bild(A, 'synchronisation'); await A.page.click('#modal .mclose');
+  await verbinde(A, 'Bo', TOKEN, undefined, true);
+  await A.page.waitForSelector('#tl-ich');
+  check(/Noch niemand dazugekommen/.test(await text(A)), 'Bo ist verbunden, es ist noch niemand dazugekommen');
+  await A.page.click('#modal [data-v="ok"]'); await sleep(100);
+  await verbinde(B, 'Kim', TOKEN_KIM, 'das ist falsch');
+  await B.page.waitForSelector('#modal .syncerr');
+  check(/passt nicht/.test(await text(B)) && await B.page.inputValue('#modal [name=repo]') === GEMEINSAM, 'falsches Passwort: Hinweis, Eingaben bleiben stehen');
+  await B.page.fill('#modal [name=pass]', 'zusammen sicher'); await B.page.click('#modal [data-v="ok"]');
+  await B.page.waitForSelector('#tl-ich');
+  check(/^Bo/.test((await text(B)).trim()), 'Kim sieht, dass Bo dabei ist');
+  await B.page.click('#modal [data-v="ok"]');
+  await lauf(A);
+
+  await bearbeite(A, 'Einkauf');
+  const wahl = await A.page.$$eval('#k-mit option', els => els.map(e => e.textContent));
+  check(wahl.includes('Kim'), '„Teilen mit“ bietet Kim an: ' + wahl.join(', '));
+  await A.page.selectOption('#k-mit', { label: 'Kim' });
+  await bild(A, 'teilen-mit');
+  await A.page.click('#modal [data-v="ok"]');
+  await A.page.waitForSelector('#modal.ask'); await bild(A, 'teilen-frage');
+  await A.page.click('#modal [data-v="ok"]');
+  await A.page.waitForSelector('.herzen'); await sleep(800);
+  if (process.env.BILDER) { await A.page.evaluate(() => goToColumn(2)); await sleep(700); }
+  await bild(A, 'herzen-handy');
+  await openSync(B.page); await knopf(B, 'teilen:'); await knopf(B, 'nimm:');
+  check(/aufnehmen/.test(await text(B)), 'Kim nimmt das Angebot an');
+  await B.page.click('#modal .rhrow:last-child');
+  await B.page.waitForSelector('.herzen'); await sleep(800);
+  check((await titles(B.page)).filter(t => ['Milch', 'Brot', 'Käse'].includes(t)).length === 3, 'Kim sieht die To-Dos');
+  await bild(B, 'herzen-desktop');
+  await B.page.click('.herzen');
+  check(/Geteilt mit Bo/.test(await text(B)), 'Antippen der Herzen zeigt, mit wem geteilt ist');
+  await bild(B, 'herzen-popup');
+  await B.page.click('#modal [data-v=""]');
+
+  // Herausziehen: drei Antworten
+  const raus = (d, titel) => d.page.evaluate(async titel => {
+   const t = Object.values(state.tasks).find(t => t.t === titel && t.kind !== 'card'), b = state.cats[0];
+   await moveToPlace(t.id, { cat: b.id, area: b.subs[1].id }); save(); render();
+  }, titel);
+  const wo = (d, titel) => d.page.evaluate(titel => { const w = PowerStore.places(state); return Object.values(state.tasks).filter(t => t.t === titel && t.kind !== 'card').map(t => w['tasks:' + t.id] ? 'geteilt' : 'privat').sort().join('+'); }, titel);
+  await raus(A, 'Milch'); await A.page.waitForSelector('#modal.ask');
+  await bild(A, 'herausziehen');
+  await A.page.click('#modal [data-v=""]'); await sleep(200);
+  check(await wo(A, 'Milch') === 'geteilt', '„Abbrechen“ legt es zurück');
+  await raus(A, 'Milch'); await knopf(A, 'beide'); await sleep(200);
+  check(await wo(A, 'Milch') === 'geteilt+privat', '„Dort lassen und bei mir kopieren“');
+  await raus(A, 'Brot'); await knopf(A, 'mir'); await sleep(200);
+  check(await wo(A, 'Brot') === 'privat', '„Nur noch bei mir“');
+  await lauf(A, B);
+  check((await titles(B.page)).join() === (await titles(B.page)).filter(t => t !== 'Brot').join() && await wo(B, 'Milch') === 'geteilt' && await wo(B, 'Käse') === 'geteilt', 'bei Kim fehlt nur Brot');
+  await A.page.evaluate(() => { undoSnapshot = null; });
+  // Früheren Stand zurückholen: Umbenanntes gilt nicht als verschwunden
+  check(await A.page.evaluate(() => { const old = JSON.parse(JSON.stringify(state)), t = Object.values(old.tasks).find(t => t.t === 'Käse'); const id = 'alt1'; const neu = 't' + PowerStore.fingerprint(id + '|'); state.tasks[neu] = { ...t, id: neu }; old.tasks[id] = { ...t, id }; const fehlt = fehlendes(old).length; delete state.tasks[neu]; return fehlt; }) === 0, 'To-Dos mit neuer ID gelten nicht als gelöscht');
+
+  // Fremde Kennungen mit HTML kommen nicht in die Liste
+  const boese = await A.page.evaluate(async ([repo, token]) => {
+   const v = state.verbindungen[0], teil = PowerTeilen.freigaben()[0].teil, K = PowerSync.kern;
+   const cfg = { ...v, repo, token, file: `geteilt-${teil}.json` }, datei = await K.getFile(cfg), doc = await K.unseal(datei.text, v.key);
+   const id = 'x"><img src=x onerror=alert(1)>';
+   doc.recs['tasks:' + id] = { t: Date.now(), v: { id, t: 'Böse', in: 'k', needs: [], soft: [] } };
+   await K.putFile(cfg, await K.seal(doc, cfg), datei.sha);
+   await PowerTeilen.run();
+   return Object.values(state.tasks).some(t => t.t === 'Böse');
+  }, [GEMEINSAM, TOKEN]);
+  check(!boese, 'Einträge mit ungültiger Kennung werden nicht übernommen');
+
+  // Name ändern
+  await openSync(A.page); await knopf(A, 'teilen:'); await A.page.waitForSelector('#tl-ich');
+  await bild(A, 'person');
+  await A.page.fill('#tl-ich', 'Bo B.'); await A.page.click('#modal [data-v="ok"]'); await sleep(600);
+  await lauf(B);
+  check(await B.page.evaluate(() => PowerTeilen.personen(state.verbindungen[0])[0]) === 'Bo B.', 'neuer Name kommt bei Kim an');
+
+  // Notbremse über die Herzen
+  await A.page.evaluate(() => { const b = state.cats.find(b => b.subs.some(k => k.geteilt)), k = b.subs.find(k => k.geteilt); for (let i = 0; i < 8; i++) createTask('Viel ' + i, { cat: b.id, area: k.id }); save(); render(); });
+  await lauf(A, B);
+  await B.page.evaluate(() => { const w = PowerStore.places(state); Object.keys(state.tasks).forEach(id => { if (w['tasks:' + id]) delete state.tasks[id]; }); save(); render(); });
+  await lauf(B); await B.page.waitForSelector('.herzen.stopp');
+  await B.page.click('.herzen'); await bild(B, 'notbremse');
+  await knopf(B, 'keep:'); await sleep(900);
+  check(await wo(B, 'Viel 7') === 'geteilt' && !(await B.page.$('.herzen.stopp')), 'Notbremse: „Alles behalten“ über die Herzen');
+
+  // Löschen: nur bei mir, wieder aufnehmen, für beide
+  await bearbeite(B, 'Einkauf'); await B.page.click('#modal .acc[data-sec=del] .acch'); await sleep(200); await bild(B, 'loeschen');
+  await B.page.click('#modal [data-ov=delall]'); await sleep(300);
+  await lauf(B, A);
+  check(!(await geteilt(B)) && await wo(A, 'Viel 7') === 'geteilt', '„Nur bei mir löschen“ lässt bei Bo alles stehen');
+  await openSync(B.page); await knopf(B, 'teilen:'); await knopf(B, 'nimm:'); await sleep(200); await B.page.click('#modal .rhrow:last-child'); await sleep(900);
+  check(await wo(B, 'Viel 7') === 'geteilt', 'Kim kann sie wieder aufnehmen');
+  gh.offline = true;
+  await bearbeite(A, 'Einkauf'); await A.page.click('#modal .acc[data-sec=del] .acch'); await A.page.click('#modal [data-ov=delboth]'); await sleep(700);
+  check(!!(await geteilt(A)), 'offline: „Für beide löschen“ löscht nichts');
+  gh.offline = false;
+  await lauf(A);
+  await bearbeite(A, 'Einkauf'); await A.page.click('#modal .acc[data-sec=del] .acch'); await A.page.click('#modal [data-ov=delboth]'); await sleep(900);
+  check(!(await alle(A)).some(k => k.name === 'Einkauf'), '„Für beide löschen“: bei Bo weg');
+  await lauf(B); await B.page.waitForSelector('#modal.ask'); await bild(B, 'fremd-geloescht');
+  check((await titles(B.page)).includes('Viel 7'), 'bei Kim erst nach einer Rückfrage');
+  await B.page.click('#modal [data-v="weg"]'); await sleep(300);
+  check(!(await alle(B)).some(k => k.name === 'Einkauf'), 'nach dem Ja auch bei Kim weg');
+  // Verbindung trennen
+  await openSync(A.page); await knopf(A, 'teilen:'); await A.page.waitForSelector('#tl-ich'); await knopf(A, 'weg'); await A.page.waitForSelector('#modal.ask'); await knopf(A, 'weg'); await sleep(200);
+  check(!(await saved(A.page)).verbindungen, 'Verbindung getrennt, Token und Passwort sind aus der Liste');
+  await A.context.close(); await B.context.close();
  }
 
  await browser.close();

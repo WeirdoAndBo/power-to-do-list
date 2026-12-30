@@ -421,7 +421,9 @@ window.PowerSync = (() => {
    ${field('token', 'Schlüssel (Token) von GitHub', prefill.token, 'password', ' placeholder="github_pat_…"')}
    ${field('pass', 'Passwort für die Verschlüsselung', prefill.pass, 'password')}
    <p class="synchint">Auf jedem Gerät dasselbe Passwort. Niemand kann es wiederherstellen, schreib es dir gut auf.</p>
+   ${hooks.teilenHtml()}
    <div class="btns">${hooks.buttonHtml('help', 'So richtest du das ein', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
+  if (hooks.teilenWahl(r.v)) return;
   if (r.v === 'help') { await helpDialog(); return openSettings(r.vals); }
   if (r.v !== 'ok') return;
   const vals = { repo: r.vals.repo || '', token: r.vals.token || '', pass: r.vals.pass || '' };
@@ -448,7 +450,9 @@ window.PowerSync = (() => {
    ${field('token', 'Neuer Schlüssel (nur nötig, wenn der alte abgelaufen ist)', '', 'password', ' placeholder="github_pat_…"')}
    ${hasBackup ? `<p class="synchint">Die Liste, die vor dem Verbinden auf diesem Gerät war, ist noch aufgehoben.</p>
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('oldbackup', 'Alte Liste als Datei speichern')}</div>` : ''}
+   ${hooks.teilenHtml()}
    <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', loss ? '' : 'pri')}</div>`);
+  if (hooks.teilenWahl(r.v)) return;
   if (r.v === 'keep' || r.v === 'drop') {
    hooks.toast('Gleiche ab …');
    if (running) await running; // sonst hängt sich die Entscheidung an einen Abgleich, der sie nicht kennt
@@ -500,7 +504,8 @@ window.PowerSync = (() => {
  }
 
  /* ---------- Start ---------- */
- // hooks: { getState, applyState(neueListe), isBusy, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format }
+ // hooks: { getState, applyState(neueListe), isBusy, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format,
+ //          teilenHtml(), teilenWahl(Knopf) = Abschnitt „Mit anderen teilen“ (js/app/21-teilen.js) }
  function init(appHooks) {
   hooks = appHooks;
   renderStatus();

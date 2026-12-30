@@ -347,6 +347,7 @@
 .scrow .field{flex-basis:100%;min-height:40px;font-size:14px}
 /* Früheren Stand zurückholen (js/app/20-rueckholen.js): je Tag eine große Zeile, danach das Fehlende zum Ankreuzen */
 .box h3{margin:22px 0 8px;font-size:16px}
+.linksbtn.btns{justify-content:flex-start;margin-top:10px}
 .rhlist{display:flex;flex-direction:column;gap:8px}
 .rhrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;border-radius:14px;background:var(--soft);text-align:left;color:var(--ink)}
 .rhrow>span{flex:1;min-width:0}
