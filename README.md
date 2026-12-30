@@ -361,6 +361,8 @@ Wichtig für iPhone/iPad: Safari kann lokale Daten nach längerer Nichtnutzung l
 
 Ist die Synchronisation eingerichtet, gilt eine geladene Sicherung als neue Liste und kommt so auch auf die anderen Geräte.
 
+**Gelöschtes zurückholen:** Menü ⋯ → „Datensicherung“ → „Früheren Stand zurückholen“. Mit Synchronisation stehen dort die früheren Tage aus dem Daten-Repo. Ohne sie hebt die App auf dem Gerät eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.
+
 ### Synchronisation zwischen Geräten
 Ab 1.0.58-d kann die App deine Liste zwischen Handy, Laptop usw. abgleichen. Das ist freiwillig. Ohne Einrichtung bleibt alles wie bisher nur auf dem Gerät.
 

@@ -151,10 +151,10 @@ window.PowerSync = (() => {
   throw error;
  }
  const contentsPath = cfg => `/repos/${cfg.repo}/contents/${FILE_PATH}`;
- // Holt die Datei aus dem Repo: { text, sha } oder null, wenn es sie noch nicht gibt
- async function getFile(cfg) {
+ // Holt die Datei aus dem Repo: { text, sha } oder null, wenn es sie noch nicht gibt. ref = früherer Stand (Commit)
+ async function getFile(cfg, ref = '') {
   let info;
-  try { info = await gh(cfg, contentsPath(cfg)); } catch (e) {
+  try { info = await gh(cfg, contentsPath(cfg) + (ref ? '?ref=' + encodeURIComponent(ref) : '')); } catch (e) {
    if (e.code === 'nichtda') return null;
    throw e;
   }
@@ -267,6 +267,27 @@ window.PowerSync = (() => {
   clearTimeout(timer);
   timer = setTimeout(() => run(), ms);
  }
+
+ /* ---------- Frühere Stände ----------
+   Jeder Abgleich, der etwas geändert hat, ist ein Commit im Repo. Hier wird nur gelesen. Die Anzeige und das Zurückholen
+   stehen in js/app/20-rueckholen.js. Ein Stand ist { sha, when }. */
+ async function commits(query) {
+  const list = await gh(config, `/repos/${config.repo}/commits?path=${FILE_PATH}&${query}`);
+  return list.map(c => ({ sha: c.sha, when: new Date(c.commit.committer.date) }));
+ }
+ const history = {
+  // Der letzte Stand bis zu diesem Zeitpunkt oder null
+  async lastBefore(date) { return (await commits(`until=${date.toISOString()}&per_page=1`))[0] || null; },
+  // Die Stände in einem Zeitraum, neueste zuerst (höchstens 100)
+  between: (from, to) => commits(`since=${from.toISOString()}&until=${to.toISOString()}&per_page=100`),
+  // Die Liste, wie sie in diesem Stand war
+  async read(sha) {
+   const file = await getFile(config, sha);
+   if (!file) throw codeError('nichtda');
+   const doc = await unseal(file.text, config.key);
+   return PowerStore.join(Object.fromEntries(Object.entries(doc.recs).map(([key, rec]) => [key, rec.v])));
+  }
+ };
 
  /* ---------- Fehlertexte und Statusanzeige ---------- */
  function explain(error) {
@@ -497,7 +518,7 @@ window.PowerSync = (() => {
  }, SYNC_EVERY_MS);
 
  return {
-  init, openSettings, run,
+  init, openSettings, run, history, explain,
   get status() { return { ...status, connected: connected(), lastSync: config && config.lastSync } },
   // Nur für Tests
   _test: { deriveKey, seal, unseal, setFetch(fn, base) { fetchFn = fn; if (base) apiBase = base; }, FILE_PATH }

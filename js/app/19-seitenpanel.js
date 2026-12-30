@@ -18,7 +18,8 @@
    Zum Ausbauen: diese Datei, css/seitenpanel.css, ihre Einträge in index.html und sw.js,
    tests/faelle/seitenpanel-desktop.js und alles mit „seite“ in 07 (startBereichRename, startKategorieRename, startRename, startHeadEdit, showPlusLines), 11 (itemOverlay, kategorieActions, bereichActions), 13 (Escape), 15 (ANL_SET_DESK),
    18 (auch „kat“ und „ber“) und
-   tests/test.html (SEITE_KEY) entfernen. Dann ist überall wieder das Notizpanel unten. */
+   tests/test.html (SEITE_KEY) entfernen. „Früheren Stand zurückholen“ (20) nutzt aus css/seitenpanel.css --seite, .rhseite
+   und #modal.seitlich, die müssten bleiben. Dann ist überall wieder das Notizpanel unten. */
 // 'aus' in diesem Schlüssel = am Desktop das Notizpanel unten (für die Tests, die es dort prüfen)
 const SEITE_KEY = 'powerliste-seitenpanel';
 let seite = null;            // { id, form, close, handlers, base, key } solange das Seitenpanel offen ist

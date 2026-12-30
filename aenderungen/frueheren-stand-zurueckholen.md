@@ -1,0 +1,2 @@
+stufe: neu
+- **Früheren Stand zurückholen, ab {version}**: Unter Menü ⋯ → Datensicherung holst du Gelöschtes direkt in der App zurück. Du tippst auf einen Tag, siehst, was seitdem fehlt, und kreuzt an, was zurück soll. Alles andere in deiner Liste bleibt, wie es ist. Die Tage kommen aus deinem Daten-Repo, dafür brauchst du die Synchronisation. Außerdem hebt die App auf dem Gerät eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.

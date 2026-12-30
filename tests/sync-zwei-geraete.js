@@ -16,7 +16,8 @@ const TOKEN = 'github_pat_TEST';
 const OWNER = 'bo', REPO = 'todo-daten';
 
 // ---- nachgebautes GitHub ----
-const gh = { offline: false, file: null, calls: [], failNextPut: 0, tokenValid: true, private: true, puts: 0 };
+const gh = { offline: false, file: null, calls: [], failNextPut: 0, tokenValid: true, private: true, puts: 0, verlauf: [], jetzt: null };
+// verlauf = frühere Stände (neueste zuerst): { sha, when, content }. jetzt = Zeitpunkt der nächsten Commits, null = echte Zeit
 function ghHandler(route) {
  const req = route.request();
  const url = new URL(req.url());
@@ -29,8 +30,18 @@ function ghHandler(route) {
  const p = url.pathname;
  if (p === '/user') return json(200, { login: OWNER });
  if (p === `/repos/${OWNER}/${REPO}`) return json(200, { private: gh.private, permissions: { push: true } });
+ if (p === `/repos/${OWNER}/${REPO}/commits`) {
+  const q = url.searchParams, zeit = name => q.get(name) ? Date.parse(q.get(name)) : null;
+  const treffer = gh.verlauf.filter(c => (zeit('until') === null || +c.when <= zeit('until')) && (zeit('since') === null || +c.when >= zeit('since')));
+  return json(200, treffer.slice(0, +q.get('per_page') || 30).map(c => ({ sha: c.sha, commit: { committer: { date: c.when.toISOString() } } })));
+ }
  if (p === `/repos/${OWNER}/${REPO}/contents/power-liste.json`) {
   if (method === 'GET') {
+   const ref = url.searchParams.get('ref');
+   if (ref) {
+    const alt = gh.verlauf.find(c => c.sha === ref);
+    return alt ? json(200, { sha: alt.sha, encoding: 'base64', content: alt.content }) : json(404, { message: 'Not Found' });
+   }
    if (!gh.file) return json(404, { message: 'Not Found' });
    return json(200, { sha: gh.file.sha, encoding: 'base64', content: gh.file.content.replace(/(.{60})/g, '$1\n') });
   }
@@ -41,6 +52,7 @@ function ghHandler(route) {
    if (!gh.file && body.sha) return json(422, { message: 'sha wasn\'t supplied' });
    gh.puts++;
    gh.file = { content: body.content, sha: crypto.createHash('sha1').update(body.content).digest('hex') };
+   gh.verlauf.unshift({ sha: crypto.createHash('sha1').update('commit' + gh.puts + body.content).digest('hex'), when: gh.jetzt || new Date(), content: body.content });
    return json(gh.file ? 200 : 201, { content: { sha: gh.file.sha } });
   }
  }
@@ -459,6 +471,85 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   puts = gh.puts;
   await beideGleichen(X, Y);
   check(gh.puts === puts, 'danach Ruhe: kein weiterer Upload');
+  await X.context.close(); await Y.context.close();
+ }
+
+ if (dran(21)) {
+  console.log('21. Früheren Stand zurückholen');
+  gh.verlauf = [];
+  const tag = (zurueck, stunde) => { const d = new Date(); d.setDate(d.getDate() - zurueck); d.setHours(stunde, 0, 0, 0); return d; };
+  const oeffnen = async page => {
+   await page.click('[data-act="menu"] >> visible=true');
+   await page.click('.ctxmenu [data-act="backup"]');
+   await page.click('#modal [data-v="frueher"]');
+   await page.waitForFunction(() => { const s = document.querySelector('#rhstatus'); return !s || !s.textContent; });
+   await sleep(500);
+  };
+  gh.jetzt = tag(5, 12);
+  const [X, Y] = await paar();
+  // Vor drei Tagen: ein neues To-Do, danach verschwindet fast alles (gewollt, damit es im Repo ankommt)
+  gh.jetzt = tag(3, 9);
+  await addTask(X.page, 'Später dazu'); await syncNow(X.page); await syncNow(Y.page);
+  gh.jetzt = tag(3, 20);
+  await X.page.evaluate(alle => { const weg = Object.values(state.tasks).filter(t => alle.includes(t.t)); weg.forEach(t => deleteTask(t.id)); save(); render(); }, ALLE);
+  await syncNow(X.page);
+  if (await X.page.evaluate(() => PowerSync.status.state) === 'fehler') await X.page.evaluate(() => PowerSync.run('drop'));
+  await sleep(300);
+  await Y.page.evaluate(() => PowerSync.run('drop')); await sleep(300);
+  check(!(await titles(X.page)).includes(ALLE[0]) && !(await titles(Y.page)).includes(ALLE[0]), 'Ausgangslage: auf beiden Geräten gelöscht');
+  gh.jetzt = null;
+  await addTask(X.page, 'Von heute'); await syncNow(X.page);
+
+  let puts = gh.puts;
+  await oeffnen(X.page);
+  let zeilen = await X.page.$$eval('#rhtage .rhrow', els => els.map(e => e.innerText));
+  check(zeilen.length === 3 && /^Heute/.test(zeilen[0]), 'je Tag mit Änderung eine Zeile, Tage ohne Änderung fehlen: ' + zeilen.length);
+  check(/viele To-Dos verschwunden/.test(zeilen[2]) && !/viele/.test(zeilen[0] + zeilen[1]), 'der Tag vor dem Verlust ist markiert');
+  const kopien = await X.page.$$eval('.rhrow[data-v^="k"]', els => els.map(e => e.innerText));
+  check(kopien.length === 1 && kopien[0].includes(String(ALLE.length)), 'Kopie vor der großen Löschung liegt auf dem Gerät');
+  // Anderer Zeitpunkt am Tag des Verlusts: morgens war noch alles da
+  await X.page.click('#rhtage .rhrow:nth-child(2)'); await sleep(400);
+  await X.page.click('#modal [data-v="zeiten"]'); await sleep(400);
+  const zeiten = await X.page.$$eval('#modal .rhrow', els => els.map(e => e.innerText));
+  check(zeiten.length >= 2 && /^20:00/.test(zeiten[0]) && /^09:00/.test(zeiten.at(-1)), 'Uhrzeiten des Tages, neueste oben: ' + zeiten.length);
+  await X.page.click('#modal .rhrow:last-child'); await sleep(500);
+  const fehlt = await X.page.$$eval('#rhoffen .rhrow', els => els.length);
+  check(fehlt === ALLE.length, 'genau das Verschwundene wird angeboten: ' + fehlt);
+  check(await X.page.$eval('#modal [data-v="holen"]', b => b.disabled), 'ohne Auswahl ist der Knopf aus');
+  check(gh.puts === puts, 'bis hierher nichts ins Repo geschrieben');
+  // Nur eines zurückholen
+  await X.page.click('#rhoffen .rhrow:first-child');
+  const einer = await X.page.$eval('#rhoffen .rhrow:first-child span', e => e.firstChild.textContent);
+  await X.page.click('#modal [data-v="holen"]'); await sleep(300);
+  let t = await titles(X.page);
+  check(t.includes(einer) && ALLE.filter(x => t.includes(x)).length === 1 && t.includes('Von heute') && t.includes('Später dazu'), 'nur das Gewählte ist zurück, der Rest unverändert');
+  await syncNow(X.page); await syncNow(Y.page);
+  check((await titles(Y.page)).includes(einer), 'kommt auch auf das andere Gerät');
+  // Alles aus der Kopie auf dem Gerät
+  await oeffnen(X.page);
+  await X.page.click('.rhrow[data-v^="k"]'); await sleep(400);
+  await X.page.click('#rhalle');
+  await X.page.click('#modal [data-v="holen"]'); await sleep(300);
+  await beideGleichen(X, Y);
+  await pruefeAlle(X, Y, 'aus der Kopie');
+  puts = gh.puts; await beideGleichen(X, Y);
+  check(gh.puts === puts, 'danach Ruhe: kein weiterer Upload');
+  // Ganze Liste ersetzen und rückgängig machen
+  const vorher = await titles(X.page);
+  await oeffnen(X.page);
+  await X.page.click('#rhtage .rhrow:last-child'); await sleep(400);
+  await X.page.click('.rhfold:last-of-type > summary');
+  await X.page.click('#modal [data-v="ganz"]'); await sleep(200);
+  await X.page.click('#modal [data-v="ok"]'); await sleep(300);
+  t = await titles(X.page);
+  check(await hatAlle(X.page) && !t.includes('Von heute') && !t.includes('Später dazu'), 'ganze Liste ist wie vor fünf Tagen');
+  await X.page.click('#undo'); await sleep(300);
+  check(JSON.stringify(await titles(X.page)) === JSON.stringify(vorher), '„Rückgängig“ bringt die Liste von eben zurück');
+  // Offline: verständlicher Hinweis, nichts geht kaputt
+  gh.offline = true;
+  await X.page.click('[data-act="menu"] >> visible=true'); await X.page.click('.ctxmenu [data-act="backup"]'); await X.page.click('#modal [data-v="frueher"]'); await sleep(500);
+  check(/nicht erreichbar|Offline/.test(await X.page.innerText('#rhstatus')), 'offline: Hinweis statt Tage');
+  gh.offline = false;
   await X.context.close(); await Y.context.close();
  }
 

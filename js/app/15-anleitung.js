@@ -634,6 +634,9 @@ function anleitungHtml() {
  anlQ('Wie sichere ich meine Liste?', anlSteps('Menü ⋯ oben rechts → Datensicherung.', '„Sicherung speichern“: Die Liste wird als Datei gespeichert.', 'Zum Wiederherstellen (auch auf einem anderen Gerät) dort „Sicherung laden“ und die Datei wählen.')
   + '<p>Mach das ab und zu, denn ohne Synchronisation liegt die Liste nur in diesem Browser.</p>'),
 
+ anlQ('Wie hole ich etwas Gelöschtes zurück?', anlSteps('Menü ⋯ oben rechts → Datensicherung → „Früheren Stand zurückholen“.', 'Einen Tag antippen, an dem noch alles da war.', 'Ankreuzen, was zurück soll, und „Zurückholen“ tippen. Alles andere in deiner Liste bleibt, wie es ist.')
+  + '<p>Die Tage kommen aus deinem Repo, also nur mit Synchronisation. Ohne sie hebt die App auf dem Gerät eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.</p>'),
+
  anlQ('Wie nutze ich die Liste auf mehreren Geräten?', anlSteps('Menü ⋯ oben rechts → Synchronisation.', 'Der Anleitung dort folgen. Die Liste wird verschlüsselt über ein privates GitHub-Repository abgeglichen.', 'Auf dem zweiten Gerät genauso einrichten.')
   + '<p>Die Wolke oben zeigt, ob alles abgeglichen ist. Die Synchronisation ist freiwillig.</p>'),
 
