@@ -19,8 +19,8 @@
    task.repAuto = Tag, an dem es zuletzt von selbst in den Tagesplan kam. Das passiert einmal pro fälligem Tag;
                   wer es an dem Tag wieder herausnimmt, bekommt es erst am nächsten fälligen Tag wieder.
                   Ist „Übertragen“ an (carryOver) und war die App am fälligen Tag zu oder wartete es da noch, kommt es
-                  stattdessen beim nächsten Mal auf heute (missed in applyRepeats). Fehlt das Feld (neu eingestellt),
-                  zählt gestern: Was vor dem Einstellen fällig gewesen wäre, wird nicht nachgeholt.
+                  stattdessen beim nächsten Mal auf heute (missed in applyRepeats), solange seitdem nicht
+                  geleert wurde. Fehlt das Feld (neu eingestellt), zählt gestern: Was vor dem Einstellen fällig gewesen wäre, wird nicht nachgeholt.
    Beides erledigt applyRepeats() beim Öffnen, beim Zurückkehren zur App und nach dem Einstellen.
    Abhaken (toggleDone) nimmt ein wiederholtes To-Do nicht aus seiner Kette: Am nächsten fälligen Tag wartet, was
    danach kommt, wieder darauf. Bis dahin ist es nur im Tagesplan abgehakt („Heute geschafft“). In der Übersicht steht
@@ -267,6 +267,8 @@ function applyRepeats() {
  const today = todayKey();
  // Abschnittssets zuerst: Wiederholtes, das sich einen Abschnitt gemerkt hat, bekommt so heute gleich seinen Platz
  let changed = applyHeadSets();
+ const clearedAt = carryOver() ? carryClearMoment() : null;
+ const keptFrom = clearedAt ? firstDayKept(clearedAt) : '';
  [...allTasks(), ...allCards()].forEach(task => {
   if (task.rep === undefined) return;
   if (!validRep(task.rep)) { delete task.rep; changed = true; return; }
@@ -302,8 +304,9 @@ function applyRepeats() {
   // kommt nicht in den Tagesplan. Sobald alles davor erledigt ist, kommt es (noch am selben Tag) dazu.
   // Ebenso vor seinem Freischaltdatum.
   if (!isCard(task) && (repWaitsOnNormal(task) || isLocked(task))) return;
-  // Übertragen: Sein letzter fälliger Tag ging vorbei, ohne dass es in den Tagesplan kam. Dann steht es ab heute dort.
-  const missed = carryOver() && due && due < today && task.repAuto < due;
+  // Übertragen: Sein letzter fälliger Tag ging vorbei, ohne dass es in den Tagesplan kam. Dann steht es ab heute dort,
+  // außer seitdem wurde der Tagesplan geleert (dann wäre es dabei herausgeflogen).
+  const missed = carryOver() && due && due < today && due >= keptFrom && task.repAuto < due;
   if ((isRepDay(task, today) || (missed && !task.today)) && !task.done && task.repAuto !== today) {
    task.repAuto = today;
    if (isRepSkipped(task, today)) { changed = true; return; }
@@ -412,12 +415,6 @@ function carryClearMoment(now = Date.now()) {
  date.setHours(dayShiftHours(), 0, 0, 0);
  return date.getTime();
 }
-// Wiederholtes und Getimtes (sobald es für sein Datum eingeplant wurde) wird beim Übertragen auch am Ende des Zeitraums
-// nicht geleert: Es wandert weiter, bis es abgehakt, neu getimt oder herausgenommen wird. Wiederholtes trifft dabei
-// irgendwann auf seinen nächsten fälligen Tag und steht dann einfach für diesen da. Was damit in den Tagesplan
-// mitgekommen ist (todayBy: das davor in der Kette, die To-Dos einer Themenkarte), bleibt ebenso.
-const carriesOn = task => !!task && !task.done && (validRep(task.rep) || (hasDue(task) && task.dueAuto === task.due));
-const staysCarried = task => carryOver() && !task.done && (carriesOn(task) || carriesOn(getTask(task.todayBy)));
 // Ist seit der letzten Prüfung ein Zeitpunkt zum Leeren vorbeigekommen? Dann kommen alle To-Dos aus „Heute“,
 // deren Tag vorbei ist. Gibt true zurück, wenn dabei noch offene To-Dos in „Heute“ lagen.
 // Danach kommen wiederholte To-Dos, die heute dran sind, wieder (offen) in den Tagesplan (applyRepeats).
@@ -443,7 +440,7 @@ function clearIncomingPast(before) {
   const old = before.tasks[task.id];
   if (!task.today || (old && old.today && old.todayDay === task.todayDay)) return;
   const day = task.todayDay || '';
-  if ((day < keep && !staysCarried(task)) || (carryOver() && task.done && day < today)) { task.today = false; task.todayDay = null; }
+  if (day < keep || (carryOver() && task.done && day < today)) { task.today = false; task.todayDay = null; }
   else if (carryOver() && day < today) task.todayDay = today;
  });
 }
@@ -479,11 +476,10 @@ function clearPastDays() {
   return false;
  }
  const keep = firstDayKept(moment);
- // Erst alle sammeln, dann leeren: Ob etwas bleibt, kann von einem anderen To-Do abhängen (todayBy)
- const past = Object.values(state.tasks).filter(task => task.today && (task.todayDay || '') < keep && !staysCarried(task));
- const hadOpenToday = past.some(task => !isCard(task) && !task.done);
+ const past = task => task.today && (task.todayDay || '') < keep;
+ const hadOpenToday = allTasks().some(task => past(task) && !task.done);
  // auch der Planungsschalter am Kopf einer Karte
- past.forEach(task => { task.today = false; task.todayDay = null; });
+ Object.values(state.tasks).forEach(task => { if (past(task)) { task.today = false; task.todayDay = null; } });
  // Übertragen: Was danach noch von vergangenen Tagen übrig ist (in diesem Zeitraum), wandert auf heute
  if (carryOver()) {
   const today = todayKey(now);

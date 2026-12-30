@@ -1,5 +1,5 @@
 // Übertragen an: Getimtes wandert jeden Tag weiter, bis es abgehakt oder neu getimt wird, Wiederkehrendes bis zu seinem
-// nächsten fälligen Tag. Auch über das Ende des Zeitraums hinweg und wenn die App am fälligen Tag zu war.
+// nächsten fälligen Tag, auch wenn die App am fälligen Tag zu war. Beim Leeren (Ende des Zeitraums) fliegt alles heraus.
 // setup bekommt die Liste und day(n) = Tag in n Tagen; danach lädt die App neu, zuletzt geöffnet vor zwei Wochen.
 async function uebertragNachPause(setup) {
  await freshApp();
@@ -13,14 +13,24 @@ async function uebertragNachPause(setup) {
 }
 const weeklyOn = (day, from) => ({ days: [win.eval(`weekdayOfKey('${day}')`)], from, end: 'never' });
 
-test('Übertragen: Getimtes bleibt auch am Ende der Woche im Tagesplan, anderes wird geleert', async () => {
+test('Übertragen: Getimtes und Wiederkehrendes wandert auf heute, solange nicht geleert wird', async () => {
  const { tasks, day } = await uebertragNachPause((d, day) => {
+  d.planDays = '3';
   Object.assign(d.tasks.g8, { due: day(-8), dueAuto: day(-8), today: true, todayDay: day(-8) });
-  Object.assign(d.tasks.ex, { today: true, todayDay: day(-8) });
+  Object.assign(d.tasks.ex, { rep: { ...weeklyOn(day(-8), day(-8)), interval: 'week', step: 2 }, repAuto: day(-8), today: true, todayDay: day(-8) });
  });
- expect(tasks.g8.today && tasks.g8.todayDay === day(0), 'Getimtes wurde nicht auf heute übertragen: ' + tasks.g8.todayDay);
- expect(!tasks.ex.today, 'Ein normales To-Do wurde am Ende der Woche nicht geleert');
- expect($('#daylist .titem[data-id="g8"]'), 'Getimtes steht nicht im Tagesplan');
+ ['g8', 'ex'].forEach(id => expect(tasks[id].today && tasks[id].todayDay === day(0), id + ' wurde nicht auf heute übertragen: ' + tasks[id].todayDay));
+ await freshApp();
+});
+test('Übertragen: Am Ende der Woche wird alles geleert, auch Getimtes und Wiederkehrendes', async () => {
+ const { tasks } = await uebertragNachPause((d, day) => {
+  const rep = { ...weeklyOn(day(-8), day(-22)), interval: 'week', step: 2 };
+  Object.assign(d.tasks.g8, { due: day(-8), dueAuto: day(-8), today: true, todayDay: day(-8) });
+  Object.assign(d.tasks.ex, { rep, repAuto: day(-8), today: true, todayDay: day(-8) });
+  // am fälligen Tag war die App zu, seitdem wurde geleert
+  Object.assign(d.tasks.a, { rep: { ...rep }, repAuto: day(-22) });
+ });
+ ['g8', 'ex', 'a'].forEach(id => expect(!tasks[id].today, id + ' steht nach dem Leeren noch im Tagesplan'));
  await freshApp();
 });
 test('Übertragen: Neu getimt steht es nicht mehr heute, sondern erst am neuen Tag', async () => {
@@ -33,16 +43,9 @@ test('Übertragen: Neu getimt steht es nicht mehr heute, sondern erst am neuen T
  expect(!saved().tasks.g8.today, 'Neu getimt, steht aber weiter heute im Tagesplan');
  await freshApp();
 });
-test('Übertragen: Wiederkehrendes bleibt auch am Ende der Woche im Tagesplan', async () => {
- const { tasks, day } = await uebertragNachPause((d, day) => {
-  Object.assign(d.tasks.g8, { rep: { days: [win.eval(`weekdayOfKey('${day(-8)}')`)], from: day(-8), end: 'date', until: day(-8) },
-   repAuto: day(-8), today: true, todayDay: day(-8) });
- });
- expect(tasks.g8.today && tasks.g8.todayDay === day(0), 'Wiederkehrendes wurde nicht auf heute übertragen: ' + tasks.g8.todayDay);
- await freshApp();
-});
 test('Übertragen: War die App am fälligen Tag zu, steht Wiederkehrendes danach im Tagesplan', async () => {
  const { tasks, day } = await uebertragNachPause((d, day) => {
+  d.planDays = '3';
   // wöchentlich, zuletzt vor zwei Tagen fällig; davor vor neun Tagen abgehakt
   Object.assign(d.tasks.g8, { rep: weeklyOn(day(-2), '2000-01-01'), repAuto: day(-9), repDone: day(-9), done: true, doneAt: Date.now() - 9 * 864e5 });
  });
@@ -64,6 +67,7 @@ test('Ohne Übertragen: verpasstes Wiederkehrendes und Getimtes von letzter Woch
 });
 test('Übertragen: Neu eingestellte Wiederholung holt nichts von vor dem Einstellen nach', async () => {
  const { tasks } = await uebertragNachPause((d, day) => {
+  d.planDays = '3';
   d.tasks.g8.rep = { ...weeklyOn(day(-3), day(-3)), interval: 'week', step: 2 };
  });
  expect(!tasks.g8.today, 'Termin von vor dem Einstellen steht im Tagesplan');

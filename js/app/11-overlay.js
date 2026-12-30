@@ -1698,10 +1698,10 @@ function heuteSummaryText() {
   }[clear];
  }
  const carry = `Nicht Erledigtes wandert jeden Tag um ${time} auf den nächsten Tag.`;
- if (clear === 'weekly') return `${carry} Am ${weekday} um 23:59 Uhr wird der Rest geleert, außer Getimtes und Wiederkehrendes.`;
+ if (clear === 'weekly') return `${carry} Am ${weekday} um 23:59 Uhr wird alles Übrige geleert.`;
  if (clear === 'never') return `${carry} Geleert wird nie automatisch.`;
- if (plan === 'week') return `${carry} Geleert wird erst am Ende des Zeitraums: Montag um ${time}, nach dem Sonntag. Getimtes und Wiederkehrendes bleibt.`;
- if (plan === 'workweek') return `${carry} Geleert wird erst am Ende des Zeitraums: Samstag um ${time}, nach dem Freitag. Getimtes und Wiederkehrendes bleibt.`;
+ if (plan === 'week') return `${carry} Geleert wird erst am Ende des Zeitraums: Montag um ${time}, nach dem Sonntag.`;
+ if (plan === 'workweek') return `${carry} Geleert wird erst am Ende des Zeitraums: Samstag um ${time}, nach dem Freitag.`;
  if (plan === 'today') return `${carry} Erledigtes fliegt dabei heraus. Nicht Erledigtes bleibt, bis du es erledigst oder herausnimmst.`;
  return `${carry} Der Zeitraum rollt jeden Tag mit und hat kein Ende, darum wird nichts automatisch geleert. Es bleibt, bis du es erledigst oder herausnimmst.`;
 }

@@ -229,8 +229,7 @@ function dayStart() {
    state.heuteCarry  = was bei Mehrtagesplanung mit Nicht-Erledigtem vergangener Tage passiert:
                        'remove' (Standard): zum Leerungszeitpunkt fliegt der vergangene Tag heraus (wie bisher).
                        'carry': es wandert zum Tageswechsel auf den nächsten Tag (todayDay = heute). „Liste leeren“
-                       gilt dann nur am Ende des Gesamtzeitraums (carryClearMoment), sonst höbe es den Übertrag auf.
-                       Wiederholtes und Getimtes wandert auch danach weiter (staysCarried). */
+                       gilt dann nur am Ende des Gesamtzeitraums (carryClearMoment), sonst höbe es den Übertrag auf. */
 const heuteClear = () => ['morning', 'midnight', 'weekly', 'never'].includes(state.heuteClear) ? state.heuteClear
  : (state.dailyReset === false ? 'never' : 'morning');
 const planDaysSetting = () => ['today', 'tomorrow', '3', '7', 'week', 'workweek'].includes(state.planDays) ? state.planDays : 'today';
@@ -239,7 +238,7 @@ const isMultiDay = () => planDaysSetting() !== 'today';
 // Übertragen geht bei jedem Planungszeitraum, auch bei „Nur heute“ (Häkchen unter dem Zeitraum)
 const carryOver = () => state.heuteCarry === 'carry';
 // Hinweis unter „Liste leeren“, solange Übertragen an ist
-const CARRY_CLEAR_NOTE = 'Übertragen ist an: Nicht Erledigtes wandert jeden Tag weiter und wird dabei nicht geleert. „Liste leeren“ räumt Erledigtes weg und leert den Rest erst am Ende des Zeitraums (bei „Diese Woche“ und „Arbeitswoche“) bzw. am gewählten Wochentag. Getimtes und Wiederkehrendes bleibt auch dann stehen.';
+const CARRY_CLEAR_NOTE = 'Übertragen ist an: Nicht Erledigtes wandert jeden Tag weiter und wird dabei nicht geleert. „Liste leeren“ räumt Erledigtes weg und leert den Rest erst am Ende des Zeitraums (bei „Diese Woche“ und „Arbeitswoche“) bzw. am gewählten Wochentag.';
 // Ab wann ein Kalendertag als „heute“ gilt: um 0 Uhr, wenn um Mitternacht geleert wird, sonst um 4 Uhr
 const dayShiftHours = () => heuteClear() === 'midnight' ? 0 : DAY_STARTS_AT_HOUR;
 const dayKeyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
