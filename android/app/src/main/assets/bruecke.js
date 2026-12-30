@@ -18,6 +18,7 @@
 
  // Bliebe ein heute geplantes To-Do auch am Tag um `time` noch stehen? (Übertragen oder noch nicht geleert)
  function staysUntil(task, time) {
+  if (staysCarried(task)) return true;
   const moment = carryOver() ? carryClearMoment(time) : lastClearMoment(time);
   return !moment || moment <= Date.now() || (task.todayDay || '') >= firstDayKept(moment);
  }

@@ -1,0 +1,2 @@
+stufe: fix
+- **Getimtes und Wiederkehrendes wandert weiter, ab {version}**: Ist „Nicht Erledigtes auf den nächsten Tag übertragen“ an, bleibt ein getimtes To-Do im Tagesplan, bis du es abhakst, neu timst oder herausnimmst. Ein wiederkehrendes wandert weiter, bis sein nächster Tag kommt. Beides gilt jetzt auch am Ende der Woche, wenn der Rest geleert wird. War die App am fälligen Tag zu, steht das wiederkehrende To-Do beim nächsten Öffnen trotzdem im Tagesplan.
