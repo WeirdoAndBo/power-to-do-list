@@ -55,6 +55,9 @@ window.PowerStore = (() => {
  let metaLoaded = false;   // schon aus dem Speicher geholt? Danach zählt nur noch `meta` in diesem Fenster
  const listeners = [];     // wer über Änderungen Bescheid wissen will (die Synchronisation)
  let onWriteError = null;  // Hinweis der App, wenn das Speichern scheitert
+ let onShrink = null;      // hebt die alte Liste auf, bevor viele To-Dos auf einmal verschwinden (js/app/20-rueckholen.js)
+ let knownTodos = null;    // IDs der To-Dos beim letzten Lesen oder Schreiben
+ const SHRINK_FROM = 5;    // ab so vielen verschwundenen To-Dos wird eine Kopie aufgehoben
 
  /* ---------- Hilfen ---------- */
  // Fingerabdruck eines Textes (cyrb53, schnell, kein Kryptozweck)
@@ -304,18 +307,28 @@ window.PowerStore = (() => {
  }
 
  /* ---------- Lesen und Schreiben ---------- */
+ const todoIds = state => Object.keys(state.tasks || {}).filter(id => state.tasks[id] && state.tasks[id].kind !== 'card');
  // Liest die gespeicherte Liste (als Objekt) oder null
  function read() {
   try {
    const text = localStorage.getItem(STORAGE_KEY);
    const state = text ? JSON.parse(text) : null;
    if (state && state.tasks && state.cats && !isTest) reconcile(state);
+   if (state && state.tasks) knownTodos = todoIds(state);
    return state;
   } catch (e) { return null; }
  }
  // Speichert die Liste. Geht das nicht (z. B. voller Speicher), sagt die App Bescheid.
  // auto = true: von der App selbst geändert, nicht von Hand (siehe track).
  function write(state, auto = false) {
+  // Verschwinden gerade viele To-Dos (egal ob gelöscht, durch eine Sicherung ersetzt oder vom Abgleich), die alte Liste aufheben
+  const ids = todoIds(state);
+  if (knownTodos && onShrink && !isTest) {
+   const now = new Set(ids);
+   const lost = knownTodos.filter(id => !now.has(id)).length;
+   if (lost >= SHRINK_FROM) try { onShrink(localStorage.getItem(STORAGE_KEY), lost); } catch (e) {}
+  }
+  knownTodos = ids;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { if (onWriteError) onWriteError(); }
   if (isTest) return;
   if (track(state, Date.now(), auto)) listeners.forEach(fn => { try { fn(); } catch (e) {} });
@@ -323,5 +336,5 @@ window.PowerStore = (() => {
  const onChange = fn => listeners.push(fn);
 
  return { isTest, read, write, begin, onChange, docFrom, merge, keepAll, openTasks, bigLoss, sameDoc, mark, adopt, split, join,
-  set onWriteError(fn) { onWriteError = fn; } };
+  set onWriteError(fn) { onWriteError = fn; }, set onShrink(fn) { onShrink = fn; } };
 })();

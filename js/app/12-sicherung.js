@@ -88,10 +88,13 @@ function kurzbefehleDialog() {
 }
 async function settingsDialog() {
  const r = await modal(`<h2>Datensicherung</h2>
+  <p>Ist etwas verschwunden? Hier holst du einzelne To-Dos oder die ganze Liste von einem früheren Tag zurück.</p>
+  <div class="btns" style="justify-content:flex-start;margin:10px 0 22px">${buttonHtml('frueher', 'Früheren Stand zurückholen')}</div>
   <p>Speichere ab und zu eine Sicherung als Datei. Damit holst du deine Liste auch auf ein anderes Gerät.</p>
   <div class="btns" style="justify-content:flex-start;margin-top:10px">${buttonHtml('export', 'Sicherung speichern')}${buttonHtml('import', 'Sicherung laden')}</div>
   <div class="btns">${buttonHtml('reset', 'Beispiel wiederherstellen', 'ghost')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}</div>`);
  if (!r.v) return;
+ if (r.v === 'frueher') return rueckholDialog();
  if (r.v === 'import') {
   save();
   render();
@@ -200,8 +203,13 @@ async function importFile(file) {
   + `<p>Darin: ${openCount} offene To-Do${openCount === 1 ? '' : 's'}. Deine jetzige Liste wird dadurch ersetzt. Gleich danach kannst du es noch rückgängig machen.</p>
   <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Laden', 'pri')}</div>`, { ask: true });
  if (q.v !== 'ok') return;
+ listeErsetzen(result.data);
+ toast('Sicherung geladen.', true);
+}
+// Ersetzt die ganze Liste (Sicherung laden, früherer Stand). Gilt als Änderung von Hand, also auch auf den anderen Geräten.
+function listeErsetzen(data) {
  undoSnapshot = snapshot();
- state = result.data;
+ state = data;
  openChains.clear();
  openBacklogs.clear();
  currentColumn = 0;
@@ -209,7 +217,6 @@ async function importFile(file) {
  startNewDayIfNeeded();
  save();
  render();
- toast('Sicherung geladen.', true);
 }
 $('#importFile').addEventListener('change', event => {
  const file = event.target.files && event.target.files[0];
