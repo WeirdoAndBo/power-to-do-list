@@ -776,6 +776,9 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   await bearbeite(A, 'Einkauf');
   const wahl = await A.page.$$eval('#k-mit option', els => els.map(e => e.textContent));
   check(wahl.includes('Kim'), '„Teilen mit“ bietet Kim an: ' + wahl.join(', '));
+  check(!(await A.page.isVisible('#k-mit')), 'der Reiter „Teilen mit“ ist zugeklappt');
+  await bild(A, 'teilen-zu');
+  await A.page.click('#modal .acc[data-sec=mit] .acch');
   await A.page.selectOption('#k-mit', { label: 'Kim' });
   await bild(A, 'teilen-mit');
   await A.page.click('#modal [data-v="ok"]');

@@ -921,14 +921,13 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  const mainHtml = `<label class="lbl" for="k-name">Name</label><div class="ovnamerow" style="--c:${bereich.color}"><button type="button" class="ovsym" data-ov="sym" aria-expanded="false" aria-label="Symbol wählen" title="Symbol wählen">${symbolHtml(iconKey(kategorie))}</button>`
   + `<input class="field ovname" id="k-name" name="name" value="${esc(kategorie.name)}" autocomplete="off"></div>`
   + `<div class="ovsyms" hidden>${iconPickerHtml(kategorie.icon, bereich.color)}</div>`
-  + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`
-  + (kategorie.inbox ? '' : teilenMitHtml(kategorie));
+  + `<label class="lbl" for="k-desc">Beschreibung</label><textarea class="field ovnote" id="k-desc" name="desc" rows="2" placeholder="Worum geht es hier? (kurz)">${esc(kategorie.desc || '')}</textarea>`;
  // Art der Kategorie: To-Do oder Bibliothek. Die Sammlung kann keine Bibliothek sein und hat deshalb kein Menü.
  const kindHtml = kategorie.inbox ? '' : katartMenuHtml(kategorie.bibliothek ? 'bib' : 'todo');
  const count = allTasks().filter(t => isIn(t, bereichId, kategorie.id)).length;
  const accHtml = ovAccHtml('dup', 'Kategorie duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diese Kategorie.</p><div class="ovqbtns">`
    + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup', icon: ICON_COPY })
-  + (kategorie.inbox ? '' : sortAccHtml(kategorie))
+  + (kategorie.inbox ? '' : sortAccHtml(kategorie) + teilenMitHtml(kategorie))
   + ovActHtml('new', 'Neue Kategorie erstellen', ICON_PLUS_ROW)
   + (isSammlung ? (sammlungToggleLabel(bereich) ? ovActHtml('sammlung', sammlungToggleLabel(bereich), kategorie.hidden ? ICON_EYE : ICON_EYE_OFF) : '')
    : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ ${kategorie.geteilt ? `teilst du mit ${esc(geteiltMit(kategorie))}` : 'wird komplett gelöscht'}.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
@@ -947,6 +946,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  };
  const onChange = (event, box) => {
   if (event.target.name === 'sort') sortAccValue(box);
+  if (event.target.name === 'mit') box.querySelector('.acc[data-sec=mit] .accv').textContent = event.target.value ? event.target.selectedOptions[0].textContent : '';
   if (event.target.name === 'icon') {
    box.querySelector('.ovsym').innerHTML = symbolHtml(event.target.value);
    box.querySelector('.ovsyms').hidden = true;

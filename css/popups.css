@@ -115,6 +115,7 @@
 .acc{border-radius:16px;background:var(--bg)}
 .acch{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:16px;text-align:left;font-size:16px;font-weight:600}
 .acch>svg{flex:none;color:var(--mute)}
+.acc[data-sec=mit] .acch>svg:first-child{margin-right:-6px} /* die Herzen sind breiter, die Schrift bleibt in einer Linie */
 .acct{flex:1;min-width:0}
 .accv{flex:0 1 auto;max-width:45%;color:var(--mute);font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acctw{display:contents}

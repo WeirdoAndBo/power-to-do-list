@@ -640,7 +640,7 @@ function anleitungHtml() {
  anlQ('Wie nutze ich die Liste auf mehreren Geräten?', anlSteps('Menü ⋯ oben rechts → Synchronisation.', 'Der Anleitung dort folgen. Die Liste wird verschlüsselt über ein privates GitHub-Repository abgeglichen.', 'Auf dem zweiten Gerät genauso einrichten.')
   + '<p>Die Wolke oben zeigt, ob alles abgeglichen ist. Die Synchronisation ist freiwillig.</p>'),
 
- anlQ('Wie teile ich eine Kategorie mit einer anderen Person?', anlSteps('Menü ⋯ oben rechts → Synchronisation → „Person verbinden“. „So richtet ihr das ein“ erklärt, was ihr dafür braucht.', 'Doppeltipp auf den Kopf der Kategorie, bei „Teilen mit“ die Person wählen und „Fertig“.', 'Die andere Person findet die Kategorie unter Synchronisation → dein Name → „Neu für dich“ und wählt, in welchen Bereich sie kommt.')
+ anlQ('Wie teile ich eine Kategorie mit einer anderen Person?', anlSteps('Menü ⋯ oben rechts → Synchronisation → „Person verbinden“. „So richtet ihr das ein“ erklärt, was ihr dafür braucht.', 'Doppeltipp auf den Kopf der Kategorie, unter „Einstellungen“ den Reiter „Teilen mit“ öffnen, die Person wählen und „Fertig“.', 'Die andere Person findet die Kategorie unter Synchronisation → dein Name → „Neu für dich“ und wählt, in welchen Bereich sie kommt.')
   + '<p>Zwei Herzen im Kopf zeigen, dass eine Kategorie geteilt ist. Ein Tipp darauf zeigt, mit wem. Was du hineinziehst, ist automatisch geteilt. Ziehst du etwas heraus, fragt die App, ob es dort bleiben soll. Tagesplan und Markierungen bleiben immer bei dir.</p>'),
 
  anlQ('Wie installiere ich die Power-Liste als App?', anlFor(

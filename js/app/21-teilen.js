@@ -119,7 +119,10 @@ async function frageHerausgezogen() {
  const freigabe = PowerTeilen.freigaben().find(f => f.teil === teil);
  if (!items.length || !freigabe) { herausgezogen = null; return; }
  const what = todos.length === 1 ? `„${esc(shownTitle(todos[0]))}“` : todos.length ? `${todos.length} To-Dos` : 'Die Themenkarte';
- const r = await modal(`<h2>Aus dem Geteilten nehmen?</h2><p>${what} ${todos.length > 1 ? 'liegen' : 'liegt'} dann nicht mehr in „${esc(freigabe.kategorie.name)}“, geteilt mit ${esc(geteiltMit(freigabe.kategorie))}.</p>`
+ const viele = todos.length > 1, name = esc(freigabe.kategorie.name), wer = esc(verbindungName(PowerTeilen.verbindung(freigabe.mit)) || 'der anderen Person');
+ const r = await modal(`<h2>Aus dem Geteilten nehmen?</h2><p>${what} ${viele ? 'lagen' : 'lag'} in „${name}“, geteilt mit ${wer}.</p>`
+  + `<p><b>Nur noch bei mir:</b> Bei ${wer} ${viele ? 'verschwinden sie' : 'verschwindet es'}.</p>`
+  + `<p><b>Dort lassen und bei mir kopieren:</b> In „${name}“ bleibt alles für euch beide. Du hast am neuen Ort zusätzlich eine eigene Kopie nur für dich.</p>`
   + `<div class="btns stacked">${buttonHtml('mir', 'Nur noch bei mir', 'pri')}${buttonHtml('beide', 'Dort lassen und bei mir kopieren')}${buttonHtml('', 'Abbrechen', 'ghost')}</div>`, { ask: true });
  herausgezogen = null;
  if (r.v !== 'mir') {
@@ -337,9 +340,10 @@ const verbindenHilfe = () => modal(`<h2>So richtet ihr das ein</h2><p>Einmalig. 
 const GETEILT_LOESCHEN = [['delall', 'Nur bei mir löschen', ''], ['delkeep', 'Nur bei mir löschen, To-Dos in meine Sammlung', ''], ['delboth', 'Für beide löschen', 'danger']];
 function teilenMitHtml(kategorie) {
  const people = (state.verbindungen || []).filter(v => !kategorie.geteilt || v.id === kategorie.mit);
- return `<label class="lbl" for="k-mit">Teilen mit</label><select class="field" id="k-mit" name="mit">${ovOption('', kategorie.geteilt ? 'Nicht mehr teilen' : 'Niemandem', !kategorie.geteilt)}`
+ const select = `<select class="field" id="k-mit" name="mit" aria-label="Teilen mit">${ovOption('', kategorie.geteilt ? 'Nicht mehr teilen' : 'Niemandem', !kategorie.geteilt)}`
   + people.map(v => ovOption(v.id, verbindungName(v) || `Noch niemand dazugekommen (${v.repo})`, !!kategorie.geteilt)).join('')
   + (kategorie.geteilt ? '' : ovOption('neu', 'Neue Person verbinden …', false)) + '</select>';
+ return ovAccHtml('mit', 'Teilen mit', select, { value: kategorie.geteilt ? esc(geteiltMit(kategorie)) : '', icon: ICON_HERZEN.replace('width="30" height="20"', 'width="24" height="16"') });
 }
 // Nach „Fertig“: Teilen und Beenden erst nach einer Rückfrage
 async function teilenMitGewaehlt(bereichId, kategorieId, mit) {
