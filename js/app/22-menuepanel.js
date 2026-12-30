@@ -33,7 +33,7 @@ async function menuPanel() {
 }
 function menuPanelHtml() {
  const seite = (id, label, extra = '') => `<button type="button" class="mpunkt" data-v="${id}">${label}${extra}${ICON_CHEVRON}</button>`;
- return `<h2>Menü</h2><div class="mpunkte">${seite('anleitung', 'Bedienungsanleitung')}${seite('about', 'Über diese App')}${seite('sync', 'Synchronisation', syncCloudHtml())}`
+ return `<h2>Infos &amp; Einstellungen</h2><div class="mpunkte">${seite('about', 'Über diese App')}${seite('anleitung', 'Bedienungsanleitung')}${seite('sync', 'Synchronisation', syncCloudHtml())}`
   + `${seite('backup', 'Datensicherung')}${seite('theme', 'Darstellung')}${seite('kurzbefehle', 'Kurzbefehle')}</div>`;
 }
 // Aus modal (08): Kopfzeile mit Pfeil und ×, bleibt beim Scrollen stehen

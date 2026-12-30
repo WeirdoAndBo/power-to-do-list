@@ -17,24 +17,25 @@ test('Menü ⋯ am Desktop: Punkte im Seitenpanel, jeder Punkt an derselben Stel
  await click(menueKnopf());
  await sleep(350);
  const box = $('#modal .box').getBoundingClientRect();
- expect(menueTitel() === 'Menü' && !$('.ctxmenu'), 'Das Menü ist kein Panel');
+ expect(!!$('#modal .mpunkte') && !$('.ctxmenu'), 'Das Menü ist kein Panel');
  expect(box.top === 0 && Math.abs(box.right - doc.documentElement.clientWidth) <= 1, 'Panel steht nicht rechts');
  expect($('.wrap .cat').getBoundingClientRect().right <= box.left, 'Die Liste macht keinen Platz');
  expect(!$('#modal .mback'), 'Bei den Menüpunkten braucht es keinen Pfeil zurück');
  const punkte = $$('#modal .mpunkt[data-v]').map(b => b.dataset.v);
+ expect(punkte[0] === 'about' && punkte[1] === 'anleitung', 'Reihenfolge: ' + punkte);
  expect(punkte.length === 6, 'Es sind nicht die sechs Menüpunkte: ' + punkte);
  for (const punkt of punkte) {
   await click(`#modal [data-v="${punkt}"]`);
   await sleep(300);
   const r = $('#modal .box').getBoundingClientRect();
-  expect(menueTitel() !== 'Menü' && Math.abs(r.left - box.left) <= 1 && Math.abs(r.width - box.width) <= 1, punkt + ': Inhalt steht nicht an derselben Stelle');
+  expect(!$('#modal .mpunkte') && Math.abs(r.left - box.left) <= 1 && Math.abs(r.width - box.width) <= 1, punkt + ': Inhalt steht nicht an derselben Stelle');
   $('#modal .box').scrollTop = 9999;
   const zurueck = $('#modal .mback')?.getBoundingClientRect(), zu = $('#modal .mclose')?.getBoundingClientRect();
   expect(zurueck && zu && zurueck.top >= 0 && zurueck.bottom < 70 && zu.top >= 0 && zu.bottom < 70 && zurueck.left < zu.left, punkt + ': Pfeil oder × ist nicht oben zu sehen');
   expect($('#modal .box').scrollWidth <= $('#modal .box').clientWidth + 1, punkt + ': Inhalt ist zu breit');
   await click('#modal .mback');
   await sleep(50);
-  expect(menueTitel() === 'Menü', punkt + ': Der Pfeil führt nicht zu den Menüpunkten');
+  expect(!!$('#modal .mpunkte'), punkt + ': Der Pfeil führt nicht zu den Menüpunkten');
  }
  await click('#modal .mclose');
  await sleep(300);
