@@ -1,6 +1,6 @@
 // Die „+“-Linien beim Drüberfahren (zwischen To-Dos, Karten und Spalten) sind am Desktop aus, auch bei Listen von
-// früher ohne diese Einstellung. Im Menü ⋯ lassen sie sich einschalten, das Menü bleibt dabei offen.
-test('Desktop: Mouseover-Linien sind aus und im Menü ⋯ einschaltbar', async () => {
+// früher ohne diese Einstellung. Unter Menü ⋯ → Darstellung lassen sie sich einschalten, das Popup bleibt dabei offen.
+test('Desktop: Mouseover-Linien sind aus und unter Darstellung einschaltbar', async () => {
  frame.style.width = '1100px';
  await sleep(200);
  try {
@@ -22,14 +22,14 @@ test('Desktop: Mouseover-Linien sind aus und im Menü ⋯ einschaltbar', async (
    move($('#cols'), (a.right + b.left) / 2, a.top + 80);
    return [todo, karte, da('.colins')].join();
   };
-  const menue = () => win.eval(`openAppMenu(document.querySelector('.wrap>header'))`);
+  const menue = () => win.eval('void themeDialog()');
   const zu = async () => { await click('#modal .mclose'); await sleep(300); };
-  const schalter = () => $(':is(.ctxmenu,#modal) [data-act="hoverlinien"]');
+  const schalter = () => $('#modal [name="hoverlinien"]');
   expect(linien() === 'false,false,false', 'Ohne Einstellung erscheinen Linien (To-Do, Karte, Spalte): ' + linien());
   menue();
-  expect(schalter()?.getAttribute('aria-checked') === 'false', 'Schalter fehlt im Menü oder ist an');
+  expect(schalter()?.checked === false, 'Schalter fehlt im Menü oder ist an');
   await click(schalter());
-  expect(schalter()?.getAttribute('aria-checked') === 'true' && saved().hoverLinien === true, 'Schalter geht nicht an, oder das Menü ist zu');
+  expect(schalter()?.checked === true && saved().hoverLinien === true, 'Schalter geht nicht an, oder das Menü ist zu');
   await zu();
   expect(linien() === 'true,true,true', 'Eingeschaltet fehlen Linien (To-Do, Karte, Spalte): ' + linien());
   await loadApp();
@@ -42,8 +42,8 @@ test('Desktop: Mouseover-Linien sind aus und im Menü ⋯ einschaltbar', async (
   frame.style.width = '390px';
   await sleep(200);
   menue();
-  expect($('.ctxmenu [data-act="anim"]') && !schalter(), 'Schalter steht auch am Handy im Menü');
-  win.eval('closeKatMenu()');
+  expect($('#modal [name="anim"]') && !schalter(), 'Schalter steht auch am Handy da');
+  await zu();
  } finally {
   frame.style.width = '';
   await sleep(200);

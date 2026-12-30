@@ -22,7 +22,7 @@ test('Menü ⋯ am Desktop: Punkte im Seitenpanel, jeder Punkt an derselben Stel
  expect($('.wrap .cat').getBoundingClientRect().right <= box.left, 'Die Liste macht keinen Platz');
  expect(!$('#modal .mback'), 'Bei den Menüpunkten braucht es keinen Pfeil zurück');
  const punkte = $$('#modal .mpunkt[data-v]').map(b => b.dataset.v);
- expect(punkte.length >= 6, 'Es fehlen Menüpunkte: ' + punkte);
+ expect(punkte.length === 6, 'Es sind nicht die sechs Menüpunkte: ' + punkte);
  for (const punkt of punkte) {
   await click(`#modal [data-v="${punkt}"]`);
   await sleep(300);
@@ -62,14 +62,6 @@ test('Menü ⋯ am Desktop: Pfeil geht eine Ebene zurück, × schließt auch tie
  await click('#modal .mclose');
  await sleep(300);
  expect(!modalOpen(), '× in der Hilfe schließt nicht alles');
-}));
-test('Menü ⋯ am Desktop: Schalter wirken, ohne das Panel zu schließen', () => menueInBreite('1200px', async () => {
- await click(menueKnopf());
- const vorher = !!saved().anim;
- await click('#modal [data-act="anim"]');
- expect(saved().anim === !vorher && $('#modal [data-act="anim"]')?.getAttribute('aria-checked') === String(!vorher), 'Animationen lassen sich nicht umschalten');
- await click('#modal [data-act="anim"]');
- expect(modalOpen(), 'Das Panel ist zugegangen');
 }));
 test('Menü ⋯ am Handy: weiter das kleine Menü und Overlays ohne Pfeil', () => menueInBreite('390px', async () => {
  await click(menueKnopf());

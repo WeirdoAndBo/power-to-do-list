@@ -488,7 +488,7 @@ document.addEventListener('click', event => {
   return;
  }
  const id = button.dataset.id;
- if (button.closest('.ctxmenu') && !button.matches('.animitem, .dkeep') && !button.closest('.kindmenu')) closeKatMenu();  // Schalter im Menü ⋯ und Tage eines wiederholten To-Dos: Menü bleibt offen
+ if (button.closest('.ctxmenu') && !button.matches('.dkeep') && !button.closest('.kindmenu')) closeKatMenu();  // Tage eines wiederholten To-Dos: Menü bleibt offen
  // Haken einer Eingabe losgelassen, nachdem langes Drücken sein Menü geöffnet hat
  if (swallowArrowClick && button.matches(OK_BUTTONS)) { swallowArrowClick = false; return; }
  switch (button.dataset.act) {
@@ -523,8 +523,6 @@ document.addEventListener('click', event => {
   case 'geteilt': geteiltDialog(button.dataset.teil); break;
   case 'sync': closeKatMenu(); PowerSync.openSettings(); break;
   case 'backup': closeKatMenu(); settingsDialog(); break;
-  case 'anim': toggleAnim(button); break;
-  case 'hoverlinien': toggleHoverLinien(button); break;
   case 'qheute': { const source = bereichAskSource || $('#qin'); bereichAskSource = null; enterWithBereich(source, button.dataset.id, button.dataset.theme === '1', button.dataset.top === '1'); break; }
   case 'kindmenu': openKindMenu(button); break;
   case 'kindpick': case 'kindrep': case 'kinddue': case 'kindmode': case 'kindunit': case 'kindstep': case 'kindday': changeKindChoice(button); break;
@@ -592,7 +590,6 @@ document.addEventListener('click', event => {
   }
   case 'ttoday': toggleToday(id, document.querySelector(`#acc .titem[data-id="${CSS.escape(id)}"] .today`)); break;
   case 'todayday': toggleToday(id, document.querySelector(`#acc [data-act="today"][data-id="${CSS.escape(id)}"]`), button.dataset.day); syncDayPicker(id); break;
-  case 'keys': closeKatMenu(); shortcutsDialog(); break;
   // Kopf einer Themenkarte: leer = gleich eingeben, sonst zeigt ein Tipp am Handy ihre Notiz und Doppeltipp bearbeitet
   case 'hren': if (button.classList.contains('tph')) startHeadEdit(id); else tapCardHead(button); break;
   case 'carddel': if (asksForTodos(getTask(id))) askDelete(id); else deleteWithUndo(id); break;
@@ -745,10 +742,8 @@ const SHORTCUTS = [
  ['Esc', 'Menü, Popup oder Eingabe schließen'],
  ['?', 'Diese Übersicht']
 ];
-async function shortcutsDialog() {
- await modal(`<h2>Tastenkürzel</h2><dl class="keys">${SHORTCUTS.map(([keys, what]) => `<dt>${keys}</dt><dd>${what}</dd>`).join('')}</dl>
-`);
-}
+// Abschnitt in kurzbefehleDialog (12)
+const tastenHtml = () => `<h3>Tastenkürzel</h3><dl class="keys">${SHORTCUTS.map(([keys, what]) => `<dt>${keys}</dt><dd>${what}</dd>`).join('')}</dl>`;
 // Fokus nach dem Neuaufbau wieder auf das To-Do (oder, wenn es weg ist, auf das daneben) setzen
 function focusTodoTitle(...ids) {
  setTimeout(() => {
@@ -862,7 +857,7 @@ function shortcutKeys(event) {
    event.preventDefault();
    setFilter(state.view === 'jetzt' ? 'baum' : 'jetzt');
    break;
-  case '?': event.preventDefault(); shortcutsDialog(); break;
+  case '?': event.preventDefault(); kurzbefehleDialog(); break;
  }
 }
 // Name der Liste oben

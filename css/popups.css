@@ -180,6 +180,10 @@
 .hset .srow i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--card);transition:border-width .12s}
 /* Gewählt zeigt nur der Kreis hinten an der Zeile, ohne Hinterlegung, damit die Liste ruhig bleibt */
 .hset .srow:has(input:checked) i{border:7px solid var(--acc)}
+.hset .srow i.schalter{width:34px;height:20px;border:0;border-radius:10px;background:var(--line);position:relative;transition:background .15s}
+.hset .srow i.schalter::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+.hset .srow:has(input:checked) i.schalter{border:0;background:var(--acc)}
+.hset .srow:has(input:checked) i.schalter::after{transform:translateX(14px)}
 .hset .srow:has(input:focus-visible){outline:3px solid #5b8def}
 .hset .wdays{display:flex;gap:4px;padding:2px 12px 10px}
 .hset .sgrp:not(:has(input[value=weekly]:checked)) .wdays{display:none}

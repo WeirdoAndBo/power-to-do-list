@@ -9,7 +9,7 @@
    Das Suchfeld oben blendet alles aus, was das Gesuchte nicht enthält. Die Beispielbilder sind kleine Nachbauten aus HTML
    und CSS (Klassen anl-… und ad-… in css/anleitung.css), keine Bilddateien: Sie folgen Hell und Dunkel, gehen offline
    und machen die App kaum größer. Eine Animation läuft einmal, wenn ihr Abschnitt aufgeht, und mit
-   „Nochmal zeigen“ wieder. Ohne Animationen (Menü ⋯ → Sanfte Animationen aus) steht das Bild still im Endzustand.
+   „Nochmal zeigen“ wieder. Ohne Animationen (Menü ⋯ → Darstellung → Sanfte Animationen aus) steht das Bild still im Endzustand.
    Wer etwas an der App ändert, das hier beschrieben ist, passt den Text hier mit an. */
 
 // Bausteine der Beispielbilder
@@ -289,7 +289,7 @@ function anleitungHtml() {
    'Soll es nach oben: den Haken ✓ lange gedrückt halten (oder Rechtsklick) und „Oben einfügen“ wählen.')
   + '<p>In langen Spalten steht das Feld immer fest am unteren Rand.</p>'
   + anlWay('Zwischen zwei Karten',
-   'Einmalig im Menü ⋯ oben rechts „Mouseover-Linien“ einschalten.',
+   'Einmalig im Menü ⋯ oben rechts → Darstellung „Mouseover-Linien“ einschalten.',
    'Mit der Maus zwischen die Karten fahren. Dort erscheint ein „+“.',
    'Klicken, Text eintippen, Enter.')
   + anlWay('Mit dem runden „+“ unten rechts',
@@ -620,10 +620,10 @@ function anleitungHtml() {
 
  anlQ('Wie stelle ich hell oder dunkel ein?', anlSteps('Menü ⋯ oben rechts → Darstellung.', 'Hell, Dunkel oder Automatisch (wie dein Gerät) wählen.')),
 
- anlQ('Wie schalte ich die Bewegungen aus?', anlSteps('Menü ⋯ oben rechts → „Sanfte Animationen“ ausschalten.') + '<p>Aus ist ruhiger. Die Bilder in dieser Anleitung stehen dann still.</p>'),
+ anlQ('Wie schalte ich die Bewegungen aus?', anlSteps('Menü ⋯ oben rechts → Darstellung → „Sanfte Animationen“ ausschalten.') + '<p>Aus ist ruhiger. Die Bilder in dieser Anleitung stehen dann still.</p>'),
 
  anlQ('Was sind Mouseover-Linien?', `<p>${anlDev('Desktop')}Gestrichelte Linien mit „+“, die erscheinen, wenn du mit der Maus zwischen To-Dos, Karten oder Spalten fährst. Ein Klick darauf fügt dort etwas ein. Am Anfang sind sie aus, das ist ruhiger.</p>`
-  + anlSteps('Menü ⋯ oben rechts → „Mouseover-Linien“ einschalten.')
+  + anlSteps('Menü ⋯ oben rechts → Darstellung → „Mouseover-Linien“ einschalten.')
   + '<p>Auch ohne sie: Ein Klick auf den Text eines To-Dos zeigt „+ To-Do davor“, „danach“ und „parallel“.</p>'),
 
  anlQ('Wie ändere ich den Namen der ganzen Liste?', anlFor(
@@ -652,7 +652,7 @@ function anleitungHtml() {
   anlSteps('Android: das App-Symbol lange drücken und einen Bereich antippen. Die Eingabe für seine Sammlung öffnet sich gleich.', 'iPhone: Menü ⋯ oben rechts → Kurzbefehle. Dort den Link eines Bereichs kopieren. Er öffnet die Eingabe in Safari.'),
   anlSteps('Menü ⋯ oben rechts → Kurzbefehle.', 'Den Link eines Bereichs kopieren und als Lesezeichen ablegen. Er öffnet gleich die Eingabe für seine Sammlung.'))),
 
- anlQ('Welche Tastenkürzel gibt es?', `<p>${anlDev('Desktop')}Menü ⋯ oben rechts → Tastenkürzel, oder einfach die Taste ? drücken. Dort stehen alle auf einen Blick.</p>`),
+ anlQ('Welche Tastenkürzel gibt es?', `<p>${anlDev('Desktop')}Menü ⋯ oben rechts → Kurzbefehle, oder einfach die Taste ? drücken. Dort stehen alle auf einen Blick.</p>`),
 
  anlQ('Was passiert mit meinen Daten?', '<p>Alles bleibt auf deinem Gerät, ohne Konto und ohne Tracking. Mehr dazu im Menü ⋯ oben rechts → Über diese App.</p>'));
 }

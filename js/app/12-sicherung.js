@@ -66,10 +66,12 @@ function openNeuFromLink(value) {
   $('#qin')?.focus({ preventScroll: true });
  }, 150);
 }
+// Alles, was abkürzt: mit Maus und Tastatur zuerst die Tastenkürzel, dann die Links zur Eingabe je Bereich
 function kurzbefehleDialog() {
  const rows = state.cats.map((bereich, i) => `<div class="scrow" style="--c:${bereich.color}"><i></i><span>${esc(bereich.name)}${i < 4 ? '' : ' <small>(nicht im App-Symbol)</small>'}</span>`
   + `<button type="button" class="btn ghost" data-copy="${esc(shortcutUrl(bereich))}">Link kopieren</button></div>`).join('');
- const pending = modal(`<h2>Kurzbefehle</h2>
+ const pending = modal(`<h2>Kurzbefehle</h2>${isTouch() ? '' : tastenHtml()}
+  <h3>Direkt zur Eingabe</h3>
   <p>Damit öffnet die App gleich das Eingabefeld für die Sammlung eines Bereichs.</p>
   <p><b>Android:</b> App-Symbol lange drücken, dann einen Bereich antippen. Die ersten vier Bereiche stehen dort. Einen Eintrag kannst du gedrückt halten und auf den Startbildschirm ziehen, dann hat er ein eigenes Symbol. Neue oder umbenannte Bereiche übernimmt Android von selbst, aber mit Verzögerung (bis zu einem Tag, wenn die App zu ist und WLAN da ist).</p>
   <p><b>iPhone:</b> Kurzbefehle am App-Symbol gibt es dort für Web-Apps nicht. Die Links unten öffnen Safari, und Safari hat eine eigene Liste, getrennt von der installierten App (außer mit Synchronisation).</p>

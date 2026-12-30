@@ -13,7 +13,7 @@ const menuZu = () => menuSeite?.letzte === 'zu';
 const ICON_ZURUECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const MENU_SEITEN = {
  anleitung: () => anleitungDialog(), about: () => aboutDialog(), sync: () => PowerSync.openSettings(), backup: () => settingsDialog(),
- theme: () => themeDialog(), kurzbefehle: () => kurzbefehleDialog(), keys: () => shortcutsDialog()
+ theme: () => themeDialog(), kurzbefehle: () => kurzbefehleDialog()
 };
 async function menuPanel() {
  if (menuSeite) return;
@@ -21,12 +21,7 @@ async function menuPanel() {
  menuSeite = { letzte: '' };
  try {
   for (;;) {
-   const offen = modal(menuPanelHtml());
-   $('#modal .box').addEventListener('click', event => {
-    const button = event.target.closest('.animitem');
-    if (button) (button.dataset.act === 'anim' ? toggleAnim : toggleHoverLinien)(button);
-   });
-   const r = await offen;
+   const r = await modal(menuPanelHtml());
    if (!MENU_SEITEN[r.v]) break;
    await MENU_SEITEN[r.v]();
    if (!menuZurueck()) break;
@@ -38,10 +33,8 @@ async function menuPanel() {
 }
 function menuPanelHtml() {
  const seite = (id, label, extra = '') => `<button type="button" class="mpunkt" data-v="${id}">${label}${extra}${ICON_CHEVRON}</button>`;
- const schalter = (act, label, on) => `<button type="button" role="switch" class="mpunkt animitem" data-act="${act}" aria-checked="${!!on}">${label}<i></i></button>`;
  return `<h2>Menü</h2><div class="mpunkte">${seite('anleitung', 'Bedienungsanleitung')}${seite('about', 'Über diese App')}${seite('sync', 'Synchronisation', syncCloudHtml())}`
-  + `${seite('backup', 'Datensicherung')}${seite('theme', 'Darstellung')}${seite('kurzbefehle', 'Kurzbefehle')}${isTouch() ? '' : seite('keys', 'Tastenkürzel')}</div>`
-  + `<div class="mpunkte">${schalter('anim', 'Sanfte Animationen', state.anim)}${isTouch() ? '' : schalter('hoverlinien', 'Mouseover-Linien', state.hoverLinien)}</div>`;
+  + `${seite('backup', 'Datensicherung')}${seite('theme', 'Darstellung')}${seite('kurzbefehle', 'Kurzbefehle')}</div>`;
 }
 // Aus modal (08): Kopfzeile mit Pfeil und ×, bleibt beim Scrollen stehen
 function menuPanelStart(box) {

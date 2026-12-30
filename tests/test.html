@@ -597,13 +597,9 @@ test('Handy: In „Heute“ ohne Pfeile, das „+“ fragt nach dem Bereich und 
   await sleep(200);
  }
 });
-test('Menü ⋯: Über diese App, Datensicherung und Animationen', async () => {
+test('Menü ⋯: Über diese App, Datensicherung und Darstellung', async () => {
  await click('[data-act="menu"]');
- expect($(':is(.ctxmenu [data-act="about"],#modal [data-v="about"])') && $(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])') && $(':is(.ctxmenu,#modal) [data-act="anim"]'), 'Menü hat nicht alle Einträge');
- const before = saved().anim;
- await click(':is(.ctxmenu,#modal) [data-act="anim"]');
- expect(saved().anim === !before, 'Animationen lassen sich im Menü nicht umschalten');
- await click(':is(.ctxmenu,#modal) [data-act="anim"]');
+ expect($(':is(.ctxmenu [data-act="about"],#modal [data-v="about"])') && $(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])') && $(':is(.ctxmenu [data-act="theme"],#modal [data-v="theme"])'), 'Menü hat nicht alle Einträge');
  await click(':is(.ctxmenu [data-act="about"],#modal [data-v="about"])');
  expect(modalOpen() && /Tracking/.test($('#modal').textContent) && !/Datenformat/.test($('#modal').textContent), 'App-Infos fehlen oder zeigen noch technische Details');
  await closeModal();

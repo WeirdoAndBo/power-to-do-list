@@ -1610,12 +1610,7 @@ function openAppMenu(anchor) {
   + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
   + `<button role="menuitem" data-act="theme">Darstellung …</button>`
-  + `<button role="menuitem" data-act="kurzbefehle">Kurzbefehle …</button>`
-  + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`
-  // „+“-Linien beim Drüberfahren gibt es nur mit Maus und ab Desktopbreite (deskHover, 06-navigation.js)
-  + (isTouch() || isNarrow() ? '' : `<button role="menuitemcheckbox" class="animitem" data-act="hoverlinien" aria-checked="${!!state.hoverLinien}">Mouseover-Linien<i></i></button>`)
-  // Übersicht der Tastenkürzel, nur mit Maus und Tastatur
-  + (isTouch() ? '' : `<button role="menuitem" data-act="keys">Tastenkürzel</button>`), 'Menü');
+  + `<button role="menuitem" data-act="kurzbefehle">Kurzbefehle …</button>`, 'Menü');
  document.querySelector('.ctxmenu')?.classList.add('appmenu');
 }
 // Darstellung Hell / Dunkel / Automatisch (folgt dem System). Pro Gerät gespeichert, nicht synchronisiert:
@@ -1644,26 +1639,27 @@ function setTheme(theme) {
  applyTheme();
 }
 darkQuery?.addEventListener?.('change', applyTheme);
+// „+“-Linien beim Drüberfahren gibt es nur mit Maus und ab Desktopbreite (deskHover, 06-navigation.js)
 async function themeDialog() {
  const current = themeSetting();
- const pending = modal(`<h2>Darstellung</h2><div class="hset"><div class="sgrp" role="radiogroup" aria-label="Darstellung">`
+ const schalter = (name, label, sub, on) => `<label class="srow"><input type="checkbox" role="switch" name="${name}"${on ? ' checked' : ''}>`
+  + `<span class="tx">${label}<small>${sub}</small></span><i class="schalter" aria-hidden="true"></i></label>`;
+ const pending = modal(`<h2>Darstellung</h2><div class="hset"><h3 class="shd">Farben</h3><div class="sgrp" role="radiogroup" aria-label="Farben">`
   + THEME_CHOICES.map(([value, label, sub]) => `<label class="srow"><input type="radio" name="theme" value="${value}"${current === value ? ' checked' : ''}>`
    + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`).join('')
+  + `</div><h3 class="shd">Bewegung</h3><div class="sgrp">${schalter('anim', 'Sanfte Animationen', 'Ausgeschaltet ist es ruhiger', state.anim)}`
+  + (isTouch() || isNarrow() ? '' : schalter('hoverlinien', 'Mouseover-Linien', 'Zeigen beim Drüberfahren, wo du etwas einfügen kannst', state.hoverLinien))
   + `</div><p class="snote">Gilt sofort, nur auf diesem Gerät.</p></div>`);
- $('#modal .box').addEventListener('change', event => { if (event.target.name === 'theme') setTheme(event.target.value); });
+ $('#modal .box').addEventListener('change', ({ target }) => {
+  if (target.name === 'theme') setTheme(target.value);
+  if (target.name === 'anim') {
+   state.anim = target.checked;
+   save();
+   document.body.classList.toggle('noanim', !state.anim);
+  }
+  if (target.name === 'hoverlinien') { state.hoverLinien = target.checked; save(); }
+ });
  await pending;
-}
-function toggleAnim(button) {
- state.anim = !state.anim;
- save();
- document.body.classList.toggle('noanim', !state.anim);
- button.setAttribute('aria-checked', state.anim);
-}
-// „+“-Linien, die am Desktop beim Drüberfahren erscheinen. Ohne Eintrag in den Daten aus.
-function toggleHoverLinien(button) {
- state.hoverLinien = !state.hoverLinien;
- save();
- button.setAttribute('aria-checked', state.hoverLinien);
 }
 // Einstellungen von „Heute“ (⋯ im Kopf von „Heute“). Am Handy Vollbild mit X wie alle Popups.
 // Jede Auswahl gilt sofort.
