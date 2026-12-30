@@ -1595,10 +1595,16 @@ async function askWhatGoesToBacklog(task) {
 // Die drei Punkte neben dem Namen der Liste öffnen ein kleines Menü.
 // Die Wolke der Synchronisation (Zustand: Punkt grün/blau/grau/rot) steht
 // hier hinter „Synchronisation“. js/sync.js legt sie weiter unsichtbar in #syncSlot ab; hier wird sie kopiert.
+function syncCloudHtml() {
+ const cloud = $('#syncSlot .syncbtn');
+ return cloud ? `<span class="syncmark ${[...cloud.classList].filter(c => c.startsWith('sync-')).join(' ')}" title="${esc(cloud.title)}">${cloud.innerHTML}</span>` : '';
+}
 function openAppMenu(anchor) {
  if (document.querySelector('.ctxmenu.appmenu')) { closeKatMenu(); return; }
+ // Am Desktop als Seitenpanel (22). In der Android-App immer dieses Menü, bruecke.js setzt dort „Nach Update suchen“ hinein.
+ if (!isNarrow() && !window.PowerAndroid) { closeKatMenu(); menuPanel(); return; }
  const cloud = $('#syncSlot .syncbtn');
- const cloudHtml = cloud ? `<span class="syncmark ${[...cloud.classList].filter(c => c.startsWith('sync-')).join(' ')}" title="${esc(cloud.title)}">${cloud.innerHTML}</span>` : '';
+ const cloudHtml = syncCloudHtml();
  openPopMenu(anchor, `<button role="menuitem" data-act="anleitung">Bedienungsanleitung</button>`
   + `<button role="menuitem" data-act="about">Über diese App</button>`
   + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
@@ -1733,7 +1739,7 @@ function aboutItem(icon, title, line) {
   + `<span class="about-tx"><b>${title}</b><span>${line}</span></span></li>`;
 }
 function aboutDialog() {
- modal(`<h2>Über diese App</h2>
+ return modal(`<h2>Über diese App</h2>
   <p class="about-lead"><b>PWRRR To Do Liste</b><span class="about-version">Version ${APP_VERSION.replace(/-d$/, '')}</span><span>Sieh sofort, welche To-dos du jetzt anfangen kannst und welche noch warten.</span></p>
   <h3 class="about-grp">So hilft dir die App</h3>
   <ul class="about-list">`

@@ -162,6 +162,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `19-seitenpanel.js` | **Test, nur am Desktop:** Statt des Notizpanels unten kommt bei einem Doppelklick auf ein To-Do oder den Kopf einer Themenkarte rechts ein Seitenpanel über die volle Höhe mit Notiz und allen Einstellungen (dasselbe `#npanel`, Inhalt aus `itemOverlay`), ebenso beim Kopf einer Kategorie (`kategorieActions`) oder eines Bereichs (`bereichActions`) mit ihren Einstellungen. Jedes Verlassen speichert, nur „Abbrechen“ und Escape verwerfen. Wie man es wieder ausbaut, steht oben in der Datei. | `runSeite`, `openSeite`, `closeSeite`, `rebuildSeite` |
 | `20-rueckholen.js` | Früheren Stand zurückholen (Menü ⋯ → Datensicherung): Tage aus dem Repo (`PowerSync.history`) und Kopien auf dem Gerät, Fehlendes finden und einsetzen | `rueckholDialog`, `fehlendes`, `holeZurueck`, `KOPIEN` |
 | `21-teilen.js` | Geteilte Kategorien in der Liste: neue IDs beim Hinein- und Herausziehen, Schutz beim Laden von Sicherungen (Abgleich in `js/teilen.js`), Herzen, „Mit anderen teilen“, „Teilen mit“ | `ordneGeteiltes`, `neueIds`, `mitGeteiltem`, `ohneZugaenge` |
+| `22-menuepanel.js` | Menü ⋯ der App am Desktop als Seitenpanel: solange `menuSeite` gesetzt ist, stellt `modal` (08) jedes Overlay dorthin, mit Pfeil zurück und ×. Wer darin einen weiteren Dialog öffnet, wartet auf ihn und zeigt sich nach `menuZurueck()` noch einmal. Am Handy und in der Android-App: `openAppMenu` (11) | `menuPanel`, `menuPanelStart`, `menuZurueck`, `menuZu` |
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
@@ -209,7 +210,7 @@ Die Gestaltung ist auf mehrere Dateien in `css/` verteilt, ohne Build-Schritt: `
 | `fokus.css` | Fokusmodus |
 | `notizpanel.css` | Notizpanel am unteren Bildschirmrand (`js/app/18-notizpanel.js`) |
 | `popups.css` | Popups und Overlays: Grundform, Overlay hinter ⋯, Auswahlzeilen, „Neues To-Do“, Markierungen, Freischaltung, weitere Popups |
-| `seitenpanel.css` | Seitenpanel am Desktop, Test (`js/app/19-seitenpanel.js`) |
+| `seitenpanel.css` | Seitenpanel am Desktop, Test (`js/app/19-seitenpanel.js`), Overlays als Seitenpanel und das Menü ⋯ darin (`js/app/22-menuepanel.js`) |
 | `ziehen.css` | Ziehen mit Maus oder Finger (spät geladen, damit Gezogenes über allem liegt) |
 | `anleitung.css` | Bedienungsanleitung mit den animierten Beispielbildern |
 

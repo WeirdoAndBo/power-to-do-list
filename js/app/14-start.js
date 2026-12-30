@@ -57,7 +57,8 @@ armExitGuard();
 // Synchronisation (js/sync.js). Ohne Einrichtung passiert dort nichts, die App bleibt rein lokal.
 // Gerade beschäftigt = Popup oder Menü offen, es wird gezogen oder getippt. Dann warten der Abgleich mit dem Anzeigen
 // und das Neuladen nach einem Update.
-const isBusy = () => !$('#modal').hidden || !!activeDrag || !!document.querySelector('.ctxmenu')
+// Ein Overlay, das nur auf diesen Abgleich wartet (.wartet, personDialog in 21), hält ihn nicht auf
+const isBusy = () => (!$('#modal').hidden && !$('#modal .wartet')) || !!activeDrag || !!document.querySelector('.ctxmenu')
  || !!(document.activeElement && document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]'));
 let writeErrorShown = false;
 PowerStore.onWriteError = () => {
@@ -82,7 +83,7 @@ PowerSync.init({
   if ($('#undo')) $('#toast').hidden = true;
   renderInBackground();
  },
- isBusy, modal, buttonHtml, esc, exportData, teilenHtml, teilenWahl,
+ isBusy, modal, buttonHtml, esc, exportData, teilenHtml, teilenWahl, zurueck: menuZurueck, geschlossen: menuZu,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
 });
 PowerTeilen.init({

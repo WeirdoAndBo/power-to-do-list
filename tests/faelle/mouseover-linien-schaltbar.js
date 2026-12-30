@@ -23,19 +23,20 @@ test('Desktop: Mouseover-Linien sind aus und im Menü ⋯ einschaltbar', async (
    return [todo, karte, da('.colins')].join();
   };
   const menue = () => win.eval(`openAppMenu(document.querySelector('.wrap>header'))`);
-  const schalter = () => $('.ctxmenu [data-act="hoverlinien"]');
+  const zu = async () => { await click('#modal .mclose'); await sleep(300); };
+  const schalter = () => $(':is(.ctxmenu,#modal) [data-act="hoverlinien"]');
   expect(linien() === 'false,false,false', 'Ohne Einstellung erscheinen Linien (To-Do, Karte, Spalte): ' + linien());
   menue();
   expect(schalter()?.getAttribute('aria-checked') === 'false', 'Schalter fehlt im Menü oder ist an');
   await click(schalter());
   expect(schalter()?.getAttribute('aria-checked') === 'true' && saved().hoverLinien === true, 'Schalter geht nicht an, oder das Menü ist zu');
-  win.eval('closeKatMenu()');
+  await zu();
   expect(linien() === 'true,true,true', 'Eingeschaltet fehlen Linien (To-Do, Karte, Spalte): ' + linien());
   await loadApp();
   expect(linien() === 'true,true,true', 'Nach dem Neuladen ist die Einstellung weg');
   menue();
   await click(schalter());
-  win.eval('closeKatMenu()');
+  await zu();
   expect(saved().hoverLinien === false && linien() === 'false,false,false', 'Linien lassen sich nicht wieder ausschalten');
   // Schmal wie am Handy gibt es diese Linien nicht, also auch keinen Schalter
   frame.style.width = '390px';

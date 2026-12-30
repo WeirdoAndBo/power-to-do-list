@@ -132,6 +132,8 @@ function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
  return new Promise(resolve => {
   const modalEl = $('#modal');
   const previousFocus = document.activeElement;
+  const imMenu = !ask && menuSeite && !isNarrow();  // Menü ⋯ am Desktop (22)
+  if (imMenu) seitlich = true;
   $('#toast').hidden = true;
   modalEl.classList.toggle('ask', ask);
   modalEl.classList.toggle('seitlich', seitlich);
@@ -139,12 +141,13 @@ function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
    + `${ask ? '' : `<button type="button" class="mclose" aria-label="Schließen" title="Schließen">${ICON_CLOSE}</button>`}${html}</div>`;
   if (!ask) pinModalButtons(modalEl.querySelector('.box'));
   modalEl.hidden = false;
+  if (imMenu) menuPanelStart(modalEl.querySelector('.box'));
   modalEl.querySelector('.box').scrollTop = 0;
   // Fokus aufs Popup selbst (nicht in ein Feld). Bei einer Frage auf den Hauptknopf, damit Enter antwortet, ohne Hauptknopf auf „Abbrechen“.
   if (ask && !isTouch()) (modalEl.querySelector('.btn.pri') || modalEl.querySelector('.btn[data-v=""]') || modalEl.querySelector('button'))?.focus();
   else modalEl.querySelector('.box').focus({ preventScroll: true });
 
-  const close = value => {
+  const close = (value, zurueck = false) => {
    if (closeOpenModal === close) closeOpenModal = null;
    const vals = readModalValues(modalEl);
    modalEl.hidden = true;
@@ -152,6 +155,7 @@ function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
    modalEl.onclick = null;
    document.removeEventListener('keydown', onKeyDown);
    previousFocus?.focus?.();
+   if (menuSeite) { menuSeite.letzte = zurueck ? 'zurueck' : value === null ? 'zu' : 'wert'; menuPlatz(); }
    resolve({ v: value, vals });
    syncBackGuard();
   };
@@ -182,6 +186,7 @@ function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
    const rowButton = event.target.closest('[data-row]');
    if (rowButton) { preRowAction(rowButton); return; }
    if (event.target.closest('.mclose')) { close(null); return; }
+   if (event.target.closest('.mback')) { close(null, true); return; }
    const button = event.target.closest('[data-v]');
    if (button) close(button.dataset.v);
    else if (event.target === modalEl && !sticky) close(null);

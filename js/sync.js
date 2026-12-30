@@ -423,8 +423,9 @@ window.PowerSync = (() => {
    <p class="synchint">Auf jedem Gerät dasselbe Passwort. Niemand kann es wiederherstellen, schreib es dir gut auf.</p>
    ${hooks.teilenHtml()}
    <div class="btns">${hooks.buttonHtml('help', 'So richtest du das ein', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
-  if (hooks.teilenWahl(r.v)) return;
-  if (r.v === 'help') { await helpDialog(); return openSettings(r.vals); }
+  const teilen = hooks.teilenWahl(r.v);
+  if (teilen) { await teilen; return hooks.zurueck() ? openSettings() : undefined; }
+  if (r.v === 'help') { await helpDialog(); return hooks.geschlossen() ? undefined : openSettings(r.vals); }
   if (r.v !== 'ok') return;
   const vals = { repo: r.vals.repo || '', token: r.vals.token || '', pass: r.vals.pass || '' };
   if (!vals.repo || !vals.token || !vals.pass) return openSettings(vals, 'Bitte alle drei Felder ausfüllen.');
@@ -452,7 +453,8 @@ window.PowerSync = (() => {
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('oldbackup', 'Alte Liste als Datei speichern')}</div>` : ''}
    ${hooks.teilenHtml()}
    <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', loss ? '' : 'pri')}</div>`);
-  if (hooks.teilenWahl(r.v)) return;
+  const teilen = hooks.teilenWahl(r.v);
+  if (teilen) { await teilen; return hooks.zurueck() ? openSettings() : undefined; }
   if (r.v === 'keep' || r.v === 'drop') {
    hooks.toast('Gleiche ab …');
    if (running) await running; // sonst hängt sich die Entscheidung an einen Abgleich, der sie nicht kennt
@@ -505,7 +507,8 @@ window.PowerSync = (() => {
 
  /* ---------- Start ---------- */
  // hooks: { getState, applyState(neueListe), isBusy, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format,
- //          teilenHtml(), teilenWahl(Knopf) = Abschnitt „Mit anderen teilen“ (js/app/21-teilen.js) }
+ //          teilenHtml(), teilenWahl(Knopf) = Abschnitt „Mit anderen teilen“ (js/app/21-teilen.js),
+ //          zurueck(), geschlossen() = wie ging das letzte Overlay im Menü zu (js/app/22-menuepanel.js) }
  function init(appHooks) {
   hooks = appHooks;
   renderStatus();

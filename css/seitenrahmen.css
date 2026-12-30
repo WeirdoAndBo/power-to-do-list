@@ -73,10 +73,10 @@ header{padding:28px 0 6px;display:flex;align-items:center;gap:12px;flex-wrap:wra
 /* ---------- Menü der App und Synchronisation ----------
    Menü ⋯ rechts oben (.appmenu). Die Synchronisation zeigt eine Wolke mit Punkt für den Zustand:
    grün = abgeglichen, blau pulsierend = läuft, grau = offline, rot = gestört (.sync-…). */
-.ctxmenu .animitem i{flex:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;transition:background .15s}
-.ctxmenu .animitem i::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
-.ctxmenu .animitem[aria-checked=true] i{background:var(--acc)}
-.ctxmenu .animitem[aria-checked=true] i::after{transform:translateX(14px)}
+:is(.ctxmenu,.mpunkte) .animitem i{flex:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;transition:background .15s}
+:is(.ctxmenu,.mpunkte) .animitem i::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s}
+:is(.ctxmenu,.mpunkte) .animitem[aria-checked=true] i{background:var(--acc)}
+:is(.ctxmenu,.mpunkte) .animitem[aria-checked=true] i::after{transform:translateX(14px)}
 .syncbtn{position:relative}
 .syncbtn i{position:absolute;right:9px;bottom:10px;width:9px;height:9px;border-radius:50%;background:#3f9a6b;box-shadow:0 0 0 2px var(--bg)}
 .syncbtn.sync-laeuft i,.syncmark.sync-laeuft i{background:#5b8def;animation:syncpulse 1s ease-in-out infinite alternate}
@@ -93,7 +93,7 @@ header{padding:28px 0 6px;display:flex;align-items:center;gap:12px;flex-wrap:wra
 .syncmark{position:relative;flex:none;display:grid;place-items:center;width:30px;height:26px;color:var(--mute)}
 .syncmark svg{width:22px;height:22px}
 .syncmark i{position:absolute;right:2px;bottom:3px;width:8px;height:8px;border-radius:50%;background:#3f9a6b;box-shadow:0 0 0 2px var(--card)}
-.ctxmenu .animitem{display:flex;align-items:center;gap:12px;justify-content:space-between;white-space:nowrap}
+:is(.ctxmenu,.mpunkte) .animitem{display:flex;align-items:center;gap:12px;justify-content:space-between;white-space:nowrap}
 
 /* ---------- Hinweis unten ---------- */
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:8px 8px 8px 18px;border-radius:16px;display:flex;gap:10px;align-items:center;font-size:15px;width:max-content;max-width:calc(100% - 24px)}

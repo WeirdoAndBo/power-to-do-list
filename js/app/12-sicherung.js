@@ -69,7 +69,7 @@ function openNeuFromLink(value) {
 function kurzbefehleDialog() {
  const rows = state.cats.map((bereich, i) => `<div class="scrow" style="--c:${bereich.color}"><i></i><span>${esc(bereich.name)}${i < 4 ? '' : ' <small>(nicht im App-Symbol)</small>'}</span>`
   + `<button type="button" class="btn ghost" data-copy="${esc(shortcutUrl(bereich))}">Link kopieren</button></div>`).join('');
- modal(`<h2>Kurzbefehle</h2>
+ const pending = modal(`<h2>Kurzbefehle</h2>
   <p>Damit öffnet die App gleich das Eingabefeld für die Sammlung eines Bereichs.</p>
   <p><b>Android:</b> App-Symbol lange drücken, dann einen Bereich antippen. Die ersten vier Bereiche stehen dort. Einen Eintrag kannst du gedrückt halten und auf den Startbildschirm ziehen, dann hat er ein eigenes Symbol. Neue oder umbenannte Bereiche übernimmt Android von selbst, aber mit Verzögerung (bis zu einem Tag, wenn die App zu ist und WLAN da ist).</p>
   <p><b>iPhone:</b> Kurzbefehle am App-Symbol gibt es dort für Web-Apps nicht. Die Links unten öffnen Safari, und Safari hat eine eigene Liste, getrennt von der installierten App (außer mit Synchronisation).</p>
@@ -85,6 +85,7 @@ function kurzbefehleDialog() {
  }, { capture: true, signal: listening.signal });
  const stop = new MutationObserver(() => { if (modalEl.hidden) { listening.abort(); stop.disconnect(); } });
  stop.observe(modalEl, { attributes: true, attributeFilter: ['hidden'] });
+ return pending;
 }
 async function settingsDialog() {
  const r = await modal(`<h2>Datensicherung</h2>
@@ -94,7 +95,10 @@ async function settingsDialog() {
   <div class="btns" style="justify-content:flex-start;margin-top:10px">${buttonHtml('export', 'Sicherung speichern')}${buttonHtml('import', 'Sicherung laden')}</div>
   <div class="btns">${buttonHtml('reset', 'Beispiel wiederherstellen', 'ghost')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}</div>`);
  if (!r.v) return;
- if (r.v === 'frueher') return rueckholDialog();
+ if (r.v === 'frueher') {
+  await rueckholDialog();
+  return menuZurueck() ? settingsDialog() : undefined;
+ }
  if (r.v === 'import') {
   save();
   render();

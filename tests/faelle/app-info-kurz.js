@@ -10,7 +10,7 @@ test('Über diese App: kurze Punkte mit Symbol, Kurzbeschreibung für die Link-V
     localStorage.setItem('powerliste-theme', theme);
     await freshApp();
     await click('[data-act="menu"]');
-    await click('.ctxmenu [data-act="about"]');
+    await click(':is(.ctxmenu [data-act="about"],#modal [data-v="about"])');
     const m = $('#modal');
     expect(modalOpen() && /PWRRR To Do Liste/.test(m.textContent), `${width}, ${theme}: App-Name fehlt in „Über diese App“`);
     const groups = [...m.querySelectorAll('.about-grp')].map(h => h.textContent);

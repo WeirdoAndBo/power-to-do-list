@@ -239,16 +239,18 @@ function teilenHtml() {
  return `<h3>Mit anderen teilen</h3><p>Teile einzelne Kategorien mit einer anderen Person. Der Rest deiner Liste bleibt privat.</p>`
   + `<div class="rhlist">${rows}</div><div class="btns linksbtn">${buttonHtml('teilen:', 'Person verbinden')}</div>`;
 }
+// Gibt den geöffneten Dialog zurück (zum Warten), false = war kein Knopf von hier
 function teilenWahl(value) {
  if (!(value || '').startsWith('teilen:')) return false;
  const id = value.slice(7);
- if (id) personDialog(id); else verbindenDialog();
- return true;
+ return id ? personDialog(id) : verbindenDialog();
 }
 async function personDialog(id) {
  if (!PowerTeilen.verbindung(id)) return;
- toast('Sehe nach, was es Neues gibt …', false, true);
- await PowerTeilen.run();
+ const laden = modal(`<h2>${esc(verbindungName(PowerTeilen.verbindung(id)) || 'Person')}</h2><p class="wartet" role="status">Sehe nach, was es Neues gibt …</p>`);
+ const zu = closeOpenModal;
+ if (await Promise.race([laden, PowerTeilen.run().then(() => null, () => null)])) return;  // schon geschlossen
+ zu(null);
  const v = PowerTeilen.verbindung(id);
  if (!v) return;
  const name = verbindungName(v);
@@ -275,7 +277,7 @@ async function personDialog(id) {
   await teilenTun(() => PowerTeilen.run(), 'Gespeichert.');
  }
  if (stoppGewaehlt(r.v)) return;
- if ((r.v || '').startsWith('nimm:')) { aufnehmenDialog(id, r.v.slice(5)); return; }
+ if ((r.v || '').startsWith('nimm:')) { await aufnehmenDialog(id, r.v.slice(5)); return menuZurueck() ? personDialog(id) : undefined; }
  if (r.v !== 'weg') return;
  const q = await modal(`<h2>Verbindung trennen?</h2><p>Die geteilten Kategorien bleiben bei euch beiden stehen. Sie werden nur nicht mehr abgeglichen: Was du änderst, kommt bei ${esc(name || 'der anderen Person')} nicht mehr an und umgekehrt.</p>`
   + `<div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('weg', 'Trennen', 'pri danger')}</div>`, { ask: true });
@@ -311,7 +313,7 @@ async function verbindenDialog(vals = {}, error = '') {
   + '<p class="synchint">Nicht das Passwort deiner eigenen Synchronisation. Niemand kann es wiederherstellen.</p>'
   + `<div class="btns">${buttonHtml('help', 'So richtet ihr das ein', 'ghost')}${buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
  vals = { name: (r.vals.name || '').trim(), repo: (r.vals.repo || '').trim(), token: (r.vals.token || '').trim(), pass: r.vals.pass || '' };
- if (r.v === 'help') { await verbindenHilfe(); return verbindenDialog(vals); }
+ if (r.v === 'help') { await verbindenHilfe(); return menuZu() ? undefined : verbindenDialog(vals); }
  if (r.v !== 'ok') return;
  if (Object.values(vals).some(value => !value)) return verbindenDialog(vals, 'Bitte alle vier Felder ausfüllen.');
  if (vals.pass.length < 8) return verbindenDialog(vals, 'Bitte ein Passwort mit mindestens 8 Zeichen nehmen. Lieber länger.');
@@ -326,7 +328,7 @@ async function verbindenDialog(vals = {}, error = '') {
    return true;
   });
  } catch (e) { return verbindenDialog(vals, e.code === 'wiederholen' ? e.message : teilenFehler(e)); }
- if (v) personDialog(v.id);
+ if (v) return personDialog(v.id);
 }
 const verbindenHilfe = () => modal(`<h2>So richtet ihr das ein</h2><p>Einmalig. Die ersten drei Schritte macht nur eine Person.</p><ol class="synchelp">
   <li><b>Gemeinsames Repo anlegen:</b> auf <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>, z. B. <code>todo-gemeinsam</code>, Sichtbarkeit <b>Private</b>. Nicht das Repo deiner eigenen Synchronisation nehmen.</li>

@@ -59,4 +59,25 @@ body:is(.dnd,.treedrag) .npanel.npseitig.on{visibility:visible}
  #modal.seitlich .mfoot{margin:24px -20px 0;padding:14px 20px 16px}
  #modal.seitlich .mclose{margin-right:0}
 }
+/* ---------- Menü ⋯ der App (js/app/22-menuepanel.js) ----------
+   Kopfzeile mit Pfeil zurück und ×, sie bleibt beim Scrollen stehen. Der Inhalt fährt beim Weitergehen von rechts herein,
+   beim Zurückgehen von links. */
+@media(min-width:601px){
+ #modal.seitlich .box:has(>.mkopf){padding-top:0;overflow-x:hidden}
+ .mkopf{flex:none;position:sticky;top:0;z-index:3;display:flex;margin:0 -20px 6px;padding:12px 14px 8px;background:var(--card)}
+ .mkopf .mclose{position:static;float:none;margin:0 0 0 auto}
+ .mback{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--ink)}
+ .mback:hover{background:color-mix(in srgb,var(--ink) 12%,var(--soft))}
+ .box.mweiter>:not(.mkopf,.mfoot){animation:mweiter .22s ease-out}
+ .box.mrueck>:not(.mkopf,.mfoot){animation:mrueck .22s ease-out}
+ body.noanim #modal .box,body.noanim #modal .box>*{animation:none}
+}
+.mpunkte{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
+.mpunkt{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 16px;border-radius:14px;background:var(--soft);color:var(--ink);font-size:16px;font-weight:600;text-align:left}
+.mpunkt:hover{background:color-mix(in srgb,var(--ink) 6%,var(--soft))}
+.mpunkt>svg{flex:none;margin-left:auto;color:var(--mute)}
+.mpunkt>.syncmark{margin-left:auto}
+.mpunkt>.syncmark+svg{margin-left:0}
+@keyframes mweiter{from{transform:translateX(60px);opacity:0}}
+@keyframes mrueck{from{transform:translateX(-60px);opacity:0}}
 @keyframes seiteherein{from{transform:translateX(100%)}}

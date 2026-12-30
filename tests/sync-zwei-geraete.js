@@ -121,7 +121,7 @@ async function addTask(page, text) {
 }
 async function openSync(page) {
  await page.click('[data-act="menu"] >> visible=true');
- await page.click('.ctxmenu [data-act="sync"]');
+ await page.click(':is(.ctxmenu [data-act="sync"],#modal [data-v="sync"])');
  await sleep(100);
 }
 async function connect(page, { pass = 'ein langes Passwort', repeat = pass, choice, repo = REPO, token = TOKEN } = {}) {
@@ -504,7 +504,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   const tag = (zurueck, stunde) => { const d = new Date(); d.setDate(d.getDate() - zurueck); d.setHours(stunde, 0, 0, 0); return d; };
   const oeffnen = async page => {
    await page.click('[data-act="menu"] >> visible=true');
-   await page.click('.ctxmenu [data-act="backup"]');
+   await page.click(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])');
    await page.click('#modal [data-v="frueher"]');
    await page.waitForFunction(() => { const s = document.querySelector('#rhstatus'); return !s || !s.textContent; });
    await sleep(500);
@@ -571,7 +571,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   check(JSON.stringify(await titles(X.page)) === JSON.stringify(vorher), '„Rückgängig“ bringt die Liste von eben zurück');
   // Offline: verständlicher Hinweis, nichts geht kaputt
   gh.offline = true;
-  await X.page.click('[data-act="menu"] >> visible=true'); await X.page.click('.ctxmenu [data-act="backup"]'); await X.page.click('#modal [data-v="frueher"]'); await sleep(500);
+  await X.page.click('[data-act="menu"] >> visible=true'); await X.page.click(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])'); await X.page.click('#modal [data-v="frueher"]'); await sleep(500);
   check(/nicht erreichbar|Offline/.test(await X.page.innerText('#rhstatus')), 'offline: Hinweis statt Tage');
   gh.offline = false;
   await X.context.close(); await Y.context.close();

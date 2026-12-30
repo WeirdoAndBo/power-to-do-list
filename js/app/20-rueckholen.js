@@ -114,6 +114,7 @@ const rhFehler = error => error.code === 'passwort' ? 'Dieser Stand ist mit eine
 /* Am Desktop steht alles rechts wie das Seitenpanel (19), die Liste rückt zur Seite. body.rhseite gilt, bis man fertig ist,
    damit sie beim Weiterklicken nicht hin- und herspringt. */
 async function rueckholDialog() {
+ if (menuSeite) return rueckholen();  // im Panel des Menüs (22), das kümmert sich selbst um den Platz
  const platz = on => {
   document.body.classList.toggle('rhseite', on);
   fitColumns();
@@ -165,7 +166,7 @@ async function rueckholen() {
    ${connected ? `<h3>Nach Tagen</h3><div class="rhlist" id="rhtage"></div><p id="rhstatus" role="status"></p>
     <button type="button" class="btn ghost" id="rhmehr" hidden>Ältere Tage zeigen</button>`
    : `<p>${copies.length ? 'Weitere Tage gibt es' : 'Frühere Tage gibt es'} nur mit Synchronisation. Ohne sie hebt die App hier eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.</p>`}`, { seitlich: true });
-  if (erstes) $('#modal .box').classList.add('herein');
+  if (erstes && !menuSeite) $('#modal .box').classList.add('herein');
   erstes = false;
   if (connected) listDays($('#modal .box'));
   const r = await answer;
@@ -227,7 +228,7 @@ async function rueckholen() {
      const zu = closeOpenModal;
      const stand = read(key);
      const erst = await Promise.race([laden, stand.then(() => null, () => null)]);
-     if (erst) return false;
+     if (erst) return menuZurueck();
      zu(null);
      await stand;
     }
@@ -245,7 +246,7 @@ async function rueckholen() {
     <details class="rhfold"><summary>Stattdessen die ganze Liste ersetzen</summary>
      <p>Deine Liste sieht danach genau aus wie damals${connected ? ', auch auf deinen anderen Geräten' : ''}. Was seitdem dazugekommen ist, fehlt dann.</p>
      <div class="btns" style="justify-content:flex-start">${buttonHtml('ganz', 'Ganze Liste ersetzen', 'ghost danger')}</div></details>
-    <div class="btns">${buttonHtml('zurueck', 'Zurück', 'ghost')}${buttonHtml('holen', 'Zurückholen', 'pri')}</div>`, { seitlich: true });
+    <div class="btns">${menuSeite ? '' : buttonHtml('zurueck', 'Zurück', 'ghost')}${buttonHtml('holen', 'Zurückholen', 'pri')}</div>`, { seitlich: true });
    const box = $('#modal .box');
    const chosen = () => [...box.querySelectorAll('.rhrow input:checked')].map(input => input.value);
    const main = box.querySelector('[data-v="holen"]'), all = box.querySelector('#rhalle');
@@ -270,6 +271,7 @@ async function rueckholen() {
    if (r.v === 'zeiten') {
     const other = await chooseTime(when);
     if (other) key = other;
+    else if (menuZu()) return false;
     continue;
    }
    if (r.v === 'holen' && picked.length) {
@@ -286,7 +288,7 @@ async function rueckholen() {
     listeErsetzen(next);
     toast('Früherer Stand ist wieder da.', true, true);
    }
-   return false;
+   return !r.v && menuZurueck();
   }
  }
 
