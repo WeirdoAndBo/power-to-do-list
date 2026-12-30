@@ -1,0 +1,2 @@
+stufe: fix
+- **„Vorher“ im Fokus kommt auf dieselbe Karte, ab {version}**: Was du im Fokusmodus bei „Muss dafür etwas vorher passieren?“ einträgst, steht jetzt mit dem To-Do auf einer Karte und ist mit ihm verkettet, genau wie mit „+ To-Do davor“ im Tagesplan. Das To-Do wartet ausgegraut, bis das davor erledigt ist. Einen Kopf bekommt die Karte davon nicht. Was du früher so eingetragen hast, bleibt auf seiner eigenen Karte.
