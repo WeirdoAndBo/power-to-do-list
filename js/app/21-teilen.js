@@ -65,7 +65,7 @@ function ordneGeteiltes() {
  }));
  if (moved.size) resetBeforeBaseline();
 }
-/* „Sicherung laden“, „Beispiel wiederherstellen“ und „Ganze Liste ersetzen“ lassen Geteiltes unberührt: Es bleibt, wie es
+/* „Sicherung laden“, „App komplett leeren“ und „Ganze Liste ersetzen“ lassen Geteiltes unberührt: Es bleibt, wie es
    gerade ist, und was in den neuen Daten an seiner Stelle steht, fällt weg. Sonst würde eine alte Sicherung auch die Liste
    der anderen Person ersetzen. Gibt die ergänzten Daten zurück. */
 function mitGeteiltem(data) {

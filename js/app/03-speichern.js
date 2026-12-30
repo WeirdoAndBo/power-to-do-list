@@ -1,7 +1,7 @@
 // Meine Power-Liste, Teil 03: Laden, Speichern, Beispieldaten und das Umstellen alter Daten (migrate).
 // Alle Teile teilen sich einen Namensraum; die Reihenfolge steht in index.html (siehe DEVELOPING.md).
 /* ---------- Laden, Speichern, Beispieldaten ----------
-   seed() liefert die Beispieldaten beim ersten Start (und für „Beispiel wiederherstellen“).
+   seed() liefert die Beispieldaten beim ersten Start (und für „App komplett leeren“).
    Gleichzeitig ist es die beste Beschreibung des Datenmodells, siehe DEVELOPING.md. */
 function seed() {
  const now = Date.now();

@@ -52,6 +52,13 @@ function cleanTagRefs() {
 const ovAccHtml = (sec, title, body, { value = '', open = false, cls = '', icon = '' } = {}) =>
  `<section class="acc${cls ? ' ' + cls : ''}" data-sec="${sec}"><button type="button" class="acch" data-ov="acc" aria-expanded="${open}">${icon}<span class="acctw"><span class="acct">${title}</span>`
  + `<small class="accv">${value}</small></span>${ICON_CHEVRON}</button><div class="accb"${open ? '' : ' hidden'}>${body}</div></section>`;
+// Klappt einen Punkt auf oder zu, true = jetzt offen
+function accKlappen(button) {
+ const open = button.getAttribute('aria-expanded') !== 'true';
+ button.setAttribute('aria-expanded', open);
+ button.nextElementSibling.hidden = !open;
+ return open;
+}
 const ovActHtml = (act, title, icon) => `<button type="button" class="acch accact" data-ov="${act}">${icon}<span class="acct">${title}</span></button>`;
 // Löschen: ganz unten, rot, Mülleimer. Aufgeklappt die Rückfrage mit den Knöpfen (buttons = [[act, label, cls]])
 const ovDeleteHtml = (title, question, buttons, open) => ovAccHtml('del', title,
@@ -108,12 +115,7 @@ async function ovRun(html, handlers = {}, onChange = null, setup = null, sticky 
   const button = event.target.closest('[data-ov]');
   if (!button || !box.contains(button)) return;
   const act = button.dataset.ov;
-  if (act === 'acc') {
-   const open = button.getAttribute('aria-expanded') !== 'true';
-   button.setAttribute('aria-expanded', open);
-   button.nextElementSibling.hidden = !open;
-   return;
-  }
+  if (act === 'acc') { accKlappen(button); return; }
   if (act === 'accclose') {
    const head = button.closest('.acc').querySelector('.acch');
    head.setAttribute('aria-expanded', 'false');

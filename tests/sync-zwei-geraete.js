@@ -505,8 +505,8 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   const oeffnen = async page => {
    await page.click('[data-act="menu"] >> visible=true');
    await page.click(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])');
-   await page.click('#modal [data-v="frueher"]');
-   await page.waitForFunction(() => { const s = document.querySelector('#rhstatus'); return !s || !s.textContent; });
+   await page.click('#modal [data-sec="frueher"] .acch');
+   await page.waitForFunction(() => { const s = document.querySelector('#rhstatus'); return s && !s.textContent; });
    await sleep(500);
   };
   gh.jetzt = tag(5, 12);
@@ -571,7 +571,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   check(JSON.stringify(await titles(X.page)) === JSON.stringify(vorher), '„Rückgängig“ bringt die Liste von eben zurück');
   // Offline: verständlicher Hinweis, nichts geht kaputt
   gh.offline = true;
-  await X.page.click('[data-act="menu"] >> visible=true'); await X.page.click(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])'); await X.page.click('#modal [data-v="frueher"]'); await sleep(500);
+  await X.page.click('[data-act="menu"] >> visible=true'); await X.page.click(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])'); await X.page.click('#modal [data-sec="frueher"] .acch'); await sleep(500);
   check(/nicht erreichbar|Offline/.test(await X.page.innerText('#rhstatus')), 'offline: Hinweis statt Tage');
   gh.offline = false;
   await X.context.close(); await Y.context.close();
@@ -672,7 +672,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   await runde();
   check((await kategorieVon(B1)).bereich === 'arbeit' && await geteilteTitel(B1) === 'Brot vom Markt,Milch' && (await kategorieVon(A1)).name === 'Einkauf', 'eigener Ort bleibt privat, der Name gilt für beide');
 
-  // Sicherung laden, Beispiel wiederherstellen, kopieren, duplizieren
+  // Sicherung laden, App leeren, kopieren, duplizieren
   const datei = await A1.page.evaluate(() => JSON.stringify(ohneZugaenge(state)));
   check(!datei.includes(TOKEN) && !datei.includes('verbindungen'), 'Sicherungen enthalten keinen Zugang zum gemeinsamen Repo');
   const alles = Array.from({ length: 8 }, (_, i) => 'Viel ' + i);
@@ -680,7 +680,7 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   await runde();
   const inhalt = await geteilteTitel(B1);
   await A1.page.evaluate(() => { state = migrate(mitGeteiltem(seed())); save(); render(); });
-  check(await geteilteTitel(A1) === inhalt && (await saved(A1.page)).verbindungen.length === 1, '„Beispiel wiederherstellen“ lässt Geteiltes stehen');
+  check(await geteilteTitel(A1) === inhalt && (await saved(A1.page)).verbindungen.length === 1, '„App komplett leeren“ lässt Geteiltes stehen');
   await A1.page.evaluate(d => { state = migrate(mitGeteiltem(JSON.parse(d))); save(); render(); }, datei);
   check(await geteilteTitel(A1) === inhalt, 'eine alte Sicherung laden auch');
   await A1.page.evaluate(() => { const b = state.cats.find(b => b.subs.some(k => k.geteilt)), k = b.subs.find(k => k.geteilt); duplicateKategorie(b.id, k.id, b.id, 0); });

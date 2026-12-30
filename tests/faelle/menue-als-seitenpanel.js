@@ -44,12 +44,16 @@ test('Menü ⋯ am Desktop: Punkte im Seitenpanel, jeder Punkt an derselben Stel
 test('Menü ⋯ am Desktop: Pfeil geht eine Ebene zurück, × schließt auch tiefer alles', () => menueInBreite('1200px', async () => {
  await click(menueKnopf());
  await click('#modal [data-v="backup"]');
- await click('#modal [data-v="frueher"]');
+ win.eval('KOPIEN.all = async () => [{ id: Date.now(), text: snapshot(), lost: 5 }]');
+ await click('#modal [data-sec="frueher"] .acch');
+ await sleep(100);
+ await click('#modal .rhrow');
  await sleep(200);
- expect(/Früheren Stand/.test(menueTitel()), 'Früheren Stand zurückholen fehlt');
+ expect(/^Heute/.test(menueTitel()), 'Der gewählte Stand fehlt');
  await click('#modal .mback');
  await sleep(50);
  expect(menueTitel() === 'Datensicherung', 'Pfeil führt nicht zur Datensicherung');
+ expect($('#modal [data-sec="frueher"] .acch').getAttribute('aria-expanded') === 'true', 'Der Punkt ist nicht mehr aufgeklappt');
  await click('#modal .mback');
  await sleep(50);
  await click('#modal [data-v="sync"]');

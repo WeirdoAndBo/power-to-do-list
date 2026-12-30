@@ -49,7 +49,7 @@ body:is(.dnd,.treedrag) .npanel.npseitig.on{visibility:visible}
 .npseite .accv{max-width:100%;margin-top:1px}
 
 /* ---------- Popup in derselben Form ----------
-   „Früheren Stand zurückholen“ (js/app/20-rueckholen.js, modal mit seitlich): Die Liste bleibt sichtbar, ein Klick daneben schließt. */
+   Alles aus dem Menü ⋯ (js/app/22-menuepanel.js): Die Liste bleibt sichtbar, ein Klick daneben schließt. */
 @media(min-width:601px){
  #modal.seitlich{justify-content:flex-end;padding:0;background:none}
  #modal.seitlich .box{width:var(--seite);padding:22px 20px 24px;border-radius:0;box-shadow:-10px 0 36px rgb(0 0 0/.22)}

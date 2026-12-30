@@ -89,17 +89,28 @@ function kurzbefehleDialog() {
  stop.observe(modalEl, { attributes: true, attributeFilter: ['hidden'] });
  return pending;
 }
-async function settingsDialog() {
- const r = await modal(`<h2>Datensicherung</h2>
-  <p>Ist etwas verschwunden? Hier holst du einzelne To-Dos oder die ganze Liste von einem früheren Tag zurück.</p>
-  <div class="btns" style="justify-content:flex-start;margin:10px 0 22px">${buttonHtml('frueher', 'Früheren Stand zurückholen')}</div>
-  <p>Speichere ab und zu eine Sicherung als Datei. Damit holst du deine Liste auch auf ein anderes Gerät.</p>
-  <div class="btns" style="justify-content:flex-start;margin-top:10px">${buttonHtml('export', 'Sicherung speichern')}${buttonHtml('import', 'Sicherung laden')}</div>
-  <div class="btns">${buttonHtml('reset', 'Beispiel wiederherstellen', 'ghost')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}</div>`);
- if (!r.v) return;
- if (r.v === 'frueher') {
-  await rueckholDialog();
-  return menuZurueck() ? settingsDialog() : undefined;
+// Datensicherung: drei Punkte zum Aufklappen. offen = 'frueher' klappt „Früheren Stand zurückholen“ gleich auf.
+async function settingsDialog(offen = '') {
+ const links = 'style="justify-content:flex-start;margin-top:10px"';
+ const ueberall = PowerSync.status.connected ? ', auch auf deinen anderen Geräten' : '';
+ const frueher = rueckholen();
+ let r;
+ for (;;) {
+  const answer = modal(`<h2>Datensicherung</h2><div class="ovacc">`
+   + ovAccHtml('frueher', 'Früheren Stand zurückholen', '')
+   + ovAccHtml('datei', 'Sicherung als Datei', `<p>Speichere ab und zu eine Sicherung als Datei. Damit holst du deine Liste auch auf ein anderes Gerät.</p>
+     <div class="btns" ${links}>${buttonHtml('export', 'Sicherung speichern')}${buttonHtml('import', 'Sicherung laden')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}</div>`)
+   + ovAccHtml('leeren', 'App komplett leeren', `<p>Löscht alle deine Bereiche, Kategorien, To-Dos und Notizen${ueberall}. Danach sieht die App aus wie beim ersten Start.${state.verbindungen?.length ? ' Geteilte Kategorien bleiben.' : ''}</p>
+     <div class="btns" ${links}>${buttonHtml('reset', 'App leeren …', 'danger')}</div>`, { cls: 'danger' })
+   + '</div>');
+  const klappen = head => { if (accKlappen(head) && head.closest('[data-sec=frueher]')) frueher.zeigen(head.nextElementSibling); };
+  document.querySelectorAll('#modal .acch').forEach(head => { head.onclick = () => klappen(head); });
+  if (offen) klappen($(`#modal [data-sec="${offen}"] .acch`));
+  r = await answer;
+  if (!r.v) return;
+  if (['import', 'export', 'copy', 'reset'].includes(r.v)) break;
+  if (!(await frueher.oeffnen(r.v))) return;
+  offen = 'frueher';
  }
  if (r.v === 'import') {
   save();
@@ -108,15 +119,15 @@ async function settingsDialog() {
   return;
  }
  if (r.v === 'reset') {
-  const q = await modal(`<h2>Beispiel wiederherstellen?</h2>
-   <p>Deine ganze Liste wird durch die Beispieldaten ersetzt${PowerSync.status.connected ? ', auch auf deinen anderen Geräten' : ''}.</p>
-   <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Liste ersetzen', 'pri danger')}</div>`, { ask: true });
+  const q = await modal(`<h2>App komplett leeren?</h2>
+   <p>Alle deine Bereiche, Kategorien, To-Dos und Notizen werden gelöscht${ueberall}. Gleich danach kannst du es noch rückgängig machen.</p>
+   <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Alles löschen', 'pri danger')}</div>`, { ask: true });
   if (q.v !== 'ok') return;
   undoSnapshot = snapshot();
   state = mitGeteiltem(seed());
   save();
   render();
-  toast('Beispiel wiederhergestellt.', true);
+  toast('Die App ist geleert.', true);
   return;
  }
  save();

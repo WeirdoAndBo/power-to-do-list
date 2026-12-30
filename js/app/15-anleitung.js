@@ -631,7 +631,7 @@ function anleitungHtml() {
   anlSteps('Links in der dunklen Leiste auf den Namen klicken und ändern, Enter.'))))
 
  + anlGrp('Fragen: Daten, Geräte und App',
- anlQ('Wie sichere ich meine Liste?', anlSteps('Menü ⋯ oben rechts → Datensicherung.', '„Sicherung speichern“: Die Liste wird als Datei gespeichert.', 'Zum Wiederherstellen (auch auf einem anderen Gerät) dort „Sicherung laden“ und die Datei wählen.')
+ anlQ('Wie sichere ich meine Liste?', anlSteps('Menü ⋯ oben rechts → Datensicherung.', '„Sicherung als Datei“ aufklappen und „Sicherung speichern“ wählen: Die Liste wird als Datei gespeichert.', 'Zum Wiederherstellen (auch auf einem anderen Gerät) dort „Sicherung laden“ und die Datei wählen.')
   + '<p>Mach das ab und zu, denn ohne Synchronisation liegt die Liste nur in diesem Browser.</p>'),
 
  anlQ('Wie hole ich etwas Gelöschtes zurück?', anlSteps('Menü ⋯ oben rechts → Datensicherung → „Früheren Stand zurückholen“.', 'Einen Tag antippen, an dem noch alles da war.', 'Ankreuzen, was zurück soll, und „Zurückholen“ tippen. Alles andere in deiner Liste bleibt, wie es ist.')
