@@ -4,7 +4,7 @@
    Die To-Dos bilden ein Netz: needs = geht ohne das nicht (sperrt), soft = hilft nur.
    Ein Vorher-To-Do kann zu mehreren To-Dos gehören. „Eltern“ eines To-Dos sind die To-Dos,
    vor denen es erledigt werden soll. */
-const getTask = id => state.tasks[id];
+const getTask = id => state.tasks[id] || state.tasks[umbenannt.get(id)];  // umbenannt: siehe 21
 const getBereich = id => state.cats.find(bereich => bereich.id === id);
 // In state.tasks liegen auch die Karten (kind: 'card'). allTasks() sind nur die To-Dos.
 const isCard = task => !!task && task.kind === 'card';

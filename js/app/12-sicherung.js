@@ -107,7 +107,7 @@ async function settingsDialog() {
    <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Liste ersetzen', 'pri danger')}</div>`, { ask: true });
   if (q.v !== 'ok') return;
   undoSnapshot = snapshot();
-  state = seed();
+  state = mitGeteiltem(seed());
   save();
   render();
   toast('Beispiel wiederhergestellt.', true);
@@ -118,7 +118,7 @@ async function settingsDialog() {
  if (r.v === 'export') exportData();
  if (r.v === 'copy') {
   try {
-   await navigator.clipboard.writeText(snapshot());
+   await navigator.clipboard.writeText(JSON.stringify(ohneZugaenge(state)));
    toast('Kopiert.', false, true);
   } catch (e) {
    toast('Kopieren ging hier nicht.', false, true);
@@ -132,7 +132,7 @@ async function settingsDialog() {
 function exportData(data = state, suffix = '') {
  const date = new Date();
  const twoDigits = n => String(n).padStart(2, '0');
- const backup = { app: BACKUP_APP_NAME, format: FORMAT, appVersion: APP_VERSION, exportedAt: date.toISOString(), data };
+ const backup = { app: BACKUP_APP_NAME, format: FORMAT, appVersion: APP_VERSION, exportedAt: date.toISOString(), data: ohneZugaenge(data) };
  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }));
  const link = document.createElement('a');
  link.href = url;
@@ -209,7 +209,7 @@ async function importFile(file) {
 // Ersetzt die ganze Liste (Sicherung laden, früherer Stand). Gilt als Änderung von Hand, also auch auf den anderen Geräten.
 function listeErsetzen(data) {
  undoSnapshot = snapshot();
- state = data;
+ state = mitGeteiltem(data);
  openChains.clear();
  openBacklogs.clear();
  currentColumn = 0;

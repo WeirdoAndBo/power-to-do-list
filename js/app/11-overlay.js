@@ -1108,6 +1108,8 @@ function duplicateBereich(id, withTodos) {
  state.cats.splice(state.cats.indexOf(from) + 1, 0, copy);
  from.subs.forEach(k => {
   const sub = { ...JSON.parse(JSON.stringify(k)), id: uid() };
+  delete sub.geteilt;  // die Kopie gehört nur dir
+  delete sub.mit;
   copy.subs.push(sub);
   if (withTodos) copyCardsInto(id, k.id, copy.id, sub.id);
  });

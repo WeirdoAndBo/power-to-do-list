@@ -77,12 +77,21 @@ PowerSync.init({
    startNewDayIfNeeded(before);
    save(true);
   } catch (e) { state = before; throw e; } // nicht übernehmbar: alles bleibt, wie es war (siehe apply in js/sync.js)
+  fokusSchritte = [];  // genauso im Fokusmodus
   undoSnapshot = null; // „Rückgängig“ würde sonst die Änderungen vom anderen Gerät zurückdrehen
   if ($('#undo')) $('#toast').hidden = true;
   renderInBackground();
  },
  isBusy, modal, buttonHtml, esc, exportData,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
+});
+PowerTeilen.init({
+ getState: () => state,
+ applyState: next => PowerSync.applyState(next),
+ isBusy, uid,
+ neueIds(ids) { neueIds(ids, 'frei'); save(true); renderInBackground(); },
+ aendern(fn) { fn(state); undoSnapshot = null; save(); renderInBackground(); },
+ loesen: loeseFreigaben
 });
 syncShortcuts();
 if (neuLink !== null) openNeuFromLink(neuLink);

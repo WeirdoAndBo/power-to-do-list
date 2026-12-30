@@ -123,6 +123,7 @@ function planNewBefore() {
 function save(auto = false) {
  normalizeCards();
  planNewBefore();
+ if (!auto) ordneGeteiltes();
  PowerStore.write(state, auto);
  syncShortcuts();
 }

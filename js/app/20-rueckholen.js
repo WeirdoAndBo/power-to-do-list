@@ -70,7 +70,12 @@ function holeZurueck(old, ids) {
    state.cats.push(bereich);
   }
   const oldKategorie = oldBereich.subs.find(k => k.id === kategorieId);
-  if (oldKategorie && !bereich.subs.some(k => k.id === kategorieId)) bereich.subs.push(copy(oldKategorie));
+  if (oldKategorie && !bereich.subs.some(k => k.id === kategorieId)) {
+   const kategorie = copy(oldKategorie);
+   delete kategorie.geteilt;  // zurückgeholt gehört sie nur dir
+   delete kategorie.mit;
+   bereich.subs.push(kategorie);
+  }
  };
  // Nicht wieder in den Tagesplan von damals
  const add = task => {

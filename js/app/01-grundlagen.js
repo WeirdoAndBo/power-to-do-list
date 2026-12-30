@@ -1,5 +1,5 @@
 /* ============================================================================
-   Meine Power-Liste – App-Logik, Teil 01. Die Logik ist auf die Dateien js/app/01-… bis 18-… verteilt.
+   Meine Power-Liste – App-Logik, Teil 01. Die Logik ist auf die Dateien js/app/01-… bis 21-… verteilt.
    Eine Übersicht für Menschen, die hier etwas ändern wollen, steht in DEVELOPING.md.
 
    Grundprinzip: Der ganze Zustand liegt im Objekt `state`. Jede Änderung läuft so ab:
@@ -29,7 +29,7 @@
      04 Daten: wer gehört zu wem, Karten, Ketten, Ort    11 Overlay hinter ⋯, App-Menü, Einstellungen
      05 Ansichten (HTML bauen, render)                   12 Kurzbefehle, Datensicherung
      06 Navigation und Leisten (Handy, Desktop)          13 Ereignisse (Klicks, Tasten, Tippen)
-     07 Eintragen und Bearbeiten (Felder, Menü am „+“)   14 Start (nach 16 bis 19 geladen)
+     07 Eintragen und Bearbeiten (Felder, Menü am „+“)   14 Start (nach 16 bis 21 geladen)
      15 Bedienungsanleitung   16 Fokusmodus   17 Pausenscreen   18 Notizpanel   19 Seitenpanel (Test)
    Alle Teile teilen sich einen Namensraum: Was in einem Teil steht, kennen die anderen. Beim Laden läuft nur Code,
    der Dinge anlegt (Funktionen, Werte, Ereignis-Empfänger); losgelegt wird erst in 14-start.js.
