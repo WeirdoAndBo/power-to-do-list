@@ -8,19 +8,19 @@
    Knapp ein Drittel des Fensters, mindestens 320px und höchstens 560px. */
 :root{--seite:clamp(320px,30vw,560px)}
 @media(min-width:601px){
- body.npseitig .wrap{padding-right:calc(8px + var(--seite))}
- body.npseitig .wrap>.switch{left:calc((100% - var(--seite))/2)}
- body.npseitig .dock{right:var(--seite)}
- body.npseitig #fab{right:calc(24px + var(--seite))}
- body.npseitig #toast{left:calc((100% - var(--seite))/2);bottom:24px;max-width:calc(100% - var(--seite) - 24px)}
+ body:is(.npseitig,.rhseite) .wrap{padding-right:calc(8px + var(--seite))}
+ body:is(.npseitig,.rhseite) .wrap>.switch{left:calc((100% - var(--seite))/2)}
+ body:is(.npseitig,.rhseite) .dock{right:var(--seite)}
+ body:is(.npseitig,.rhseite) #fab{right:calc(24px + var(--seite))}
+ body:is(.npseitig,.rhseite) #toast{left:calc((100% - var(--seite))/2);bottom:24px;max-width:calc(100% - var(--seite) - 24px)}
 }
 
 /* Kleines Fenster: Neben dem Panel passen Filter und Name der Liste nicht mehr in die Köpfe */
 @media(min-width:601px) and (max-width:1000px){
- body.npseitig .cat.open>.mfilter{display:none}
+ body:is(.npseitig,.rhseite) .cat.open>.mfilter{display:none}
 }
 @media(min-width:601px) and (max-width:860px){
- body.npseitig .wrap>header .name{visibility:hidden}
+ body:is(.npseitig,.rhseite) .wrap>header .name{visibility:hidden}
 }
 
 /* ---------- Panel ----------
@@ -47,3 +47,16 @@ body:is(.dnd,.treedrag) .npanel.npseitig.on{visibility:visible}
 /* Schmal wie am Handy: die aktuelle Einstellung steht unter ihrem Titel */
 .npseite .acctw{display:flex;flex-direction:column;flex:1;padding:8px 0}
 .npseite .accv{max-width:100%;margin-top:1px}
+
+/* ---------- Popup in derselben Form ----------
+   „Früheren Stand zurückholen“ (js/app/20-rueckholen.js, modal mit seitlich): Die Liste bleibt sichtbar, ein Klick daneben schließt. */
+@media(min-width:601px){
+ #modal.seitlich{justify-content:flex-end;padding:0;background:none}
+ #modal.seitlich .box{width:var(--seite);padding:22px 20px 24px;border-radius:0;box-shadow:-10px 0 36px rgb(0 0 0/.22)}
+ #modal.seitlich .box:has(>.mfoot){padding-bottom:0}
+ #modal.seitlich .box.herein{animation:seiteherein .3s cubic-bezier(.2,.8,.3,1)}
+ #modal.seitlich .mbody{flex:1 0 auto}
+ #modal.seitlich .mfoot{margin:24px -20px 0;padding:14px 20px 16px}
+ #modal.seitlich .mclose{margin-right:0}
+}
+@keyframes seiteherein{from{transform:translateX(100%)}}

@@ -106,11 +106,24 @@ const rhOffen = data => { const n = echteTodos(data).filter(t => !t.done).length
 // Verständlicher Fehlertext, auch für Stände von vor einem Passwortwechsel
 const rhFehler = error => error.code === 'passwort' ? 'Dieser Stand ist mit einem früheren Passwort verschlüsselt.' : PowerSync.explain(error);
 
+/* Am Desktop steht alles rechts wie das Seitenpanel (19), die Liste rückt zur Seite. body.rhseite gilt, bis man fertig ist,
+   damit sie beim Weiterklicken nicht hin- und herspringt. */
 async function rueckholDialog() {
+ const platz = on => {
+  document.body.classList.toggle('rhseite', on);
+  fitColumns();
+  fitDayColumns();
+  updateColumnEdges();
+ };
+ platz(true);
+ try { await rueckholen(); } finally { platz(false); }
+}
+async function rueckholen() {
  const DAYS = 7;
  const connected = PowerSync.status.connected;
  const days = [];              // geladene Tage: { sha, when }
  const lists = new Map();      // schon gelesene Stände: Schlüssel → Liste
+ const fertig = new Set();      // Schlüssel der fertig gelesenen Stände
  const times = new Map();      // weitere Uhrzeiten eines Tages: sha → { sha, when }
  let more = connected;         // gibt es noch ältere Tage?
  let copies = [];
@@ -121,6 +134,7 @@ async function rueckholDialog() {
   if (!lists.has(key)) {
    lists.set(key, (async () => {
     const data = key.startsWith('k') ? JSON.parse(copies.find(c => 'k' + c.id === key).text) : await PowerSync.history.read(key);
+    fertig.add(key);
     return migrate(data);
    })());
    lists.get(key).catch(() => lists.delete(key));
@@ -128,6 +142,11 @@ async function rueckholDialog() {
   return lists.get(key);
  };
 
+ const kopie = c => {
+  const when = new Date(c.id);
+  return rhZeile('k' + c.id, `${rhTag(when)}, ${rhUhr(when)} Uhr`, `Kurz bevor ${c.lost} To-Dos verschwanden. Nur auf diesem Gerät.`);
+ };
+ let erstes = true;
  for (;;) {
   const answer = modal(`<h2>Früheren Stand zurückholen</h2>
    <p>Tipp auf einen Tag, an dem noch alles da war. Danach suchst du aus, was zurückkommt.</p>
@@ -136,13 +155,13 @@ async function rueckholDialog() {
     <li><b>Ankreuzen</b>, was zurück soll.</li>
     <li><b>„Zurückholen“ tippen.</b> Es kommt an seinen alten Platz. Alles andere in deiner Liste bleibt, wie es ist.</li>
    </ol></details>
-   ${copies.length ? `<h3>Vor größeren Löschungen</h3><div class="rhlist">${copies.slice(0, 3).map(c => {
-    const when = new Date(c.id);
-    return rhZeile('k' + c.id, `${rhTag(when)}, ${rhUhr(when)} Uhr`, `Kurz bevor ${c.lost} To-Dos verschwanden. Nur auf diesem Gerät.`);
-   }).join('')}</div>` : ''}
+   ${copies.length ? `<h3>Vor größeren Löschungen</h3><div class="rhlist">${copies.slice(0, 3).map(kopie).join('')}</div>
+    ${copies.length > 3 ? `<details class="rhfold"><summary>Ältere Kopien (${copies.length - 3})</summary><div class="rhlist">${copies.slice(3).map(kopie).join('')}</div></details>` : ''}` : ''}
    ${connected ? `<h3>Nach Tagen</h3><div class="rhlist" id="rhtage"></div><p id="rhstatus" role="status"></p>
     <button type="button" class="btn ghost" id="rhmehr" hidden>Ältere Tage zeigen</button>`
-   : `<p>${copies.length ? 'Weitere Tage gibt es' : 'Frühere Tage gibt es'} nur mit Synchronisation. Ohne sie hebt die App hier eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.</p>`}`);
+   : `<p>${copies.length ? 'Weitere Tage gibt es' : 'Frühere Tage gibt es'} nur mit Synchronisation. Ohne sie hebt die App hier eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.</p>`}`, { seitlich: true });
+  if (erstes) $('#modal .box').classList.add('herein');
+  erstes = false;
   if (connected) listDays($('#modal .box'));
   const r = await answer;
   if (!r.v) return;
@@ -197,7 +216,16 @@ async function rueckholDialog() {
   for (;;) {
    when = key.startsWith('k') ? new Date(+key.slice(1)) : (days.find(d => d.sha === key) || times.get(key)).when;
    try {
-    if (!lists.has(key)) toast('Lade den Stand …', false, true);
+    // Noch nicht gelesen: solange einen Hinweis im selben Kasten zeigen. Wer ihn schließt, ist fertig
+    if (!fertig.has(key)) {
+     const laden = modal(`<h2>${rhTag(when)}, ${rhUhr(when)}</h2><p role="status">Lade den Stand …</p>`, { seitlich: true });
+     const zu = closeOpenModal;
+     const stand = read(key);
+     const erst = await Promise.race([laden, stand.then(() => null, () => null)]);
+     if (erst) return false;
+     zu(null);
+     await stand;
+    }
     data = await read(key);
    } catch (e) { toast(esc(rhFehler(e)), false, true); return true; }
    const gone = fehlendes(data);
@@ -206,13 +234,13 @@ async function rueckholDialog() {
    const answer = modal(`<h2>${rhTag(when)}, ${rhUhr(when)}</h2>
     <p>Damals: ${rhOffen(data)}. Heute: ${rhOffen(state)}.</p>
     ${key.startsWith('k') ? '' : `<div class="btns" style="justify-content:flex-start;margin-top:8px">${buttonHtml('zeiten', 'Andere Uhrzeit an diesem Tag')}</div>`}
-    ${open.length ? `<div class="rhall"><h3>Das fehlt heute (${open.length})</h3><button type="button" class="btn ghost" id="rhalle">Alle auswählen</button></div><div class="rhlist" id="rhoffen">${rows(open)}</div>`
+    ${open.length ? `<div class="rhall"><h3>Gelöschtes zurückholen (${open.length})</h3><button type="button" class="btn ghost" id="rhalle">Alle</button></div><div class="rhlist" id="rhoffen">${rows(open)}</div>`
     : '<h3>Es fehlt nichts</h3><p>Alle offenen To-Dos von damals stehen noch in deiner Liste.</p>'}
     ${done.length ? `<details class="rhfold"><summary>Erledigte, die heute fehlen (${done.length})</summary><div class="rhlist">${rows(done)}</div></details>` : ''}
     <details class="rhfold"><summary>Stattdessen die ganze Liste ersetzen</summary>
      <p>Deine Liste sieht danach genau aus wie damals${connected ? ', auch auf deinen anderen Geräten' : ''}. Was seitdem dazugekommen ist, fehlt dann.</p>
      <div class="btns" style="justify-content:flex-start">${buttonHtml('ganz', 'Ganze Liste ersetzen', 'ghost danger')}</div></details>
-    <div class="btns">${buttonHtml('zurueck', 'Zurück', 'ghost')}${buttonHtml('holen', 'Zurückholen', 'pri')}</div>`);
+    <div class="btns">${buttonHtml('zurueck', 'Zurück', 'ghost')}${buttonHtml('holen', 'Zurückholen', 'pri')}</div>`, { seitlich: true });
    const box = $('#modal .box');
    const chosen = () => [...box.querySelectorAll('.rhrow input:checked')].map(input => input.value);
    const main = box.querySelector('[data-v="holen"]'), all = box.querySelector('#rhalle');
@@ -221,7 +249,7 @@ async function rueckholDialog() {
     const n = chosen().length;
     main.disabled = !n;
     main.textContent = n ? `${n} zurückholen` : 'Zurückholen';
-    if (all) all.textContent = openInputs.every(input => input.checked) ? 'Keins auswählen' : 'Alle auswählen';
+    if (all) all.textContent = openInputs.every(input => input.checked) ? 'Keins' : 'Alle';
    };
    let picked = [];
    box.addEventListener('change', () => { picked = chosen(); update(); });
@@ -264,7 +292,7 @@ async function rueckholDialog() {
   try { list = await PowerSync.history.between(start, new Date(+start + 864e5 - 1000)); } catch (e) { toast(esc(rhFehler(e)), false, true); return null; }
   list.forEach(stand => times.set(stand.sha, stand));
   const r = await modal(`<h2>${rhTag(when)}</h2><p>Jede Zeile ist ein Stand nach einer Änderung, der neueste oben.</p>
-   <div class="rhlist">${list.map(stand => rhZeile(stand.sha, `${rhUhr(stand.when)} Uhr`, 'Ansehen')).join('')}</div>`);
+   <div class="rhlist">${list.map(stand => rhZeile(stand.sha, `${rhUhr(stand.when)} Uhr`, 'Ansehen')).join('')}</div>`, { seitlich: true });
   return r.v || null;
  }
 }

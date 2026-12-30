@@ -126,13 +126,15 @@ async function askLeave() {
 //   Frage ({ ask: true }): kleines Kästchen in der Mitte für Ja/Nein-Fragen wie „Löschen?“, ohne X.
 // Die Tastatur geht nie von selbst auf: Der Cursor kommt erst, wenn man ins Feld tippt (Handy und Desktop).
 // sticky = true: Klick daneben schließt nicht (Overlay mit Entwurf, sonst wäre alles weg).
+// seitlich = true: am Desktop rechts über die volle Höhe wie das Seitenpanel (css/seitenpanel.css), am Handy ein normales Overlay.
 // data-enter="selektor" an einem Feld: Enter drückt diesen Knopf statt des Hauptknopfs.
-function modal(html, { ask = false, sticky = false } = {}) {
+function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
  return new Promise(resolve => {
   const modalEl = $('#modal');
   const previousFocus = document.activeElement;
   $('#toast').hidden = true;
   modalEl.classList.toggle('ask', ask);
+  modalEl.classList.toggle('seitlich', seitlich);
   modalEl.innerHTML = `<div class="box${ask ? ' askbox' : ''}" role="${ask ? 'alertdialog' : 'dialog'}" aria-modal="true" tabindex="-1">`
    + `${ask ? '' : `<button type="button" class="mclose" aria-label="Schließen" title="Schließen">${ICON_CLOSE}</button>`}${html}</div>`;
   if (!ask) pinModalButtons(modalEl.querySelector('.box'));
