@@ -342,7 +342,7 @@ function anleitungHtml() {
   + anlWay('Später', ANL_SET_HANDY, '„Wiederkehren einstellen“ aufklappen, Tage wählen, Fertig. Bei Monaten geht auch „am 2. Sonntag“ statt eines festen Datums. Unter „Wie lange“ kannst du ein Datum einstellen, an dem es aufhört. Dort steht auch, wie viele Tage noch übrig sind.'),
   anlWay('Beim Anlegen', 'Auf das „+“ vorne im Eingabefeld klicken.', '„Wiederkehrend“ einschalten und die Tage wählen.', 'Text eintippen, Enter.')
   + anlWay('Später', 'Rechtsklick auf das To-Do → Wiederkehren einstellen …', 'Tage wählen, Fertig. Bei Monaten geht auch „am 2. Sonntag“ statt eines festen Datums. Unter „Wie lange“ kannst du ein Datum einstellen, an dem es aufhört. Dort steht auch, wie viele Tage noch übrig sind.'))
-  + '<p>Es steht dann unten in der Spalte unter „Regelmäßig“ und kommt an seinen Tagen von selbst in den Tagesplan. Auf einer Karte mit anderen To-Dos bleibt es dort stehen. Willst du es im Abschnitt haben, zieh es dorthin.</p>'),
+  + '<p>Es steht dann unten in der Spalte unter „Regelmäßig“ und kommt an seinen Tagen von selbst in den Tagesplan. Auf einer Karte mit anderen To-Dos bleibt es dort stehen. Willst du es im Abschnitt haben, zieh es dorthin. Ergänzt du bei einem To-Do in „Regelmäßig“ etwas davor, danach oder parallel, bleibt es an seinem Platz, und das Neue steht mit auf seiner Karte.</p>'),
 
  anlQ('Wie gebe ich einem To-Do ein Datum?', anlFor(
   anlWay('Beim Anlegen', 'Auf das „+“ vorne in der Eingabezeile tippen.', '„Getimt“ einschalten und den Tag wählen.', 'Text eintippen, Haken.')
