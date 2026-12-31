@@ -605,6 +605,8 @@ function placeInSection(card, sec) {
   // Nur innerhalb seines Abschnitts verschoben, oder es war nie frei
   if (card[sec] || !list.some(t => t.frei)) return null;
   list.forEach(t => { delete t.frei; });
+  // Die ganze Karte wurde gezogen: Normale To-Dos darauf kommen mit (sortRegular)
+  if (list.some(isRepeating)) card.regel = true;
   return 'in';
  }
  if (!card.regel && !card.zeit) return null;
@@ -731,10 +733,10 @@ function normalizeCards() {
    karte.regel = true und stehen dort (nie im Backlog). Ein wiederholtes To-Do, das auf seiner Karte bleiben soll, ist
    frei: Das gilt für alles, was auf einer Karte mit anderen wiederkehrend gestellt (keepOnCard) oder von Hand dorthin
    gezogen wurde (placeTodo). Ohne frei kommt es beim Speichern auf eine eigene Karte in derselben Spalte.
-   Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte, rutscht es auf eine eigene Karte in Zeitnah. Auf einer
-   Themenkarte oder Karte mit mehreren To-Dos (staysTogether) bleibt es: Sie steht mit allem, was darauf liegt, weiter in „Regelmäßig“.
+   Kommt umgekehrt ein normales To-Do auf eine Regelmäßig-Karte (davor, danach oder parallel), bleibt sie mit allem, was
+   darauf liegt, an ihrer Stelle in „Regelmäßig“, auch solange das wiederholte To-Do auf das normale wartet.
    Endet die Wiederholung (isRepeating), wird die Karte wieder eine normale.
-   Ausnahme: Wartet ein wiederholtes To-Do noch auf ein normales To-Do davor (repWaitsOnNormal), bleibt es an seiner
+   Ausnahme: Steht die Karte nicht in „Regelmäßig“ und wartet darauf ein wiederholtes To-Do noch auf ein normales To-Do davor (repWaitsOnNormal), bleibt es an seiner
    Stelle auf der Karte (ausgegraut, nicht im Tagesplan) und zählt wie ein normales To-Do. Erst wenn alles davor
    erledigt ist, kommt es in den Tagesplan (applyRepeats). Auf einer Karte mit anderen bleibt es auch dann stehen
    (frei), ein einzelnes rutscht nach „Regelmäßig“. */
@@ -763,13 +765,14 @@ function sortRegular() {
   // Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
   // (normale und wiederholte To-Dos). Nichts rutscht heraus.
   if (isRepeating(card) && !card.frei) { card.regel = true; card.backlog = false; return; }
+  // Steht die Karte schon dort, bleibt sie, solange etwas Wiederholtes darauf liegt
+  if (card.regel && todos.some(t => isRepeating(t) && !t.frei)) { card.backlog = false; return; }
   todos.forEach(t => { if (!t.frei && repWaitsOnNormal(t) && sharesCard(t)) t.frei = true; });
   const reps = todos.filter(t => isRepeating(t) && !repWaitsOnNormal(t) && !t.frei);
   const others = todos.filter(t => !reps.includes(t) && (!t.done || isRepeating(t)));
   if (!reps.length) { if (card.regel) delete card.regel; return; }
   if (!others.length) { card.regel = true; card.backlog = false; return; }
-  if (card.regel) { if (!staysTogether(card)) splitOffCard(card, others.filter(t => !t.frei), { backlog: false }); }
-  else splitOffCard(card, reps, { regel: true, backlog: false });
+  splitOffCard(card, reps, { regel: true, backlog: false });
  });
 }
 /* Abschnitt „Getimt“ (zwischen Regelmäßig und Backlog), genauso wie „Regelmäßig“: Karten, auf denen nur offene
