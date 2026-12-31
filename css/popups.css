@@ -129,7 +129,7 @@
 .acch[aria-expanded=true]>svg:last-child{transform:rotate(-90deg)}
 .accb{padding:0 12px 14px}
 .accb>p:first-child{margin-top:0}
-.accb>.btns .btn:not(.ghost){background:var(--card)}
+.accb>.btns .btn:not(.ghost,.pri){background:var(--card)}
 .acc[hidden],.accb[hidden]{display:none}
 .accact{background:var(--bg)}
 .accact>svg:last-child{transform:none}

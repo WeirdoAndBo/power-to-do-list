@@ -103,9 +103,7 @@ async function settingsDialog(offen = '') {
    + ovAccHtml('leeren', 'App komplett leeren', `<p>Löscht alle deine Bereiche, Kategorien, To-Dos und Notizen${ueberall}. Danach sieht die App aus wie beim ersten Start.${state.verbindungen?.length ? ' Geteilte Kategorien bleiben.' : ''}</p>
      <div class="btns" ${links}>${buttonHtml('reset', 'App leeren …', 'danger')}</div>`, { cls: 'danger' })
    + '</div>');
-  const klappen = head => { if (accKlappen(head) && head.closest('[data-sec=frueher]')) frueher.zeigen(head.nextElementSibling); };
-  document.querySelectorAll('#modal .acch').forEach(head => { head.onclick = () => klappen(head); });
-  if (offen) klappen($(`#modal [data-sec="${offen}"] .acch`));
+  accStart(offen, (sec, body) => { if (sec === 'frueher') frueher.zeigen(body); });
   r = await answer;
   if (!r.v) return;
   if (['import', 'export', 'copy', 'reset'].includes(r.v)) break;

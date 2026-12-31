@@ -227,7 +227,8 @@ async function geteiltDialog(teil) {
  if (!stoppGewaehlt(r.v) && r.v === 'person') personDialog(mit);
 }
 
-/* ---------- „Mit anderen teilen“ (Menü ⋯ → Synchronisation) ---------- */
+/* ---------- „Mit anderen teilen“ (Menü ⋯ → Synchronisation) ----------
+   Punkt zum Aufklappen neben „Geräte synchronisieren“ (js/sync.js) */
 function teilenHtml() {
  const rows = (state.verbindungen || []).map(v => {
   const mine = PowerTeilen.freigaben().filter(f => f.mit === v.id);
@@ -236,8 +237,10 @@ function teilenHtml() {
   const stopp = mine.some(f => PowerTeilen.status.stopped[f.teil]);
   return `<button type="button" class="rhrow" data-v="teilen:${esc(v.id)}"><span><b>${esc(verbindungName(v) || 'Noch niemand dazugekommen')}</b><small>${esc(small)}</small>${stopp ? '<small class="rhwarn">Abgleich angehalten</small>' : ''}</span>${ICON_CHEVRON}</button>`;
  }).join('');
- return `<h3>Mit anderen teilen</h3><p>Teile einzelne Kategorien mit einer anderen Person. Der Rest deiner Liste bleibt privat.</p>`
-  + `<div class="rhlist">${rows}</div><div class="btns linksbtn">${buttonHtml('teilen:', 'Person verbinden')}</div>`;
+ const stopp = Object.keys(PowerTeilen.status.stopped).length, names = (state.verbindungen || []).map(verbindungName).filter(Boolean);
+ return ovAccHtml('teilen', 'Mit anderen teilen', `<p>Teile einzelne Kategorien mit einer anderen Person. Der Rest deiner Liste bleibt privat.</p>`
+  + `<div class="rhlist">${rows}</div><div class="btns linksbtn">${buttonHtml('teilen:', 'Person verbinden')}</div>`,
+  { value: stopp ? 'Angehalten' : esc(names.join(', ')) });
 }
 // Gibt den geöffneten Dialog zurück (zum Warten), false = war kein Knopf von hier
 function teilenWahl(value) {

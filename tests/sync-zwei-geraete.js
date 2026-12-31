@@ -123,6 +123,7 @@ async function openSync(page) {
  await page.click('[data-act="menu"] >> visible=true');
  await page.click(':is(.ctxmenu [data-act="sync"],#modal [data-v="sync"])');
  await sleep(100);
+ await page.evaluate(() => document.querySelectorAll('#modal .acch[aria-expanded=false]').forEach(head => head.click()));
 }
 async function connect(page, { pass = 'ein langes Passwort', repeat = pass, choice, repo = REPO, token = TOKEN } = {}) {
  await openSync(page);

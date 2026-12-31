@@ -61,7 +61,7 @@ test('Menü ⋯ am Desktop: Pfeil geht eine Ebene zurück, × schließt auch tie
  await sleep(50);
  await click('#modal .mback');
  await sleep(50);
- expect(menueTitel() === 'Synchronisation', 'Pfeil führt nicht zur Synchronisation');
+ expect(menueTitel() === 'Synchronisation' && $('#modal [data-sec="geraete"] .acch').getAttribute('aria-expanded') === 'true', 'Pfeil führt nicht zur aufgeklappten Synchronisation');
  await click('#modal [data-v="help"]');
  await sleep(50);
  await click('#modal .mclose');
