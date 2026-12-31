@@ -1,14 +1,15 @@
 /* ============================================================================
-   Kategorien mit einer anderen Person teilen, über ein gemeinsames privates GitHub-Repository.
+   Kategorien und Themenkarten mit einer anderen Person teilen, über ein gemeinsames privates GitHub-Repository.
 
    So funktioniert es:
    - Eine „Verbindung“ gehört zu einer anderen Person: gemeinsames Repo, eigener Token, gemeinsames Passwort. Sie steht in der
      Liste (state.verbindungen) und kommt deshalb über die eigene Synchronisation auf die anderen eigenen Geräte.
    - Eine geteilte Kategorie trägt `geteilt` (Kennung der Freigabe) und `mit` (ID der Verbindung). Sie bleibt ein normaler Teil
      der eigenen Liste und liegt damit auch weiter im eigenen Repo. Zusätzlich wird sie mit dem gemeinsamen Repo abgeglichen.
+     Eine geteilte Themenkarte trägt dieselben zwei Felder.
    - Im gemeinsamen Repo liegen, verschlüsselt wie in js/sync.js:
        teilen.json            Namen der Personen und welche Freigaben es gibt
-       geteilt-<Kennung>.json eine Datei je geteilter Kategorie
+       geteilt-<Kennung>.json eine Datei je geteilter Kategorie oder Themenkarte
    - Zusammengeführt wird mit PowerStore.merge, je To-Do nach Inhalt, Erledigt und Platz getrennt. Privates (Tagesplan,
      Markierungen, eigener Bereich) nimmt PowerStore.sharedDoc vorher heraus.
    - Schutz: Verschwänden in einer Kategorie viele offene To-Dos auf einmal, hält nur ihr Abgleich an (PowerStore.bigLoss).
@@ -35,11 +36,13 @@ window.PowerTeilen = (() => {
 
  const verbindungen = () => (hooks && hooks.getState().verbindungen) || [];
  const verbindung = id => verbindungen().find(v => v.id === id);
- // Alle geteilten Kategorien der eigenen Liste: [{ teil, mit, bereich, kategorie }]
+ // Alles Geteilte der eigenen Liste: Kategorien [{ teil, mit, name, bereich, kategorie }] und Themenkarten [{ teil, mit, name, karte }]
  function freigaben() {
-  const seen = new Set();
-  return hooks.getState().cats.flatMap(bereich => (bereich.subs || []).filter(k => k.geteilt && !seen.has(k.geteilt) && seen.add(k.geteilt))
-   .map(kategorie => ({ teil: kategorie.geteilt, mit: kategorie.mit, bereich, kategorie })));
+  const seen = new Set(), state = hooks.getState();
+  const karten = Object.entries(PowerStore.places(state).cards).map(([teil, id]) => state.tasks[id])
+   .map(karte => ({ teil: karte.geteilt, mit: karte.mit, name: karte.t || 'Themenkarte', karte }));
+  return state.cats.flatMap(bereich => (bereich.subs || []).filter(k => k.geteilt && !seen.has(k.geteilt) && seen.add(k.geteilt))
+   .map(kategorie => ({ teil: kategorie.geteilt, mit: kategorie.mit, name: kategorie.name, bereich, kategorie }))).concat(karten);
  }
  const active = () => !!hooks && !PowerStore.isTest && verbindungen().length > 0;
  const indexOf = v => (cache[v.id] = cache[v.id] || EMPTY());
@@ -77,7 +80,7 @@ window.PowerTeilen = (() => {
  const waitUntilFree = async () => { for (let i = 0; i < 600 && hooks.isBusy(); i++) await sleep(500); };
 
  /* ---------- Namen und Freigaben (teilen.json) ----------
-   Einträge person:<ID> = { name } und teil:<Kennung> = { name, von }. Ein Löschvermerk bei teil: heißt: Freigabe beendet.
+   Einträge person:<ID> = { name } und teil:<Kennung> = { name, von }, bei einer Themenkarte mit art: 'karte'. Ein Löschvermerk bei teil: heißt: Freigabe beendet.
    Steht dazu weg:<Kennung> = { von } da, hat diese Person „Für beide löschen“ gewählt. */
  const readIndex = v => retry(async () => {
   const { doc } = await load(cfgOf(v, INDEX_FILE));
@@ -90,10 +93,10 @@ window.PowerTeilen = (() => {
   const mine = EMPTY();
   mine.recs['person:' + v.ich] = { t: v.ichSeit || 0, v: { name: v.ichName } };
   const all = PowerStore.merge(indexOf(v), doc || EMPTY());
-  for (const { teil, mit, kategorie } of freigaben()) {
+  for (const { teil, mit, name, karte } of freigaben()) {
    if (mit !== v.id || ('teil:' + teil) in all.tomb) continue;
    const known = all.recs['teil:' + teil];
-   if (!known || known.v.name !== kategorie.name) mine.recs['teil:' + teil] = { t: Date.now(), v: { name: kategorie.name, von: known ? known.v.von : v.ich } };
+   if (!known || known.v.name !== name) mine.recs['teil:' + teil] = { t: Date.now(), v: { name, von: known ? known.v.von : v.ich, ...(karte ? { art: 'karte' } : {}) } };
   }
   const merged = PowerStore.merge(all, mine);
   if (!doc || !PowerStore.sameDoc(merged, doc)) await store(cfg, merged, sha);
@@ -101,7 +104,7 @@ window.PowerTeilen = (() => {
   saveCache();
  });
 
- /* ---------- Eine geteilte Kategorie abgleichen ----------
+ /* ---------- Eine Freigabe abgleichen ----------
    mode: undefined = zusammenführen, 'keep' = nach dem Anhalten alles behalten, 'drop' = das Löschen ist gewollt */
  const syncTeil = (v, teil, mode, background) => retry(async () => {
   const cfg = cfgOf(v, `geteilt-${teil}.json`);
@@ -165,7 +168,7 @@ window.PowerTeilen = (() => {
   for (const v of [...verbindungen()]) {
    try {
     await readIndex(v);
-    // Von jemandem beendet: Die Kategorie bleibt hier, gehört aber wieder nur zur eigenen Liste
+    // Von jemandem beendet: Die Kategorie oder Karte bleibt hier, gehört aber wieder nur zur eigenen Liste
     const ended = freigaben().filter(f => f.mit === v.id && ('teil:' + f.teil) in indexOf(v).tomb);
     if (ended.length) { await waitUntilFree(); ended.forEach(({ teil }) => {
      const weg = indexOf(v).recs['weg:' + teil];
@@ -173,7 +176,7 @@ window.PowerTeilen = (() => {
     }); }
     for (const { teil, mit } of freigaben()) {
      if (mit !== v.id) continue;
-     // Eine Kategorie, die nicht geht, hält die anderen nicht auf
+     // Eine Freigabe, die nicht geht, hält die anderen nicht auf
      try { await syncTeil(v, teil, modes[teil], background); delete errors[teil]; } catch (e) { errors[teil] = e; if (e.code !== 'schwund') throw e; }
     }
     await writeIndex(v);
@@ -239,17 +242,28 @@ window.PowerTeilen = (() => {
   if (PowerSync.status.connected) await PowerSync.run('manual');
   const kategorie = hooks.getState().cats.find(b => b.id === bereichId)?.subs.find(k => k.id === kategorieId);
   if (!kategorie || kategorie.inbox || kategorie.geteilt || !verbindung(verbindungId)) throw K.codeError('nichtda');
+  return freigeben(kategorie, verbindungId);
+ }
+ // Eine einzelne Themenkarte teilen
+ async function teilenKarte(id, verbindungId) {
+  if (PowerSync.status.connected) await PowerSync.run('manual');
+  const state = hooks.getState(), karte = state.tasks[id];
+  // In einer geteilten Kategorie ist sie das schon
+  if (!karte || karte.kind !== 'card' || PowerStore.places(state)['tasks:' + id] || !verbindung(verbindungId)) throw K.codeError('nichtda');
+  return freigeben(karte, verbindungId);
+ }
+ async function freigeben(ding, verbindungId) {
   const teil = hooks.uid();
-  hooks.aendern(() => { Object.assign(kategorie, { geteilt: teil, mit: verbindungId }); });
+  hooks.aendern(() => { Object.assign(ding, { geteilt: teil, mit: verbindungId }); });
   await run();
   return teil;
  }
- // Freigaben der anderen Person, die hier noch nicht in der Liste stehen: [{ teil, name, von }]
+ // Freigaben der anderen Person, die hier noch nicht in der Liste stehen: [{ teil, name, von, karte: true bei einer Themenkarte }]
  function angebote(verbindungId) {
   const v = verbindung(verbindungId);
   if (!v) return [];
   return Object.entries(indexOf(v).recs).filter(([key]) => key.startsWith('teil:') && !isShared(key.slice(5)))
-   .map(([key, rec]) => ({ teil: key.slice(5), name: rec.v.name, von: nameIn(v, rec.v.von) }));
+   .map(([key, rec]) => ({ teil: key.slice(5), name: rec.v.name, von: nameIn(v, rec.v.von), karte: rec.v.art === 'karte' }));
  }
  // Eine Freigabe in einen eigenen Bereich aufnehmen
  async function beitreten(verbindungId, teil, bereichId) {
@@ -265,7 +279,19 @@ window.PowerTeilen = (() => {
   });
   await run();
  }
- // Beendet eine Freigabe für beide. Jede Person behält, was gerade in der Kategorie steht. loeschen = true: Die andere
+ // Eine geteilte Themenkarte an einen eigenen Platz legen: ort = { cat, area, prio }
+ async function karteAufnehmen(verbindungId, teil, ort) {
+  const v = verbindung(verbindungId);
+  const { doc } = await load(cfgOf(v, `geteilt-${teil}.json`));
+  const rec = doc && Object.values(doc.recs).find(rec => rec.v.kind === 'card');
+  if (!rec) throw K.codeError('nichtda');
+  await waitUntilFree();
+  if (isShared(teil)) return;
+  await freeIds(doc, teil);
+  hooks.aendern(state => { state.tasks[rec.v.id] = { ...rec.v, today: false, backlog: false, ...ort, geteilt: teil, mit: verbindungId }; });
+  await run();
+ }
+ // Beendet eine Freigabe für beide. Jede Person behält, was gerade darin steht. loeschen = true: Die andere
  // Person wird außerdem gefragt, ob sie bei ihr auch gelöscht werden soll.
  async function beenden(teil, loeschen = false) {
   const freigabe = freigaben().find(f => f.teil === teil);
@@ -312,6 +338,6 @@ window.PowerTeilen = (() => {
  });
  setInterval(() => { if (active() && document.visibilityState === 'visible' && Date.now() - lastRun > EVERY_MS - 2000) schedule(0); }, EVERY_MS);
 
- return { init, run, soon: () => schedule(1500), verbinden, teilen, angebote, beitreten, beenden, trennen, personen, verbindung, freigaben,
+ return { init, run, soon: () => schedule(1500), verbinden, teilen, teilenKarte, angebote, beitreten, karteAufnehmen, beenden, trennen, personen, verbindung, freigaben,
   get status() { return { errors: { ...errors }, stopped: { ...stopped }, lastRun }; } };
 })();

@@ -897,6 +897,159 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   await A.context.close(); await B.context.close();
  }
 
+ if (dran(24)) {
+  console.log('24. Geteilte Themenkarte: Bo mit zwei Geräten, Kim mit einem');
+  gh.file = null; gh.verlauf = [];
+  Object.keys(dateien).forEach(name => { delete dateien[name]; });
+  const A1 = await device(browser, 'A1'), A2 = await device(browser, 'A2'), B = await device(browser, 'B');
+  const alle = [A1, A2, B];
+  await B.page.setViewportSize({ width: 1280, height: 860 });
+  alle.forEach(d => d.page.setDefaultTimeout(8000));
+  const bild = async (d, name) => { if (process.env.BILDER) { await sleep(350); await d.page.screenshot({ path: path.join(process.env.BILDER, name + '.png') }); } };
+  const knopf = async (d, v) => { await d.page.waitForSelector(`#modal [data-v^="${v}"]`); await sleep(100); await d.page.click(`#modal [data-v^="${v}"]`); };
+  const text = d => d.page.innerText('#modal');
+  const runde = async (n = 2) => { for (let i = 0; i < n; i++) for (const d of alle) await d.page.evaluate(async () => { await PowerSync.run('manual'); await PowerTeilen.run(); }); };
+  const mach = (d, fn, arg) => d.page.evaluate(([fn, arg]) => { new Function('arg', 'karte', 'todo', fn)(arg, allCards().find(c => c.geteilt), t => allTasks().find(x => x.t === t)); save(); render(); }, [fn, arg]);
+  // Die geteilte Karte, wie sie auf einem Gerät steht: Titel, To-Dos, Ort
+  const karte = d => d.page.evaluate(() => { const c = allCards().filter(c => c.geteilt); return c.length === 1 ? { t: c[0].t, todos: todosOf(c[0]).map(t => t.t).join(','), offen: openTodosOf(c[0]).length, ort: c[0].cat + '|' + c[0].area, bl: !!c[0].backlog, done: !!c[0].done, prio: c[0].prio } : c.length; });
+  const einstellungen = async (d, titel) => { await d.page.evaluate(titel => { itemOverlay(allCards().find(c => c.t === titel).id); }, titel); await sleep(250); };
+  const ruhig = async warum => { await runde(1); const puts = gh.puts; await runde(2); check(gh.puts === puts, warum + ': danach Ruhe, kein weiterer Upload'); };
+
+  await A1.page.evaluate(() => {
+   const c = newCard({ t: 'Sommerfest', theme: true, cat: 'privat', area: 'proj' });
+   ['Ort suchen', 'Einladen', 'Kuchen'].forEach((t, i) => createTask(t, { in: c.id, ord: i }));
+   todosOf(c)[1].needs = [todosOf(c)[0].id];
+   Object.assign(todosOf(c)[2], { today: true, todayDay: todayKey(), tags: ['geheim-a'] });
+   createTask('Nur Bo', { cat: 'privat', area: 'proj' }); save(); render();
+  });
+  await B.page.evaluate(() => { createTask('Nur Kim', { cat: 'arbeit', area: 'verw' }); save(); });
+  check((await connect(A1.page)).ok && (await connect(A2.page, { choice: 'take' })).ok && (await connect(B.page, { repo: 'todo-kim', token: TOKEN_KIM, pass: 'Passwort von Kim' })).ok, 'alle verbunden');
+  await A1.page.evaluate(([repo, token]) => PowerTeilen.verbinden({ repo, token, pass: 'zusammen sicher', name: 'Bo' }), [GEMEINSAM, TOKEN]);
+  await B.page.evaluate(([repo, token]) => PowerTeilen.verbinden({ repo, token, pass: 'zusammen sicher', name: 'Kim' }), [GEMEINSAM, TOKEN_KIM]);
+  await runde(1);
+
+  // Teilen und aufnehmen über die Oberfläche
+  await einstellungen(A1, 'Sommerfest');
+  await A1.page.click('#modal .acc[data-sec=mit] .acch');
+  await A1.page.selectOption('#k-mit', { label: 'Kim' }); await bild(A1, 'karte-teilen');
+  await A1.page.click('#modal [data-v="ok"]');
+  await A1.page.waitForSelector('#modal.ask'); await bild(A1, 'karte-frage');
+  await A1.page.click('#modal [data-v="ok"]'); await sleep(1200);
+  check((await karte(A1)).todos === 'Ort suchen,Einladen,Kuchen', 'Bo hat die Karte geteilt');
+  await openSync(B.page); await knopf(B, 'teilen:'); await B.page.waitForSelector('#modal [data-v^="nimm:"]');
+  check(/Sommerfest\s+Themenkarte von Bo/.test(await text(B)), 'Kim sieht sie als Themenkarte');
+  await knopf(B, 'nimm:'); await sleep(300); await bild(B, 'karte-aufnehmen');
+  await B.page.click('#modal [data-v="arbeit|akq"]'); await B.page.waitForSelector('.chd .herzen'); await sleep(900);
+  await bild(B, 'karte-herzen-desktop');
+  let k = await karte(B);
+  check(k.todos === 'Ort suchen,Einladen,Kuchen' && k.ort === 'arbeit|akq', 'Kim legt sie in eine eigene Kategorie');
+  await runde();
+  check((await karte(A2)).todos === k.todos && (await karte(A2)).ort === 'privat|proj', 'bei Bo steht sie auf beiden Geräten, wo sie war');
+  check(await B.page.evaluate(() => { const [a, b] = todosOf(allCards().find(c => c.geteilt)); return b.needs.join() === a.id; }), 'die Kette ist mitgekommen');
+  check(!(await titles(B.page)).includes('Nur Bo') && !(await titles(A2.page)).includes('Nur Kim'), 'Ungeteiltes bleibt bei jeder Person');
+  const gemeinsam = await A1.page.evaluate(async texte => (await Promise.all(texte.map(async t => JSON.stringify(await PowerSync.kern.unseal(t, state.verbindungen[0].key))))).join('\n'),
+   Object.entries(dateien).filter(([name]) => name.startsWith(GEMEINSAM)).map(([, f]) => Buffer.from(f.content, 'base64').toString()));
+  check(/Kuchen/.test(gemeinsam) && !/geheim-a|Nur Bo|Nur Kim|"today":true|"token"|"proj"|"akq"|"mit"/.test(gemeinsam), 'im gemeinsamen Repo steht nichts Privates');
+  await ruhig('Teilen');
+
+  // Beide zugleich, eigener Platz, Backlog nur bei einer Person
+  await mach(A2, "todo('Kuchen').done = true; todo('Kuchen').doneAt = Date.now(); createTask('Musik', { in: karte.id, ord: 9 })");
+  await mach(B, "todo('Kuchen').t = 'Apfelkuchen'; createTask('Getränke', { in: karte.id, ord: 9 }); Object.assign(karte, { cat: 'privat', area: 'alltag', backlog: true, prio: 77 })");
+  await runde();
+  for (const d of alle) {
+   k = await karte(d);
+   check(['Apfelkuchen', 'Musik', 'Getränke'].every(t => k.todos.includes(t)) && k.offen === 4, d.name + ': alle Änderungen sind da');
+   check(d === B ? k.ort === 'privat|alltag' && k.bl && k.prio === 77 : k.ort === 'privat|proj' && !k.bl, d.name + ': Ort, Reihenfolge und Backlog sind privat');
+  }
+  await ruhig('Backlog bei nur einer Person');
+  // In Sammlung bzw. Bibliothek, wo andere Regeln gelten, und mit einem wiederkehrenden To-Do
+  await mach(A1, "todo('Musik').rep = { days: [0, 1, 2, 3, 4, 5, 6], every: 'day', end: 'never' }");
+  await mach(B, "Object.assign(state.cats[0].subs.find(k => k.id === 'daily'), { bibliothek: true }); Object.assign(karte, { cat: 'arbeit', area: 'daily', backlog: false })");
+  await runde();
+  for (const d of alle) check((await karte(d)).todos.split(',').length === 5, d.name + ': nichts rutscht von der Karte');
+  await ruhig('Wiederkehrendes und Bibliothek');
+  await mach(A1, "delete todo('Musik').rep"); await mach(B, "Object.assign(karte, { cat: 'arbeit', area: 'akq' })"); await runde();
+
+  // Löschen, neu dazu, herausziehen
+  await mach(B, "deleteTask(todo('Getränke').id)"); await runde();
+  check(!(await titles(A1.page)).includes('Getränke') && !(await titles(A2.page)).includes('Getränke'), 'ein gelöschtes To-Do verschwindet bei beiden');
+  await A1.page.evaluate(async () => { const t = allTasks().find(t => t.t === 'Musik'); await moveToPlace(t.id, { cat: 'arbeit', area: 'verw' }); });
+  await A1.page.waitForSelector('#modal.ask');
+  check(/lag auf „Sommerfest“/.test(await text(A1)), 'Herausziehen fragt nach');
+  await knopf(A1, 'mir'); await sleep(200); await runde();
+  check((await titles(A2.page)).includes('Musik') && !(await titles(B.page)).includes('Musik'), '„Nur noch bei mir“: bei Bo auf beiden Geräten, bei Kim weg');
+  await mach(A1, "todo('Nur Bo').in = karte.id; todo('Nur Bo').ord = 9; todo('Nur Bo').t = 'Zelt'"); await runde();
+  check((await karte(B)).todos.includes('Zelt'), 'was dazukommt, ist geteilt');
+
+  // Einstellungen: bleibt Themenkarte, Kopf bleibt an
+  await einstellungen(A1, 'Sommerfest');
+  check(await A1.page.$$eval('#modal .ovkmenu [role=option]', x => x.length) === 1 && !(await A1.page.$('#modal [name=khead]')), 'die Art lässt sich nicht ändern, solange sie geteilt ist');
+  await A1.page.click('#modal .acc[data-sec=del] .acch'); await sleep(200); await bild(A1, 'karte-loeschen');
+  check(/Nur bei mir löschen/.test(await text(A1)) && /Für beide löschen/.test(await text(A1)), 'Löschen fragt, für wen');
+  await A1.page.click('#modal .mclose'); await sleep(200);
+
+  // Karte in eine geteilte Kategorie legen: Sie bleibt eine eigene Freigabe
+  await A1.page.evaluate(() => PowerTeilen.teilen('arbeit', 'verw', state.verbindungen[0].id));
+  await A1.page.evaluate(() => { const c = allCards().find(c => c.geteilt); c.cat = 'arbeit'; c.area = 'verw'; const x = newCard({ t: 'Drin', theme: true, cat: 'arbeit', area: 'verw' }); createTask('Drin 1', { in: x.id }); save(); render(); });
+  await runde();
+  check((await karte(B)).todos === (await karte(A1)).todos && (await karte(B)).ort === 'arbeit|akq', 'in einer geteilten Kategorie bleibt sie für Kim, wo sie war');
+  await einstellungen(A1, 'Drin'); await A1.page.click('#modal .acc[data-sec=mit] .acch');
+  check(/damit schon mit Kim geteilt/.test(await text(A1)), 'eine Karte in einer geteilten Kategorie ist schon geteilt');
+  await A1.page.click('#modal .mclose'); await sleep(200);
+  await mach(A1, "Object.assign(karte, { cat: 'privat', area: 'proj' })"); await runde();
+  await ruhig('Karte in geteilter Kategorie');
+
+  // Kopie, Leeren und alte Sicherung
+  const inhalt = (await karte(B)).todos;
+  const datei = await A1.page.evaluate(() => JSON.stringify(ohneZugaenge(state)));
+  await A1.page.evaluate(() => duplicateKategorie('privat', 'proj', 'privat', 1));
+  check((await karte(A1)).todos === inhalt, 'eine Kopie der Karte ist nicht geteilt');
+  await A1.page.evaluate(() => { state = migrate(mitGeteiltem(seed())); save(); render(); });
+  check((await karte(A1)).todos === inhalt, '„App komplett leeren“ lässt sie stehen');
+  await A1.page.evaluate(d => { state = migrate(mitGeteiltem(JSON.parse(d))); save(); render(); }, datei);
+  await runde();
+  for (const d of alle) check((await karte(d)).todos === inhalt, d.name + ': nach dem Laden einer Sicherung unverändert');
+
+  // Nur bei sich löschen, wieder aufnehmen
+  await einstellungen(B, 'Sommerfest'); await B.page.click('#modal .acc[data-sec=del] .acch'); await sleep(200); await B.page.click('#modal [data-ov=delall]'); await sleep(300);
+  await runde();
+  check(await karte(B) === 0 && (await karte(A1)).todos === inhalt && (await karte(A2)).todos === inhalt, '„Nur bei mir löschen“ lässt bei Bo alles stehen');
+  await B.page.evaluate(() => { const id = state.verbindungen[0].id; return PowerTeilen.karteAufnehmen(id, PowerTeilen.angebote(id).find(o => o.karte).teil, { cat: 'privat', area: 'hobso', prio: 1 }); });
+  await runde();
+  check((await karte(B)).todos === inhalt, 'Kim kann sie wieder aufnehmen');
+  // Alles abgehakt: erledigt bei beiden
+  await mach(A1, "todosOf(karte).forEach(t => { t.done = true; t.doneAt = Date.now(); }); karte.done = true; karte.doneAt = Date.now()"); await runde();
+  check((await karte(B)).done && (await karte(A2)).done, 'erledigt gilt für beide');
+  await mach(B, "karte.done = false; karte.doneAt = null; todo('Zelt').done = false; todo('Zelt').doneAt = null"); await runde();
+  check(!(await karte(A1)).done && (await karte(A1)).offen === 1, 'wieder öffnen auch');
+
+  // Notbremse
+  await mach(A1, "for (let i = 0; i < 8; i++) createTask('Viel ' + i, { in: karte.id, ord: 20 + i })"); await runde();
+  await mach(B, "openTodosOf(karte).forEach(t => { delete state.tasks[t.id]; })");
+  await B.page.evaluate(() => PowerTeilen.run());
+  check(await B.page.evaluate(() => Object.keys(PowerTeilen.status.stopped).length) === 1 && (await karte(A1)).offen === 9, 'viele To-Dos auf einmal gelöscht: Abgleich hält an');
+  await B.page.evaluate(() => PowerTeilen.run({ [Object.keys(PowerTeilen.status.stopped)[0]]: 'keep' })); await runde();
+  check((await karte(B)).offen === 9, '„Alles behalten“ holt alles zurück');
+
+  // Beenden, für beide löschen
+  await B.page.evaluate(() => { const c = allCards().find(c => c.geteilt); return PowerTeilen.beenden(c.geteilt); }); await runde();
+  for (const d of alle) check(await karte(d) === 0 && (await titles(d.page)).includes('Viel 7'), d.name + ': nicht mehr geteilt, alles ist noch da');
+  await ruhig('Beenden');
+  await A1.page.evaluate(() => PowerTeilen.teilenKarte(allCards().find(c => c.t === 'Sommerfest').id, state.verbindungen[0].id)); await runde(2);
+  check(await A2.page.evaluate(() => PowerSync.status.state) !== 'fehler' && (await karte(A2)).offen === 9, 'neue IDs beim Teilen gelten auf dem anderen Gerät nicht als Schwund');
+  await mach(A1, "for (let i = 0; i < 12; i++) createTask('Eigenes ' + i, { cat: 'privat', area: 'proj' })");  // sonst hielte gleich die eigene Notbremse von A2 an
+  await B.page.evaluate(() => { const id = state.verbindungen[0].id; return PowerTeilen.karteAufnehmen(id, PowerTeilen.angebote(id).find(o => o.karte).teil, { cat: 'arbeit', area: 'akq', prio: 1 }); }); await runde();
+  check((await karte(B)).offen === 9 && (await titles(B.page)).filter(t => t === 'Viel 7').length === 2, 'noch einmal geteilt: die alte eigene Karte bleibt daneben');
+  await A1.page.evaluate(() => { askDelete(allCards().find(c => c.geteilt).id); }); await knopf(A1, 'delboth'); await sleep(1200);
+  check(await karte(A1) === 0 && !(await titles(A1.page)).includes('Viel 7'), '„Für beide löschen“: bei Bo weg');
+  await B.page.evaluate(() => { PowerTeilen.run(); }); await B.page.waitForSelector('#modal.ask');
+  check(/geteilte Themenkarte/.test(await text(B)) && (await titles(B.page)).filter(t => t === 'Viel 7').length === 2, 'bei Kim erst nach einer Rückfrage');
+  await knopf(B, 'weg'); await sleep(300); await runde();
+  check((await titles(B.page)).filter(t => t === 'Viel 7').length === 1 && !(await titles(A2.page)).includes('Viel 7'), 'nach dem Ja auch bei Kim weg');
+  await ruhig('am Ende');
+  for (const d of alle) await d.context.close();
+ }
+
  await browser.close();
  console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen` : '\nAlles bestanden');
  process.exit(failures ? 1 : 0);

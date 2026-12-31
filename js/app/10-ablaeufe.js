@@ -23,8 +23,9 @@ document.addEventListener('focusout', event => {
 });
 // Einträge im Menü ⋯ einer Karte (auch beim Rechtsklick auf die Karte)
 // wie das Akkordeon im Overlay der Themenkarte
-// Kopf einer Karte ausschalten. Eine leere Karte braucht ihren Kopf, sonst bliebe nichts von ihr übrig.
-const canHideHead = card => isTheme(card) && !card.done && todosOf(card).length > 0;
+// Kopf einer Karte ausschalten. Eine leere Karte braucht ihren Kopf, sonst bliebe nichts von ihr übrig, und eine geteilte auch:
+// Am Kopf stehen die Herzen.
+const canHideHead = card => isTheme(card) && !card.geteilt && !card.done && todosOf(card).length > 0;
 function switchHeadOff(id) {
  const card = getTask(id);
  if (!isCard(card) || !canHideHead(card)) return;
@@ -243,22 +244,24 @@ async function confirmDelete(title, text) {
   + `<div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('del', 'Löschen', 'pri danger')}</div>`, { ask: true });
  return r.v === 'del';
 }
-// Themenkarte mit To-Dos: Beim Löschen ist zu klären, was mit ihnen passiert
-const asksForTodos = task => isCard(task) && isTheme(task) && todosOf(task).length > 0;
+// Themenkarte mit To-Dos: Beim Löschen ist zu klären, was mit ihnen passiert. Bei einer geteilten auch, für wen es gilt.
+const asksForTodos = task => isCard(task) && isTheme(task) && (todosOf(task).length > 0 || !!task.geteilt);
 const themeName = card => hasHead(card) ? `Die Themenkarte „${esc(card.t)}“` : 'Die Themenkarte';
 const themeDeleteText = card => {
  const n = todosOf(card).length;
- return `${themeName(card)} wird gelöscht. Darin ${n === 1 ? 'liegt 1 To-Do' : `liegen ${n} To-Dos`}.`;
+ return `${themeName(card)} ${card.geteilt ? `teilst du mit ${esc(geteiltMit(card))}` : 'wird gelöscht'}.${n ? ` Darin ${n === 1 ? 'liegt 1 To-Do' : `liegen ${n} To-Dos`}.` : ''}`;
 };
-const THEME_DELETE_CHOICES = [['delall', 'Löschen inklusive aller To-Dos'], ['delkeep', 'Löschen und To-Dos behalten']];
+// [Wert, Beschriftung, Klasse]
+const themeDeleteChoices = card => card.geteilt ? [['delall', 'Nur bei mir löschen', ''], ...(todosOf(card).length ? [['delkeep', 'Nur bei mir löschen, To-Dos behalten', '']] : []), ['delboth', 'Für beide löschen', 'danger']]
+ : [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos behalten', '']];
 async function askDelete(id) {
  const task = getTask(id);
  if (!task) return false;
  if (asksForTodos(task)) {
-  const [all, keep] = THEME_DELETE_CHOICES;
   const r = await modal(`<h2>Themenkarte löschen?</h2><p>${themeDeleteText(task)}</p>`
-   + `<div class="btns stacked">${buttonHtml(all[0], all[1], 'danger')}${buttonHtml(keep[0], keep[1])}${buttonHtml('', 'Abbrechen', 'ghost')}</div>`, { ask: true });
+   + `<div class="btns stacked">${themeDeleteChoices(task).map(choice => buttonHtml(...choice)).join('')}${buttonHtml('', 'Abbrechen', 'ghost')}</div>`, { ask: true });
   if (!r.v) return false;
+  if (r.v === 'delboth') { fuerBeideLoeschen(task.geteilt); return true; }
   deleteWithUndo(id, r.v === 'delkeep');
   return true;
  }
@@ -406,7 +409,7 @@ function cardToSingle(card, only) {
 }
 function changeKind(id, kind) {
  const task = getTask(id);
- if (!task || task.done || kindOf(task) === kind) return null;
+ if (!task || task.done || task.geteilt || kindOf(task) === kind) return null;
  if (!isCard(task)) {
   if (kind === 'list') { task.t = 'Liste: ' + task.t; ensureList(task); return task; }
   if (kind === 'single') { task.t = shownTitle(task); return task; }

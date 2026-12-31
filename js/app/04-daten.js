@@ -633,7 +633,7 @@ function todoToNewCard(id, { cat, area, bl }, order) {
    Geplante To-Dos bleiben im Tagesplan, jetzt jedes für sich. */
 const HEAD_FIELDS = ['t', 'closed', 'bibliothek', 'sortierung', 'frei', 'note', 'important', 'tags', 'rep', 'repDone', 'repAuto', 'repSkip', 'repOrder', 'repExtra', 'headPlace', 'headHand', 'due', 'dueAuto'];
 function headOff(card) {
- if (!isTheme(card)) return;
+ if (!isTheme(card) || card.geteilt) return;
  const todos = todosOf(card);
  // Stand die Karte als Ganzes in „Regelmäßig“ oder „Getimt“, verlässt sie den Abschnitt. Eigene Wiederholungen und
  // Daten ihrer To-Dos sollen sie dabei nicht auseinanderreißen (frei).
@@ -674,7 +674,7 @@ function headOn(card, name = '') {
 // hat ein Datum, das soll nicht unbemerkt aufhören.
 function dropEmptyHeads() {
  allCards().forEach(card => {
-  if (!card.theme || card.bibliothek || hasHead(card) || card.done || isRepeating(card) || hasDue(card) || todosOf(card).length < 2) return;
+  if (!card.theme || card.geteilt || card.bibliothek || hasHead(card) || card.done || isRepeating(card) || hasDue(card) || todosOf(card).length < 2) return;
   headOff(card);
  });
 }
@@ -686,7 +686,7 @@ const leftCards = new Set();
 const markLeaving = task => { const card = cardOf(task); if (card && !task.done) leftCards.add(card.id); };
 function shrinkUnnamedThemes() {
  allCards().forEach(card => {
-  if (!card.theme || card.bibliothek || hasHead(card) || card.done) return;
+  if (!card.theme || card.geteilt || card.bibliothek || hasHead(card) || card.done) return;
   const todos = todosOf(card);
   const visible = todos.filter(t => !t.done || doneUntilNext(t));
   const only = todos.length === 1 ? todos[0] : leftCards.has(card.id) && visible.length === 1 ? visible[0] : null;
@@ -712,8 +712,8 @@ function normalizeCards() {
  shrinkUnnamedThemes();
  allCards().forEach(card => {
   const todos = todosOf(card);
-  if (!todos.length && !hasHead(card)) { delete state.tasks[card.id]; return; }
-  if (hasHead(card)) card.theme = true;
+  if (!todos.length && !hasHead(card) && !card.geteilt) { delete state.tasks[card.id]; return; }
+  if (hasHead(card) || card.geteilt) card.theme = true;
   if (!isTheme(card)) { delete card.bibliothek; delete card.sortierung; }
   if (todos.length > 1) card.mehrere = true; else delete card.mehrere;
   delete card.paar;   // aus älteren Ständen: zwei To-Dos ohne Kopf
@@ -762,6 +762,8 @@ function splitOffCard(card, list, extra) {
 function sortRegular() {
  allCards().forEach(card => {
   const todos = todosOf(card);
+  // Von einer geteilten Karte rutscht nichts herunter. Sonst fehlte es der anderen Person.
+  if (card.geteilt && !card.regel && !card.zeit && todos.some(t => !t.done && !isRepeating(t) && !isTimed(t))) todos.forEach(t => { if (isRepeating(t) || isTimed(t)) t.frei = true; });
   // Eine wiederholte Themenkarte steht als Ganzes in „Regelmäßig“, mit allem, was darauf liegt
   // (normale und wiederholte To-Dos). Nichts rutscht heraus.
   if (isRepeating(card) && !card.frei) { card.regel = true; card.backlog = false; return; }

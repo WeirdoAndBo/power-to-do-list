@@ -655,7 +655,7 @@ function todoCardHtml(card, color, { collapse = false } = {}) {
    + `${closed && open.length ? `<small class="lcount" aria-label="${open.length} ${bib ? 'Einträge' : 'offen'}">${open.length}</small>` : ''}${ICON_CHEVRON}</button>`
   : '';
  const head = theme
-  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${headLabel}</h3>${fold}${card.done || bib ? '' : todaySwitchHtml(card)}</div>`
+  ? `<div class="chd">${headCheck}<h3 class="ht">${title}${headLabel}</h3>${card.geteilt ? herzenHtml(card) : ''}${fold}${card.done || bib ? '' : todaySwitchHtml(card)}</div>`
   : '';
  // Abgehakte wiederholte To-Dos, die noch wiederkommen, bleiben (offen gezeichnet) auf der Karte stehen (looksOpen)
  const { shown, followers } = closed ? { shown: [], followers: new Map() } : visibleTodos(all.filter(t => !t.done || doneUntilNext(t)), collapse);

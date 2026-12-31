@@ -234,6 +234,9 @@
 /* Geteilte Kategorie: zwei Herzen am rechten Rand des Kopfs. Der Name bleibt in der Mitte und stößt nicht daran. */
 .colhead .herzen{position:absolute;right:4px;top:50%;translate:0 -50%;display:grid;place-items:center;width:44px;height:40px;margin:0;color:var(--on,#fff);border-radius:10px}
 .cat .col>.colhead:has(.herzen) h2{margin:0 42px}
+/* An einer geteilten Themenkarte stehen sie vor dem Pfeil, ruhiger als im Spaltenkopf */
+.chd .herzen{position:relative;flex:none;display:grid;place-items:center;width:34px;height:34px;margin:-4px -6px -4px 0;color:color-mix(in srgb,var(--c) 72%,var(--ink));border-radius:10px}
+.chd .herzen svg{width:25px;height:17px}
 .herzen.stopp::after{content:'';position:absolute;right:4px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--orange);border:2px solid var(--on,#fff)}
 /* Griff zum Umsortieren der Kategorie-Spalten (im Spaltenkopf) */
 .colhead .colgrip{flex:none;display:grid;place-items:center;color:var(--mute);cursor:grab;touch-action:none;border-radius:8px}
