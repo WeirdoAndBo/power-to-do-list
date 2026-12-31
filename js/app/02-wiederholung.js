@@ -18,6 +18,9 @@
    task.repDone = Tag, an dem es zuletzt abgehakt wurde. Am nächsten fälligen Tag danach ist es wieder offen.
    task.repAuto = Tag, an dem es zuletzt von selbst in den Tagesplan kam. Das passiert einmal pro fälligem Tag;
                   wer es an dem Tag wieder herausnimmt, bekommt es erst am nächsten fälligen Tag wieder.
+                  Ist „Übertragen“ an (carryOver) und war die App am fälligen Tag zu oder wartete es da noch, kommt es
+                  stattdessen beim nächsten Mal auf heute (missed in applyRepeats), solange seitdem nicht
+                  geleert wurde. Fehlt das Feld (neu eingestellt), zählt gestern: Was vor dem Einstellen fällig gewesen wäre, wird nicht nachgeholt.
    Beides erledigt applyRepeats() beim Öffnen, beim Zurückkehren zur App und nach dem Einstellen.
    Abhaken (toggleDone) nimmt ein wiederholtes To-Do nicht aus seiner Kette: Am nächsten fälligen Tag wartet, was
    danach kommt, wieder darauf. Bis dahin ist es nur im Tagesplan abgehakt („Heute geschafft“). In der Übersicht steht
@@ -264,6 +267,8 @@ function applyRepeats() {
  const today = todayKey();
  // Abschnittssets zuerst: Wiederholtes, das sich einen Abschnitt gemerkt hat, bekommt so heute gleich seinen Platz
  let changed = applyHeadSets();
+ const clearedAt = carryOver() ? carryClearMoment() : null;
+ const keptFrom = clearedAt ? firstDayKept(clearedAt) : '';
  [...allTasks(), ...allCards()].forEach(task => {
   if (task.rep === undefined) return;
   if (!validRep(task.rep)) { delete task.rep; changed = true; return; }
@@ -294,11 +299,15 @@ function applyRepeats() {
     if (keep.length) task.repOrder = Object.fromEntries(keep); else delete task.repOrder;
    }
   }
+  if (!task.repAuto) { task.repAuto = addDaysToKey(today, -1); changed = true; }
   // Wartet ein wiederholtes To-Do auf der Karte noch auf ein normales To-Do davor, bleibt es dort ausgegraut und
   // kommt nicht in den Tagesplan. Sobald alles davor erledigt ist, kommt es (noch am selben Tag) dazu.
   // Ebenso vor seinem Freischaltdatum.
   if (!isCard(task) && (repWaitsOnNormal(task) || isLocked(task))) return;
-  if (isRepDay(task, today) && !task.done && task.repAuto !== today) {
+  // Übertragen: Sein letzter fälliger Tag ging vorbei, ohne dass es in den Tagesplan kam. Dann steht es ab heute dort,
+  // außer seitdem wurde der Tagesplan geleert (dann wäre es dabei herausgeflogen).
+  const missed = carryOver() && due && due < today && due >= keptFrom && task.repAuto < due;
+  if ((isRepDay(task, today) || (missed && !task.today)) && !task.done && task.repAuto !== today) {
    task.repAuto = today;
    if (isRepSkipped(task, today)) { changed = true; return; }
    // Stand es schon von Hand für einen späteren Tag im Plan, an dem die Wiederholung es nicht bringt, bleibt es
