@@ -15,7 +15,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ```
 index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
 css/                   Gestaltung, 13 Dateien nach Orten der App (Farben in css/grundlagen.css)
-js/app/01-… bis 21-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung, Fokusmodus
+js/app/01-… bis 23-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung, Fokusmodus
 js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
 js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
 js/teilen.js           Kategorien mit einer anderen Person teilen, über ein gemeinsames Repo (PowerTeilen)
@@ -135,7 +135,7 @@ To-Do = {
 
 ## Welche Datei enthält was
 
-Die Logik liegt in `js/app/`, in 21 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern, nur 16 bis 21 kommen vor 14 und 15. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
+Die Logik liegt in `js/app/`, in 23 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern, nur 16 bis 23 kommen vor 14 und 15. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
 
 Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am schnellsten findet man etwas, indem man im Editor über alle Dateien nach dem Funktionsnamen oder einem sichtbaren Text sucht.
 
@@ -163,6 +163,7 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `20-rueckholen.js` | Früheren Stand zurückholen (Menü ⋯ → Datensicherung): Tage aus dem Repo (`PowerSync.history`) und Kopien auf dem Gerät, Fehlendes finden und einsetzen | `rueckholen`, `fehlendes`, `holeZurueck`, `KOPIEN` |
 | `21-teilen.js` | Geteilte Kategorien in der Liste: neue IDs beim Hinein- und Herausziehen, Schutz beim Laden von Sicherungen (Abgleich in `js/teilen.js`), Herzen, „Mit anderen teilen“, „Teilen mit“ | `ordneGeteiltes`, `neueIds`, `mitGeteiltem`, `ohneZugaenge` |
 | `22-menuepanel.js` | Menü ⋯ der App am Desktop als Seitenpanel: solange `menuSeite` gesetzt ist, stellt `modal` (08) jedes Overlay dorthin, mit Pfeil zurück und ×. Wer darin einen weiteren Dialog öffnet, wartet auf ihn und zeigt sich nach `menuZurueck()` noch einmal. Am Handy und in der Android-App: `openAppMenu` (11) | `menuPanel`, `menuPanelStart`, `menuZurueck`, `menuZu` |
+| `23-nachladen.js` | Ganz oben herunterziehen (Finger) oder weiter nach oben scrollen (Trackpad, Mausrad) gleicht sofort ab und sieht nach einer neuen Version | `nachladen`, `nachladenErlaubt` |
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
@@ -203,7 +204,7 @@ Die Gestaltung ist auf mehrere Dateien in `css/` verteilt, ohne Build-Schritt: `
 | `grundlagen.css` | Farben und Schrift (`:root`, hell und dunkel), Grundregeln für die ganze Seite, Hilfsklassen |
 | `bausteine.css` | Alles, was an mehreren Orten gleich aussieht: Knöpfe, Eingabefelder, runder Abhak-Knopf, Fortschrittsring, Planungsschalter an To-Dos und Karten, Hauptschalter „Planungsmodus“ (Bereichskopf und Tagesplan), Symbole der Kategorien, kleines Menü |
 | `karten.css` | Karten und To-Dos, wie sie in Übersicht und Tagesplan gleich aussehen: Grundform, Themenkarte, To-Do-Zeile, Ketten, Listen, gespiegelte, wiederholte und getimte To-Dos, Markierungen, „+“-Linien, Bearbeitungsmodus, Erledigtes |
-| `seitenrahmen.css` | Kopfzeile, Umschalter Übersicht / Tagesplan, Menü der App mit Synchronisation, Hinweis unten („Rückgängig“) |
+| `seitenrahmen.css` | Kopfzeile, Umschalter Übersicht / Tagesplan, Menü der App mit Synchronisation, Pfeil beim Nachladen, Hinweis unten („Rückgängig“) |
 | `eingabe.css` | Neue To-Dos eingeben: Schnelleingabe unten (Handy), runder „+“-Knopf (Desktop), Menü am „+“, Feld „Neues To-Do“ am Ende einer Spalte |
 | `uebersicht.css` | Übersicht: Bereiche, Kopf eines offenen Bereichs, Filter, Kategorie-Navigation, Kategorie-Spalten, Abschnitte, Umbenennen |
 | `tagesplan.css` | Tagesplan: Rahmen, Kopf, Tagesspalten und was an Karten nur dort anders ist |

@@ -21,7 +21,7 @@ window.PowerTeilen = (() => {
  const INDEX_FILE = 'teilen.json';
  const CACHE_KEY = 'powerliste-teilen';  // zuletzt gelesene Namen und Freigaben je Verbindung, nur auf diesem Gerät
  const AFTER_CHANGE_MS = 4000;
- const EVERY_MS = 90000;
+ const EVERY_MS = 30000;  // öfter als bei den eigenen Geräten: Zwei Personen schreiben oft gleichzeitig
  const EMPTY = () => ({ recs: {}, tomb: {} });
 
  let hooks = null;     // siehe init()
@@ -103,11 +103,11 @@ window.PowerTeilen = (() => {
 
  /* ---------- Eine geteilte Kategorie abgleichen ----------
    mode: undefined = zusammenführen, 'keep' = nach dem Anhalten alles behalten, 'drop' = das Löschen ist gewollt */
- const syncTeil = (v, teil, mode) => retry(async () => {
+ const syncTeil = (v, teil, mode, background) => retry(async () => {
   const cfg = cfgOf(v, `geteilt-${teil}.json`);
   const { doc: remote, sha } = await load(cfg);
   if (!isShared(teil)) return;
-  if (remote) freeIds(remote, teil);
+  if (remote) await freeIds(remote, teil);
   const local = PowerStore.sharedDoc(hooks.getState(), teil);
   let merged = local;
   if (remote && mode === 'keep') {
@@ -120,19 +120,29 @@ window.PowerTeilen = (() => {
    if (loss) { stopped[teil] = loss; throw K.codeError('schwund'); }
   }
   if (!remote || !PowerStore.sameDoc(merged, remote)) await store(cfg, merged, sha);
-  await apply(merged, teil);
+  await apply(merged, teil, background);
  });
  const isShared = teil => freigaben().some(f => f.teil === teil);
  // Trägt etwas Privates zufällig dieselbe ID wie etwas Geteiltes, bekommt das Private eine neue. Sonst würde es überschrieben.
- function freeIds(doc, teil) {
-  const state = hooks.getState(), wo = PowerStore.places(state);
-  const ids = Object.keys(doc.recs).filter(key => key.startsWith('tasks:') && wo[key] !== teil).map(key => key.slice(6)).filter(id => state.tasks[id]);
-  if (ids.length) hooks.neueIds(ids);
+ async function freeIds(doc, teil) {
+  const find = () => {
+   const state = hooks.getState(), wo = PowerStore.places(state);
+   return Object.keys(doc.recs).filter(key => key.startsWith('tasks:') && wo[key] !== teil).map(key => key.slice(6)).filter(id => state.tasks[id]);
+  };
+  if (!find().length) return;
+  await waitUntilFree();
+  hooks.neueIds(find());
  }
- async function apply(merged, teil) {
+ // background: Wird gerade getippt, wartet nur das Anzeigen auf den nächsten Abgleich (whenFree). Abgeschickt ist schon alles.
+ async function apply(merged, teil, background) {
+  if (background && hooks.isBusy()) {
+   const now = isShared(teil) && PowerStore.sharedDoc(hooks.getState(), teil);
+   if (now && !PowerStore.sameDoc(PowerStore.merge(now, merged), now)) whenFree();
+   return;
+  }
   await waitUntilFree();
   if (!isShared(teil)) return;
-  freeIds(merged, teil);
+  await freeIds(merged, teil);
   const current = hooks.getState();
   const localNow = PowerStore.sharedDoc(current, teil);
   // Was sich hier während des Abgleichs geändert hat, bleibt
@@ -144,8 +154,14 @@ window.PowerTeilen = (() => {
   PowerSync.soon();  // auch im eigenen Repo ablegen
  }
 
+ let freeTimer = null;
+ function whenFree() {
+  clearInterval(freeTimer);
+  freeTimer = setInterval(() => { if (!hooks.isBusy()) { clearInterval(freeTimer); run({}, true); } }, 1000);
+ }
+
  /* ---------- Ablauf ---------- */
- async function syncAll(modes) {
+ async function syncAll(modes, background) {
   for (const v of [...verbindungen()]) {
    try {
     await readIndex(v);
@@ -158,15 +174,15 @@ window.PowerTeilen = (() => {
     for (const { teil, mit } of freigaben()) {
      if (mit !== v.id) continue;
      // Eine Kategorie, die nicht geht, hält die anderen nicht auf
-     try { await syncTeil(v, teil, modes[teil]); delete errors[teil]; } catch (e) { errors[teil] = e; if (e.code !== 'schwund') throw e; }
+     try { await syncTeil(v, teil, modes[teil], background); delete errors[teil]; } catch (e) { errors[teil] = e; if (e.code !== 'schwund') throw e; }
     }
     await writeIndex(v);
     delete errors[v.id];
    } catch (e) { errors[v.id] = e; }
   }
  }
- // Gleicht alles ab. modes = { Kennung: 'keep' | 'drop' }. Ergebnis: { ok, errors }
- async function run(modes = {}) {
+ // Gleicht alles ab. modes = { Kennung: 'keep' | 'drop' }. background = von selbst gestartet. Ergebnis: { ok, errors }
+ async function run(modes = {}, background = false) {
   if (!active()) return { ok: false, errors: {} };
   // Eine Rückfrage zum Herausziehen ist noch offen: erst danach geht etwas zur anderen Person
   if (hooks.wartet()) { schedule(1500); return { ok: false, errors: {} }; }
@@ -179,7 +195,7 @@ window.PowerTeilen = (() => {
   clearTimeout(timer);
   timer = null;
   running = (async () => {
-   try { await syncAll(modes); } finally {
+   try { await syncAll(modes, background); } finally {
     running = null;
     lastRun = Date.now();
     hooks.fertig();
@@ -192,7 +208,7 @@ window.PowerTeilen = (() => {
  function schedule(ms) {
   if (!active()) return;
   clearTimeout(timer);
-  timer = setTimeout(() => { if (hooks.isBusy()) schedule(3000); else run(); }, ms);
+  timer = setTimeout(() => { if (hooks.isMidway()) schedule(3000); else run({}, true); }, ms);
  }
 
  /* ---------- Verbinden, teilen, beitreten, beenden ---------- */
@@ -281,18 +297,18 @@ window.PowerTeilen = (() => {
  const personen = v => Object.entries(indexOf(v).recs).filter(([key]) => key.startsWith('person:') && key !== 'person:' + v.ich).map(([, rec]) => rec.v.name);
 
  /* ---------- Start ----------
-   hooks: { getState, applyState(neueListe), isBusy, uid, neueIds(ids), aendern(fn), loesen(Kennungen), fremdGeloescht(Kennung, Name), wartet(), fertig() },
+   hooks: { getState, applyState(neueListe), isBusy, isMidway, uid, neueIds(ids), aendern(fn), loesen(Kennungen), fremdGeloescht(Kennung, Name), wartet(), fertig() },
    siehe js/app/21-teilen.js */
  function init(appHooks) {
   hooks = appHooks;
   PowerStore.onChange(() => schedule(AFTER_CHANGE_MS));
   schedule(900);
  }
- addEventListener('online', () => { if (active()) run(); });
+ addEventListener('online', () => { if (active()) run({}, true); });
  document.addEventListener('visibilitychange', () => {
   if (!active()) return;
   if (document.visibilityState === 'visible' && Date.now() - lastRun > 15000) schedule(0);
-  if (document.visibilityState === 'hidden' && timer) run();
+  if (document.visibilityState === 'hidden' && timer) run({}, true);
  });
  setInterval(() => { if (active() && document.visibilityState === 'visible' && Date.now() - lastRun > EVERY_MS - 2000) schedule(0); }, EVERY_MS);
 

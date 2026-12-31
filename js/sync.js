@@ -203,7 +203,7 @@ window.PowerSync = (() => {
    if (loss) throw codeError('schwund');
   }
   if (!remoteDoc || !PowerStore.sameDoc(merged, remoteDoc)) await putFile(cfg, await seal(merged, cfg), remote && remote.sha);
-  await apply(merged, mode === 'take');
+  await apply(merged, mode);
  }
  // Alle Einträge so alt wie möglich machen (verlieren bei Gleichstand gegen das Repo), Löschvermerke weglassen
  function older(doc) {
@@ -214,8 +214,14 @@ window.PowerSync = (() => {
  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
  // Den zusammengeführten Stand in der App anzeigen. Während jemand tippt, ein Popup offen hat
  // oder zieht, wird gewartet, damit nichts unter den Fingern verschwindet.
- async function apply(merged, replace) {
-  for (let i = 0; i < 600 && hooks.isBusy(); i++) await sleep(500);
+ // Ein Abgleich im Hintergrund (ohne mode) wartet nicht, sondern läuft noch einmal, sobald niemand mehr tippt. Sonst ginge
+ // bis dahin auch nichts Neues ab.
+ async function apply(merged, mode) {
+  const replace = mode === 'take';
+  if (!mode && hooks.isBusy()) {
+   const now = PowerStore.docFrom(hooks.getState());
+   if (!PowerStore.sameDoc(PowerStore.merge(now, merged), now)) { whenFree(); return; }
+  } else for (let i = 0; i < 600 && hooks.isBusy(); i++) await sleep(500);
   const current = hooks.getState();
   // Änderungen, die während des Abgleichs auf diesem Gerät passiert sind, bleiben erhalten
   const localNow = PowerStore.docFrom(current);
@@ -225,6 +231,11 @@ window.PowerSync = (() => {
   const next = PowerStore.adopt(finalDoc, current);
   // Scheitert das Übernehmen, muss auch der gemerkte Stand zurück. Sonst gälte alles Neue beim nächsten Mal als gelöscht.
   try { if (!sameEntries(next, current)) hooks.applyState(next); } catch (e) { undoAdopt(); throw e; }
+ }
+ let freeTimer = null;
+ function whenFree() {
+  clearInterval(freeTimer);
+  freeTimer = setInterval(() => { if (!hooks.isBusy()) { clearInterval(freeTimer); run(); } }, 1000);
  }
  function sameEntries(a, b) {
   const canon = state => {
@@ -240,7 +251,7 @@ window.PowerSync = (() => {
   if (running) { again = true; return running; }
   clearTimeout(timer);
   timer = null;
-  if (!mode && hooks.isBusy()) { schedule(3000); return { ok: false }; }
+  if (!mode && hooks.isMidway()) { schedule(3000); return { ok: false }; }
   setStatus('laeuft');
   running = (async () => {
    try {
@@ -512,7 +523,7 @@ window.PowerSync = (() => {
  }
 
  /* ---------- Start ---------- */
- // hooks: { getState, applyState(neueListe), isBusy, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format,
+ // hooks: { getState, applyState(neueListe), isBusy, isMidway, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format,
  //          accHtml, accStart = Punkte zum Aufklappen (js/app/11-overlay.js), teilenHtml(), teilenWahl(Knopf) = Punkt „Mit anderen teilen“ (js/app/21-teilen.js),
  //          zurueck(), geschlossen() = wie ging das letzte Overlay im Menü zu (js/app/22-menuepanel.js) }
  function init(appHooks) {

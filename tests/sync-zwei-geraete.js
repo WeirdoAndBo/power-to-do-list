@@ -570,6 +570,12 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   check(await hatAlle(X.page) && !t.includes('Von heute') && !t.includes('Später dazu'), 'ganze Liste ist wie vor fünf Tagen');
   await X.page.click('#undo'); await sleep(300);
   check(JSON.stringify(await titles(X.page)) === JSON.stringify(vorher), '„Rückgängig“ bringt die Liste von eben zurück');
+  // Eigene Geräte: Ein getipptes To-Do geht ab, auch wenn das Eingabefeld offen bleibt
+  await X.page.focus('#qin'); await X.page.keyboard.type('Feld bleibt offen'); await X.page.keyboard.press('Enter');
+  puts = gh.puts;
+  for (let i = 0; i < 20 && gh.puts === puts; i++) await sleep(500);
+  check(gh.puts > puts && await X.page.evaluate(() => isBusy()), 'eigene Geräte: Neues geht ab, auch wenn das Eingabefeld offen bleibt');
+  await X.page.evaluate(() => document.activeElement.blur());
   // Offline: verständlicher Hinweis, nichts geht kaputt
   gh.offline = true;
   await X.page.click('[data-act="menu"] >> visible=true'); await X.page.click(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])'); await X.page.click('#modal [data-sec="frueher"] .acch'); await sleep(500);
@@ -798,6 +804,26 @@ async function syncNow(page) { return page.evaluate(() => PowerSync.run('manual'
   check(/Geteilt mit Bo/.test(await text(B)), 'Antippen der Herzen zeigt, mit wem geteilt ist');
   await bild(B, 'herzen-popup');
   await B.page.click('#modal [data-v=""]');
+
+  // Kim tippt, das Feld für neue To-Dos bleibt nach Enter offen: Es geht trotzdem ab. Bo tippt auch gerade: Es kommt danach an
+  const feld = async (d, titel) => {
+   await d.page.evaluate(() => { const b = state.cats.find(b => b.subs.some(k => k.geteilt)); state.openCat = b.id; render(); goToColumn(b.subs.filter(k => !k.inbox).findIndex(k => k.geteilt)); });
+   await sleep(500);
+   await (await d.page.evaluate(() => isNarrow()) ? d.page.locator('#qin') : d.page.locator('.col:has(.herzen) .colnewin').first()).focus();
+   await d.page.keyboard.type(titel);
+  };
+  await feld(A, 'Halb getippt'); await feld(B, 'Von Kim'); await B.page.keyboard.press('Enter');
+  const vorher = gh.puts;
+  for (let i = 0; i < 20 && gh.puts === vorher; i++) await sleep(500);
+  check(gh.puts > vorher && await B.page.evaluate(() => isBusy()), 'Neues geht ab, auch wenn das Eingabefeld offen bleibt');
+  await A.page.evaluate(() => PowerTeilen.run({}, true));
+  check(!(await titles(A.page)).includes('Von Kim') && await A.page.evaluate(() => document.activeElement.value) === 'Halb getippt', 'beim Tippen ändert sich die Liste nicht');
+  await A.page.evaluate(() => { document.activeElement.value = ''; document.activeElement.blur(); });
+  for (let i = 0; i < 12 && !(await titles(A.page)).includes('Von Kim'); i++) await sleep(500);
+  check((await titles(A.page)).includes('Von Kim'), 'danach kommt es von selbst an');
+  await B.page.keyboard.type('Noch eins'); await B.page.keyboard.press('Enter');
+  await B.page.evaluate(() => nachladen()); await A.page.evaluate(() => nachladen());
+  check((await titles(A.page)).includes('Noch eins'), 'Herunterziehen holt es sofort');
 
   // Herausziehen: drei Antworten
   const raus = (d, titel) => d.page.evaluate(async titel => {
