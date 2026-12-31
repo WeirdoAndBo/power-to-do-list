@@ -1,2 +1,0 @@
-stufe: neu
-- **Kategorien mit einer anderen Person teilen, ab {version}**: Unter Menü ⋯ → Synchronisation → „Mit anderen teilen“ verbindest du dich mit einer Person, über ein gemeinsames privates Repo. Danach wählst du in den Einstellungen einer Kategorie „Teilen mit“. Ihr seht und bearbeitet beide, was darin liegt, erkennbar an zwei Herzen im Kopf. Tagesplan, Markierungen und alles andere bleiben privat. Verschwinden in einer geteilten Kategorie viele To-Dos auf einmal, hält ihr Abgleich an und fragt dich.
