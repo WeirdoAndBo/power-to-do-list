@@ -3585,11 +3585,11 @@ test('1.11.0: Abschnitt „Regelmäßig“: wiederholte To-Dos rutschen von selb
  d = saved(); d.tasks[reg.id].backlog = true; win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp(); win.eval('save()'); await sleep(30);
  expect(!saved().tasks[reg.id].backlog, 'Regelmäßig-Karte bleibt im Backlog');
- // Ein normales To-Do auf der Regelmäßig-Karte rutscht auf eine eigene Karte
+ // Ein normales To-Do auf der Regelmäßig-Karte bleibt darauf, die Karte bleibt im Abschnitt
  d = saved(); d.tasks.f1.in = reg.id; d.tasks.f1.ord = 1; d.tasks.g4.needs = ['desk']; win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp(); win.eval('save()'); await sleep(30);
  d = saved();
- expect(d.tasks.ex.in === reg.id && d.tasks.f1.in !== reg.id && !d.tasks[d.tasks.f1.in].regel, 'Normales To-Do bleibt auf der Regelmäßig-Karte');
+ expect(d.tasks.ex.in === reg.id && d.tasks.f1.in === reg.id && d.tasks[reg.id].regel, 'Normales To-Do bleibt nicht auf der Regelmäßig-Karte');
  // Wiederholung beendet: wieder eine normale Karte
  d = saved(); d.tasks.ex.rep.end = 'date'; d.tasks.ex.rep.until = '2000-01-31'; win.localStorage.setItem(KEY, JSON.stringify(d));
  await loadApp(); win.eval('save()'); await sleep(30);
