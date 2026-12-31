@@ -80,7 +80,7 @@ function holeZurueck(old, ids) {
  // Nicht wieder in den Tagesplan von damals
  const add = task => {
   state.tasks[task.id] = { ...copy(task), today: false, todayBy: null, todayDay: null };
-  delete state.tasks[task.id].vor;
+  ['vor', 'geteilt', 'mit'].forEach(field => { delete state.tasks[task.id][field]; });  // zurückgeholt gehört es nur dir
  };
  undoSnapshot = snapshot();
  Object.values(old.tasks).filter(task => chosen.has(task.id) && !state.tasks[task.id]).forEach(task => {

@@ -83,9 +83,11 @@ window.PowerSync = (() => {
  }
  const aesKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
  // Listen mit geteilten Kategorien (Schlüssel „geteilt:…“) haben mehrere Änderungszeiten je To-Do. Eine App, die das noch nicht
- // kennt, würde sie durcheinanderbringen. Sie hält wegen der höheren Nummer an, bis sie neu geladen ist.
- const FORMAT_GETEILT = 3;
- const formatOf = doc => Object.keys(doc.recs).some(key => key.startsWith('geteilt:')) ? FORMAT_GETEILT : hooks ? hooks.format : 1;
+ // kennt, würde sie durcheinanderbringen. Sie hält wegen der höheren Nummer an, bis sie neu geladen ist. Einzeln geteilte
+ // Themenkarten kamen später dazu und haben deshalb noch eine höhere.
+ const FORMAT_GETEILT = 3, FORMAT_KARTE = 4;
+ const formatOf = doc => Object.values(doc.recs).some(rec => rec.v && rec.v.kind === 'card' && rec.v.geteilt) ? FORMAT_KARTE
+  : Object.keys(doc.recs).some(key => key.startsWith('geteilt:')) ? FORMAT_GETEILT : hooks ? hooks.format : 1;
  // Stand → Text der Datei im Repo
  async function seal(doc, cfg) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -114,7 +116,7 @@ window.PowerSync = (() => {
    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(file.iv) }, await aesKey(fromB64(rawKeyB64)), fromB64(file.data));
   } catch (e) { throw codeError('passwort'); }
   const payload = JSON.parse(fromUtf8(new Uint8Array(plain)));
-  if (hooks && payload.format > Math.max(hooks.format, FORMAT_GETEILT)) throw codeError('neuer');
+  if (hooks && payload.format > Math.max(hooks.format, FORMAT_KARTE)) throw codeError('neuer');
   return { recs: payload.recs || {}, tomb: payload.tomb || {} };
  }
 

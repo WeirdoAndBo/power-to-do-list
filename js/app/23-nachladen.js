@@ -40,7 +40,7 @@ async function nachladen() {
   if (state.verbindungen?.length) {
    const r = await PowerTeilen.run();
    const erster = Object.values(r.errors)[0];
-   if (erster && !fehler) fehler = erster.code === 'schwund' ? 'Eine geteilte Kategorie ist angehalten. Tippe auf die Herzen und entscheide.' : teilenFehler(erster);
+   if (erster && !fehler) fehler = erster.code === 'schwund' ? 'Etwas Geteiltes ist angehalten. Tippe auf die Herzen und entscheide.' : teilenFehler(erster);
   }
   await nachVersionSehen();
  } finally {

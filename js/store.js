@@ -34,6 +34,9 @@
      die andere die Notiz ändert, bleibt beides. Punkte einer Liste zählen einzeln.
    - Die Gruppe „p“ (Tagesplan, Markierungen …) ist privat. Sie steht nur im eigenen Repo, nie im gemeinsamen (toShared).
    - Name und Symbol der Kategorie sind ein eigener Eintrag `geteilt:<Kennung>`.
+   Eine einzelne Themenkarte lässt sich genauso teilen: Dann trägt die Karte selbst `geteilt`, und die Freigabe besteht aus ihr
+   und den To-Dos darauf. Wo die Karte in der eigenen Liste liegt, ist privat (KARTE_PRIVAT). Liegt sie in einer geteilten
+   Kategorie, gilt trotzdem ihre eigene Freigabe.
    Ein neues Feld an einem To-Do gilt als Inhalt, wird also geteilt. Soll es privat sein: in GRUPPEN.p eintragen.
    ============================================================================ */
 window.PowerStore = (() => {
@@ -53,12 +56,15 @@ window.PowerStore = (() => {
  const GRUPPEN = {
   e: ['done', 'doneAt', 'repDone'],                                                         // erledigt
   o: ['in', 'ord', 'needs', 'soft', 'backlog', 'prio', 'regel', 'zeit', 'frei', 'mehrere'],  // Platz
-  p: ['cat', 'area', 'today', 'todayBy', 'todayDay', 'todayOrder', 'vor', 'tags', 'headPlace', 'headHand', 'repOrder', 'repSkip',
+  p: ['cat', 'area', 'geteilt', 'mit', 'today', 'todayBy', 'todayDay', 'todayOrder', 'vor', 'tags', 'headPlace', 'headHand', 'repOrder', 'repSkip',
    'repExtra', 'repAuto', 'dueAuto', 'sortierung', 'closed', 'listClosed', 'kopfAus']        // privat
  };
  const GRUPPE_VON = Object.fromEntries(Object.entries(GRUPPEN).flatMap(([name, fields]) => fields.map(field => [field, name])));
  // Angaben einer geteilten Kategorie, die beide sehen. Der Rest (Bereich, Sortierung, ausgeblendet) bleibt privat.
  const KATEGORIE_GETEILT = ['name', 'icon', 'desc', 'bibliothek'];
+ // Bei einer geteilten Themenkarte folgt das aus ihrem Ort in der eigenen Liste und geht deshalb nicht ins gemeinsame Repo:
+ // an der Karte selbst (Reihenfolge, Zeitnah/Backlog, „Regelmäßig“, „Getimt“) und an ihren To-Dos (wie die Karte im Backlog)
+ const KARTE_PRIVAT = { card: ['prio', 'ord', 'backlog', 'regel', 'zeit'], todo: ['backlog'] };
  // Löschvermerke werden nach so vielen Tagen vergessen. Ein Gerät, das länger offline war,
  // könnte danach Gelöschtes zurückbringen.
  const KEEP_TOMBSTONES_DAYS = 400;
@@ -109,12 +115,12 @@ window.PowerStore = (() => {
    if (LOCAL_ONLY.includes(field) || value === undefined) continue;
    const kind = COLLECTIONS[field];
    if (kind === 'map' && value && typeof value === 'object' && !Array.isArray(value)) {
-    for (const [id, item] of Object.entries(value)) entries[`${field}:${id}`] = placeless(item, wo[`${field}:${id}`]);
+    for (const [id, item] of Object.entries(value)) entries[`${field}:${id}`] = placeless(item, wo[`${field}:${id}`], wo);
    } else if (field === 'cats' && isListWithIds(value)) {
     value.forEach(bereich => { entries['cats:' + bereich.id] = splitBereich(bereich, wo, entries); });
     entries['order:cats'] = value.map(bereich => bereich.id);
    } else if (kind === 'list' && isListWithIds(value)) {
-    value.forEach(item => { entries[`${field}:${item.id}`] = placeless(item, wo[`${field}:${item.id}`]); });
+    value.forEach(item => { entries[`${field}:${item.id}`] = placeless(item, wo[`${field}:${item.id}`], wo); });
     entries[`order:${field}`] = value.map(item => item.id);
    } else {
     entries[`field:${field}`] = value;
@@ -122,11 +128,11 @@ window.PowerStore = (() => {
   }
   return entries;
  }
- // Was in einer Freigabe liegt, merkt sich statt Bereich und Kategorie die Freigabe (join setzt den Ort wieder ein). So ist
+ // Was in einer geteilten Kategorie liegt, merkt sich statt Bereich und Kategorie die Freigabe (join setzt den Ort wieder ein). So ist
  // es egal, wohin jemand die Kategorie in der eigenen Liste schiebt, und ein To-Do gehört auch dann noch dazu, wenn seine
  // Karte auf einem anderen Gerät gelöscht wurde.
  const SHARED_PLACE = '@geteilt';
- const placeless = (item, teil) => teil ? sorted({ ...item, cat: SHARED_PLACE, area: teil }) : item;
+ const placeless = (item, teil, wo) => !teil ? item : sorted(wo.cards[teil] ? item : { ...item, cat: SHARED_PLACE, area: teil });
  // Karte für ein geteiltes To-Do, dessen Karte fehlt. Die ID folgt aus dem To-Do, damit alle Geräte dieselbe anlegen.
  const cardFor = (todo, cat, area) => sorted({ id: 'karte-' + todo.id, kind: 'card', t: '', needs: [], soft: [], done: false, doneAt: null,
   goal: false, cat, area, backlog: !!todo.backlog, prio: todo.prio || 0, created: todo.created || 0 });
@@ -145,10 +151,12 @@ window.PowerStore = (() => {
  const isOwn = (kategorie, bereich, wo) => !!kategorie.geteilt && wo['geteilt:' + kategorie.geteilt] === kategorie.geteilt
   && wo.at[kategorie.geteilt] === placeKey(bereich.id, kategorie.id);
  const placeKey = (bereichId, kategorieId) => bereichId + '|' + kategorieId;
- // Was gehört zu welcher Freigabe? { Schlüssel des Eintrags: Kennung }, dazu (nicht aufzählbar) at = { Kennung: Ort }
+ // Was gehört zu welcher Freigabe? { Schlüssel des Eintrags: Kennung }, dazu (nicht aufzählbar) at = { Kennung: Ort } der
+ // geteilten Kategorien und cards = { Kennung: ID } der geteilten Themenkarten
  function places(state) {
-  const wo = {}, at = {}, areas = {};
+  const wo = {}, at = {}, areas = {}, cards = {};
   Object.defineProperty(wo, 'at', { value: at });
+  Object.defineProperty(wo, 'cards', { value: cards });
   for (const bereich of (state && Array.isArray(state.cats) ? state.cats : [])) {
    for (const k of (bereich && bereich.subs) || []) {
     if (!k.geteilt || at[k.geteilt]) continue;
@@ -157,11 +165,15 @@ window.PowerStore = (() => {
     wo['geteilt:' + k.geteilt] = k.geteilt;
    }
   }
-  if (!Object.keys(at).length) return wo;
-  const tasks = state.tasks || {};
+  const tasks = (state && state.tasks) || {};
+  // Dieselbe Kennung an zwei Karten: Es zählt überall dieselbe, die mit der kleineren ID
+  for (const [id, task] of Object.entries(tasks)) {
+   if (task && task.kind === 'card' && task.geteilt && !at[task.geteilt] && !(cards[task.geteilt] <= id)) cards[task.geteilt] = id;
+  }
+  if (!Object.keys(at).length && !Object.keys(cards).length) return wo;
   for (const [id, task] of Object.entries(tasks)) {
    const card = task && (task.kind === 'card' ? task : tasks[task.in]);
-   const teil = card && areas[placeKey(card.cat, card.area)];
+   const teil = card && (card.geteilt && cards[card.geteilt] === card.id ? card.geteilt : areas[placeKey(card.cat, card.area)]);
    if (teil) wo['tasks:' + id] = teil;
   }
   for (const head of Array.isArray(state.colHeads) ? state.colHeads : []) {
@@ -358,8 +370,9 @@ window.PowerStore = (() => {
   }
   // Eine ganze Freigabe ist verschwunden (verlassen, Kategorie gelöscht, Sicherung geladen): Das gilt nur für die eigene Liste.
   // Für die andere Person ist damit nichts gelöscht.
+  const here = new Set(Object.values(wo));
   for (const teil of new Set(Object.values(meta.wo))) {
-   if (('geteilt:' + teil) in entries) continue;
+   if (here.has(teil)) continue;
    Object.keys(meta.wo).forEach(key => { if (meta.wo[key] === teil) forgetParts(key); });
   }
   let changed = trackShared(entries, wo, now, auto);
@@ -390,7 +403,7 @@ window.PowerStore = (() => {
   let changed = false;
   // Neu dazugekommene Freigaben (gerade geteilt, beigetreten, mit „Rückgängig“ zurückgeholt): Alles darin gilt im gemeinsamen
   // Repo erst einmal als alt (-1). Liegt dort schon etwas, gewinnt das.
-  const fresh = new Set(Object.keys(wo).filter(key => key.startsWith('geteilt:') && !meta.g[key]).map(key => wo[key]));
+  const fresh = new Set(Object.values(wo).filter(teil => !Object.keys(meta.g).some(key => meta.wo[key] === teil)));
   for (const [key, teil] of Object.entries(wo)) {
    const before = JSON.stringify([meta.g[key], meta.gh[key], meta.wo[key]]);
    const known = key in meta.hash && !!meta.g[key];
@@ -479,9 +492,12 @@ window.PowerStore = (() => {
  });
  // Würden auf dem Weg von `before` nach `after` auffällig viele offene To-Dos verschwinden (mindestens 5 und die Hälfte)?
  // Gibt { lost, of } zurück oder null.
+ // Beim Teilen und Beenden bekommen To-Dos eine neue ID (neueIds in js/app/21-teilen.js). Die sind nicht verschwunden.
  function bigLoss(before, after) {
   const open = openTasks(before);
-  const lost = open.filter(key => !(key in after.recs)).length;
+  const orte = ['', ...new Set(Object.entries(after.recs).map(([key, rec]) => key.startsWith('geteilt:') ? key.slice(8) : rec.v && rec.v.kind === 'card' && rec.v.geteilt).filter(Boolean))];
+  const renamed = key => orte.some(ort => ('tasks:t' + fingerprint(key.slice(6) + '|' + ort)) in after.recs);
+  const lost = open.filter(key => !(key in after.recs) && !renamed(key)).length;
   return lost >= 5 && lost * 2 >= open.length ? { lost, of: open.length } : null;
  }
  // Merkt sich den Stand vor adopt. Der Rückgabewert stellt ihn wieder her, falls die App die Liste nicht übernehmen konnte.
@@ -524,7 +540,7 @@ window.PowerStore = (() => {
   meta.wo[key] = teil;
  }
 
- /* ---------- Stände einer geteilten Kategorie (für js/teilen.js) ----------
+ /* ---------- Stände einer Freigabe (für js/teilen.js) ----------
    Ein Stand wie oben, aber nur mit dem, was zu einer Freigabe gehört, und ohne alles Private. */
  // Nur diese Freigabe, ohne Gruppe p. Ketten zu To-Dos außerhalb und der Ort in der eigenen Liste bleiben zu Hause.
  function sharedDoc(state, teil) {
@@ -535,7 +551,9 @@ window.PowerStore = (() => {
    if (wo[key] !== teil) continue;
    const { p, ...split } = parts(key, value);
    const { p: mine, ...g } = meta.g[key];
-   if (split.o && Array.isArray(split.o.needs)) split.o = { ...split.o, needs: split.o.needs.filter(id => wo['tasks:' + id] === teil) };
+   if (split.o) split.o = { ...split.o };
+   if (split.o && Array.isArray(split.o.needs)) split.o.needs = split.o.needs.filter(id => wo['tasks:' + id] === teil);
+   if (split.o && wo.cards[teil]) KARTE_PRIVAT[value.kind === 'card' ? 'card' : 'todo'].forEach(field => { delete split.o[field]; });
    doc.recs[key] = { t: Math.max(...Object.values(g)), v: fromParts(split), g };
   }
   for (const [key, time] of Object.entries(meta.tomb)) if (meta.wo[key] === teil) doc.tomb[key] = meta.ts[key] || time;
@@ -546,10 +564,11 @@ window.PowerStore = (() => {
   track(state);
   const next = JSON.parse(JSON.stringify(state));
   const wo = places(state);
-  const [cat, area] = wo.at[teil].split('|');
-  const kategorie = next.cats.find(b => b.id === cat).subs.find(k => k.id === area);
+  const root = wo.cards[teil];  // geteilte Themenkarte, sonst eine Kategorie
+  const [cat, area] = root ? [] : wo.at[teil].split('|');
+  const kategorie = !root && next.cats.find(b => b.id === cat).subs.find(k => k.id === area);
   const both = doc.recs['geteilt:' + teil];
-  if (both) {
+  if (both && kategorie) {
    KATEGORIE_GETEILT.forEach(field => { delete kategorie[field]; });
    Object.assign(kategorie, both.v);
   }
@@ -560,15 +579,20 @@ window.PowerStore = (() => {
   const lost = {};
   for (const key of keys) {
    const v = doc.recs[key].v;
-   if (key.startsWith('tasks:') && v.kind !== 'card' && !keys.has('tasks:' + v.in)) lost[v.id] = 'karte-' + v.id;
+   if (!root && key.startsWith('tasks:') && v.kind !== 'card' && !keys.has('tasks:' + v.in)) lost[v.id] = 'karte-' + v.id;
   }
   for (const key of keys) {
    const id = key.slice(key.indexOf(':') + 1);
-   const v = doc.recs[key].v;
+   const { geteilt, mit, ...v } = doc.recs[key].v;
    if (key.startsWith('tasks:')) {
+    if (root && v.kind === 'card' && id !== root) continue;  // eine Freigabe hat nur eine Karte
     const own = wo[key] === teil ? state.tasks[id] : null;
     const task = { ...v, ...(own ? parts(key, own).p : { today: false }) };
-    if (v.kind === 'card') Object.assign(task, { cat, area }); else if (!own) Object.assign(task, { cat: null, area: null });
+    if (root) {
+     KARTE_PRIVAT[v.kind === 'card' ? 'card' : 'todo'].forEach(field => { if (own && own[field] !== undefined) task[field] = own[field]; else delete task[field]; });
+     if (v.kind !== 'card') Object.assign(task, { in: root, backlog: !!state.tasks[root].backlog });
+    }
+    if (v.kind === 'card') Object.assign(task, root ? {} : { cat, area }); else if (!own) Object.assign(task, { cat: null, area: null });
     // Eigene Ketten zu To-Dos außerhalb der Freigabe bleiben
     if (own) task.needs = [...(v.needs || []), ...own.needs.filter(x => wo['tasks:' + x] !== teil && state.tasks[x])];
     if (lost[id]) {
@@ -581,6 +605,7 @@ window.PowerStore = (() => {
   for (const key of Object.keys(wo)) {
    if (wo[key] !== teil || keys.has(key)) continue;
    const id = key.slice(key.indexOf(':') + 1);
+   if (id === root) continue;
    if (key.startsWith('tasks:')) delete next.tasks[id]; else if (key.startsWith('colHeads:')) heads.delete(id);
   }
   if (heads.size) next.colHeads = [...heads.values()]; else delete next.colHeads;

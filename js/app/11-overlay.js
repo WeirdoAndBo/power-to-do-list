@@ -667,7 +667,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  const statusNow = item.done ? 'done' : (card || item).backlog ? 'bl' : 'now';
  const openTodos = asCard ? openTodosOf(item) : [];
  // Art: Auswahlmenü mit Symbol
- const kinds = ['single', 'list', 'theme'];
+ const kinds = item.geteilt ? ['theme'] : ['single', 'list', 'theme'];  // eine geteilte Karte bleibt eine Karte
  const kindHtml = item.done
   ? `<span class="ovklbl">${KIND_ICONS[kindNow]}${KIND_NAMES[kindNow]}</span>`
   : ovKindMenuHtml({ name: 'kind', title: 'Art', options: kinds.map(k => [k, KIND_NAMES[k], KIND_ICONS[k]]), current: kindNow,
@@ -693,10 +693,11 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   + (asCard || item.done || bib ? '' : ovAccHtml('dep', 'Freischaltung und Abhängigkeit ändern', `${lockFieldsHtml(item)}<div class="udeps">${unlockBodyHtml(item)}</div>`, { value: unlockValueText(item), open: openSec === 'dep', icon: ICON_LINK_SMALL }))
   + (asCard || item.done ? '' : ovAccHtml('lmode', 'Listenart', listModeBodyHtml(item), { value: listModeName(isPickList(item) ? 'pick' : 'check'), open: openSec === 'lmode', icon: ICON_LIST_MODE }))
   + (item.done ? '' : sortAccHtml(item))
+  + (asCard && !item.done ? teilenMitHtml(item) : '')
   + (!asCard && isList(item) ? ovActHtml('lcopy', 'Liste kopieren', ICON_COPY) : '')
   + ovDeleteHtml(asCard ? 'Themenkarte löschen' : 'Löschen',
    asksForTodos(item) ? themeDeleteText(item) : asCard ? 'Die Themenkarte löschen?' : 'Dieses To-Do löschen?',
-   asksForTodos(item) ? THEME_DELETE_CHOICES.map(([act, label], i) => [act, label, i ? '' : 'danger']) : [['delall', 'Löschen', 'danger']], openSec === 'del');
+   asksForTodos(item) ? themeDeleteChoices(item) : [['delall', 'Löschen', 'danger']], openSec === 'del');
  const html = ovShellHtml({ kind: kindNow, kindHtml: kindHtml + fokusHtml, inHtml, mainHtml, accHtml });
 
  // „In“: Bereich → Kategorie → Themenkarte → Zeitnah/Backlog/Erledigt
@@ -781,7 +782,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
    area.select();
    area.setSelectionRange(0, text.length);
   },
-  delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep')
+  delall: () => ovClose('delall'), delkeep: () => ovClose('delkeep'), delboth: () => ovClose('delboth')
  };
  const onChange = (event, box) => {
   const name = event.target.name;
@@ -824,6 +825,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
   deleteWithUndo(item.id, r.v === 'delkeep');
   return;
  }
+ if (r.v === 'delboth') { ovDiscard(before); fuerBeideLoeschen(item.geteilt); return; }
  // „Fokus starten“: Änderungen übernehmen wie mit „Fertig“, danach den Fokus öffnen
  const fokusAfter = r.v === 'fokus';
  if (fokusAfter) r.v = 'ok';
@@ -877,6 +879,7 @@ async function itemOverlay(id, openSec = '', run = ovRun) {
  if (run === ovRun || !document.querySelector('#acc :is(.tinput, .renin)')) render();
  if (fokusAfter) { if (snapshot() !== before) undoSnapshot = before; startFokus(item.id); return; }
  if (snapshot() !== before) { undoSnapshot = before; toast('Gespeichert.', true); }
+ if (asCard) teilenMitGewaehlt(getTask(item.id), v.mit);
 }
 // Ort eines To-Dos bzw. einer Themenkarte nach dem Overlay einstellen (d = { b, k, c, s })
 async function applyPlace(item, d, ownC) {
@@ -1001,7 +1004,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Kategorie dupliziert.' : 'Gespeichert.', true); }
  if (r.v === 'sammlung') { toggleSammlung(bereichId); undoSnapshot = before; }
  if (r.v === 'new') kategorieDialog(target.id, null, kategorie.id);
- else teilenMitGewaehlt(target.id, kategorie.id, v.mit);
+ else teilenMitGewaehlt(getBereich(target.id)?.subs.find(k => k.id === kategorie.id), v.mit, target.id);
 }
 // Kategorie löschen (nach der Rückfrage im Overlay). keep = To-Dos in die Sammlung des Bereichs, sonst mit weg.
 function removeKategorie(bereichId, kategorieId, keep) {
@@ -1347,7 +1350,7 @@ function copyCardsInto(fromBereichId, kategorieId, toBereichId, toKategorieId) {
   delete c.today; delete c.todayOrder; delete c.todayBy; delete c.todayDay; delete c.repOrder; delete c.repExtra; delete c.repSkip;
   c.created = Date.now();
   if (Array.isArray(c.list)) c.list = c.list.map(item => ({ ...item, id: uid() }));
-  if (isCard(t)) { c.cat = toBereichId; c.area = toKategorieId; }
+  if (isCard(t)) { c.cat = toBereichId; c.area = toKategorieId; delete c.geteilt; delete c.mit; }  // die Kopie gehört nur dir
   else c.in = newIds.get(t.in);
   state.tasks[c.id] = c;
  });
