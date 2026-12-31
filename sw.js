@@ -45,6 +45,7 @@ const FILES = [
   './js/app/20-rueckholen.js',
   './js/app/21-teilen.js',
   './js/app/22-menuepanel.js',
+  './js/app/23-nachladen.js',
   './js/app/14-start.js',
   './js/app/15-anleitung.js',
   './manifest.webmanifest',

@@ -55,10 +55,13 @@ addEventListener('pagehide', rememberColumn);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') rememberColumn(); });
 armExitGuard();
 // Synchronisation (js/sync.js). Ohne Einrichtung passiert dort nichts, die App bleibt rein lokal.
-// Gerade beschäftigt = Popup oder Menü offen, es wird gezogen oder getippt. Dann warten der Abgleich mit dem Anzeigen
-// und das Neuladen nach einem Update.
+// Mittendrin = Popup oder Menü offen, oder es wird gezogen. In der Liste kann dann etwas stehen, das noch verworfen wird,
+// deshalb schickt der Abgleich so lange nichts ab.
 // Ein Overlay, das nur auf diesen Abgleich wartet (.wartet, personDialog in 21), hält ihn nicht auf
-const isBusy = () => (!$('#modal').hidden && !$('#modal .wartet')) || !!activeDrag || !!document.querySelector('.ctxmenu')
+const isMidway = () => (!$('#modal').hidden && !$('#modal .wartet')) || !!activeDrag || !!document.querySelector('.ctxmenu');
+// Beschäftigt = mittendrin, oder in einem Feld steht der Cursor (das Feld für neue To-Dos bleibt nach Enter offen). Abschicken
+// geht dabei, aber das Anzeigen von Neuem und das Neuladen nach einem Update warten.
+const isBusy = () => isMidway()
  || !!(document.activeElement && document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]'));
 let writeErrorShown = false;
 PowerStore.onWriteError = () => {
@@ -83,13 +86,13 @@ PowerSync.init({
   if ($('#undo')) $('#toast').hidden = true;
   renderInBackground();
  },
- isBusy, modal, buttonHtml, esc, exportData, accHtml: ovAccHtml, accStart, teilenHtml, teilenWahl, zurueck: menuZurueck, geschlossen: menuZu,
+ isBusy, isMidway, modal, buttonHtml, esc, exportData, accHtml: ovAccHtml, accStart, teilenHtml, teilenWahl, zurueck: menuZurueck, geschlossen: menuZu,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
 });
 PowerTeilen.init({
  getState: () => state,
  applyState: next => PowerSync.applyState(next),
- isBusy, uid,
+ isBusy, isMidway, uid,
  neueIds(ids) { neueIds(ids, 'frei'); save(true); renderInBackground(); },
  aendern(fn) { fn(state); undoSnapshot = null; save(); renderInBackground(); },
  loesen: loeseFreigaben, fremdGeloescht,
@@ -158,6 +161,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
    })
    .catch(() => {}); // kein Netz: nichts tun
  };
+ nachVersionSehen = checkVersion;  // Herunterziehen (23)
  const checkOnReturn = () => {
   if (!reloading && Date.now() - lastCheck >= 20000) checkVersion();
  };
