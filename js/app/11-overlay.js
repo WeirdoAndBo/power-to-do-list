@@ -59,6 +59,13 @@ function accKlappen(button) {
  button.nextElementSibling.hidden = !open;
  return open;
 }
+// Für Overlays ohne ovDialog: Punkte im offenen Overlay klappbar machen. sec = gleich aufklappen, onOpen(Punkt, Inhalt)
+function accStart(sec, onOpen) {
+ const klappen = head => { if (accKlappen(head) && onOpen) onOpen(head.parentElement.dataset.sec, head.nextElementSibling); };
+ document.querySelectorAll('#modal .acch').forEach(head => { head.onclick = () => klappen(head); });
+ const first = sec && $(`#modal [data-sec="${sec}"] .acch`);
+ if (first) klappen(first);
+}
 const ovActHtml = (act, title, icon) => `<button type="button" class="acch accact" data-ov="${act}">${icon}<span class="acct">${title}</span></button>`;
 // Löschen: ganz unten, rot, Mülleimer. Aufgeklappt die Rückfrage mit den Knöpfen (buttons = [[act, label, cls]])
 const ovDeleteHtml = (title, question, buttons, open) => ovAccHtml('del', title,

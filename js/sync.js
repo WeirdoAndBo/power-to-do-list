@@ -412,19 +412,25 @@ window.PowerSync = (() => {
  const field = (name, label, value = '', type = 'text', extra = '') => `<label class="lbl" for="sy-${name}">${label}</label>`
   + `<input class="field" id="sy-${name}" name="${name}" type="${type}" value="${hooks.esc(value)}" autocomplete="off" autocapitalize="off" spellcheck="false"${extra}>`;
 
- async function openSettings(prefill = {}, errorText = '') {
-  if (connected()) return connectedDialog(errorText);
-  const r = await hooks.modal(`<h2>Synchronisation</h2>
-   <p>Gleicht deine Liste zwischen deinen Geräten ab, über ein privates GitHub-Repository. Die Liste wird vorher auf diesem Gerät mit deinem Passwort verschlüsselt. GitHub sieht nur Zeichensalat.</p>
+ // Zwei Punkte zum Aufklappen: die eigenen Geräte und „Mit anderen teilen“. offen = welcher gleich offen ist
+ function syncModal(body, value, offen) {
+  const answer = hooks.modal(`<h2>Synchronisation</h2><div class="ovacc">${hooks.accHtml('geraete', 'Geräte synchronisieren', body, { value })}${hooks.teilenHtml()}</div>`);
+  hooks.accStart(offen);
+  return answer;
+ }
+
+ async function openSettings(prefill = null, errorText = '', offen = prefill || errorText ? 'geraete' : '') {
+  if (connected()) return connectedDialog(errorText, offen);
+  prefill = prefill || {};
+  const r = await syncModal(`<p>Gleicht deine Liste zwischen deinen Geräten ab, über ein privates GitHub-Repository. Die Liste wird vorher auf diesem Gerät mit deinem Passwort verschlüsselt. GitHub sieht nur Zeichensalat.</p>
    ${errorText ? `<p class="syncerr" role="alert">${hooks.esc(errorText)}</p>` : ''}
    ${field('repo', 'Name des Repositorys', prefill.repo, 'text', ' placeholder="z. B. todo-daten"')}
    ${field('token', 'Schlüssel (Token) von GitHub', prefill.token, 'password', ' placeholder="github_pat_…"')}
    ${field('pass', 'Passwort für die Verschlüsselung', prefill.pass, 'password')}
    <p class="synchint">Auf jedem Gerät dasselbe Passwort. Niemand kann es wiederherstellen, schreib es dir gut auf.</p>
-   ${hooks.teilenHtml()}
-   <div class="btns">${hooks.buttonHtml('help', 'So richtest du das ein', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
+   <div class="btns">${hooks.buttonHtml('help', 'So richtest du das ein', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`, 'Nicht eingerichtet', offen);
   const teilen = hooks.teilenWahl(r.v);
-  if (teilen) { await teilen; return hooks.zurueck() ? openSettings() : undefined; }
+  if (teilen) { await teilen; return hooks.zurueck() ? openSettings(null, '', 'teilen') : undefined; }
   if (r.v === 'help') { await helpDialog(); return hooks.geschlossen() ? undefined : openSettings(r.vals); }
   if (r.v !== 'ok') return;
   const vals = { repo: r.vals.repo || '', token: r.vals.token || '', pass: r.vals.pass || '' };
@@ -440,21 +446,21 @@ window.PowerSync = (() => {
   }
  }
 
- async function connectedDialog(errorText = '') {
+ async function connectedDialog(errorText, offen) {
   const statusText = loss ? `Abgleich angehalten: ${loss.lost} von ${loss.of} offenen To-Dos würden verschwinden, hier oder im Repo.` : status.state === 'fehler' || status.state === 'offline' ? status.text : (status.state === 'laeuft' ? 'Wird gerade abgeglichen …' : lastSyncText());
   const hasBackup = (() => { try { return !!localStorage.getItem(BACKUP_KEY); } catch (e) { return false; } })();
-  const r = await hooks.modal(`<h2>Synchronisation</h2>
-   <p>Verbunden mit dem Repo <b>${hooks.esc(config.repo)}</b>.</p>
+  const problem = loss || status.state === 'fehler' || status.state === 'offline';
+  const r = await syncModal(`<p>Verbunden mit dem Repo <b>${hooks.esc(config.repo)}</b>.</p>
    <p class="${status.state === 'fehler' ? 'syncerr' : ''}" role="status">${hooks.esc(errorText || statusText)}</p>
    ${loss ? `<p>Der Abgleich hat noch nichts gelöscht. So etwas passiert, wenn eine Liste leer oder beschädigt war, oder wenn du selbst viel gelöscht hast.</p>
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('keep', 'Alles behalten', 'pri')}${hooks.buttonHtml('drop', 'Löschen ist gewollt', 'ghost danger')}</div>` : ''}
    ${field('token', 'Neuer Schlüssel (nur nötig, wenn der alte abgelaufen ist)', '', 'password', ' placeholder="github_pat_…"')}
    ${hasBackup ? `<p class="synchint">Die Liste, die vor dem Verbinden auf diesem Gerät war, ist noch aufgehoben.</p>
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('oldbackup', 'Alte Liste als Datei speichern')}</div>` : ''}
-   ${hooks.teilenHtml()}
-   <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', loss ? '' : 'pri')}</div>`);
+   <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', loss ? '' : 'pri')}</div>`,
+   loss ? 'Angehalten' : problem ? 'Problem' : 'Verbunden', offen || (problem ? 'geraete' : ''));
   const teilen = hooks.teilenWahl(r.v);
-  if (teilen) { await teilen; return hooks.zurueck() ? openSettings() : undefined; }
+  if (teilen) { await teilen; return hooks.zurueck() ? openSettings(null, '', 'teilen') : undefined; }
   if (r.v === 'keep' || r.v === 'drop') {
    hooks.toast('Gleiche ab …');
    if (running) await running; // sonst hängt sich die Entscheidung an einen Abgleich, der sie nicht kennt
@@ -507,7 +513,7 @@ window.PowerSync = (() => {
 
  /* ---------- Start ---------- */
  // hooks: { getState, applyState(neueListe), isBusy, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format,
- //          teilenHtml(), teilenWahl(Knopf) = Abschnitt „Mit anderen teilen“ (js/app/21-teilen.js),
+ //          accHtml, accStart = Punkte zum Aufklappen (js/app/11-overlay.js), teilenHtml(), teilenWahl(Knopf) = Punkt „Mit anderen teilen“ (js/app/21-teilen.js),
  //          zurueck(), geschlossen() = wie ging das letzte Overlay im Menü zu (js/app/22-menuepanel.js) }
  function init(appHooks) {
   hooks = appHooks;

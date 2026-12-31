@@ -195,7 +195,7 @@ function modal(html, { ask = false, sticky = false } = {}) {
 // jedem Overlay unten stehen, nur der Inhalt (.mbody) scrollt darunter. Gestaltung: .mfoot in css/popups.css.
 // Overlays ohne Hauptknopf (Einstellungen, die sofort gelten) haben keine Fußleiste.
 function pinModalButtons(box) {
- const foot = box.querySelector('.btns:has(>.btn.pri)');
+ const foot = [...box.querySelectorAll('.btns:has(>.btn.pri)')].find(btns => !btns.closest('.accb'));  // in einem Punkt zum Aufklappen gehört der Knopf dorthin
  if (!foot) return;
  foot.classList.add('mfoot');
  const body = document.createElement('div');

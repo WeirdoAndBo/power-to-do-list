@@ -11,7 +11,7 @@ test('Overlays: Bestätigen und Abbrechen stehen unten fest', async () => {
   ['Kategorie', `kategorieActions('arbeit', 'akq')`, 'Abbrechen Fertig'],
   ['To-Do', `itemOverlay('g1')`, 'Abbrechen Fertig'],
   ['Tagesplan', 'heuteSettingsDialog()', 'Abbrechen Fertig'],
-  ['Synchronisation', 'PowerSync.openSettings()', 'So richtest du das ein Verbinden']
+  ['Person verbinden', 'verbindenDialog()', 'So richtet ihr das ein Verbinden']
  ];
  try {
   // 800 = Handy, 400 = Handy mit offener Tastatur (sie verkleinert das Fenster)
@@ -54,7 +54,7 @@ test('Overlay am Handy: Mit Tastatur bleibt das Feld über der Knopfleiste sicht
  try {
   Object.assign(frame.style, { width: '360px', height: '800px' });
   await freshApp();
-  win.eval('void PowerSync.openSettings()');
+  win.eval('void verbindenDialog()');
   await sleep(60);
   const field = $('#modal [name=pass]');
   field.focus();

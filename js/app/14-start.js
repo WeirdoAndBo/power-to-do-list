@@ -83,7 +83,7 @@ PowerSync.init({
   if ($('#undo')) $('#toast').hidden = true;
   renderInBackground();
  },
- isBusy, modal, buttonHtml, esc, exportData, teilenHtml, teilenWahl, zurueck: menuZurueck, geschlossen: menuZu,
+ isBusy, modal, buttonHtml, esc, exportData, accHtml: ovAccHtml, accStart, teilenHtml, teilenWahl, zurueck: menuZurueck, geschlossen: menuZu,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
 });
 PowerTeilen.init({
