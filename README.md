@@ -14,6 +14,7 @@ Dies ist **Version D** (siehe unten) auf Basis von **Version C** (Experiment, ba
 Version D baut die Karten um. Was weiter unten zu Haupt-To-Do, Unter-To-Dos, „hilft nur“ und dem Popup nach dem Abhaken steht, gilt seitdem nicht mehr.
 
 <!-- Neue Einträge setzt .github/scripts/nach-dem-mergen.mjs beim Mergen hier ein (aus aenderungen/). Nicht von Hand eintragen. -->
+- **Einzelne Themenkarten teilen, ab 1.77.0**: Doppeltipp auf den Kopf der Karte → „Teilen mit“. Die andere Person legt die Karte in eine Kategorie ihrer Wahl, danach seht und bearbeitet ihr beide, was darauf steht. Wo die Karte liegt, Tagesplan und Markierungen bleiben bei jeder Person privat. Beim Teilen vieler To-Dos halten die eigenen anderen Geräte den Abgleich nicht mehr an.
 - **Neue To-Dos kommen sofort beim anderen Gerät und bei der anderen Person an, ab 1.76.0**: Bisher wartete der Abgleich, solange das Eingabefeld für neue To-Dos offen war, und das bleibt nach Enter offen. Geteilte Kategorien sehen jetzt außerdem alle 30 Sekunden nach Neuem, vorher alle 90.
 - **Nach unten ziehen lädt Neues, ab 1.76.0**: Ganz oben die Liste herunterziehen, am Computer ganz oben weiter nach oben scrollen. Das holt sofort Änderungen von deinen anderen Geräten und aus geteilten Kategorien und sieht nach einer neuen Version der App.
 - **Synchronisation übersichtlicher, ab 1.75.1**: Unter Menü ⋯ → Synchronisation stehen jetzt zwei Punkte zum Aufklappen: „Geräte synchronisieren“ und „Mit anderen teilen“. Hat der Abgleich ein Problem, ist der erste gleich offen.
