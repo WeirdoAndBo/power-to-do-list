@@ -54,7 +54,7 @@ test('Fokusmodus: Play, abhaken, davor, Pfeil, Rückgängig, Notiz, Abschluss', 
  await type('#fokus .fkdavorin', 'Fotos sichten');
  await pressKey($('#fokus .fkdavorin'), 'Enter');
  const neu = Object.values(saved().tasks).find(t => t.t === 'Fotos sichten');
- expect(neu && neu.vor === 'f2', '„davor“ setzt das neue To-Do nicht vor das aktuelle');
+ expect(neu && neu.in === 'FW' && saved().tasks.f2.needs.includes(neu.id), '„davor“ setzt das neue To-Do nicht vor das aktuelle');
  expect(neu.today && titel() === 'Fotos sichten', 'Das neue To-Do steht nicht im Tagesplan und im Fokus');
  // Pfeil: springt zum nächsten To-Do, ohne abzuhaken
  await click('#fokus [data-fk="weiter"]');
