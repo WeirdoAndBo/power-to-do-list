@@ -47,7 +47,7 @@ const echteTodos = data => Object.values(data.tasks).filter(t => t && t.kind !==
 // Ergebnis: [{ id, t, done, ort }], ort = lesbarer Platz
 function fehlendes(old) {
  const cards = new Set(echteTodos(old).map(t => t.in));
- const gone = Object.values(old.tasks).filter(t => t && !state.tasks[t.id] && (t.kind !== 'card' || (hasHead(t) && !cards.has(t.id))));
+ const gone = Object.values(old.tasks).filter(t => t && !state.tasks[t.id] && !hatNeueId(t.id) && (t.kind !== 'card' || (hasHead(t) && !cards.has(t.id))));
  const ort = task => {
   const card = task.kind === 'card' ? task : old.tasks[task.in];
   const bereich = card && old.cats.find(b => b.id === card.cat);
@@ -70,7 +70,12 @@ function holeZurueck(old, ids) {
    state.cats.push(bereich);
   }
   const oldKategorie = oldBereich.subs.find(k => k.id === kategorieId);
-  if (oldKategorie && !bereich.subs.some(k => k.id === kategorieId)) bereich.subs.push(copy(oldKategorie));
+  if (oldKategorie && !bereich.subs.some(k => k.id === kategorieId)) {
+   const kategorie = copy(oldKategorie);
+   delete kategorie.geteilt;  // zurückgeholt gehört sie nur dir
+   delete kategorie.mit;
+   bereich.subs.push(kategorie);
+  }
  };
  // Nicht wieder in den Tagesplan von damals
  const add = task => {
@@ -106,19 +111,10 @@ const rhOffen = data => { const n = echteTodos(data).filter(t => !t.done).length
 // Verständlicher Fehlertext, auch für Stände von vor einem Passwortwechsel
 const rhFehler = error => error.code === 'passwort' ? 'Dieser Stand ist mit einem früheren Passwort verschlüsselt.' : PowerSync.explain(error);
 
-/* Am Desktop steht alles rechts wie das Seitenpanel (19), die Liste rückt zur Seite. body.rhseite gilt, bis man fertig ist,
-   damit sie beim Weiterklicken nicht hin- und herspringt. */
-async function rueckholDialog() {
- const platz = on => {
-  document.body.classList.toggle('rhseite', on);
-  fitColumns();
-  fitDayColumns();
-  updateColumnEdges();
- };
- platz(true);
- try { await rueckholen(); } finally { platz(false); }
-}
-async function rueckholen() {
+/* Abschnitt in „Datensicherung“ (settingsDialog in 12). Gibt zurück:
+   zeigen(body) = füllt den aufgeklappten Punkt mit den Kopien und Tagen, oeffnen(Schlüssel) = zeigt einen Stand als eigene
+   Seite, true = wieder zur Datensicherung. Schon Gelesenes bleibt dabei gemerkt. */
+function rueckholen() {
  const DAYS = 7;
  const connected = PowerSync.status.connected;
  const days = [];              // geladene Tage: { sha, when }
@@ -127,7 +123,6 @@ async function rueckholen() {
  const times = new Map();      // weitere Uhrzeiten eines Tages: sha → { sha, when }
  let more = connected;         // gibt es noch ältere Tage?
  let copies = [];
- try { copies = await KOPIEN.all(); } catch (e) {}
 
  // Liest einen Stand (nur einmal) und bringt ihn auf das heutige Datenformat
  const read = key => {
@@ -146,10 +141,12 @@ async function rueckholen() {
   const when = new Date(c.id);
   return rhZeile('k' + c.id, `${rhTag(when)}, ${rhUhr(when)} Uhr`, `Kurz bevor ${c.lost} To-Dos verschwanden. Nur auf diesem Gerät.`);
  };
- let erstes = true;
- for (;;) {
-  const answer = modal(`<h2>Früheren Stand zurückholen</h2>
-   <p>Tipp auf einen Tag, an dem noch alles da war. Danach suchst du aus, was zurückkommt.</p>
+ async function zeigen(body) {
+  if (body.firstChild) return;  // nur zu- und wieder aufgeklappt
+  body.innerHTML = '<p role="status">Sehe nach …</p>';
+  try { copies = await KOPIEN.all(); } catch (e) {}
+  if (!body.isConnected) return;
+  body.innerHTML = `<p>Tipp auf einen Tag, an dem noch alles da war. Danach suchst du aus, was zurückkommt.</p>
    <details class="rhfold"><summary>So funktioniert es</summary><ol class="synchelp">
     <li><b>Tag wählen.</b> Die App zeigt dir, was damals da war und heute fehlt. Dabei ändert sich noch nichts.</li>
     <li><b>Ankreuzen</b>, was zurück soll.</li>
@@ -159,13 +156,8 @@ async function rueckholen() {
     ${copies.length > 3 ? `<details class="rhfold"><summary>Ältere Kopien (${copies.length - 3})</summary><div class="rhlist">${copies.slice(3).map(kopie).join('')}</div></details>` : ''}` : ''}
    ${connected ? `<h3>Nach Tagen</h3><div class="rhlist" id="rhtage"></div><p id="rhstatus" role="status"></p>
     <button type="button" class="btn ghost" id="rhmehr" hidden>Ältere Tage zeigen</button>`
-   : `<p>${copies.length ? 'Weitere Tage gibt es' : 'Frühere Tage gibt es'} nur mit Synchronisation. Ohne sie hebt die App hier eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.</p>`}`, { seitlich: true });
-  if (erstes) $('#modal .box').classList.add('herein');
-  erstes = false;
-  if (connected) listDays($('#modal .box'));
-  const r = await answer;
-  if (!r.v) return;
-  if (!(await openStand(r.v))) return;
+   : `<p>${copies.length ? 'Weitere Tage gibt es' : 'Frühere Tage gibt es'} nur mit Synchronisation. Ohne sie hebt die App hier eine Kopie auf, bevor fünf oder mehr To-Dos auf einmal verschwinden.</p>`}`;
+  if (connected) listDays(body);
  }
 
  // Füllt die Liste der Tage: erst die Tage selbst, dann nach und nach die Anzahl der To-Dos
@@ -210,7 +202,7 @@ async function rueckholen() {
   else load();
  }
 
- // Zeigt einen Stand und holt zurück, was gewählt wird. true = wieder zur Übersicht der Tage
+ // Zeigt einen Stand und holt zurück, was gewählt wird. true = wieder zur Datensicherung
  async function openStand(key) {
   let data, when;
   for (;;) {
@@ -218,11 +210,11 @@ async function rueckholen() {
    try {
     // Noch nicht gelesen: solange einen Hinweis im selben Kasten zeigen. Wer ihn schließt, ist fertig
     if (!fertig.has(key)) {
-     const laden = modal(`<h2>${rhTag(when)}, ${rhUhr(when)}</h2><p role="status">Lade den Stand …</p>`, { seitlich: true });
+     const laden = modal(`<h2>${rhTag(when)}, ${rhUhr(when)}</h2><p role="status">Lade den Stand …</p>`);
      const zu = closeOpenModal;
      const stand = read(key);
      const erst = await Promise.race([laden, stand.then(() => null, () => null)]);
-     if (erst) return false;
+     if (erst) return menuZurueck();
      zu(null);
      await stand;
     }
@@ -240,7 +232,7 @@ async function rueckholen() {
     <details class="rhfold"><summary>Stattdessen die ganze Liste ersetzen</summary>
      <p>Deine Liste sieht danach genau aus wie damals${connected ? ', auch auf deinen anderen Geräten' : ''}. Was seitdem dazugekommen ist, fehlt dann.</p>
      <div class="btns" style="justify-content:flex-start">${buttonHtml('ganz', 'Ganze Liste ersetzen', 'ghost danger')}</div></details>
-    <div class="btns">${buttonHtml('zurueck', 'Zurück', 'ghost')}${buttonHtml('holen', 'Zurückholen', 'pri')}</div>`, { seitlich: true });
+    <div class="btns">${menuSeite ? '' : buttonHtml('zurueck', 'Zurück', 'ghost')}${buttonHtml('holen', 'Zurückholen', 'pri')}</div>`);
    const box = $('#modal .box');
    const chosen = () => [...box.querySelectorAll('.rhrow input:checked')].map(input => input.value);
    const main = box.querySelector('[data-v="holen"]'), all = box.querySelector('#rhalle');
@@ -265,6 +257,7 @@ async function rueckholen() {
    if (r.v === 'zeiten') {
     const other = await chooseTime(when);
     if (other) key = other;
+    else if (menuZu()) return false;
     continue;
    }
    if (r.v === 'holen' && picked.length) {
@@ -281,7 +274,7 @@ async function rueckholen() {
     listeErsetzen(next);
     toast('Früherer Stand ist wieder da.', true, true);
    }
-   return false;
+   return !r.v && menuZurueck();
   }
  }
 
@@ -292,7 +285,8 @@ async function rueckholen() {
   try { list = await PowerSync.history.between(start, new Date(+start + 864e5 - 1000)); } catch (e) { toast(esc(rhFehler(e)), false, true); return null; }
   list.forEach(stand => times.set(stand.sha, stand));
   const r = await modal(`<h2>${rhTag(when)}</h2><p>Jede Zeile ist ein Stand nach einer Änderung, der neueste oben.</p>
-   <div class="rhlist">${list.map(stand => rhZeile(stand.sha, `${rhUhr(stand.when)} Uhr`, 'Ansehen')).join('')}</div>`, { seitlich: true });
+   <div class="rhlist">${list.map(stand => rhZeile(stand.sha, `${rhUhr(stand.when)} Uhr`, 'Ansehen')).join('')}</div>`);
   return r.v || null;
  }
+ return { zeigen, oeffnen: openStand };
 }

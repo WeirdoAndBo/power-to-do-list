@@ -57,7 +57,8 @@ armExitGuard();
 // Synchronisation (js/sync.js). Ohne Einrichtung passiert dort nichts, die App bleibt rein lokal.
 // Gerade beschäftigt = Popup oder Menü offen, es wird gezogen oder getippt. Dann warten der Abgleich mit dem Anzeigen
 // und das Neuladen nach einem Update.
-const isBusy = () => !$('#modal').hidden || !!activeDrag || !!document.querySelector('.ctxmenu')
+// Ein Overlay, das nur auf diesen Abgleich wartet (.wartet, personDialog in 21), hält ihn nicht auf
+const isBusy = () => (!$('#modal').hidden && !$('#modal .wartet')) || !!activeDrag || !!document.querySelector('.ctxmenu')
  || !!(document.activeElement && document.activeElement.matches('input:not([type=checkbox]),textarea,select,[contenteditable]'));
 let writeErrorShown = false;
 PowerStore.onWriteError = () => {
@@ -77,12 +78,23 @@ PowerSync.init({
    startNewDayIfNeeded(before);
    save(true);
   } catch (e) { state = before; throw e; } // nicht übernehmbar: alles bleibt, wie es war (siehe apply in js/sync.js)
+  fokusSchritte = [];  // genauso im Fokusmodus
   undoSnapshot = null; // „Rückgängig“ würde sonst die Änderungen vom anderen Gerät zurückdrehen
   if ($('#undo')) $('#toast').hidden = true;
   renderInBackground();
  },
- isBusy, modal, buttonHtml, esc, exportData,
+ isBusy, modal, buttonHtml, esc, exportData, teilenHtml, teilenWahl, zurueck: menuZurueck, geschlossen: menuZu,
  toast: message => toast(message, false, true) // Hinweise der Synchronisation kommen auch am Handy
+});
+PowerTeilen.init({
+ getState: () => state,
+ applyState: next => PowerSync.applyState(next),
+ isBusy, uid,
+ neueIds(ids) { neueIds(ids, 'frei'); save(true); renderInBackground(); },
+ aendern(fn) { fn(state); undoSnapshot = null; save(); renderInBackground(); },
+ loesen: loeseFreigaben, fremdGeloescht,
+ wartet: () => !!herausgezogen,
+ fertig: teilenFertig
 });
 syncShortcuts();
 if (neuLink !== null) openNeuFromLink(neuLink);

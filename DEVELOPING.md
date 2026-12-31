@@ -5,7 +5,7 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ## Auf einen Blick
 
 - Keine Werkzeuge nötig: kein Build, kein npm, keine Bibliotheken. Datei ändern, Browser neu laden, fertig.
-- Die Logik steht in **`js/app/`**, aufgeteilt in 20 nummerierte Teile (siehe „Welche Datei enthält was“), die Gestaltung in **`css/`**, aufgeteilt nach Orten der App (siehe „Welche CSS-Datei enthält was“). Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
+- Die Logik steht in **`js/app/`**, aufgeteilt in 21 nummerierte Teile (siehe „Welche Datei enthält was“), die Gestaltung in **`css/`**, aufgeteilt nach Orten der App (siehe „Welche CSS-Datei enthält was“). Laden und Speichern stehen in **`js/store.js`**, die Synchronisation zwischen Geräten in **`js/sync.js`** (siehe unten).
 - Der Zustand der App ist ein einziges Objekt `state`. Jede Änderung folgt demselben Muster:
   **`state` ändern → `save()` → `render()`**.
 - Alle Ansichten sind Funktionen, die HTML als Text bauen (Template-Strings mit `` `...${wert}...` ``). Ihre Namen enden auf `Html`, z. B. `todoCardHtml()`. Nach jeder Änderung wird die Seite komplett neu gebaut.
@@ -15,9 +15,10 @@ Diese Anleitung ist für Menschen, die HTML, CSS und JavaScript können und die 
 ```
 index.html             Grundgerüst: Kopfzeile, Umschalter Übersicht/Startklares/Heute, leere Container
 css/                   Gestaltung, 13 Dateien nach Orten der App (Farben in css/grundlagen.css)
-js/app/01-… bis 19-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung, Fokusmodus
+js/app/01-… bis 21-…  Logik, Ansichten, Dialoge, Export/Import, Bedienungsanleitung, Fokusmodus
 js/store.js            Datenspeicher: die einzige Stelle, die die Liste liest und schreibt (PowerStore)
 js/sync.js             Synchronisation über ein privates GitHub-Repo, verschlüsselt (PowerSync)
+js/teilen.js           Kategorien mit einer anderen Person teilen, über ein gemeinsames Repo (PowerTeilen)
 sw.js                  Service Worker: legt die Dateien für den Offline-Betrieb ab
 manifest.webmanifest   Name, Farben und Icons für die Installation als App
 icons/                 App-Icons
@@ -134,7 +135,7 @@ To-Do = {
 
 ## Welche Datei enthält was
 
-Die Logik liegt in `js/app/`, in 20 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern, nur 16 bis 20 kommen vor 14 und 15. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
+Die Logik liegt in `js/app/`, in 21 Teilen. `index.html` lädt sie in der Reihenfolge ihrer Nummern, nur 16 bis 21 kommen vor 14 und 15. Alle Teile teilen sich einen Namensraum: Eine Funktion aus `04-daten.js` kann man in `09-ziehen.js` einfach aufrufen. Beim Laden legt jeder Teil nur Funktionen, Werte und Ereignis-Empfänger an. Losgelegt wird erst in `14-start.js`. Deshalb darf ein Teil beim Laden nichts *aufrufen*, was erst in einem späteren Teil steht.
 
 Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am schnellsten findet man etwas, indem man im Editor über alle Dateien nach dem Funktionsnamen oder einem sichtbaren Text sucht.
 
@@ -159,7 +160,9 @@ Innerhalb einer Datei markieren Kommentare mit `----------` die Abschnitte. Am s
 | `17-pause.js` | Pausenscreen als Seite des Fokusmodus (über „blockiert“ → Pause oder einen Tipp auf einen Pausenbalken) mit dem Timer als analoger Uhr zum Aufziehen. Gespeichert ist nur die Endzeit, pro Gerät (`powerliste-pause-timer`), die Restzeit wird daraus berechnet. Ton, Vibrieren und wacher Bildschirm, soweit das Gerät es kann. Wird wie `16-fokus.js` vor `14-start.js` geladen. | `startPause`, `pauseHtml`, `pauseUhrZiehen`, `pauseStellen`, `pauseTick`, `pauseFortsetzen` |
 | `18-notizpanel.js` | Notizpanel am unteren Bildschirmrand: kommt mit den „+“-Linien (ein Tipp, nur ansehen) und beim Bearbeiten des Textes (Doppeltipp, über der Tastatur), ebenso für Themenkarten bei einem Tipp auf ihren Kopf (`tapCardHead`, nur am Handy). Scrollt das To-Do darüber. Rechts oben steht ⋯, daraus fährt das Overlay mit den Einstellungen nach oben (`openNotizMenu`), mit dem Finger lässt es sich am Panel hochziehen (`startNotizZug`), daneben in der Ecke × zum Schließen (`leaveNotizpanel`). Wird wie `16-fokus.js` vor `14-start.js` geladen. | `openNotizpanel`, `openNotizMenu`, `leaveNotizpanel`, `syncNotizpanel`, `scrollNotizItem`, `finishNotiz` |
 | `19-seitenpanel.js` | **Test, nur am Desktop:** Statt des Notizpanels unten kommt bei einem Doppelklick auf ein To-Do oder den Kopf einer Themenkarte rechts ein Seitenpanel über die volle Höhe mit Notiz und allen Einstellungen (dasselbe `#npanel`, Inhalt aus `itemOverlay`), ebenso beim Kopf einer Kategorie (`kategorieActions`) oder eines Bereichs (`bereichActions`) mit ihren Einstellungen. Jedes Verlassen speichert, nur „Abbrechen“ und Escape verwerfen. Wie man es wieder ausbaut, steht oben in der Datei. | `runSeite`, `openSeite`, `closeSeite`, `rebuildSeite` |
-| `20-rueckholen.js` | Früheren Stand zurückholen (Menü ⋯ → Datensicherung): Tage aus dem Repo (`PowerSync.history`) und Kopien auf dem Gerät, Fehlendes finden und einsetzen | `rueckholDialog`, `fehlendes`, `holeZurueck`, `KOPIEN` |
+| `20-rueckholen.js` | Früheren Stand zurückholen (Menü ⋯ → Datensicherung): Tage aus dem Repo (`PowerSync.history`) und Kopien auf dem Gerät, Fehlendes finden und einsetzen | `rueckholen`, `fehlendes`, `holeZurueck`, `KOPIEN` |
+| `21-teilen.js` | Geteilte Kategorien in der Liste: neue IDs beim Hinein- und Herausziehen, Schutz beim Laden von Sicherungen (Abgleich in `js/teilen.js`), Herzen, „Mit anderen teilen“, „Teilen mit“ | `ordneGeteiltes`, `neueIds`, `mitGeteiltem`, `ohneZugaenge` |
+| `22-menuepanel.js` | Menü ⋯ der App am Desktop als Seitenpanel: solange `menuSeite` gesetzt ist, stellt `modal` (08) jedes Overlay dorthin, mit Pfeil zurück und ×. Wer darin einen weiteren Dialog öffnet, wartet auf ihn und zeigt sich nach `menuZurueck()` noch einmal. Am Handy und in der Android-App: `openAppMenu` (11) | `menuPanel`, `menuPanelStart`, `menuZurueck`, `menuZu` |
 
 **Wie Finger, Maus und Tasten ankommen:** Jede Berührung (`pointerdown`) und jeder Tastendruck (`keydown`) läuft über die Verteilerstelle `VERTEILER` am Anfang von `13-ereignisse.js`. Dort steht als Liste, welche Stellen in welcher Reihenfolge gefragt werden („vorher“ = bevor das angetippte Element reagiert, „danach“ = nachher). Jede Stelle prüft selbst, ob es sie betrifft. Für eine neue Geste oder Taste schreibt man eine Funktion und trägt sie dort ein, statt selbst `document.addEventListener('pointerdown' | 'keydown', …)` aufzurufen.
 
@@ -187,7 +190,7 @@ if (r.v === 'ok') { /* r.vals.text benutzen */ }
 - **Farbauswahl für Bereiche:** `COLORS` in `js/app/01-grundlagen.js`.
 - **Farbe der App beim Installieren:** `theme_color` und `background_color` in `manifest.webmanifest` sowie `theme-color` in `index.html`.
 - **Texte in der App:** stehen direkt im HTML-Text der jeweiligen Funktion in `js/app/`. Am einfachsten im Editor nach dem sichtbaren Text suchen, z. B. „Cool, geschafft!“.
-- **Beispieldaten:** `seed()` in `js/app/03-speichern.js`. Wirkt nur bei neuem Browser oder über Einstellungen → „Beispiel wiederherstellen“.
+- **Beispieldaten:** `seed()` in `js/app/03-speichern.js`. Wirkt nur bei neuem Browser oder über Menü ⋯ → Datensicherung → „App komplett leeren“.
 - **Wann ein Tag beginnt (4 Uhr):** `DAY_STARTS_AT_HOUR` in `js/app/01-grundlagen.js`.
 
 
@@ -207,7 +210,7 @@ Die Gestaltung ist auf mehrere Dateien in `css/` verteilt, ohne Build-Schritt: `
 | `fokus.css` | Fokusmodus |
 | `notizpanel.css` | Notizpanel am unteren Bildschirmrand (`js/app/18-notizpanel.js`) |
 | `popups.css` | Popups und Overlays: Grundform, Overlay hinter ⋯, Auswahlzeilen, „Neues To-Do“, Markierungen, Freischaltung, weitere Popups |
-| `seitenpanel.css` | Seitenpanel am Desktop, Test (`js/app/19-seitenpanel.js`) |
+| `seitenpanel.css` | Seitenpanel am Desktop, Test (`js/app/19-seitenpanel.js`), Overlays als Seitenpanel und das Menü ⋯ darin (`js/app/22-menuepanel.js`) |
 | `ziehen.css` | Ziehen mit Maus oder Finger (spät geladen, damit Gezogenes über allem liegt) |
 | `anleitung.css` | Bedienungsanleitung mit den animierten Beispielbildern |
 
@@ -233,7 +236,15 @@ Wenn eine Änderung trotzdem nicht wirkt, hilft im Browser Rechtsklick → „Un
 - Würden mindestens fünf und dabei wenigstens die Hälfte der offenen To-Dos verschwinden (`PowerStore.bigLoss`), hier oder im Repo, hält der Abgleich an (Fehler `schwund`) und schreibt nichts, bis im Popup „Alles behalten“ (`keepAll`) oder „Löschen ist gewollt“ gewählt ist.
 - Wer in Tests den `localStorage` direkt ändert, stellt genau so ein Auseinanderlaufen nach. Normale Änderungen laufen über `state` und `save()`.
 
-**Frühere Stände (`js/app/20-rueckholen.js`):** Jeder Abgleich, der etwas ändert, ist ein Commit im Daten-Repo. `PowerSync.history` liest daraus nur, ein Tag ist der letzte Commit dieses Tages. Zusätzlich vergleicht `PowerStore.write` bei jedem Speichern die IDs der To-Dos mit dem vorigen Stand. Fehlen fünf oder mehr, kommt die alte Liste in die IndexedDB `powerliste-kopien` (die letzten zehn), nicht in den kleinen `localStorage`. Zurückgeholtes ist eine normale Änderung von Hand und geht so auch auf die anderen Geräte. Am Desktop stehen die Popups dazu rechts wie das Seitenpanel (`modal` mit `seitlich`, `body.rhseite`, Gestaltung in `css/seitenpanel.css`). Die Liste daneben bleibt sichtbar, bedienen lässt sie sich erst wieder nach dem Schließen, damit sie sich beim Auswählen nicht ändert.
+**Geteilte Kategorien (`js/teilen.js`, `PowerTeilen`; Popups und Rückfragen in `js/app/21-teilen.js`):** Eine Verbindung (`state.verbindungen`: gemeinsames Repo, eigener Token, Schlüssel) gehört zu einer anderen Person. Eine geteilte Kategorie trägt `geteilt` (Kennung der Freigabe) und `mit` (ID der Verbindung). Sie bleibt ein normaler Teil der eigenen Liste, liegt also weiter im eigenen Repo, und wird zusätzlich mit `geteilt-<Kennung>.json` im gemeinsamen Repo abgeglichen. `teilen.json` dort enthält die Namen der Personen und die Freigaben. Wichtig:
+- **Mehrere Zeiten je To-Do:** In einer Freigabe hat jeder Eintrag Änderungszeiten je Gruppe (`GRUPPEN` in `js/store.js`): Inhalt, Erledigt, Platz, Privates, dazu jeder Punkt einer Liste. So bleibt beides, wenn eine Person abhakt und die andere den Titel ändert. Die Gruppe `p` (Tagesplan, Markierungen, eigener Ort …) verlässt nie das eigene Repo. **Ein neues Feld gilt als Inhalt und wird geteilt.** Soll es privat sein, gehört es in `GRUPPEN.p`.
+- **Neue IDs an der Grenze:** Kommt ein To-Do in eine Freigabe hinein oder heraus, vergibt `ordneGeteiltes` (in `save()`) eine neue ID. Sonst träfe der Löschvermerk am alten Ort auch das To-Do am neuen. Wer eine ID über ein `save()` hinweg behält, holt das To-Do mit `getTask`.
+- **Was nie zur anderen Person geht:** Verschwindet eine geteilte Kategorie als Ganzes (gelöscht, Sicherung geladen), entstehen im gemeinsamen Repo keine Löschvermerke. „Sicherung laden“ und „App komplett leeren“ lassen Geteiltes stehen (`mitGeteiltem`). `PowerStore.bigLoss` hält den Abgleich je Freigabe an.
+- **Herausziehen** ist schon passiert, wenn die Rückfrage kommt (`frageHerausgezogen`). Bis zur Antwort geht nichts ins gemeinsame Repo. „Für beide löschen“ löscht bei der anderen Person erst nach ihrem Ja (`fremdGeloescht`).
+- **Zugänge** stehen nur in der Liste und im eigenen, verschlüsselten Repo. Sicherungen und „Daten kopieren“ lassen sie weg (`ohneZugaenge`).
+- **Ältere Fassungen der App** kennen mehrere Zeiten nicht. Sobald eine Liste Geteiltes enthält, schreibt `seal` deshalb Format 3, und sie halten an, bis sie neu geladen sind.
+
+**Frühere Stände (`js/app/20-rueckholen.js`):** Jeder Abgleich, der etwas ändert, ist ein Commit im Daten-Repo. `PowerSync.history` liest daraus nur, ein Tag ist der letzte Commit dieses Tages. Zusätzlich vergleicht `PowerStore.write` bei jedem Speichern die IDs der To-Dos mit dem vorigen Stand. Fehlen fünf oder mehr, kommt die alte Liste in die IndexedDB `powerliste-kopien` (die letzten zehn), nicht in den kleinen `localStorage`. Zurückgeholtes ist eine normale Änderung von Hand und geht so auch auf die anderen Geräte. Die Tage stehen aufgeklappt in „Datensicherung“ (`settingsDialog`) und laden erst beim Aufklappen, der gewählte Stand ist eine eigene Seite. Am Desktop bleibt die Liste neben dem Panel sichtbar, bedienen lässt sie sich erst wieder nach dem Schließen, damit sie sich beim Auswählen nicht ändert.
 
 **Kurzbefehle:** `save()` ruft außerdem `syncShortcuts()` auf. Das legt die Bereiche (ID und Name) als `./kurzbefehle.json` in den Cache `kurzbefehle-powerliste`, aber nur, wenn sie sich geändert haben. `sw.js` baut daraus beim Ausliefern von `manifest.webmanifest` die `shortcuts` (die ersten vier Bereiche, je ein Link `./?neu=<ID>`). Ohne Service Worker gilt der feste Kurzbefehl „Neues To-Do“ aus der Datei. Beim Start liest `takeNeuLink()` den Parameter, nimmt ihn aus der Adresse, und `openNeuFromLink()` öffnet die Schnelleingabe (Handy) bzw. die Zeile am runden „+“ (Desktop) für die Sammlung des Bereichs.
 
@@ -251,7 +262,7 @@ im Projektordner ausführen und <http://localhost:8000> öffnen. Nur `index.html
 
 Tipp: Beim Entwickeln in den Entwicklertools des Browsers unter „Anwendung“ bzw. „Application“ → „Service Workers“ den Haken „Update on reload“ setzen. Sonst zeigt der Browser womöglich noch die alte Fassung aus dem Offline-Cache.
 
-Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ → „Local Storage“ → Eintrag `powerliste-b-v1` löschen, oder in der App Einstellungen → „Beispiel wiederherstellen“.
+Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ → „Local Storage“ → Eintrag `powerliste-b-v1` löschen, oder in der App Menü ⋯ → Datensicherung → „App komplett leeren“.
 
 ## Testen
 
@@ -259,7 +270,7 @@ Die eigenen Daten im Browser zurücksetzen: Entwicklertools → „Anwendung“ 
 
 Einen neuen Test ergänzen: in einer eigenen Datei in `tests/faelle/` einen Block `test('Name', async () => { … })` schreiben (siehe `tests/faelle/README.md`); `tests/test.html` lädt sie mit. Mit `click('css-selektor')` klicken, mit `saved()` den gespeicherten Zustand lesen, mit `expect(bedingung, 'Fehlertext')` prüfen.
 
-**Synchronisation mit zwei Geräten (optional, braucht Node.js und Playwright):** `node tests/sync-zwei-geraete.js .` im Projektordner. Spielt zwei getrennte Browser mit einem nachgebauten GitHub durch: Verbinden, falsches Passwort, Übernehmen, gleichzeitige Änderungen, Löschen, neue Felder, Konflikt beim Schreiben, abgelaufener Schlüssel, offline, Sicherung laden, ein Gerät tagelang zu, Trennen, öffentliches Repo. Echte Zugangsdaten braucht er nicht.
+**Synchronisation mit zwei Geräten (optional, braucht Node.js und Playwright):** `node tests/sync-zwei-geraete.js .` im Projektordner. Spielt zwei getrennte Browser mit einem nachgebauten GitHub durch: Verbinden, falsches Passwort, Übernehmen, gleichzeitige Änderungen, Löschen, neue Felder, Konflikt beim Schreiben, abgelaufener Schlüssel, offline, Sicherung laden, ein Gerät tagelang zu, Trennen, öffentliches Repo, geteilte Kategorie mit zwei Personen (Teil 22 und 23, mit `BILDER=ordner` auch Bildschirmfotos). Echte Zugangsdaten braucht er nicht.
 
 **Von Hand** (was der Selbsttest nicht kann):
 

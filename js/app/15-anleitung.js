@@ -9,7 +9,7 @@
    Das Suchfeld oben blendet alles aus, was das Gesuchte nicht enthält. Die Beispielbilder sind kleine Nachbauten aus HTML
    und CSS (Klassen anl-… und ad-… in css/anleitung.css), keine Bilddateien: Sie folgen Hell und Dunkel, gehen offline
    und machen die App kaum größer. Eine Animation läuft einmal, wenn ihr Abschnitt aufgeht, und mit
-   „Nochmal zeigen“ wieder. Ohne Animationen (Menü ⋯ → Sanfte Animationen aus) steht das Bild still im Endzustand.
+   „Nochmal zeigen“ wieder. Ohne Animationen (Menü ⋯ → Darstellung → Sanfte Animationen aus) steht das Bild still im Endzustand.
    Wer etwas an der App ändert, das hier beschrieben ist, passt den Text hier mit an. */
 
 // Bausteine der Beispielbilder
@@ -289,7 +289,7 @@ function anleitungHtml() {
    'Soll es nach oben: den Haken ✓ lange gedrückt halten (oder Rechtsklick) und „Oben einfügen“ wählen.')
   + '<p>In langen Spalten steht das Feld immer fest am unteren Rand.</p>'
   + anlWay('Zwischen zwei Karten',
-   'Einmalig im Menü ⋯ oben rechts „Mouseover-Linien“ einschalten.',
+   'Einmalig im Menü ⋯ oben rechts → Darstellung „Mouseover-Linien“ einschalten.',
    'Mit der Maus zwischen die Karten fahren. Dort erscheint ein „+“.',
    'Klicken, Text eintippen, Enter.')
   + anlWay('Mit dem runden „+“ unten rechts',
@@ -620,10 +620,10 @@ function anleitungHtml() {
 
  anlQ('Wie stelle ich hell oder dunkel ein?', anlSteps('Menü ⋯ oben rechts → Darstellung.', 'Hell, Dunkel oder Automatisch (wie dein Gerät) wählen.')),
 
- anlQ('Wie schalte ich die Bewegungen aus?', anlSteps('Menü ⋯ oben rechts → „Sanfte Animationen“ ausschalten.') + '<p>Aus ist ruhiger. Die Bilder in dieser Anleitung stehen dann still.</p>'),
+ anlQ('Wie schalte ich die Bewegungen aus?', anlSteps('Menü ⋯ oben rechts → Darstellung → „Sanfte Animationen“ ausschalten.') + '<p>Aus ist ruhiger. Die Bilder in dieser Anleitung stehen dann still.</p>'),
 
  anlQ('Was sind Mouseover-Linien?', `<p>${anlDev('Desktop')}Gestrichelte Linien mit „+“, die erscheinen, wenn du mit der Maus zwischen To-Dos, Karten oder Spalten fährst. Ein Klick darauf fügt dort etwas ein. Am Anfang sind sie aus, das ist ruhiger.</p>`
-  + anlSteps('Menü ⋯ oben rechts → „Mouseover-Linien“ einschalten.')
+  + anlSteps('Menü ⋯ oben rechts → Darstellung → „Mouseover-Linien“ einschalten.')
   + '<p>Auch ohne sie: Ein Klick auf den Text eines To-Dos zeigt „+ To-Do davor“, „danach“ und „parallel“.</p>'),
 
  anlQ('Wie ändere ich den Namen der ganzen Liste?', anlFor(
@@ -631,7 +631,7 @@ function anleitungHtml() {
   anlSteps('Links in der dunklen Leiste auf den Namen klicken und ändern, Enter.'))))
 
  + anlGrp('Fragen: Daten, Geräte und App',
- anlQ('Wie sichere ich meine Liste?', anlSteps('Menü ⋯ oben rechts → Datensicherung.', '„Sicherung speichern“: Die Liste wird als Datei gespeichert.', 'Zum Wiederherstellen (auch auf einem anderen Gerät) dort „Sicherung laden“ und die Datei wählen.')
+ anlQ('Wie sichere ich meine Liste?', anlSteps('Menü ⋯ oben rechts → Datensicherung.', '„Sicherung als Datei“ aufklappen und „Sicherung speichern“ wählen: Die Liste wird als Datei gespeichert.', 'Zum Wiederherstellen (auch auf einem anderen Gerät) dort „Sicherung laden“ und die Datei wählen.')
   + '<p>Mach das ab und zu, denn ohne Synchronisation liegt die Liste nur in diesem Browser.</p>'),
 
  anlQ('Wie hole ich etwas Gelöschtes zurück?', anlSteps('Menü ⋯ oben rechts → Datensicherung → „Früheren Stand zurückholen“.', 'Einen Tag antippen, an dem noch alles da war.', 'Ankreuzen, was zurück soll, und „Zurückholen“ tippen. Alles andere in deiner Liste bleibt, wie es ist.')
@@ -639,6 +639,9 @@ function anleitungHtml() {
 
  anlQ('Wie nutze ich die Liste auf mehreren Geräten?', anlSteps('Menü ⋯ oben rechts → Synchronisation.', 'Der Anleitung dort folgen. Die Liste wird verschlüsselt über ein privates GitHub-Repository abgeglichen.', 'Auf dem zweiten Gerät genauso einrichten.')
   + '<p>Die Wolke oben zeigt, ob alles abgeglichen ist. Die Synchronisation ist freiwillig.</p>'),
+
+ anlQ('Wie teile ich eine Kategorie mit einer anderen Person?', anlSteps('Menü ⋯ oben rechts → Synchronisation → „Person verbinden“. „So richtet ihr das ein“ erklärt, was ihr dafür braucht.', 'Doppeltipp auf den Kopf der Kategorie, unter „Einstellungen“ den Reiter „Teilen mit“ öffnen, die Person wählen und „Fertig“.', 'Die andere Person findet die Kategorie unter Synchronisation → dein Name → „Neu für dich“ und wählt, in welchen Bereich sie kommt.')
+  + '<p>Zwei Herzen im Kopf zeigen, dass eine Kategorie geteilt ist. Ein Tipp darauf zeigt, mit wem. Was du hineinziehst, ist automatisch geteilt. Ziehst du etwas heraus, fragt die App, ob es dort bleiben soll. Tagesplan und Markierungen bleiben immer bei dir.</p>'),
 
  anlQ('Wie installiere ich die Power-Liste als App?', anlFor(
   anlSteps('iPhone: in Safari auf den Teilen-Knopf tippen → „Zum Home-Bildschirm“.', 'Android: im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“.'),
@@ -649,7 +652,7 @@ function anleitungHtml() {
   anlSteps('Android: das App-Symbol lange drücken und einen Bereich antippen. Die Eingabe für seine Sammlung öffnet sich gleich.', 'iPhone: Menü ⋯ oben rechts → Kurzbefehle. Dort den Link eines Bereichs kopieren. Er öffnet die Eingabe in Safari.'),
   anlSteps('Menü ⋯ oben rechts → Kurzbefehle.', 'Den Link eines Bereichs kopieren und als Lesezeichen ablegen. Er öffnet gleich die Eingabe für seine Sammlung.'))),
 
- anlQ('Welche Tastenkürzel gibt es?', `<p>${anlDev('Desktop')}Menü ⋯ oben rechts → Tastenkürzel, oder einfach die Taste ? drücken. Dort stehen alle auf einen Blick.</p>`),
+ anlQ('Welche Tastenkürzel gibt es?', `<p>${anlDev('Desktop')}Menü ⋯ oben rechts → Kurzbefehle, oder einfach die Taste ? drücken. Dort stehen alle auf einen Blick.</p>`),
 
  anlQ('Was passiert mit meinen Daten?', '<p>Alles bleibt auf deinem Gerät, ohne Konto und ohne Tracking. Mehr dazu im Menü ⋯ oben rechts → Über diese App.</p>'));
 }

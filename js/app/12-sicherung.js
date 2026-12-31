@@ -66,10 +66,12 @@ function openNeuFromLink(value) {
   $('#qin')?.focus({ preventScroll: true });
  }, 150);
 }
+// Alles, was abkürzt: mit Maus und Tastatur zuerst die Tastenkürzel, dann die Links zur Eingabe je Bereich
 function kurzbefehleDialog() {
  const rows = state.cats.map((bereich, i) => `<div class="scrow" style="--c:${bereich.color}"><i></i><span>${esc(bereich.name)}${i < 4 ? '' : ' <small>(nicht im App-Symbol)</small>'}</span>`
   + `<button type="button" class="btn ghost" data-copy="${esc(shortcutUrl(bereich))}">Link kopieren</button></div>`).join('');
- modal(`<h2>Kurzbefehle</h2>
+ const pending = modal(`<h2>Kurzbefehle</h2>${isTouch() ? '' : tastenHtml()}
+  <h3>Direkt zur Eingabe</h3>
   <p>Damit öffnet die App gleich das Eingabefeld für die Sammlung eines Bereichs.</p>
   <p><b>Android:</b> App-Symbol lange drücken, dann einen Bereich antippen. Die ersten vier Bereiche stehen dort. Einen Eintrag kannst du gedrückt halten und auf den Startbildschirm ziehen, dann hat er ein eigenes Symbol. Neue oder umbenannte Bereiche übernimmt Android von selbst, aber mit Verzögerung (bis zu einem Tag, wenn die App zu ist und WLAN da ist).</p>
   <p><b>iPhone:</b> Kurzbefehle am App-Symbol gibt es dort für Web-Apps nicht. Die Links unten öffnen Safari, und Safari hat eine eigene Liste, getrennt von der installierten App (außer mit Synchronisation).</p>
@@ -85,16 +87,31 @@ function kurzbefehleDialog() {
  }, { capture: true, signal: listening.signal });
  const stop = new MutationObserver(() => { if (modalEl.hidden) { listening.abort(); stop.disconnect(); } });
  stop.observe(modalEl, { attributes: true, attributeFilter: ['hidden'] });
+ return pending;
 }
-async function settingsDialog() {
- const r = await modal(`<h2>Datensicherung</h2>
-  <p>Ist etwas verschwunden? Hier holst du einzelne To-Dos oder die ganze Liste von einem früheren Tag zurück.</p>
-  <div class="btns" style="justify-content:flex-start;margin:10px 0 22px">${buttonHtml('frueher', 'Früheren Stand zurückholen')}</div>
-  <p>Speichere ab und zu eine Sicherung als Datei. Damit holst du deine Liste auch auf ein anderes Gerät.</p>
-  <div class="btns" style="justify-content:flex-start;margin-top:10px">${buttonHtml('export', 'Sicherung speichern')}${buttonHtml('import', 'Sicherung laden')}</div>
-  <div class="btns">${buttonHtml('reset', 'Beispiel wiederherstellen', 'ghost')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}</div>`);
- if (!r.v) return;
- if (r.v === 'frueher') return rueckholDialog();
+// Datensicherung: drei Punkte zum Aufklappen. offen = 'frueher' klappt „Früheren Stand zurückholen“ gleich auf.
+async function settingsDialog(offen = '') {
+ const links = 'style="justify-content:flex-start;margin-top:10px"';
+ const ueberall = PowerSync.status.connected ? ', auch auf deinen anderen Geräten' : '';
+ const frueher = rueckholen();
+ let r;
+ for (;;) {
+  const answer = modal(`<h2>Datensicherung</h2><div class="ovacc">`
+   + ovAccHtml('frueher', 'Früheren Stand zurückholen', '')
+   + ovAccHtml('datei', 'Sicherung als Datei', `<p>Speichere ab und zu eine Sicherung als Datei. Damit holst du deine Liste auch auf ein anderes Gerät.</p>
+     <div class="btns" ${links}>${buttonHtml('export', 'Sicherung speichern')}${buttonHtml('import', 'Sicherung laden')}${buttonHtml('copy', 'Daten kopieren', 'ghost')}</div>`)
+   + ovAccHtml('leeren', 'App komplett leeren', `<p>Löscht alle deine Bereiche, Kategorien, To-Dos und Notizen${ueberall}. Danach sieht die App aus wie beim ersten Start.${state.verbindungen?.length ? ' Geteilte Kategorien bleiben.' : ''}</p>
+     <div class="btns" ${links}>${buttonHtml('reset', 'App leeren …', 'danger')}</div>`, { cls: 'danger' })
+   + '</div>');
+  const klappen = head => { if (accKlappen(head) && head.closest('[data-sec=frueher]')) frueher.zeigen(head.nextElementSibling); };
+  document.querySelectorAll('#modal .acch').forEach(head => { head.onclick = () => klappen(head); });
+  if (offen) klappen($(`#modal [data-sec="${offen}"] .acch`));
+  r = await answer;
+  if (!r.v) return;
+  if (['import', 'export', 'copy', 'reset'].includes(r.v)) break;
+  if (!(await frueher.oeffnen(r.v))) return;
+  offen = 'frueher';
+ }
  if (r.v === 'import') {
   save();
   render();
@@ -102,15 +119,15 @@ async function settingsDialog() {
   return;
  }
  if (r.v === 'reset') {
-  const q = await modal(`<h2>Beispiel wiederherstellen?</h2>
-   <p>Deine ganze Liste wird durch die Beispieldaten ersetzt${PowerSync.status.connected ? ', auch auf deinen anderen Geräten' : ''}.</p>
-   <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Liste ersetzen', 'pri danger')}</div>`, { ask: true });
+  const q = await modal(`<h2>App komplett leeren?</h2>
+   <p>Alle deine Bereiche, Kategorien, To-Dos und Notizen werden gelöscht${ueberall}. Gleich danach kannst du es noch rückgängig machen.</p>
+   <div class="btns">${buttonHtml('', 'Abbrechen', 'ghost')}${buttonHtml('ok', 'Alles löschen', 'pri danger')}</div>`, { ask: true });
   if (q.v !== 'ok') return;
   undoSnapshot = snapshot();
-  state = seed();
+  state = mitGeteiltem(seed());
   save();
   render();
-  toast('Beispiel wiederhergestellt.', true);
+  toast('Die App ist geleert.', true);
   return;
  }
  save();
@@ -118,7 +135,7 @@ async function settingsDialog() {
  if (r.v === 'export') exportData();
  if (r.v === 'copy') {
   try {
-   await navigator.clipboard.writeText(snapshot());
+   await navigator.clipboard.writeText(JSON.stringify(ohneZugaenge(state)));
    toast('Kopiert.', false, true);
   } catch (e) {
    toast('Kopieren ging hier nicht.', false, true);
@@ -132,7 +149,7 @@ async function settingsDialog() {
 function exportData(data = state, suffix = '') {
  const date = new Date();
  const twoDigits = n => String(n).padStart(2, '0');
- const backup = { app: BACKUP_APP_NAME, format: FORMAT, appVersion: APP_VERSION, exportedAt: date.toISOString(), data };
+ const backup = { app: BACKUP_APP_NAME, format: FORMAT, appVersion: APP_VERSION, exportedAt: date.toISOString(), data: ohneZugaenge(data) };
  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }));
  const link = document.createElement('a');
  link.href = url;
@@ -209,7 +226,7 @@ async function importFile(file) {
 // Ersetzt die ganze Liste (Sicherung laden, früherer Stand). Gilt als Änderung von Hand, also auch auf den anderen Geräten.
 function listeErsetzen(data) {
  undoSnapshot = snapshot();
- state = data;
+ state = mitGeteiltem(data);
  openChains.clear();
  openBacklogs.clear();
  currentColumn = 0;

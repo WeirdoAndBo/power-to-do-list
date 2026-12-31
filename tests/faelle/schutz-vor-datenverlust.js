@@ -19,11 +19,12 @@ test('Schutz: „Alles behalten“ gewinnt gegen Löschvermerke', async () => {
  expect(Object.keys(alles.recs).length === 6 && !Object.keys(alles.tomb).length, 'Es fehlt etwas');
  expect(Object.keys(S.merge(alles, leer, 1000).recs).length === 6, 'Der nächste Abgleich löscht es wieder');
 });
-test('Schutz: „Beispiel wiederherstellen“ fragt vorher nach', async () => {
+test('Schutz: „App komplett leeren“ sagt, was es löscht, und fragt vorher nach', async () => {
  await freshApp();
  const before = JSON.stringify(saved().tasks);
  win.settingsDialog();
  await sleep(50);
+ expect(/alle deine Bereiche/.test($('#modal [data-sec="leeren"]').textContent), 'Es steht nicht da, was gelöscht wird');
  await click('#modal [data-v="reset"]');
  expect($('#modal [data-v="ok"]'), 'Es kommt keine Rückfrage');
  await click('#modal [data-v=""]');

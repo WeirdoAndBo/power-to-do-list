@@ -126,25 +126,26 @@ async function askLeave() {
 //   Frage ({ ask: true }): kleines Kästchen in der Mitte für Ja/Nein-Fragen wie „Löschen?“, ohne X.
 // Die Tastatur geht nie von selbst auf: Der Cursor kommt erst, wenn man ins Feld tippt (Handy und Desktop).
 // sticky = true: Klick daneben schließt nicht (Overlay mit Entwurf, sonst wäre alles weg).
-// seitlich = true: am Desktop rechts über die volle Höhe wie das Seitenpanel (css/seitenpanel.css), am Handy ein normales Overlay.
 // data-enter="selektor" an einem Feld: Enter drückt diesen Knopf statt des Hauptknopfs.
-function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
+function modal(html, { ask = false, sticky = false } = {}) {
  return new Promise(resolve => {
   const modalEl = $('#modal');
   const previousFocus = document.activeElement;
+  const imMenu = !ask && menuSeite && !isNarrow();  // Menü ⋯ am Desktop (22)
   $('#toast').hidden = true;
   modalEl.classList.toggle('ask', ask);
-  modalEl.classList.toggle('seitlich', seitlich);
+  modalEl.classList.toggle('seitlich', !!imMenu);
   modalEl.innerHTML = `<div class="box${ask ? ' askbox' : ''}" role="${ask ? 'alertdialog' : 'dialog'}" aria-modal="true" tabindex="-1">`
    + `${ask ? '' : `<button type="button" class="mclose" aria-label="Schließen" title="Schließen">${ICON_CLOSE}</button>`}${html}</div>`;
   if (!ask) pinModalButtons(modalEl.querySelector('.box'));
   modalEl.hidden = false;
+  if (imMenu) menuPanelStart(modalEl.querySelector('.box'));
   modalEl.querySelector('.box').scrollTop = 0;
   // Fokus aufs Popup selbst (nicht in ein Feld). Bei einer Frage auf den Hauptknopf, damit Enter antwortet, ohne Hauptknopf auf „Abbrechen“.
   if (ask && !isTouch()) (modalEl.querySelector('.btn.pri') || modalEl.querySelector('.btn[data-v=""]') || modalEl.querySelector('button'))?.focus();
   else modalEl.querySelector('.box').focus({ preventScroll: true });
 
-  const close = value => {
+  const close = (value, zurueck = false) => {
    if (closeOpenModal === close) closeOpenModal = null;
    const vals = readModalValues(modalEl);
    modalEl.hidden = true;
@@ -152,6 +153,7 @@ function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
    modalEl.onclick = null;
    document.removeEventListener('keydown', onKeyDown);
    previousFocus?.focus?.();
+   if (menuSeite) { menuSeite.letzte = zurueck ? 'zurueck' : value === null ? 'zu' : 'wert'; menuPlatz(); }
    resolve({ v: value, vals });
    syncBackGuard();
   };
@@ -182,6 +184,7 @@ function modal(html, { ask = false, sticky = false, seitlich = false } = {}) {
    const rowButton = event.target.closest('[data-row]');
    if (rowButton) { preRowAction(rowButton); return; }
    if (event.target.closest('.mclose')) { close(null); return; }
+   if (event.target.closest('.mback')) { close(null, true); return; }
    const button = event.target.closest('[data-v]');
    if (button) close(button.dataset.v);
    else if (event.target === modalEl && !sticky) close(null);

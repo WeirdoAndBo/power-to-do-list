@@ -82,10 +82,14 @@ window.PowerSync = (() => {
   return new Uint8Array(await crypto.subtle.exportKey('raw', key));
  }
  const aesKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+ // Listen mit geteilten Kategorien (Schlüssel „geteilt:…“) haben mehrere Änderungszeiten je To-Do. Eine App, die das noch nicht
+ // kennt, würde sie durcheinanderbringen. Sie hält wegen der höheren Nummer an, bis sie neu geladen ist.
+ const FORMAT_GETEILT = 3;
+ const formatOf = doc => Object.keys(doc.recs).some(key => key.startsWith('geteilt:')) ? FORMAT_GETEILT : hooks ? hooks.format : 1;
  // Stand → Text der Datei im Repo
  async function seal(doc, cfg) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const payload = { format: hooks ? hooks.format : 1, writtenAt: new Date().toISOString(), recs: doc.recs, tomb: doc.tomb };
+  const payload = { format: formatOf(doc), writtenAt: new Date().toISOString(), recs: doc.recs, tomb: doc.tomb };
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(fromB64(cfg.key)), utf8(JSON.stringify(payload)));
   return JSON.stringify({
    app: FILE_APP, v: 1,
@@ -110,7 +114,7 @@ window.PowerSync = (() => {
    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(file.iv) }, await aesKey(fromB64(rawKeyB64)), fromB64(file.data));
   } catch (e) { throw codeError('passwort'); }
   const payload = JSON.parse(fromUtf8(new Uint8Array(plain)));
-  if (hooks && payload.format > hooks.format) throw codeError('neuer');
+  if (hooks && payload.format > Math.max(hooks.format, FORMAT_GETEILT)) throw codeError('neuer');
   return { recs: payload.recs || {}, tomb: payload.tomb || {} };
  }
 
@@ -150,7 +154,7 @@ window.PowerSync = (() => {
   error.message = message;
   throw error;
  }
- const contentsPath = cfg => `/repos/${cfg.repo}/contents/${FILE_PATH}`;
+ const contentsPath = cfg => `/repos/${cfg.repo}/contents/${cfg.file || FILE_PATH}`;  // file = andere Datei (js/teilen.js)
  // Holt die Datei aus dem Repo: { text, sha } oder null, wenn es sie noch nicht gibt. ref = früherer Stand (Commit)
  async function getFile(cfg, ref = '') {
   let info;
@@ -417,8 +421,11 @@ window.PowerSync = (() => {
    ${field('token', 'Schlüssel (Token) von GitHub', prefill.token, 'password', ' placeholder="github_pat_…"')}
    ${field('pass', 'Passwort für die Verschlüsselung', prefill.pass, 'password')}
    <p class="synchint">Auf jedem Gerät dasselbe Passwort. Niemand kann es wiederherstellen, schreib es dir gut auf.</p>
+   ${hooks.teilenHtml()}
    <div class="btns">${hooks.buttonHtml('help', 'So richtest du das ein', 'ghost')}${hooks.buttonHtml('ok', 'Verbinden', 'pri')}</div>`);
-  if (r.v === 'help') { await helpDialog(); return openSettings(r.vals); }
+  const teilen = hooks.teilenWahl(r.v);
+  if (teilen) { await teilen; return hooks.zurueck() ? openSettings() : undefined; }
+  if (r.v === 'help') { await helpDialog(); return hooks.geschlossen() ? undefined : openSettings(r.vals); }
   if (r.v !== 'ok') return;
   const vals = { repo: r.vals.repo || '', token: r.vals.token || '', pass: r.vals.pass || '' };
   if (!vals.repo || !vals.token || !vals.pass) return openSettings(vals, 'Bitte alle drei Felder ausfüllen.');
@@ -444,7 +451,10 @@ window.PowerSync = (() => {
    ${field('token', 'Neuer Schlüssel (nur nötig, wenn der alte abgelaufen ist)', '', 'password', ' placeholder="github_pat_…"')}
    ${hasBackup ? `<p class="synchint">Die Liste, die vor dem Verbinden auf diesem Gerät war, ist noch aufgehoben.</p>
    <div class="btns" style="justify-content:flex-start;margin-top:8px">${hooks.buttonHtml('oldbackup', 'Alte Liste als Datei speichern')}</div>` : ''}
+   ${hooks.teilenHtml()}
    <div class="btns">${hooks.buttonHtml('off', 'Trennen', 'ghost danger')}${hooks.buttonHtml('now', 'Jetzt abgleichen', loss ? '' : 'pri')}</div>`);
+  const teilen = hooks.teilenWahl(r.v);
+  if (teilen) { await teilen; return hooks.zurueck() ? openSettings() : undefined; }
   if (r.v === 'keep' || r.v === 'drop') {
    hooks.toast('Gleiche ab …');
    if (running) await running; // sonst hängt sich die Entscheidung an einen Abgleich, der sie nicht kennt
@@ -496,7 +506,9 @@ window.PowerSync = (() => {
  }
 
  /* ---------- Start ---------- */
- // hooks: { getState, applyState(neueListe), isBusy, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format }
+ // hooks: { getState, applyState(neueListe), isBusy, modal, buttonHtml, esc, toast, exportData(liste, zusatz), format,
+ //          teilenHtml(), teilenWahl(Knopf) = Abschnitt „Mit anderen teilen“ (js/app/21-teilen.js),
+ //          zurueck(), geschlossen() = wie ging das letzte Overlay im Menü zu (js/app/22-menuepanel.js) }
  function init(appHooks) {
   hooks = appHooks;
   renderStatus();
@@ -518,7 +530,10 @@ window.PowerSync = (() => {
  }, SYNC_EVERY_MS);
 
  return {
-  init, openSettings, run, history, explain,
+  init, openSettings, run, soon: () => schedule(1500), history, explain,
+  applyState: next => hooks.applyState(next),
+  // Bausteine für den Abgleich geteilter Kategorien (js/teilen.js)
+  kern: { getFile, putFile, seal, unseal, readFrame, deriveKey, toB64, fromB64, codeError, resolveRepo, gh: (...args) => gh(...args), ITERATIONS },
   get status() { return { ...status, connected: connected(), lastSync: config && config.lastSync } },
   // Nur für Tests
   _test: { deriveKey, seal, unseal, setFetch(fn, base) { fetchFn = fn; if (base) apiBase = base; }, FILE_PATH }

@@ -597,21 +597,17 @@ test('Handy: In „Heute“ ohne Pfeile, das „+“ fragt nach dem Bereich und 
   await sleep(200);
  }
 });
-test('Menü ⋯: Über diese App, Datensicherung und Animationen', async () => {
+test('Menü ⋯: Über diese App, Datensicherung und Darstellung', async () => {
  await click('[data-act="menu"]');
- expect($('.ctxmenu [data-act="about"]') && $('.ctxmenu [data-act="backup"]') && $('.ctxmenu [data-act="anim"]'), 'Menü hat nicht alle Einträge');
- const before = saved().anim;
- await click('.ctxmenu [data-act="anim"]');
- expect(saved().anim === !before, 'Animationen lassen sich im Menü nicht umschalten');
- await click('.ctxmenu [data-act="anim"]');
- await click('.ctxmenu [data-act="about"]');
+ expect($(':is(.ctxmenu [data-act="about"],#modal [data-v="about"])') && $(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])') && $(':is(.ctxmenu [data-act="theme"],#modal [data-v="theme"])'), 'Menü hat nicht alle Einträge');
+ await click(':is(.ctxmenu [data-act="about"],#modal [data-v="about"])');
  expect(modalOpen() && /Tracking/.test($('#modal').textContent) && !/Datenformat/.test($('#modal').textContent), 'App-Infos fehlen oder zeigen noch technische Details');
  await closeModal();
  expect(!$('.foot').textContent.trim(), 'Hinweis unter den Bereichen steht noch da');
 });
 test('1.20.0: Menü ⋯ → Bedienungsanleitung: zugeklappte Übersicht, Abschnitte auf- und zuklappen, Bilder spielen ab', async () => {
  await click('[data-act="menu"]');
- const item = $('.ctxmenu [data-act="anleitung"]');
+ const item = $(':is(.ctxmenu [data-act="anleitung"],#modal [data-v="anleitung"])');
  expect(item && /Bedienungsanleitung/.test(item.textContent), 'Menü hat keinen Punkt „Bedienungsanleitung“');
  await click(item);
  expect(modalOpen() && /Bedienungsanleitung/.test($('#modal h2').textContent), 'Bedienungsanleitung öffnet sich nicht');
@@ -1237,7 +1233,7 @@ test('Sicherung speichern erzeugt eine gültige Datei', async () => {
  win.URL.createObjectURL = b => { blob = b; return original.call(win.URL, b); };
  win.HTMLAnchorElement.prototype.click = function () {}; // keinen echten Download auslösen
  await click('[data-act="menu"]');
- await click('[data-act="backup"]');
+ await click(':is(.ctxmenu [data-act="backup"],#modal [data-v="backup"])');
  await click('#modal [data-v="export"]');
  expect(blob, 'Es wurde keine Datei erzeugt');
  backup = await blob.text();
@@ -2672,10 +2668,18 @@ test('1.2.0, Desktop: Tastenkürzel (N, P, Leertaste, Entf, Pfeile, ?)', async (
 test('1.1.2: Menü ⋯ geht beim zweiten Tippen wieder zu', async () => {
  await freshApp();
  await zeige(false);
- await click('header [data-act="menu"]');
- expect($('.ctxmenu'), 'Menü oben geht nicht auf');
- await click('header [data-act="menu"]');
- expect(!$('.ctxmenu'), 'Menü oben geht beim zweiten Tippen nicht zu');
+ frame.style.width = '390px';  // am Desktop ist es ein Panel, siehe tests/faelle/menue-als-seitenpanel.js
+ await sleep(200);
+ try {
+  const knopf = $$('[data-act="menu"]').find(b => b.offsetParent);
+  await click(knopf);
+  expect($('.ctxmenu'), 'Menü oben geht nicht auf');
+  await click(knopf);
+  expect(!$('.ctxmenu'), 'Menü oben geht beim zweiten Tippen nicht zu');
+ } finally {
+  frame.style.width = '';
+  await sleep(200);
+ }
 });
 test('1.1.2: Kopf einer Karte hat einen Planungsschalter (in „Heute“ steht dann die ganze Karte als eine Karte)', async () => {
  await freshApp();
@@ -2743,14 +2747,21 @@ test('1.2.1: Einzelne Karte ist so hoch wie ihr Inhalt', async () => {
 });
 test('1.2.1: ⋯-Menü geht von den Punkten aus auf, Punkte rechts oben im Menü', async () => {
  await freshApp();
- const anchor = $('header [data-act="menu"]').offsetParent ? $('header [data-act="menu"]') : $('.topmenu');
- await click(anchor);
- const menu = $('.ctxmenu');
- expect(menu && menu.classList.contains('fromdots'), 'Menü ist nicht als ⋯-Menü geöffnet');
- const dots = menu.querySelector('.ctxdots').getBoundingClientRect(), a = anchor.getBoundingClientRect();
- expect(Math.abs(dots.left - a.left) < 2 && Math.abs(dots.top - a.top) < 2, 'Die Punkte im Menü liegen nicht über den Punkten darunter');
- await click(menu.querySelector('.ctxdots'));
- expect(!$('.ctxmenu'), 'Tippen auf die Punkte im Menü schließt es nicht');
+ frame.style.width = '390px';  // am Desktop ist es ein Panel, siehe tests/faelle/menue-als-seitenpanel.js
+ await sleep(200);
+ try {
+  const anchor = $('header [data-act="menu"]').offsetParent ? $('header [data-act="menu"]') : $('.topmenu');
+  await click(anchor);
+  const menu = $('.ctxmenu');
+  expect(menu && menu.classList.contains('fromdots'), 'Menü ist nicht als ⋯-Menü geöffnet');
+  const dots = menu.querySelector('.ctxdots').getBoundingClientRect(), a = anchor.getBoundingClientRect();
+  expect(Math.abs(dots.left - a.left) < 2 && Math.abs(dots.top - a.top) < 2, 'Die Punkte im Menü liegen nicht über den Punkten darunter');
+  await click(menu.querySelector('.ctxdots'));
+  expect(!$('.ctxmenu'), 'Tippen auf die Punkte im Menü schließt es nicht');
+ } finally {
+  frame.style.width = '';
+  await sleep(200);
+ }
 });
 test('1.2.1, Handy: Popups mit X, alle Bereiche zu = Eingabefeld ohne Pfeile', async () => {
  await freshApp();
@@ -3325,7 +3336,7 @@ test('1.8.0: Menü ⋯ → Darstellung: Hell, Dunkel, Automatisch, gilt sofort u
   const bg = () => win.getComputedStyle(doc.body).backgroundColor;
   expect(!root.dataset.theme, 'Ohne Wahl ist schon Hell oder Dunkel fest eingestellt');
   await click('.switch [data-act="menu"]');
-  await click('.ctxmenu [data-act="theme"]');
+  await click(':is(.ctxmenu [data-act="theme"],#modal [data-v="theme"])');
   expect(modalOpen() && $('#modal .mclose'), 'Overlay „Darstellung“ mit X fehlt');
   expect($('#modal input[name="theme"][value="auto"]').checked, 'Automatisch ist nicht vorgewählt');
   $('#modal input[name="theme"][value="dark"]').click();
@@ -3340,7 +3351,7 @@ test('1.8.0: Menü ⋯ → Darstellung: Hell, Dunkel, Automatisch, gilt sofort u
   await loadApp();
   expect(doc.documentElement.dataset.theme === 'light', 'Nach dem Neuladen ist Hell vergessen');
   await click('.switch [data-act="menu"]');
-  await click('.ctxmenu [data-act="theme"]');
+  await click(':is(.ctxmenu [data-act="theme"],#modal [data-v="theme"])');
   $('#modal input[name="theme"][value="auto"]').click();
   await sleep(60);
   expect(!doc.documentElement.dataset.theme && localStorage.getItem('powerliste-theme') === null, 'Automatisch folgt nicht dem System');
@@ -3405,7 +3416,7 @@ test('1.8.6: Kurzbefehl ?neu=<Bereich> öffnet die Schnelleingabe für dessen Sa
  // Menü ⋯ → Kurzbefehle: je Bereich ein Link
  await freshApp();
  await click('[data-act="menu"]');
- await click('.ctxmenu [data-act="kurzbefehle"]');
+ await click(':is(.ctxmenu [data-act="kurzbefehle"],#modal [data-v="kurzbefehle"])');
  const links = $$('#modal [data-copy]').map(b => b.dataset.copy);
  expect(links.length === saved().cats.length && links.every(l => /\?neu=/.test(l)), 'Popup „Kurzbefehle“ zeigt nicht je Bereich einen Link');
  await closeModal();

@@ -6,7 +6,7 @@ test('Über diese App: zeigt die laufende Versionsnummer', async () => {
    await sleep(200);
    await freshApp();
    await click('[data-act="menu"]');
-   await click('.ctxmenu [data-act="about"]');
+   await click(':is(.ctxmenu [data-act="about"],#modal [data-v="about"])');
    const line = $('#modal .about-version');
    const running = win.eval('APP_VERSION').replace(/-d$/, '');
    expect(line?.textContent === `Version ${running}`, `${width}: Version fehlt oder stimmt nicht: ${line?.textContent}`);

@@ -52,6 +52,13 @@ function cleanTagRefs() {
 const ovAccHtml = (sec, title, body, { value = '', open = false, cls = '', icon = '' } = {}) =>
  `<section class="acc${cls ? ' ' + cls : ''}" data-sec="${sec}"><button type="button" class="acch" data-ov="acc" aria-expanded="${open}">${icon}<span class="acctw"><span class="acct">${title}</span>`
  + `<small class="accv">${value}</small></span>${ICON_CHEVRON}</button><div class="accb"${open ? '' : ' hidden'}>${body}</div></section>`;
+// Klappt einen Punkt auf oder zu, true = jetzt offen
+function accKlappen(button) {
+ const open = button.getAttribute('aria-expanded') !== 'true';
+ button.setAttribute('aria-expanded', open);
+ button.nextElementSibling.hidden = !open;
+ return open;
+}
 const ovActHtml = (act, title, icon) => `<button type="button" class="acch accact" data-ov="${act}">${icon}<span class="acct">${title}</span></button>`;
 // Löschen: ganz unten, rot, Mülleimer. Aufgeklappt die Rückfrage mit den Knöpfen (buttons = [[act, label, cls]])
 const ovDeleteHtml = (title, question, buttons, open) => ovAccHtml('del', title,
@@ -108,12 +115,7 @@ async function ovRun(html, handlers = {}, onChange = null, setup = null, sticky 
   const button = event.target.closest('[data-ov]');
   if (!button || !box.contains(button)) return;
   const act = button.dataset.ov;
-  if (act === 'acc') {
-   const open = button.getAttribute('aria-expanded') !== 'true';
-   button.setAttribute('aria-expanded', open);
-   button.nextElementSibling.hidden = !open;
-   return;
-  }
+  if (act === 'acc') { accKlappen(button); return; }
   if (act === 'accclose') {
    const head = button.closest('.acc').querySelector('.acch');
    head.setAttribute('aria-expanded', 'false');
@@ -927,11 +929,11 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  const count = allTasks().filter(t => isIn(t, bereichId, kategorie.id)).length;
  const accHtml = ovAccHtml('dup', 'Kategorie duplizieren', `<p class="ovq">Die Kopie kommt direkt hinter diese Kategorie.</p><div class="ovqbtns">`
    + `<button type="button" class="btn" data-ov="dupwith">Mit allen To-Dos</button><button type="button" class="btn" data-ov="dupwithout">Ohne To-Dos</button></div>`, { open: openSec === 'dup', icon: ICON_COPY })
-  + (kategorie.inbox ? '' : sortAccHtml(kategorie))
+  + (kategorie.inbox ? '' : sortAccHtml(kategorie) + teilenMitHtml(kategorie))
   + ovActHtml('new', 'Neue Kategorie erstellen', ICON_PLUS_ROW)
   + (isSammlung ? (sammlungToggleLabel(bereich) ? ovActHtml('sammlung', sammlungToggleLabel(bereich), kategorie.hidden ? ICON_EYE : ICON_EYE_OFF) : '')
-   : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ wird komplett gelöscht.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
-   count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos in die Sammlung', '']] : [['delall', 'Löschen', 'danger']],
+   : ovDeleteHtml('Kategorie löschen', `Bist du sicher? Die Kategorie „${esc(kategorie.name)}“ ${kategorie.geteilt ? `teilst du mit ${esc(geteiltMit(kategorie))}` : 'wird komplett gelöscht'}.${count ? ` Darin ${count === 1 ? 'liegt 1 To-Do' : `liegen ${count} To-Dos`}.` : ' Sie ist leer.'}`,
+   kategorie.geteilt ? GETEILT_LOESCHEN : count ? [['delall', 'Löschen inklusive aller To-Dos', 'danger'], ['delkeep', 'Löschen und To-Dos in die Sammlung', '']] : [['delall', 'Löschen', 'danger']],
    openSec === 'del'));
  const html = ovShellHtml({ kind: 'kategorie', kindHtml, inHtml, inAfter, mainHtml, accHtml });
  const close = run === ovRun ? ovClose : endSeite;
@@ -940,11 +942,13 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
   ...katartHandlers,
   kindpick: (button, box) => { katartHandlers.kindpick(button, box); sortAccShow(box, button.dataset.kind === 'bib'); },
   sym: (button, box) => { const p = box.querySelector('.ovsyms'); p.hidden = !p.hidden; button.setAttribute('aria-expanded', !p.hidden); },
+  delboth: () => close('delboth'),
   dupwith: () => close('dup:1'), dupwithout: () => close('dup:0'),
   new: () => close('new'), delall: () => close('delall'), delkeep: () => close('delkeep'), sammlung: () => close('sammlung')
  };
  const onChange = (event, box) => {
   if (event.target.name === 'sort') sortAccValue(box);
+  if (event.target.name === 'mit') box.querySelector('.acc[data-sec=mit] .accv').textContent = event.target.value ? event.target.selectedOptions[0].textContent : '';
   if (event.target.name === 'icon') {
    box.querySelector('.ovsym').innerHTML = symbolHtml(event.target.value);
    box.querySelector('.ovsyms').hidden = true;
@@ -966,6 +970,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  });
  if (r.v === 'still') return;  // Seitenpanel ohne Änderung geschlossen
  if (r.v === 'delall' || r.v === 'delkeep') { ovDiscard(before); removeKategorie(bereichId, kategorie.id, r.v === 'delkeep'); return; }
+ if (r.v === 'delboth') { ovDiscard(before); fuerBeideLoeschen(kategorie.geteilt); return; }
  if (!r.v || (!['ok', 'new', 'sammlung'].includes(r.v) && !r.v.startsWith('dup:'))) { ovDiscard(before); return; }
  const v = r.vals;
  if (v.name) kategorie.name = v.name;
@@ -989,6 +994,7 @@ async function kategorieActions(bereichId, kategorieId, openSec = '', run = ovRu
  if (snapshot() !== before) { undoSnapshot = before; toast(r.v.startsWith('dup:') ? 'Kategorie dupliziert.' : 'Gespeichert.', true); }
  if (r.v === 'sammlung') { toggleSammlung(bereichId); undoSnapshot = before; }
  if (r.v === 'new') kategorieDialog(target.id, null, kategorie.id);
+ else teilenMitGewaehlt(target.id, kategorie.id, v.mit);
 }
 // Kategorie löschen (nach der Rückfrage im Overlay). keep = To-Dos in die Sammlung des Bereichs, sonst mit weg.
 function removeKategorie(bereichId, kategorieId, keep) {
@@ -1108,6 +1114,8 @@ function duplicateBereich(id, withTodos) {
  state.cats.splice(state.cats.indexOf(from) + 1, 0, copy);
  from.subs.forEach(k => {
   const sub = { ...JSON.parse(JSON.stringify(k)), id: uid() };
+  delete sub.geteilt;  // die Kopie gehört nur dir
+  delete sub.mit;
   copy.subs.push(sub);
   if (withTodos) copyCardsInto(id, k.id, copy.id, sub.id);
  });
@@ -1589,21 +1597,22 @@ async function askWhatGoesToBacklog(task) {
 // Die drei Punkte neben dem Namen der Liste öffnen ein kleines Menü.
 // Die Wolke der Synchronisation (Zustand: Punkt grün/blau/grau/rot) steht
 // hier hinter „Synchronisation“. js/sync.js legt sie weiter unsichtbar in #syncSlot ab; hier wird sie kopiert.
+function syncCloudHtml() {
+ const cloud = $('#syncSlot .syncbtn');
+ return cloud ? `<span class="syncmark ${[...cloud.classList].filter(c => c.startsWith('sync-')).join(' ')}" title="${esc(cloud.title)}">${cloud.innerHTML}</span>` : '';
+}
 function openAppMenu(anchor) {
  if (document.querySelector('.ctxmenu.appmenu')) { closeKatMenu(); return; }
+ // Am Desktop als Seitenpanel (22). In der Android-App immer dieses Menü, bruecke.js setzt dort „Nach Update suchen“ hinein.
+ if (!isNarrow() && !window.PowerAndroid) { closeKatMenu(); menuPanel(); return; }
  const cloud = $('#syncSlot .syncbtn');
- const cloudHtml = cloud ? `<span class="syncmark ${[...cloud.classList].filter(c => c.startsWith('sync-')).join(' ')}" title="${esc(cloud.title)}">${cloud.innerHTML}</span>` : '';
- openPopMenu(anchor, `<button role="menuitem" data-act="anleitung">Bedienungsanleitung</button>`
-  + `<button role="menuitem" data-act="about">Über diese App</button>`
+ const cloudHtml = syncCloudHtml();
+ openPopMenu(anchor, `<button role="menuitem" data-act="about">Über diese App</button>`
+  + `<button role="menuitem" data-act="anleitung">Bedienungsanleitung</button>`
   + `<button role="menuitem" class="syncitem" data-act="sync"${cloud ? ` aria-label="${esc(cloud.getAttribute('aria-label'))}"` : ''}>Synchronisation …${cloudHtml}</button>`
   + `<button role="menuitem" data-act="backup">Datensicherung …</button>`
   + `<button role="menuitem" data-act="theme">Darstellung …</button>`
-  + `<button role="menuitem" data-act="kurzbefehle">Kurzbefehle …</button>`
-  + `<button role="menuitemcheckbox" class="animitem" data-act="anim" aria-checked="${!!state.anim}">Sanfte Animationen<i></i></button>`
-  // „+“-Linien beim Drüberfahren gibt es nur mit Maus und ab Desktopbreite (deskHover, 06-navigation.js)
-  + (isTouch() || isNarrow() ? '' : `<button role="menuitemcheckbox" class="animitem" data-act="hoverlinien" aria-checked="${!!state.hoverLinien}">Mouseover-Linien<i></i></button>`)
-  // Übersicht der Tastenkürzel, nur mit Maus und Tastatur
-  + (isTouch() ? '' : `<button role="menuitem" data-act="keys">Tastenkürzel</button>`), 'Menü');
+  + `<button role="menuitem" data-act="kurzbefehle">Kurzbefehle …</button>`, 'Menü');
  document.querySelector('.ctxmenu')?.classList.add('appmenu');
 }
 // Darstellung Hell / Dunkel / Automatisch (folgt dem System). Pro Gerät gespeichert, nicht synchronisiert:
@@ -1632,26 +1641,27 @@ function setTheme(theme) {
  applyTheme();
 }
 darkQuery?.addEventListener?.('change', applyTheme);
+// „+“-Linien beim Drüberfahren gibt es nur mit Maus und ab Desktopbreite (deskHover, 06-navigation.js)
 async function themeDialog() {
  const current = themeSetting();
- const pending = modal(`<h2>Darstellung</h2><div class="hset"><div class="sgrp" role="radiogroup" aria-label="Darstellung">`
+ const schalter = (name, label, sub, on) => `<label class="srow"><input type="checkbox" role="switch" name="${name}"${on ? ' checked' : ''}>`
+  + `<span class="tx">${label}<small>${sub}</small></span><i class="schalter" aria-hidden="true"></i></label>`;
+ const pending = modal(`<h2>Darstellung</h2><div class="hset"><h3 class="shd">Farben</h3><div class="sgrp" role="radiogroup" aria-label="Farben">`
   + THEME_CHOICES.map(([value, label, sub]) => `<label class="srow"><input type="radio" name="theme" value="${value}"${current === value ? ' checked' : ''}>`
    + `<span class="tx">${label}${sub ? `<small>${sub}</small>` : ''}</span><i aria-hidden="true"></i></label>`).join('')
+  + `</div><h3 class="shd">Bewegung</h3><div class="sgrp">${schalter('anim', 'Sanfte Animationen', 'Ausgeschaltet ist es ruhiger', state.anim)}`
+  + (isTouch() || isNarrow() ? '' : schalter('hoverlinien', 'Mouseover-Linien', 'Zeigen beim Drüberfahren, wo du etwas einfügen kannst', state.hoverLinien))
   + `</div><p class="snote">Gilt sofort, nur auf diesem Gerät.</p></div>`);
- $('#modal .box').addEventListener('change', event => { if (event.target.name === 'theme') setTheme(event.target.value); });
+ $('#modal .box').addEventListener('change', ({ target }) => {
+  if (target.name === 'theme') setTheme(target.value);
+  if (target.name === 'anim') {
+   state.anim = target.checked;
+   save();
+   document.body.classList.toggle('noanim', !state.anim);
+  }
+  if (target.name === 'hoverlinien') { state.hoverLinien = target.checked; save(); }
+ });
  await pending;
-}
-function toggleAnim(button) {
- state.anim = !state.anim;
- save();
- document.body.classList.toggle('noanim', !state.anim);
- button.setAttribute('aria-checked', state.anim);
-}
-// „+“-Linien, die am Desktop beim Drüberfahren erscheinen. Ohne Eintrag in den Daten aus.
-function toggleHoverLinien(button) {
- state.hoverLinien = !state.hoverLinien;
- save();
- button.setAttribute('aria-checked', state.hoverLinien);
 }
 // Einstellungen von „Heute“ (⋯ im Kopf von „Heute“). Am Handy Vollbild mit X wie alle Popups.
 // Jede Auswahl gilt sofort.
@@ -1727,7 +1737,7 @@ function aboutItem(icon, title, line) {
   + `<span class="about-tx"><b>${title}</b><span>${line}</span></span></li>`;
 }
 function aboutDialog() {
- modal(`<h2>Über diese App</h2>
+ return modal(`<h2>Über diese App</h2>
   <p class="about-lead"><b>PWRRR To Do Liste</b><span class="about-version">Version ${APP_VERSION.replace(/-d$/, '')}</span><span>Sieh sofort, welche To-dos du jetzt anfangen kannst und welche noch warten.</span></p>
   <h3 class="about-grp">So hilft dir die App</h3>
   <ul class="about-list">`
